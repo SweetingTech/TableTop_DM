@@ -1,0 +1,66 @@
+from __future__ import annotations
+
+from copy import deepcopy
+
+import pytest
+
+from tests.integration.test_campaign_checkpoint_retention import manual_capture
+from tests.integration.test_campaign_corrections import CORRECT, state_at, submit
+from tests.integration.test_campaign_revision_resume import activate_from
+from tests.integration.test_relationship_snapshot_repairs import fresh_client
+from tests.integration.test_world_time import prepare
+from tests.unit.kernel.test_campaign_checkpoint_holds import player_speech
+
+pytest_plugins = ("tests.integration.conftest",)
+pytestmark = pytest.mark.integration
+
+
+def test_corrected_projection_matches_independent_complete_expected_state(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    app, (admin, player, card, _, _, target, initial) = prepare(
+        isolated_integration_stack, monkeypatch, tmp_path
+    )
+    _, successor = activate_from(admin, initial, manual_capture(admin, initial))
+    before = state_at(app, successor)
+    all_expected = deepcopy(before.projections)
+    entity = all_expected["tabletop.entities"][target]
+    original_position = all_expected.get("tabletop.spatial.positions", {}).get(target, entity)
+    request = {
+        "expected_epoch": 1,
+        "expected_state_hash": before.state_hash,
+        "reason": "Compare the full corrected projection",
+        "corrections": [
+            {"fact": "POSITION", "entity_id": target, "x": 4, "y": 2},
+            {"fact": "HIT_POINTS", "entity_id": target, "hit_points": 15},
+        ],
+    }
+    bad = deepcopy(request)
+    bad["corrections"][1]["hit_points"] = entity["max_hp"] + 1
+    invalid = submit(admin, successor, CORRECT, bad, "combined-invalid-proof")
+    assert invalid.status_code == 400, invalid.get_json()
+    rolled_back = state_at(app, successor)
+    assert rolled_back.projections == before.projections
+    assert rolled_back.version == before.version
+
+    all_expected.setdefault("tabletop.spatial.positions", {})[target] = {
+        "zone_id": original_position.get("zone_id", "world"),
+        "x": 4,
+        "y": 2,
+        "z": original_position.get("z", 0),
+        "facing": original_position.get("facing"),
+    }
+    entity.update(x=4, y=2, hp=15)
+    committed = submit(admin, successor, CORRECT, request, "combined-valid-proof")
+    assert committed.status_code == 200, committed.get_json()
+
+    restarted, operator = fresh_client(tmp_path)
+    persisted = state_at(restarted, successor)
+    assert persisted.projections == all_expected
+    assert persisted.version == before.version + 1
+    branch = successor["branch_id"]
+    replay = operator.get(f"/api/v2/branches/{branch}/replay")
+    assert replay.status_code == 200
+    assert replay.get_json()["verified"] is True
+    assert replay.get_json()["state_hash"] == persisted.state_hash
+    assert player_speech(player, initial, card, "abandoned-after-full-correction").status_code == 409

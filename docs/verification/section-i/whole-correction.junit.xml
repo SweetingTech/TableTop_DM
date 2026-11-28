@@ -1,0 +1,1 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="1" time="10.960" timestamp="2026-11-28T01:39:30.633294-05:00" hostname="JazzyGo"><testcase classname="" name="test_corrected_projection_matches_independent_complete_expected_state" time="9.568" /></testsuite></testsuites>

@@ -1,0 +1,93 @@
+{
+  "schema": "tabletop-dm.ci-result-extract/v1",
+  "job": {
+    "completed_at": "2026-11-28T06:02:33Z",
+    "conclusion": "success",
+    "head_sha": "a5b0b135f0e605e1e9aceda4ed3d34d965b2d6c5",
+    "html_url": "https://github.com/SweetingTech/TableTop_DM/actions/runs/46110842475/job/140873803000",
+    "id": 140873803000,
+    "run_id": 46110842475,
+    "started_at": "2026-11-28T05:10:04Z",
+    "status": "completed",
+    "steps": [
+      {
+        "conclusion": "success",
+        "name": "Set up job",
+        "status": "completed"
+      },
+      {
+        "conclusion": "success",
+        "name": "Run actions/checkout@v5",
+        "status": "completed"
+      },
+      {
+        "conclusion": "success",
+        "name": "Run astral-sh/setup-uv@v6",
+        "status": "completed"
+      },
+      {
+        "conclusion": "success",
+        "name": "Install Python dependencies",
+        "status": "completed"
+      },
+      {
+        "conclusion": "success",
+        "name": "Start isolated dependencies",
+        "status": "completed"
+      },
+      {
+        "conclusion": "success",
+        "name": "Run PostgreSQL, RLS, migration, and worker integration tests",
+        "status": "completed"
+      },
+      {
+        "conclusion": "skipped",
+        "name": "Capture dependency logs",
+        "status": "completed"
+      },
+      {
+        "conclusion": "skipped",
+        "name": "Run actions/upload-artifact@v4",
+        "status": "completed"
+      },
+      {
+        "conclusion": "success",
+        "name": "Tear down dependencies",
+        "status": "completed"
+      },
+      {
+        "conclusion": "success",
+        "name": "Post Run astral-sh/setup-uv@v6",
+        "status": "completed"
+      },
+      {
+        "conclusion": "success",
+        "name": "Post Run actions/checkout@v5",
+        "status": "completed"
+      },
+      {
+        "conclusion": "success",
+        "name": "Complete job",
+        "status": "completed"
+      }
+    ]
+  },
+  "result_lines": [
+    "tests/integration/test_campaign_checkpoint_capture.py ...                [  6%]",
+    "tests/integration/test_campaign_checkpoint_holds.py ....                 [  7%]",
+    "tests/integration/test_campaign_checkpoint_retention.py ...              [  9%]",
+    "tests/integration/test_campaign_checkpoint_schedules.py ...              [ 10%]",
+    "tests/integration/test_campaign_corrections.py ....                      [ 12%]",
+    "tests/integration/test_campaign_planned_corrections.py ..                [ 12%]",
+    "tests/integration/test_campaign_restore_mechanics.py ..                  [ 13%]",
+    "tests/integration/test_campaign_revision_activation.py .....             [ 15%]",
+    "tests/integration/test_campaign_revision_plans.py ....                   [ 17%]",
+    "tests/integration/test_campaign_revision_resume.py ....                  [ 19%]",
+    "tests/integration/test_campaign_timeline_lineage.py ...                  [ 20%]",
+    "tests/integration/test_narration.py ..                                   [ 51%]",
+    "========= 239 passed, 808 deselected, 1 warning in 3124.84s (0:52:04) =========="
+  ],
+  "commands": [
+    "uv run pytest -m integration -v"
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "schema": "tabletop-dm.ci-result-extract/v1",
+  "job": {
+    "completed_at": "2026-11-28T05:11:22Z",
+    "conclusion": "success",
+    "head_sha": "a5b0b135f0e605e1e9aceda4ed3d34d965b2d6c5",
+    "html_url": "https://github.com/SweetingTech/TableTop_DM/actions/runs/46110842475/job/140873802755",
+    "id": 140873802755,
+    "run_id": 46110842475,
+    "started_at": "2026-11-28T05:10:04Z",
+    "status": "completed",
+    "steps": [
+      {
+        "conclusion": "success",
+        "name": "Set up job",
+        "status": "completed"
+      },
+      {
+        "conclusion": "success",
+        "name": "Run actions/checkout@v5",
+        "status": "completed"
+      },
+      {
+        "conclusion": "success",
+        "name": "Build production image",
+        "status": "completed"
+      },
+      {
+        "conclusion": "success",
+        "name": "Post Run actions/checkout@v5",
+        "status": "completed"
+      },
+      {
+        "conclusion": "success",
+        "name": "Complete job",
+        "status": "completed"
+      }
+    ]
+  },
+  "result_lines": [],
+  "commands": [
+    "docker build --tag tabletop-dm-v2:ci ."
+  ]
+}

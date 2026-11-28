@@ -1,0 +1,103 @@
+{
+  "schema": "tabletop-dm.ci-result-extract/v1",
+  "job": {
+    "completed_at": "2026-11-28T05:14:15Z",
+    "conclusion": "success",
+    "head_sha": "a5b0b135f0e605e1e9aceda4ed3d34d965b2d6c5",
+    "html_url": "https://github.com/SweetingTech/TableTop_DM/actions/runs/46110842475/job/140873803075",
+    "id": 140873803075,
+    "run_id": 46110842475,
+    "started_at": "2026-11-28T05:10:04Z",
+    "status": "completed",
+    "steps": [
+      {
+        "conclusion": "success",
+        "name": "Set up job",
+        "status": "completed"
+      },
+      {
+        "conclusion": "success",
+        "name": "Run actions/checkout@v5",
+        "status": "completed"
+      },
+      {
+        "conclusion": "success",
+        "name": "Run astral-sh/setup-uv@v6",
+        "status": "completed"
+      },
+      {
+        "conclusion": "success",
+        "name": "Run actions/setup-node@v5",
+        "status": "completed"
+      },
+      {
+        "conclusion": "success",
+        "name": "Install Python and frontend dependencies",
+        "status": "completed"
+      },
+      {
+        "conclusion": "success",
+        "name": "Python lint and format",
+        "status": "completed"
+      },
+      {
+        "conclusion": "success",
+        "name": "Python types",
+        "status": "completed"
+      },
+      {
+        "conclusion": "success",
+        "name": "Unit and contract tests",
+        "status": "completed"
+      },
+      {
+        "conclusion": "success",
+        "name": "Build and smoke-test the installable wheel",
+        "status": "completed"
+      },
+      {
+        "conclusion": "success",
+        "name": "Frontend lint, unit tests, and production build",
+        "status": "completed"
+      },
+      {
+        "conclusion": "success",
+        "name": "Post Run actions/setup-node@v5",
+        "status": "completed"
+      },
+      {
+        "conclusion": "success",
+        "name": "Post Run astral-sh/setup-uv@v6",
+        "status": "completed"
+      },
+      {
+        "conclusion": "success",
+        "name": "Post Run actions/checkout@v5",
+        "status": "completed"
+      },
+      {
+        "conclusion": "success",
+        "name": "Complete job",
+        "status": "completed"
+      }
+    ]
+  },
+  "result_lines": [
+    "All checks passed!",
+    "402 files already formatted",
+    "Success: no issues found in 165 source files",
+    "758 passed, 289 deselected in 159.48s (0:02:39)",
+    "wheel runtime assets verified: tabletop_dm-2.0.0-py3-none-any.whl"
+  ],
+  "commands": [
+    "uv run ruff check .",
+    "uv run ruff format --check .",
+    "uv run mypy kernel persona cognition population experiments domains main.py",
+    "uv run pytest -m \"unit or contracts\"",
+    "uv build --wheel --out-dir dist",
+    "uv run python scripts/verify_wheel.py dist/*.whl",
+    "npm --prefix frontend run lint",
+    "npm --prefix frontend run test",
+    "npm --prefix frontend run build"
+  ]
+}

@@ -1,0 +1,94 @@
+from __future__ import annotations
+
+import uuid
+
+import pytest
+
+from cognition.character_decisions import CharacterProposalScope
+from cognition.postgres_decisions import PostgresCharacterProposals
+from cognition.projector import WorldEventProjector
+from kernel.campaign_checkpoints import CheckpointSection, FrozenComponent
+from kernel.checkpoint_holds import PostgresCheckpointHolds
+from kernel.database import transaction
+from kernel.postgres_campaign_checkpoints import PostgresCampaignCheckpoints
+from tests.integration.test_campaign_checkpoint_retention import manual_capture
+from tests.integration.test_campaign_revision_resume import activate_from
+from tests.integration.test_relationship_snapshot_repairs import fresh_client
+from tests.integration.test_section_g_campaign import handoff
+from tests.integration.test_speech_combat_behavior import prepare
+
+pytest_plugins = ("tests.integration.conftest",)
+pytestmark = pytest.mark.integration
+
+
+def test_restored_controller_and_archived_receipt_keep_distinct_timelines(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    stack = isolated_integration_stack
+    app, (admin, player, card, path, run, _, base) = prepare(stack, monkeypatch, tmp_path)
+    handoff(player, path, run, 0, "AUTONOMOUS", "control-before-audit-cut")
+    assert app.extensions["character_runner"].run_once() == 1
+    with transaction(dsn=stack.admin_url) as connection, connection.cursor() as cursor:
+        cursor.execute(
+            """SELECT decision_id,actor_id,idempotency_key
+               FROM cognition.character_proposal_receipts
+               WHERE (world_id,branch_id,run_id,entity_id)=(%s,%s,%s,%s)""",
+            (base["world_id"], base["branch_id"], run, card["entity_id"]),
+        )
+        [(decision, executor, key)] = cursor.fetchall()
+    projector = WorldEventProjector(stack.database_url)
+    topic = f"world.{base['world_id']}.branch.{base['branch_id']}"
+    for _ in range(12):
+        if projector.run_once(topic=topic) == 0:
+            break
+    checkpoint = uuid.UUID(manual_capture(admin, base))
+    _, successor = activate_from(admin, base, str(checkpoint))
+    new_app, _ = fresh_client(tmp_path)
+    assert new_app.extensions["demo_ids"]["actor_id"] == app.extensions["demo_ids"]["actor_id"]
+
+    scope = CharacterProposalScope(
+        world_id=uuid.UUID(base["world_id"]),
+        branch_id=uuid.UUID(base["branch_id"]),
+        run_id=uuid.UUID(run),
+        entity_id=uuid.UUID(card["entity_id"]),
+    )
+    archives = PostgresCampaignCheckpoints(
+        stack.database_url,
+        tmp_path / "campaign-checkpoints",
+        PostgresCheckpointHolds(stack.database_url),
+    )
+    _, restored_archive = archives.load(
+        scope.world_id, scope.branch_id, checkpoint, app.extensions["demo_ids"]["actor_id"]
+    )
+    runtime = restored_archive.sections[CheckpointSection.CHARACTER_RUNTIME]
+    assert isinstance(runtime, FrozenComponent)
+    assert runtime.data["cognition.controller_handoffs"]
+    assert any(
+        row["decision_id"] == decision and row["actor_id"] == executor and row["idempotency_key"] == key
+        for row in runtime.data["cognition.character_proposal_receipts"]
+    )
+
+    repository = PostgresCharacterProposals(stack.database_url)
+
+    control_path = path.replace(base["branch_id"], successor["branch_id"]) + "/control"
+    control = player.get(control_path, query_string={"run_id": successor["run_id"]})
+    assert control.status_code == 200, control.get_json()
+    state = control.get_json()["control"]
+    assert state["mode"] == "PAUSED"
+    assert state["executor_actor_id"] != executor
+    restored_scope = CharacterProposalScope(
+        world_id=scope.world_id,
+        branch_id=uuid.UUID(successor["branch_id"]),
+        run_id=uuid.UUID(successor["run_id"]),
+        entity_id=scope.entity_id,
+    )
+    prior_key = repository.find_decision(
+        restored_scope, uuid.UUID(state["executor_actor_id"]), uuid.UUID(decision)
+    )
+    assert prior_key is None
+
+    def no_stale_generation():
+        pytest.fail("an abandoned branch requested a new proposal")
+
+    with pytest.raises(PermissionError):
+        repository.get_or_create(scope, uuid.UUID(executor), key, no_stale_generation)
