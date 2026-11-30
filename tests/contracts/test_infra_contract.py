@@ -127,6 +127,15 @@ def test_compose_separates_migration_and_runtime_credentials() -> None:
     assert services["world-runner"]["command"] == ["python", "main.py", "world-runner"]
     assert services["world-runner"]["read_only"] is True
     assert "DATABASE_ADMIN_URL" not in services["world-runner"]["environment"]
+    operator = services["operator-runner"]
+    assert operator["command"] == ["python", "main.py", "operator-runner"]
+    assert operator["read_only"] is True and "ports" not in operator
+    assert "DATABASE_ADMIN_URL" not in operator["environment"]
+    assert "TTDM_OPERATOR_API_KEY" in operator["environment"]
+    assert all(
+        "TTDM_OPERATOR_API_KEY" not in services[name]["environment"]
+        for name in ("app", "runner", "world-runner")
+    )
     assert "build" in services["app"]
     assert "build" not in services["worker"]
     assert "build" not in services["migrate"]

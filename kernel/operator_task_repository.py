@@ -8,6 +8,8 @@ from psycopg2.extras import RealDictCursor
 
 from domains.tabletop.campaign.operator.principal import principal_id
 from domains.tabletop.campaign.operator.tasks import (
+    Clarification,
+    ClarificationRequest,
     OperatorTask,
     TaskLease,
     TaskLeaseLost,
@@ -261,6 +263,7 @@ class PostgresOperatorTasks:
                         updated_at=clock_timestamp()
                     WHERE (world_id,task_id)=(%s,%s)
                       AND status IN ('FAILED','BLOCKED') AND NOT cancel_requested
+                      AND progress->>'question' IS NULL
                     RETURNING {TASK_COLUMNS}
                     """,
                     (str(world), str(task_id)),
@@ -272,3 +275,54 @@ class PostgresOperatorTasks:
                 raise OperatorTaskConflict("only a failed or blocked task can be retried")
             return current
         return OperatorTask.model_validate(row)
+
+    def clarify(
+        self, world: uuid.UUID, actor: uuid.UUID, task_id: uuid.UUID, request: ClarificationRequest
+    ) -> OperatorTask:
+        scope = (str(world), str(task_id))
+        with transaction(actor_id=actor, dsn=self.dsn) as connection:
+            with connection.cursor(cursor_factory=RealDictCursor) as cursor:
+                cursor.execute(
+                    f"SELECT {TASK_COLUMNS} FROM sim.campaign_operator_tasks "
+                    "WHERE (world_id,task_id)=(%s,%s) FOR UPDATE",
+                    scope,
+                )
+                row = cursor.fetchone()
+                if row is None:
+                    raise KeyError(task_id)
+                task = OperatorTask.model_validate(row)
+                progress = task.progress
+                if any(
+                    item.revision == request.expected_revision and item.answer == request.answer
+                    for item in progress.clarifications
+                ):
+                    return task
+                if (
+                    task.status != "BLOCKED"
+                    or task.revision != request.expected_revision
+                    or progress.question is None
+                    or task.cancel_requested
+                ):
+                    raise OperatorTaskConflict(
+                        "operator task has no matching clarification request"
+                    )
+                answer = Clarification(
+                    question=progress.question, answer=request.answer, revision=task.revision
+                )
+                clarified = progress.model_copy(
+                    update={
+                        "clarifications": (*progress.clarifications, answer),
+                        "failure": None,
+                        "question": None,
+                    }
+                )
+                cursor.execute(
+                    f"""
+                    UPDATE sim.campaign_operator_tasks
+                    SET status='QUEUED',progress=%s::jsonb,available_at=clock_timestamp(),
+                        revision=revision+1,updated_at=clock_timestamp()
+                    WHERE (world_id,task_id)=(%s,%s) RETURNING {TASK_COLUMNS}
+                    """,
+                    (clarified.model_dump_json(), *scope),
+                )
+                return OperatorTask.model_validate(cursor.fetchone())

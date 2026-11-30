@@ -5,9 +5,16 @@ from __future__ import annotations
 import time
 import uuid
 
+from domains.tabletop.campaign.operator.planning import (
+    OPERATOR_PROMPT_VERSION,
+    OperatorPlanningProvider,
+    prepare_planning,
+    validated_plan,
+)
 from domains.tabletop.campaign.operator.principal import OPERATE, principal_id
 from domains.tabletop.campaign.operator.tasks import (
     OperatorTask,
+    PlannedTask,
     TaskLease,
     TaskLeaseLost,
     TaskProgress,
@@ -44,9 +51,15 @@ def invocation(task: OperatorTask, step: TaskStep, number: int) -> tuple[ToolSco
 
 
 class OperatorTaskRunner:
-    def __init__(self, tools: CampaignOperatorTools, queue: TaskQueue) -> None:
+    def __init__(
+        self,
+        tools: CampaignOperatorTools,
+        queue: TaskQueue,
+        provider: OperatorPlanningProvider | None = None,
+    ) -> None:
         self.tools = tools
         self.queue = queue
+        self.provider = provider
 
     def run_once(self) -> int:
         source = self.tools.snapshot()
@@ -70,10 +83,13 @@ class OperatorTaskRunner:
         self.queue.require_lease(lease)
         task = lease.task
         progress = task.progress
+        steps = progress.plan.steps if progress.plan is not None else task.request.steps
+        if steps is None:
+            return self.plan(lease)
         completed = len(progress.receipts)
-        if completed >= len(task.request.steps):
+        if completed >= len(steps):
             return self.queue.finish(lease, progress, "COMPLETED")
-        step = task.request.steps[completed]
+        step = steps[completed]
         scope, call = invocation(task, step, completed + 1)
         try:
             receipt = self.tools.execute(scope, step.tool, call)
@@ -97,10 +113,58 @@ class OperatorTaskRunner:
                 update={"failure": "tool_rejected", "last_receipt": receipt}
             )
             return self.queue.finish(lease, blocked, "BLOCKED")
-        status: TaskStatus = (
-            "COMPLETED" if len(progress.receipts) == len(task.request.steps) else "QUEUED"
-        )
+        status: TaskStatus = "COMPLETED" if len(progress.receipts) == len(steps) else "QUEUED"
         return self.queue.finish(lease, progress, status)
+
+    def plan(self, lease: TaskLease) -> OperatorTask:
+        task = lease.task
+        progress = task.progress
+        provider = self.provider
+        if provider is None:
+            return self.queue.finish(
+                lease,
+                progress.model_copy(update={"failure": "operator_provider_unconfigured"}),
+                "BLOCKED",
+            )
+        try:
+            request, source_state_hash = prepare_planning(self.tools, task)
+        except (KeyError, ValueError, KernelError):
+            return self.queue.finish(
+                lease,
+                progress.model_copy(update={"failure": "operator_facts_unavailable"}),
+                "BLOCKED",
+            )
+        try:
+            raw = provider.complete(request)
+        except Exception:  # noqa: BLE001 - keep provider text and configuration private
+            return self.queue.finish(
+                lease,
+                progress.model_copy(update={"failure": "operator_provider_unavailable"}),
+                "BLOCKED",
+            )
+        try:
+            planned = validated_plan(raw, request, self.tools)
+        except (KeyError, ValueError, KernelError):
+            return self.queue.finish(
+                lease,
+                progress.model_copy(update={"failure": "invalid_operator_plan"}),
+                "BLOCKED",
+            )
+        if planned.question is not None:
+            waiting = progress.model_copy(
+                update={"question": planned.question, "failure": "clarification_required"}
+            )
+            return self.queue.finish(lease, waiting, "BLOCKED")
+        assert planned.steps is not None
+        recorded = PlannedTask(
+            steps=planned.steps,
+            provider_version=provider.model_version,
+            prompt_version=OPERATOR_PROMPT_VERSION,
+            source_state_hash=source_state_hash,
+            seed=request.seed,
+        )
+        ready = progress.model_copy(update={"plan": recorded, "failure": None, "question": None})
+        return self.queue.finish(lease, ready, "QUEUED")
 
     def wait_for_result(
         self, lease: TaskLease, progress: TaskProgress, receipt: ToolReceipt

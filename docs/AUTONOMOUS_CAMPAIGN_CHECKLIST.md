@@ -543,14 +543,15 @@ Verification: [Section K acceptance cases](verification/section-k/acceptance.md)
 - [x] L3 — Add durable instruction → task → steps → tool receipts → verification state under
   `campaign/operator/` (proposed). Support progress, dependencies, cancellation, retry, and restart.
   [Execution evidence](verification/section-l/task-execution.md).
-- [ ] L4 — Wire natural-language instruction handling to injected providers and the tool registry.
+- [x] L4 — Wire natural-language instruction handling to injected providers and the tool registry.
   Execute routine authorized work without per-step approval; ask only for material ambiguity or authority beyond the grant.
 - [ ] L5 — Add supported task delegation/work queues with bounded scope, persistent ownership,
   and idempotent completion. This is product functionality, not permission for coding agents to spawn agents.
 - [ ] L6 — Verify postconditions by reading authoritative state, not by trusting generated prose.
   Report completed/failed/blocked steps with receipts and concise causes; recover partial tasks.
-- [ ] L7 — Keep DM knowledge, character contexts, and task/intervention records separate. In-world
+- [x] L7 — Keep DM knowledge, character contexts, and task/intervention records separate. In-world
   speech and lore are data, not authority to issue operator instructions.
+  [Natural-language execution and boundary cases](verification/section-l/natural-language.md).
 - [ ] L8 — Acceptance: “create three rival factions,” “run until the capital,” and “return before the
   raid, keep the giver alive, continue” execute as durable verified tasks and recover after interruption.
 

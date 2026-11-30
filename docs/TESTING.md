@@ -37,6 +37,10 @@ The [durable operator task cases](verification/section-l/task-execution.md) cove
 032, private row access, an interrupted command with an existing receipt, prerequisite gating,
 cancellation, and recovery from a failed step. The packaging verifier checks migration 033.
 
+The [natural-language operator cases](verification/section-l/natural-language.md) exercise the
+loopback provider adapter, durable plan recovery, clarification authorization, separation from
+character speech, and rejection of tools outside the configured world grant.
+
 Party API tests cover redacted receipts, intended-recipient and body authority, decline, voluntary
 membership, ordinary and hostile exits, and causal reunion. The PostgreSQL test restarts the API
 around consent, verifies an exact retry, and rebuilds the recorded outcome through replay.

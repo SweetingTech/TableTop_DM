@@ -54,6 +54,8 @@ on their card, backstory, and observed play history.
 - World managers can [queue a durable operator task](docs/API_AND_WORKFLOWS.md#durable-campaign-operator-tasks)
   with an instruction and typed steps. The runner records verified receipts and resumes
   unfinished work after restart.
+- A configured [campaign DM model](docs/API_AND_WORKFLOWS.md#natural-language-operator-instructions)
+  can turn a world manager's instruction into a durable, typed plan and execute it under the world's grant.
 - World managers can [hold a branch at its committed boundary](docs/API_AND_WORKFLOWS.md#checkpoint-holds).
   The hold survives a restart and reports when the projector has finished the outstanding events.
 - World managers can [capture a named campaign checkpoint](docs/API_AND_WORKFLOWS.md#campaign-checkpoint-capture)

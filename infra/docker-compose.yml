@@ -182,6 +182,36 @@ services:
         condition: service_healthy
     command: ["python", "main.py", "world-runner"]
 
+  operator-runner:
+    image: *app-image
+    restart: unless-stopped
+    init: true
+    healthcheck:
+      disable: true
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      <<: *runtime-environment
+      TTDM_OPERATOR_MODE: ${TTDM_OPERATOR_MODE:-off}
+      TTDM_OPERATOR_BASE_URL: ${TTDM_OPERATOR_BASE_URL:-}
+      TTDM_OPERATOR_MODEL: ${TTDM_OPERATOR_MODEL:-}
+      TTDM_OPERATOR_API_KEY: ${TTDM_OPERATOR_API_KEY:-}
+      TTDM_OPERATOR_TIMEOUT: ${TTDM_OPERATOR_TIMEOUT:-10}
+      TTDM_OPERATOR_MAX_TOKENS: ${TTDM_OPERATOR_MAX_TOKENS:-1024}
+      TTDM_OPERATOR_TOKEN_PARAMETER: ${TTDM_OPERATOR_TOKEN_PARAMETER:-max_completion_tokens}
+      TTDM_OPERATOR_JSON_MODE: ${TTDM_OPERATOR_JSON_MODE:-1}
+      TTDM_OPERATOR_SEND_SEED: ${TTDM_OPERATOR_SEND_SEED:-0}
+      TTDM_OPERATOR_RUNTIME_KIND: ${TTDM_OPERATOR_RUNTIME_KIND:-HOSTED_LLM}
+    volumes:
+      - artifacts_data:/app/artifacts
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+    command: ["python", "main.py", "operator-runner"]
+
   projector:
     image: *app-image
     restart: unless-stopped

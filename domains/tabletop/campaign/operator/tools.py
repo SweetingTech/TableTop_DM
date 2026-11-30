@@ -11,7 +11,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from domains.tabletop.campaign.divine_interventions import DEITIES
-from domains.tabletop.campaign.faction_plans import FACTIONS, STOCKS
+from domains.tabletop.campaign.faction_plans import STOCKS, faction_rows, read_factions
 from domains.tabletop.campaign.operator.principal import REVISE, require_service_principal
 from domains.tabletop.campaign.protection import PROTECTIONS
 from domains.tabletop.campaign.setup import DEFINITION, ENTITIES, POSITIONS, ZONES
@@ -189,9 +189,12 @@ def world_facts(source: SimulationApplication, scope: ToolScope, state: BranchSt
         "entities": entities,
         "campaign_configured": bool(state.projections.get(DEFINITION)),
         "zones": state.projections.get(ZONES, {}),
-        "factions": state.projections.get(FACTIONS, {}),
+        "factions": {"singleton": faction_rows(read_factions(state))},
         "regional_stock": state.projections.get(STOCKS, {}),
         "gods": state.projections.get(DEITIES, {}),
+        "deity_definitions": state.projections.get(DEFINITION, {})
+        .get("singleton", {})
+        .get("deities", ()),
         "parties": {
             key: {
                 field: row[field] for field in ("name", "member_ids", "leader_id") if field in row

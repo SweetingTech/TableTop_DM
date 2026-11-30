@@ -922,6 +922,24 @@ and the current failure code. Use `POST /{task_id}/cancel` to stop future steps.
 leased may finish and record its effect. Use `POST /{task_id}/retry` to continue a failed or
 blocked task at its first unfinished step. The runner command is `python main.py operator-runner`.
 
+### Natural-language operator instructions
+
+Submit the same durable task request with `steps` omitted to have the configured operator
+model propose a plan. The runner validates its tools against the current grant and persists the
+plan before execution. A task with a valid plan continues after a worker restart. Use normal
+task status to inspect progress and receipts.
+
+A materially ambiguous request returns `progress.question` with status `BLOCKED`. The world
+manager sends `POST /{task_id}/clarification` under the same operator task path with
+`expected_revision` from the task and an `answer`. That answer becomes part of the durable
+instruction record. Instructions originate with the authenticated manager. Character speech
+continues through the ordinary game and perception APIs.
+
+Set `TTDM_OPERATOR_MODE=openai-compatible` on the operator worker and supply the endpoint and
+model described in [Operations](OPERATIONS.md#campaign-dm-model). Typed tasks can run with the
+model off. An unconfigured, unavailable, or invalid model result blocks the affected planning
+task with a stable cause in its private status.
+
 ### World-scoped reads
 
 World records report `canonical_branch_id` and `continuation_epoch`. The current live run

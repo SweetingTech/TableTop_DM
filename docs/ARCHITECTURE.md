@@ -48,6 +48,11 @@ so a worker that restarts after a world commit can recover the same command rece
 stores receipts, pending output and failure codes privately. Revision activation updates the
 task's active scope while preserving the original branch for the matching resume request.
 
+The model planner receives the authenticated instruction, its clarification answers, and scoped
+operator facts and tool contracts. It produces typed steps or one material question. The worker
+validates and persists a plan before invoking its first tool. Character speech and subjective
+context follow separate paths and never enter the instruction queue.
+
 Party membership belongs to embodied entities. The party, invitations, and linked departure
 events are branch projections. Each member consents through the existing body authority.
 The scene presents the charter and membership to members and presents pending invitations
