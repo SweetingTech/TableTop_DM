@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -404,9 +405,17 @@ def progress(state: BranchState, until: int, records: ActivityRecords | None = N
 
 
 def advance_activities(
-    state: BranchState, until: int, event_id: uuid.UUID | None = None
+    state: BranchState,
+    until: int,
+    event_id: uuid.UUID | None = None,
+    *,
+    stop_when: Callable[[BranchState], bool] | None = None,
 ) -> tuple[
-    ActivityRecords, tuple[FactionOutcome, ...], tuple[DivineOutcome, ...], tuple[StoryOutcome, ...]
+    int,
+    ActivityRecords,
+    tuple[FactionOutcome, ...],
+    tuple[DivineOutcome, ...],
+    tuple[StoryOutcome, ...],
 ]:
     from domains.tabletop.rest import boundaries as rest_boundaries
     from population.routines import advance_routines, reconcile_relevance
@@ -443,6 +452,10 @@ def advance_activities(
         | story_boundaries(state, cursor, until)
         | {int(row["due_seconds"]) for _, row in weather if cursor < row["due_seconds"] <= until}
     )
+    if stop_when is not None:
+        # Travel can enter and leave a place inside a clock tick. Resolve each second of a
+        # bounded arrival tick so the remaining world stops at the same transition.
+        stops = set() if stop_when(state) else stops | set(range(cursor + 1, until + 1))
     for stop in sorted(stops):
         progress(state, stop, records)
         advance_routines(state, stop, records, cursor)
@@ -455,7 +468,9 @@ def advance_activities(
         divine_outcomes.extend(advance_petitions(state, stop))
         story_outcomes.extend(advance_story(state, stop, event_id))
         cursor = stop
-    return records, tuple(faction_outcomes), tuple(divine_outcomes), tuple(story_outcomes)
+        if stop_when is not None and stop_when(state):
+            break
+    return cursor, records, tuple(faction_outcomes), tuple(divine_outcomes), tuple(story_outcomes)
 
 
 def command_definitions() -> tuple[CommandDefinition, ...]:

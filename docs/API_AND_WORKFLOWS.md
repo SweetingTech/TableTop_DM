@@ -905,7 +905,7 @@ and binds the service actor to its world before executing the same command adapt
 
 ### Durable campaign operator tasks
 
-With PostgreSQL migrations through 034 applied and the world's operator principal enabled, submit
+With PostgreSQL migrations through 035 applied and the world's operator principal enabled, submit
 `POST /api/v2/worlds/{world_id}/operator/tasks` as a world manager. Provide an `instruction`,
 an `idempotency_key`, the active canonical `branch_id` and `run_id`, and up to 32 typed
 `steps`. Each step names an inventory `tool` and supplies `parameters` and, where required,
@@ -947,6 +947,20 @@ Set `TTDM_OPERATOR_MODE=openai-compatible` on the operator worker and supply the
 model described in [Operations](OPERATIONS.md#campaign-dm-model). Typed tasks can run with the
 model off. An unconfigured, unavailable, or invalid model result blocks the affected planning
 task with a stable cause in its private status.
+
+### Authoritative operator goals
+
+Use `world.verify` in a task or call it through the operator tool API. Send one or more
+`conditions` with kinds `FACTION_RIVALRY`, `CLOCK_ARRIVAL`, `BODY_ALIVE`, `CLOCK_RUNNING`,
+or `STORY_STAGE`. The receipt includes the snapshot hash, simulated seconds and each observed
+value. `wait_until_seconds` keeps an unmet check pending while the active clock runs before
+that boundary. A stopped clock or elapsed deadline reports the unmet conditions. Tasks preserve
+the failed step number and last receipt for inspection and retry.
+
+To run until a destination, use `tabletop.clock.configure` with `paused: false`,
+`seconds_per_tick` of at most 60, and `until_arrival` with `entity_id`, `zone_id`, and optional
+`point` containing `x`, `y`, and optional `z`. Use the same target for a `CLOCK_ARRIVAL` check.
+The clock records `arrived_at` and pauses at the first matching simulated second.
 
 ### World-scoped reads
 

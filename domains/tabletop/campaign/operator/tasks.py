@@ -92,6 +92,7 @@ class TaskProgress(EmptyRequest):
     receipts: tuple[VerifiedStep, ...] = ()
     attempts: int = Field(default=0, ge=0)
     failure: str | None = None
+    failed_step: int | None = Field(default=None, ge=1)
     last_receipt: ToolReceipt | None = None
     plan: PlannedTask | None = None
     question: str | None = None

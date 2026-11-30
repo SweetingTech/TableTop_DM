@@ -51,6 +51,7 @@ REQUIRED_MEMBERS = (
     "infra/sql/migrations/032_archive_narration_fence.sql",
     "infra/sql/migrations/033_campaign_operator_tasks.sql",
     "infra/sql/migrations/034_campaign_operator_delegations.sql",
+    "infra/sql/migrations/035_campaign_operator_timeline_grant.sql",
     "static/v2/index.html",
 )
 
@@ -129,6 +130,7 @@ require([item.version for item in discover(DEFAULT_MIGRATIONS_DIR)] == [
     "032_archive_narration_fence.sql",
     "033_campaign_operator_tasks.sql",
     "034_campaign_operator_delegations.sql",
+    "035_campaign_operator_timeline_grant.sql",
 ], "wheel migration discovery differs from the runtime contract")
 app = create_app(artifact_root=Path("artifacts"))
 client = app.test_client()

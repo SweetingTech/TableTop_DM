@@ -1,5 +1,9 @@
 # Changelog
 
+- Verify operator task outcomes against the active campaign and stop the world clock at an
+  actual arrival. The optional timeline grant now supports checkpoint inspection, revision,
+  protection and resume through the AI DM task runner.
+
 - Add scoped child tasks to the campaign operator queue. Delegated steps persist across worker
   restarts and publish verified child receipts to their parent task.
 

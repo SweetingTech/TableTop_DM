@@ -13,6 +13,10 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from domains.tabletop.campaign.divine_interventions import DEITIES
 from domains.tabletop.campaign.faction_plans import STOCKS, faction_rows, read_factions
 from domains.tabletop.campaign.operator.principal import REVISE, require_service_principal
+from domains.tabletop.campaign.operator.verification import (
+    WorldVerificationRequest,
+    verify_conditions,
+)
 from domains.tabletop.campaign.protection import PROTECTIONS
 from domains.tabletop.campaign.setup import DEFINITION, ENTITIES, POSITIONS, ZONES
 from domains.tabletop.campaign.story import DIRECTOR
@@ -134,6 +138,7 @@ class ServiceTool:
 
 SERVICE_TOOLS = {
     "world.inspect": ServiceTool(EmptyRequest, INSPECT_AUTHORITY),
+    "world.verify": ServiceTool(WorldVerificationRequest, INSPECT_AUTHORITY),
     "event.inspect": ServiceTool(EventRequest, INSPECT_AUTHORITY),
     "checkpoint.begin": ServiceTool(HoldRequest, CHECKPOINT_AUTHORITY),
     "checkpoint.status": ServiceTool(HoldRequest, CHECKPOINT_AUTHORITY),
@@ -323,6 +328,8 @@ class CampaignOperatorTools:
         body = tool.request_model.model_validate(call.parameters)
         if name == "world.inspect":
             return source.read_reference(lambda: self.inspect_world(source, scope))
+        if isinstance(body, WorldVerificationRequest):
+            return source.read_reference(lambda: self.verify_world(source, scope, body))
         result = self.execute_service(source, scope, name, body)
         return ToolReceipt(
             tool=name,
@@ -343,6 +350,23 @@ class CampaignOperatorTools:
             branch_id=scope.branch_id,
             state_hash=state.state_hash,
             output=deepcopy(world_facts(source, scope, state)),
+        )
+
+    @staticmethod
+    def verify_world(
+        source: SimulationApplication, scope: ToolScope, request: WorldVerificationRequest
+    ) -> ToolReceipt:
+        if source.worlds[scope.world_id].canonical_branch_id != scope.branch_id:
+            raise AuthorizationDenied("world goals require the active campaign branch")
+        state = source.states.get(scope.branch_id)
+        status, facts = verify_conditions(state, request)
+        return ToolReceipt(
+            tool="world.verify",
+            world_id=scope.world_id,
+            branch_id=scope.branch_id,
+            state_hash=state.state_hash,
+            status=status,
+            output=facts,
         )
 
     def execute_service(

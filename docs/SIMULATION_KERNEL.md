@@ -59,6 +59,13 @@ Operator planning pins the provider and prompt versions, seed, and inspected sta
 validated plan. The kernel applies the normal world, branch, actor and tool checks to every
 step against current state. Recovered tasks resume the stored plan and its verified receipts.
 
+The clock can store an arrival target for an existing body and zone, with optional coordinates.
+A conditioned tick advances at most 60 simulated seconds and tests the position at each second.
+It records the first matching second and pauses in the same commit as that movement. A body
+already at the target pauses on configuration. Ordinary clock records retain their prior shape.
+The authorized goal reader binds a single active snapshot to the receipt's hash and reports the
+conditions actually observed.
+
 Party creation and membership changes are typed controlled-body actions. Invitations freeze
 the stated goal at issue and use the issue event ID as their identity. Accept, decline, and
 reunion events retain their invitation ID, and reunion links to the previous departure.
