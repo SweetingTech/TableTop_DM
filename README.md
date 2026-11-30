@@ -44,6 +44,9 @@ on their card, backstory, and observed play history.
 - World managers can [author set pieces](docs/API_AND_WORKFLOWS.md#story-set-pieces) with timed
   openings, prerequisites, optional choices and required world events. The same setup can lead to
   different endings as characters choose which opportunities to pursue.
+- World managers can [protect a living character temporarily](docs/API_AND_WORKFLOWS.md#temporary-character-protection).
+  A lethal hit can leave the character at 1 HP or pause the world before the hit resolves.
+  Protection ends at a simulated deadline or a specified story milestone.
 - World managers can [hold a branch at its committed boundary](docs/API_AND_WORKFLOWS.md#checkpoint-holds).
   The hold survives a restart and reports when the projector has finished the outstanding events.
 - World managers can [capture a named campaign checkpoint](docs/API_AND_WORKFLOWS.md#campaign-checkpoint-capture)

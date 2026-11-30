@@ -519,14 +519,16 @@ and stock consequences from one setup, plus offscreen raid and faction work on P
 
 ## K. Temporary protection and intervention policy
 
-- [ ] K1 — Add operator-only protection constraints with subject, scope, reason, milestone/expiry,
+- [x] K1 — Add operator-only protection constraints with subject, scope, reason, milestone/expiry,
   and conflict behavior: allowed alternative outcome or pause. Avoid permanent accidental immortality.
-- [ ] K2 — Evaluate constraints before outcome commitment through deterministic policy integrated
+- [x] K2 — Evaluate constraints before outcome commitment through deterministic policy integrated
   with relevant actions. The model cannot silently ignore lethal damage or edit HP after publication.
-- [ ] K3 — Keep protection metadata and intervention explanations outside character sensory events;
+- [x] K3 — Keep protection metadata and intervention explanations outside character sensory events;
   characters perceive only the actual in-world result.
-- [ ] K4 — Acceptance: needed quest giver survives a protected interval through an allowed result,
+- [x] K4 — Acceptance: needed quest giver survives a protected interval through an allowed result,
   can die after expiry, and revision works if protection is added after the original death.
+
+Verification: [Section K acceptance cases](verification/section-k/acceptance.md).
 
 ## L. Executable AI DM/operator
 

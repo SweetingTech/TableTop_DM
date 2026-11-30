@@ -32,7 +32,7 @@ from kernel.control import (
     validate_controller,
 )
 from kernel.database import transaction
-from kernel.due_work import replace_clock_work, require_tick_work
+from kernel.due_work import ClockLeaseLost, replace_clock_work, require_tick_work
 from kernel.errors import (
     AuthorizationDenied,
     BranchIsolationError,
@@ -277,6 +277,10 @@ class PostgresCommandRepository:
                 ):
                     raise WorldClockPaused("world clock is paused")
                 if proposal.command_type == "tabletop.clock.tick" and kind is BranchKind.CANONICAL:
+                    # A typed action can pause the clock even when its actor does not administer
+                    # the queue. Check the locked canonical clock before consuming old work.
+                    if clock is not None and clock["paused"]:
+                        raise ClockLeaseLost("clock is paused")
                     require_tick_work(cursor, proposal)
                 evidence = (
                     self.evidence_builder(proposal, before) if self.evidence_builder else None

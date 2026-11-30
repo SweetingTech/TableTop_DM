@@ -6,8 +6,10 @@ from typing import Any
 
 from domains.tabletop.campaign.divine_interventions import DEITIES, PETITIONS
 from domains.tabletop.campaign.faction_plans import FACTIONS, PLANS, STOCKS
+from domains.tabletop.campaign.protection import INTERVENTIONS, PROTECTIONS
 from domains.tabletop.campaign.setup import DEFINITION
 from domains.tabletop.campaign.story import DIRECTOR, STORY
+from domains.tabletop.world_time import CLOCK
 from kernel.contracts import CommandResult
 
 PRIVATE_PROJECTIONS = frozenset(
@@ -23,6 +25,8 @@ PRIVATE_PROJECTIONS = frozenset(
         PETITIONS,
         STORY,
         DIRECTOR,
+        INTERVENTIONS,
+        PROTECTIONS,
     }
 )
 
@@ -34,7 +38,9 @@ def present_command_result(result: CommandResult, *, include_private: bool) -> d
     private = {
         index
         for index, delta in enumerate(result.deltas)
-        if campaign_setup or delta.projection in PRIVATE_PROJECTIONS
+        if campaign_setup
+        or delta.projection in PRIVATE_PROJECTIONS
+        or (not result.accepted and delta.projection == CLOCK)
     }
     return result.model_dump(
         mode="json",
