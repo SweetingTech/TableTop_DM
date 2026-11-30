@@ -1,0 +1,111 @@
+Tested revision 98e884f64655df3ffff9a2d7427e691f11008e93
+Section L4/L7: natural-language DM planning, privacy and restart
+All output is from local processes.
+
+Command: python scripts/test.py fast
+All checks passed!
+442 files already formatted
+........................................................................ [  9%]
+........................................................................ [ 18%]
+........................................................................ [ 27%]
+........................................................................ [ 36%]
+........................................................................ [ 45%]
+........................................................................ [ 55%]
+........................................................................ [ 64%]
+........................................................................ [ 73%]
+........................................................................ [ 82%]
+........................................................................ [ 91%]
+...............................................................          [100%]
+783 passed, 304 deselected in 162.75s (0:02:42)
+
+> tabletop-simulation-kernel-ui@2.0.0 lint
+> eslint .
+
+
+> tabletop-simulation-kernel-ui@2.0.0 test
+> vitest run
+
+
+ RUN  v4.1.10 D:/github/TableTop_DM-OperatorPlanner/frontend
+
+
+ Test Files  13 passed (13)
+      Tests  72 passed (72)
+   Start at  04:29:21
+   Duration  4.60s (transform 1.02s, setup 3.83s, import 2.00s, tests 7.40s, environment 17.22s)
+
+
+> tabletop-simulation-kernel-ui@2.0.0 build
+> tsc -b && vite build
+
+vite v8.2.1 building client environment for production...
+
+transforming...✓ 1848 modules transformed.
+rendering chunks...
+computing gzip size...
+../static/v2/index.html                                 0.58 kB │ gzip:  0.34 kB
+../static/v2/assets/index-I-EROuN8.css                 40.04 kB │ gzip:  8.82 kB
+../static/v2/assets/plus-Czs7z-ja.js                    0.14 kB │ gzip:  0.14 kB
+../static/v2/assets/circle-check-BVMx9NJZ.js            0.16 kB │ gzip:  0.16 kB
+../static/v2/assets/play-Dtz4lJfh.js                    0.18 kB │ gzip:  0.17 kB
+../static/v2/assets/git-branch-zHVxZG_6.js              0.21 kB │ gzip:  0.18 kB
+../static/v2/assets/shield-DxVocnC9.js                  0.26 kB │ gzip:  0.21 kB
+../static/v2/assets/user-plus-DD1rv06i.js               0.30 kB │ gzip:  0.22 kB
+../static/v2/assets/save-BxXo_5a5.js                    0.31 kB │ gzip:  0.22 kB
+../static/v2/assets/trash-2-DhWL3bX2.js                 0.31 kB │ gzip:  0.21 kB
+../static/v2/assets/scale-CvVP_GWd.js                   0.32 kB │ gzip:  0.21 kB
+../static/v2/assets/shield-alert-DgdJIbFP.js            0.34 kB │ gzip:  0.25 kB
+../static/v2/assets/useAsyncResource-jDnpPquY.js        0.46 kB │ gzip:  0.29 kB
+../static/v2/assets/swords-Ds2pUxR7.js                  0.54 kB │ gzip:  0.28 kB
+../static/v2/assets/Primitives-y8-13U4Z.js              1.33 kB │ gzip:  0.57 kB
+../static/v2/assets/PopulationStudioPage-Cx6A3-tL.js    7.77 kB │ gzip:  2.74 kB
+../static/v2/assets/CalibrationPage-BQDQti8I.js         8.48 kB │ gzip:  2.86 kB
+../static/v2/assets/SettingsPage-CSfuSF4W.js            8.87 kB │ gzip:  2.99 kB
+../static/v2/assets/PersonaStudioPage-BfcqdkmL.js       9.66 kB │ gzip:  3.51 kB
+../static/v2/assets/AdminDashboardPage-z9Wnafig.js      9.94 kB │ gzip:  2.80 kB
+../static/v2/assets/RunInspectorPage-CpLLSOQM.js       11.14 kB │ gzip:  3.74 kB
+../static/v2/assets/ScenarioLabPage-Drps9f5b.js        11.79 kB │ gzip:  3.96 kB
+../static/v2/assets/DungeonMasterPage-_K8znRlE.js      12.59 kB │ gzip:  3.82 kB
+../static/v2/assets/States-DVuYADxX.js                 12.63 kB │ gzip:  5.09 kB
+../static/v2/assets/ControlPlanePage-2DO4hZ-T.js       16.30 kB │ gzip:  4.37 kB
+../static/v2/assets/PlayerDashboardPage-DKTCSZqK.js    19.30 kB │ gzip:  5.90 kB
+../static/v2/assets/GameConsolePage-BpkBWJCo.js        31.15 kB │ gzip: 10.62 kB
+../static/v2/assets/index-C-Gxvcg1.js                 249.74 kB │ gzip: 80.69 kB
+
+✓ built in 296ms
+
+Command: python -m pytest tests/integration/test_operator_planning.py tests/integration/test_operator_tasks.py tests/integration/test_campaign_operator_principal.py tests/integration/test_campaign_operator_tools.py -m integration -v -ra
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.1.1, pluggy-1.6.0
+rootdir: D:\github\TableTop_DM-OperatorPlanner
+configfile: pyproject.toml
+plugins: anyio-4.12.1, base-url-2.1.0, cov-7.1.0, playwright-0.9.0
+collected 7 items
+
+tests\integration\test_operator_planning.py ..                           [ 28%]
+tests\integration\test_operator_tasks.py ...                             [ 71%]
+tests\integration\test_campaign_operator_principal.py .                  [ 85%]
+tests\integration\test_campaign_operator_tools.py .                      [100%]
+
+- generated xml file: C:\Users\dougl\AppData\Local\Temp\ttdm-l4-postgres.xml --
+============================= 7 passed in 56.99s ==============================
+
+Command: python -m mypy kernel persona cognition population experiments domains identity infra main.py
+Success: no issues found in 188 source files
+
+Command: python -m pytest tests/e2e/test_world_time_isolated.py tests/e2e/test_scene_refresh_isolated.py -v -ra
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.1.1, pluggy-1.6.0
+rootdir: D:\github\TableTop_DM-OperatorPlanner
+configfile: pyproject.toml
+plugins: anyio-4.12.1, base-url-2.1.0, cov-7.1.0, playwright-0.9.0
+collected 2 items
+
+tests\e2e\test_world_time_isolated.py .                                  [ 50%]
+tests\e2e\test_scene_refresh_isolated.py .                               [100%]
+
+-- generated xml file: C:\Users\dougl\AppData\Local\Temp\ttdm-l4-browser.xml --
+============================== 2 passed in 8.13s ==============================
+
+Command: docker compose -f infra/docker-compose.yml config --quiet
+Compose configuration validated.
