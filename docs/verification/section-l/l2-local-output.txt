@@ -1,0 +1,87 @@
+Tested revision dd74de0b778a56789bda4c004e86e0a8b10626c6
+PR #158, Section L2 campaign operator grant
+All output is from local processes.
+
+Command: python scripts/test.py fast
+All checks passed!
+431 files already formatted
+........................................................................ [  9%]
+........................................................................ [ 18%]
+........................................................................ [ 27%]
+........................................................................ [ 37%]
+........................................................................ [ 46%]
+........................................................................ [ 55%]
+........................................................................ [ 64%]
+........................................................................ [ 74%]
+........................................................................ [ 83%]
+........................................................................ [ 92%]
+..........................................................               [100%]
+778 passed, 299 deselected in 164.61s (0:02:44)
+
+> tabletop-simulation-kernel-ui@2.0.0 lint
+> eslint .
+
+
+> tabletop-simulation-kernel-ui@2.0.0 test
+> vitest run
+
+
+ RUN  v4.1.10 D:/github/TableTop_DM-OperatorPrincipal/frontend
+
+
+ Test Files  13 passed (13)
+      Tests  72 passed (72)
+   Start at  03:50:39
+   Duration  4.62s (transform 1.13s, setup 3.99s, import 2.23s, tests 8.27s, environment 17.47s)
+
+
+> tabletop-simulation-kernel-ui@2.0.0 build
+> tsc -b && vite build
+
+vite v8.2.1 building client environment for production...
+
+transforming...✓ 1848 modules transformed.
+rendering chunks...
+computing gzip size...
+../static/v2/index.html                                 0.58 kB │ gzip:  0.34 kB
+../static/v2/assets/index-I-EROuN8.css                 40.04 kB │ gzip:  8.82 kB
+../static/v2/assets/plus-Czs7z-ja.js                    0.14 kB │ gzip:  0.14 kB
+../static/v2/assets/circle-check-BVMx9NJZ.js            0.16 kB │ gzip:  0.16 kB
+../static/v2/assets/play-Dtz4lJfh.js                    0.18 kB │ gzip:  0.17 kB
+../static/v2/assets/git-branch-zHVxZG_6.js              0.21 kB │ gzip:  0.18 kB
+../static/v2/assets/shield-DxVocnC9.js                  0.26 kB │ gzip:  0.21 kB
+../static/v2/assets/user-plus-DD1rv06i.js               0.30 kB │ gzip:  0.22 kB
+../static/v2/assets/save-BxXo_5a5.js                    0.31 kB │ gzip:  0.22 kB
+../static/v2/assets/trash-2-DhWL3bX2.js                 0.31 kB │ gzip:  0.21 kB
+../static/v2/assets/scale-CvVP_GWd.js                   0.32 kB │ gzip:  0.21 kB
+../static/v2/assets/shield-alert-DgdJIbFP.js            0.34 kB │ gzip:  0.25 kB
+../static/v2/assets/useAsyncResource-jDnpPquY.js        0.46 kB │ gzip:  0.29 kB
+../static/v2/assets/swords-Ds2pUxR7.js                  0.54 kB │ gzip:  0.28 kB
+../static/v2/assets/Primitives-y8-13U4Z.js              1.33 kB │ gzip:  0.57 kB
+../static/v2/assets/PopulationStudioPage-Cx6A3-tL.js    7.77 kB │ gzip:  2.74 kB
+../static/v2/assets/CalibrationPage-BQDQti8I.js         8.48 kB │ gzip:  2.86 kB
+../static/v2/assets/SettingsPage-CSfuSF4W.js            8.87 kB │ gzip:  2.99 kB
+../static/v2/assets/PersonaStudioPage-BfcqdkmL.js       9.66 kB │ gzip:  3.51 kB
+../static/v2/assets/AdminDashboardPage-z9Wnafig.js      9.94 kB │ gzip:  2.80 kB
+../static/v2/assets/RunInspectorPage-CpLLSOQM.js       11.14 kB │ gzip:  3.74 kB
+../static/v2/assets/ScenarioLabPage-Drps9f5b.js        11.79 kB │ gzip:  3.96 kB
+../static/v2/assets/DungeonMasterPage-_K8znRlE.js      12.59 kB │ gzip:  3.82 kB
+../static/v2/assets/States-DVuYADxX.js                 12.63 kB │ gzip:  5.09 kB
+../static/v2/assets/ControlPlanePage-2DO4hZ-T.js       16.30 kB │ gzip:  4.37 kB
+../static/v2/assets/PlayerDashboardPage-DKTCSZqK.js    19.30 kB │ gzip:  5.90 kB
+../static/v2/assets/GameConsolePage-BpkBWJCo.js        31.15 kB │ gzip: 10.62 kB
+../static/v2/assets/index-C-Gxvcg1.js                 249.74 kB │ gzip: 80.69 kB
+
+✓ built in 311ms
+
+Command: python -m mypy kernel persona cognition population experiments domains identity infra main.py
+Success: no issues found in 183 source files
+
+Command: python -m pytest tests/unit/kernel/test_campaign_operator_principal.py tests/unit/kernel/test_campaign_operator_tools.py
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="4" time="2.078" timestamp="2026-11-30T03:47:48.480917-05:00" hostname="JazzyGo"><testcase classname="tests.unit.kernel.test_campaign_operator_principal" name="test_reference_operator_grant_is_explicit_and_separate_from_human_role" time="0.368" /><testcase classname="tests.unit.kernel.test_campaign_operator_tools" name="test_human_operator_tool_inventory_does_not_grant_player_or_cross_world_access" time="0.338" /><testcase classname="tests.unit.kernel.test_campaign_operator_tools" name="test_tool_commands_return_authoritative_receipts_without_secrets" time="0.324" /><testcase classname="tests.unit.kernel.test_campaign_operator_tools" name="test_world_inspection_keeps_hash_and_facts_in_one_read_lock" time="0.328" /></testsuite></testsuites>
+
+Command: python -m pytest -m integration -v tests/integration/test_campaign_operator_principal.py tests/integration/test_campaign_operator_tools.py tests/integration/test_durable_authorization.py tests/integration/test_identity_portal.py tests/integration/test_campaign_revision_resume.py
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="14" time="59.163" timestamp="2026-11-30T03:47:48.608982-05:00" hostname="JazzyGo"><testcase classname="tests.integration.test_campaign_operator_principal" name="test_world_operator_grant_survives_restart_and_stale_sync_cannot_restore_revocation" time="9.977" /><testcase classname="tests.integration.test_campaign_operator_tools" name="test_checkpoint_and_revision_tools_use_existing_durable_receipts_across_restart" time="7.362" /><testcase classname="tests.integration.test_durable_authorization" name="test_sync_preserves_bootstrap_identity_after_world_authority_reordering" time="1.871" /><testcase classname="tests.integration.test_durable_authorization" name="test_durable_command_is_attributed_to_the_signed_in_actor" time="5.071" /><testcase classname="tests.integration.test_durable_authorization" name="test_durable_world_reads_are_scoped_to_granted_worlds" time="0.495" /><testcase classname="tests.integration.test_durable_authorization" name="test_durable_role_grant_provisions_kernel_authority" time="0.106" /><testcase classname="tests.integration.test_durable_authorization" name="test_durable_mind_read_matches_reference_authorization" time="1.240" /><testcase classname="tests.integration.test_durable_authorization" name="test_durable_event_reads_cannot_borrow_another_actors_visibility" time="0.511" /><testcase classname="tests.integration.test_durable_authorization" name="test_durable_actor_minting_requires_administrator" time="0.668" /><testcase classname="tests.integration.test_identity_portal" name="test_accounts_roles_characters_and_games_survive_restart" time="4.529" /><testcase classname="tests.integration.test_campaign_revision_resume" name="test_resume_is_atomic_and_restarts_world_clock_and_controller" time="8.407" /><testcase classname="tests.integration.test_campaign_revision_resume" name="test_resume_waits_for_run_before_locking_branch" time="5.352" /><testcase classname="tests.integration.test_campaign_revision_resume" name="test_028_upgrade_can_resume_a_preexisting_paused_revision" time="6.569" /><testcase classname="tests.integration.test_campaign_revision_resume" name="test_player_without_controller_can_act_after_manual_resume" time="6.249" /></testsuite></testsuites>
+
+Command: python -m pytest -m e2e tests/e2e/test_world_time_isolated.py tests/e2e/test_scene_refresh_isolated.py
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="2" time="7.732" timestamp="2026-11-30T03:48:43.848495-05:00" hostname="JazzyGo"><testcase classname="tests.e2e.test_world_time_isolated" name="test_returning_player_sees_offscreen_partial_work_and_rain_wait[chromium]" time="3.465" /><testcase classname="tests.e2e.test_scene_refresh_isolated" name="test_scene_refresh_waits_and_never_duplicates_receipts[chromium]" time="3.636" /></testsuite></testsuites>
