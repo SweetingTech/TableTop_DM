@@ -611,6 +611,34 @@ class PostgresCampaignCheckpoints:
                     ) from None
                 return CheckpointReceipt.model_validate(cursor.fetchone())
 
+    def list_receipts(
+        self,
+        world: uuid.UUID,
+        branch: uuid.UUID,
+        actor: uuid.UUID,
+        *,
+        label: str | None,
+        limit: int,
+    ) -> tuple[CheckpointReceipt, ...]:
+        with transaction(actor_id=actor, dsn=self.dsn) as connection:
+            with connection.cursor(cursor_factory=RealDictCursor) as cursor:
+                self.holds.authorize(cursor, world, actor, private=True)
+                cursor.execute(
+                    """
+                    SELECT c.label, c.manifest, c.created_at
+                    FROM sim.campaign_checkpoints c
+                    LEFT JOIN sim.campaign_checkpoint_retention_state s
+                      USING (world_id,branch_id,checkpoint_id)
+                    WHERE (c.world_id,c.branch_id)=(%s,%s)
+                      AND s.status IS DISTINCT FROM 'RETIRED'
+                      AND (%s::text IS NULL OR c.label=%s)
+                    ORDER BY c.created_at DESC, c.checkpoint_id
+                    LIMIT %s
+                    """,
+                    (str(world), str(branch), label, label, limit),
+                )
+                return tuple(CheckpointReceipt.model_validate(row) for row in cursor)
+
     def load(
         self, world: uuid.UUID, branch: uuid.UUID, checkpoint_id: uuid.UUID, actor: uuid.UUID
     ) -> tuple[CheckpointReceipt, CampaignCheckpoint]:
