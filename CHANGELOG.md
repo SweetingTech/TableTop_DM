@@ -1,5 +1,8 @@
 # Changelog
 
+- Run authored story set pieces on the campaign clock. Required raids affect local stock,
+  nearby informants offer choices, and later scenes can depend on the route characters choose.
+
 - Add follower petitions and delayed divine responses with scoped knowledge, power costs,
   cooldowns and simulated expiry.
 

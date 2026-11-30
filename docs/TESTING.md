@@ -14,6 +14,11 @@ Divine petition tests cover current follower control, the condition known at pet
 power, cooldown, and exact effect expiry. The PostgreSQL worker test restarts after a committed
 petition, applies the blessing once, expires it without player requests and verifies replay.
 
+The [Section J acceptance cases](verification/section-j/acceptance.md) exercise two
+routes from the same story, a required raid and scheduled faction activity without player
+requests, and a restart between setup and clock execution. The unit cases also check
+expired opportunities, dead informants, departed party members and conflicting fixed scenes.
+
 Party API tests cover redacted receipts, intended-recipient and body authority, decline, voluntary
 membership, ordinary and hostile exits, and causal reunion. The PostgreSQL test restarts the API
 around consent, verifies an exact retry, and rebuilds the recorded outcome through replay.

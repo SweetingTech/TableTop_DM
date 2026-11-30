@@ -12,6 +12,8 @@ from domains.tabletop.campaign.divine_interventions import DivineOutcome, advanc
 from domains.tabletop.campaign.divine_interventions import boundaries as divine_boundaries
 from domains.tabletop.campaign.faction_plans import FactionOutcome, advance_plans
 from domains.tabletop.campaign.faction_plans import boundaries as faction_boundaries
+from domains.tabletop.campaign.story import StoryOutcome, advance_story
+from domains.tabletop.campaign.story import boundaries as story_boundaries
 from domains.tabletop.effects import anchor_legacy_blessings, boundaries, expire
 from domains.tabletop.rules import incapacitated
 from kernel.command_bus import CommandDefinition
@@ -402,8 +404,10 @@ def progress(state: BranchState, until: int, records: ActivityRecords | None = N
 
 
 def advance_activities(
-    state: BranchState, until: int
-) -> tuple[ActivityRecords, tuple[FactionOutcome, ...], tuple[DivineOutcome, ...]]:
+    state: BranchState, until: int, event_id: uuid.UUID | None = None
+) -> tuple[
+    ActivityRecords, tuple[FactionOutcome, ...], tuple[DivineOutcome, ...], tuple[StoryOutcome, ...]
+]:
     from domains.tabletop.rest import boundaries as rest_boundaries
     from population.routines import advance_routines, reconcile_relevance
 
@@ -430,11 +434,13 @@ def advance_activities(
     advance_routines(state, cursor, records, cursor)
     faction_outcomes = list(advance_plans(state, cursor))
     divine_outcomes = list(advance_petitions(state, cursor))
+    story_outcomes = list(advance_story(state, cursor, event_id))
     stops = (
         set(boundaries(state, cursor, until))
         | set(rest_boundaries(state, cursor, until))
         | faction_boundaries(state, cursor, until)
         | divine_boundaries(state, cursor, until)
+        | story_boundaries(state, cursor, until)
         | {int(row["due_seconds"]) for _, row in weather if cursor < row["due_seconds"] <= until}
     )
     for stop in sorted(stops):
@@ -447,8 +453,9 @@ def advance_activities(
         advance_routines(state, stop, records, stop)
         faction_outcomes.extend(advance_plans(state, stop))
         divine_outcomes.extend(advance_petitions(state, stop))
+        story_outcomes.extend(advance_story(state, stop, event_id))
         cursor = stop
-    return records, tuple(faction_outcomes), tuple(divine_outcomes)
+    return records, tuple(faction_outcomes), tuple(divine_outcomes), tuple(story_outcomes)
 
 
 def command_definitions() -> tuple[CommandDefinition, ...]:

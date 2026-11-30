@@ -505,14 +505,17 @@ check successor controller grants, clock resumption, and serialization with hand
   plans. Factions act through authorized agents with costs and limited knowledge.
 - [x] J3 — Define gods' domains, motives, followers, knowledge, intervention conditions/costs, and
   cooldowns. Apply effects through divine commands and expire durations on the world clock.
-- [ ] J4 — Add story/set-piece definitions under `domains/tabletop/campaign/` (proposed): triggers,
+- [x] J4 — Add story/set-piece definitions under `domains/tabletop/campaign/`: triggers,
   opportunity/required-event/fixed-scene strength, prerequisites, deadline, participants, and completion/failure evidence.
-- [ ] J5 — Add director state for pacing, threat development, revealed clues, and alternative paths.
+- [x] J5 — Add director state for pacing, threat development, revealed clues, and alternative paths.
   Schedule opportunities within world rules; never turn a required event into an undeclared mandatory character choice.
-- [ ] J6 — Reconcile missed set pieces, departed party members, dead informants, and divergent goals.
+- [x] J6 — Reconcile missed set pieces, departed party members, dead informants, and divergent goals.
   Preserve consequences and expose conflicting authored requirements to the operator.
-- [ ] J7 — Acceptance: the same setup supports materially different routes/endings; ignored factions
+- [x] J7 — Acceptance: the same setup supports materially different routes/endings; ignored factions
   still act; a required raid occurs without forcing characters to attend or choose a particular response.
+
+The [Section J acceptance cases](verification/section-j/acceptance.md) verify different endings
+and stock consequences from one setup, plus offscreen raid and faction work on PostgreSQL.
 
 ## K. Temporary protection and intervention policy
 

@@ -18,6 +18,14 @@ blessing mechanics as the typed divine command. It commits power and cooldown to
 body effect and removes the effect at its absolute expiry boundary. Private divine projections
 and scheduled outcomes are filtered from ordinary receipts.
 
+The clock evaluates set pieces at their simulated openings and deadlines and when another
+clock boundary changes their prerequisites. The resulting director evidence links each transition
+to its committing event. A raid transfers regional stock to an available attacking faction and
+raises the threat count in the same transaction. An embodied route choice requires a visible
+informant and any authored attendance or party scope. The director records missed or conflicting
+scenes and continues required world work. Clock outcomes and the private authoring projection
+remain in the operator view.
+
 Party creation and membership changes are typed controlled-body actions. Invitations freeze
 the stated goal at issue and use the issue event ID as their identity. Accept, decline, and
 reunion events retain their invitation ID, and reunion links to the previous departure.
