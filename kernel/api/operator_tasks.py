@@ -7,6 +7,7 @@ from collections.abc import Callable
 
 from flask import Flask, jsonify, request
 
+from domains.tabletop.campaign.operator.planning import task_inventory, validate_task_steps
 from domains.tabletop.campaign.operator.principal import principal_id
 from domains.tabletop.campaign.operator.tasks import ClarificationRequest, OperatorTask, TaskRequest
 from domains.tabletop.campaign.operator.tools import (
@@ -59,11 +60,9 @@ def register_operator_tasks(
             or (run.world_id, run.branch_id, run.kind) != (world_id, body.branch_id, RunKind.LIVE)
         ):
             raise ValueError("task requires the world's active canonical run")
-        inventory = {row["name"]: row for row in tools.inventory(scope) if row["available"]}
-        for step in body.steps or ():
-            tool = inventory.get(step.tool)
-            if tool is None or tool["requires_body"] != (step.body_id is not None):
-                raise ValueError("task step is unavailable under this operator grant")
+        validate_task_steps(
+            tools, body.steps or (), task_inventory(tools, scope), validate_arguments=False
+        )
         return response(tasks.create(world_id, actor, body), 201)
 
     @app.get(root)

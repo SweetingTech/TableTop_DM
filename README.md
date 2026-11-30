@@ -53,7 +53,7 @@ on their card, backstory, and observed play history.
   authority in one world. Checkpoint and timeline operations require an additional grant.
 - World managers can [queue a durable operator task](docs/API_AND_WORKFLOWS.md#durable-campaign-operator-tasks)
   with an instruction and typed steps. The runner records verified receipts and resumes
-  unfinished work after restart.
+  unfinished work after restart. A task can delegate a bounded set of steps to the same world's queue.
 - A configured [campaign DM model](docs/API_AND_WORKFLOWS.md#natural-language-operator-instructions)
   can turn a world manager's instruction into a durable, typed plan and execute it under the world's grant.
 - World managers can [hold a branch at its committed boundary](docs/API_AND_WORKFLOWS.md#checkpoint-holds).

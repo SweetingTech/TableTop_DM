@@ -1465,7 +1465,10 @@ def create_app(
     @app.errorhandler(ValidationError)
     def validation_error(exc: ValidationError):
         return jsonify(
-            {"error": "invalid_request", "details": exc.errors(include_input=False)}
+            {
+                "error": "invalid_request",
+                "details": exc.errors(include_input=False, include_context=False),
+            }
         ), 400
 
     @app.errorhandler(ValueError)

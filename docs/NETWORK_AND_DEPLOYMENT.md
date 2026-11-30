@@ -1,6 +1,6 @@
 # Network and deployment
 
-The managed stack starts `operator-runner` after migration 033. The worker connects to the
+The managed stack starts `operator-runner` after applying migrations through 034. The worker connects to the
 existing PostgreSQL service and its configured, optional model endpoint. Operator task status
 uses the authenticated API on its existing port.
 

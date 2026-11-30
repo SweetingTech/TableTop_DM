@@ -545,7 +545,7 @@ Verification: [Section K acceptance cases](verification/section-k/acceptance.md)
   [Execution evidence](verification/section-l/task-execution.md).
 - [x] L4 — Wire natural-language instruction handling to injected providers and the tool registry.
   Execute routine authorized work without per-step approval; ask only for material ambiguity or authority beyond the grant.
-- [ ] L5 — Add supported task delegation/work queues with bounded scope, persistent ownership,
+- [x] L5 — Add supported task delegation/work queues with bounded scope, persistent ownership,
   and idempotent completion. This is product functionality, not permission for coding agents to spawn agents.
 - [ ] L6 — Verify postconditions by reading authoritative state, not by trusting generated prose.
   Report completed/failed/blocked steps with receipts and concise causes; recover partial tasks.
