@@ -18,6 +18,12 @@ petition freezes the relevant fact the deity learned and the rule revision. Cloc
 uses that recorded knowledge and rechecks the physical target, rule revision, power and cooldown.
 Successful responses use the existing divine blessing effect.
 
+The story definition records timed set pieces, dependencies, participants, and world effects.
+The director owns progression, threat, consequences, and the chosen ending in a private branch
+projection. Required raids require a physically present faction and change regional stock.
+Character choices are available through a visible local informant. Fixed scenes can require
+presence, and an unsatisfied required scene is visible to the operator.
+
 Party membership belongs to embodied entities. The party, invitations, and linked departure
 events are branch projections. Each member consents through the existing body authority.
 The scene presents the charter and membership to members and presents pending invitations

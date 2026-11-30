@@ -70,6 +70,30 @@ that follower was at or below half health when it submitted the request. At the 
 the deity can spend power, enter cooldown, and bless the follower. The effect expires on the
 world clock. Rule changes invalidate outstanding petitions for the older revision.
 
+### Story set pieces
+
+A world manager installs `tabletop.campaign.configure_story` using a version 1
+`parameters.definition` with `set_pieces`. Each entry specifies `scene_id`, `title`,
+`strength`, a `location_id`, `opens_seconds` and `deadline_seconds`. Prerequisites
+can name an earlier scene and its selected `choice_id`. A `faction_trigger` can
+require a defined faction to hold a minimum quantity of a named item.
+
+- `OPPORTUNITY` makes a clue available in a time window. Define an `INFORMANT` and a
+  `CLUE` effect with text and choices. `INVITED` participants are optional.
+- `FIXED_SCENE` also lists at least one `REQUIRED` body. The scene opens when required
+  participants are present and capable. Participant entries can require party membership.
+- `REQUIRED_EVENT` uses a `RAID` effect with `attacker`, `defender`, `item` and
+  `units`. An available attacking member in the defender's territory can take stock.
+  The raid itself leaves character movement and decisions to their controllers.
+
+The body-scoped scene returns `story_opportunities` for offered clues from a
+visible informant within two grid steps. An eligible controller chooses with
+`tabletop.campaign.choose`, its own `embodied_entity_id`, and the `scene_id` and
+`choice_id`. A choice may set an authored ending or open a later route through
+prerequisites. The write rechecks the same access when it commits. Dead informants,
+departed invitees, deadline failures and alternative routes update the director.
+Operators can inspect conflicts and the preserved world consequences in branch replay.
+
 ## In-world parties
 
 Submit party actions through `POST /api/v2/commands` with the acting `embodied_entity_id`

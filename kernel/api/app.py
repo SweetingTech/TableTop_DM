@@ -72,6 +72,7 @@ from cognition.relationships import (
 )
 from cognition.runner import CharacterDecisionService, CharacterRunner
 from cognition.store import MindStore
+from domains.tabletop.campaign.story import visible_offers as visible_story_offers
 from domains.tabletop.character_actions import ACTION_CATALOG_VERSION
 from domains.tabletop.character_bindings import (
     InMemoryCharacterBindings,
@@ -2455,6 +2456,10 @@ def create_app(
         source = controller_snapshot()
         scene, observed_minds = read_scene(world_id, branch_id, observer_entity_id, source)
         payload = scene.model_dump(mode="json")
+        payload["story_opportunities"] = [
+            offer.model_dump(mode="json")
+            for offer in visible_story_offers(source.states.get(branch_id), observer_entity_id)
+        ]
         try:
             require_projected_experience(
                 world_id=world_id,

@@ -17,8 +17,10 @@ from domains.tabletop.activities import (
 )
 from domains.tabletop.campaign.divine_interventions import DEITIES, PETITIONS, DivineOutcome
 from domains.tabletop.campaign.faction_plans import FACTIONS, PLANS, STOCKS, FactionOutcome
+from domains.tabletop.campaign.story import DIRECTOR, StoryOutcome
 from kernel.command_bus import CommandDefinition
 from kernel.contracts import BranchKind, CommandProposal, CommandResult, StateDelta
+from kernel.event_factory import stable_event_id
 from kernel.state import BranchState
 
 CLOCK = "tabletop.clock"
@@ -73,6 +75,7 @@ class ClockResult(BaseModel):
     activity_records: tuple[ActivityRecord, ...] = ()
     faction_outcomes: tuple[FactionOutcome, ...] = ()
     divine_outcomes: tuple[DivineOutcome, ...] = ()
+    story_outcomes: tuple[StoryOutcome, ...] = ()
 
 
 def read_clock(state: BranchState) -> Clock | None:
@@ -104,9 +107,13 @@ def configure(proposal: CommandProposal, state: BranchState) -> CommandResult:
     )
 
 
-def advance_result(state: BranchState, clock: Clock, until: int, **updates) -> CommandResult:
+def advance_result(
+    state: BranchState, clock: Clock, until: int, event_id: uuid.UUID, **updates
+) -> CommandResult:
     working = state.working_copy()
-    records, faction_outcomes, divine_outcomes = advance_activities(working, until)
+    records, faction_outcomes, divine_outcomes, story_outcomes = advance_activities(
+        working, until, event_id
+    )
     updated = clock.model_copy(update={"seconds": until, "step": clock.step + 1, **updates})
     deltas = [StateDelta(projection=CLOCK, operation="SET", values=updated.model_dump(mode="json"))]
     current = working.projections.get(ACTIVITIES, {})
@@ -135,6 +142,7 @@ def advance_result(state: BranchState, clock: Clock, until: int, **updates) -> C
         STOCKS,
         DEITIES,
         PETITIONS,
+        DIRECTOR,
     ):
         before, after = (
             state.projections.get(projection, {}),
@@ -163,6 +171,7 @@ def advance_result(state: BranchState, clock: Clock, until: int, **updates) -> C
             activity_records=replaced,
             faction_outcomes=faction_outcomes,
             divine_outcomes=divine_outcomes,
+            story_outcomes=story_outcomes,
         ).model_dump(
             mode="json",
             exclude={
@@ -171,6 +180,7 @@ def advance_result(state: BranchState, clock: Clock, until: int, **updates) -> C
                     ("activity_records", replaced),
                     ("faction_outcomes", faction_outcomes),
                     ("divine_outcomes", divine_outcomes),
+                    ("story_outcomes", story_outcomes),
                 )
                 if not rows
             },
@@ -210,6 +220,7 @@ def tick(proposal: CommandProposal, state: BranchState) -> CommandResult:
         state,
         clock,
         until,
+        stable_event_id(proposal),
         next_due=next_due,
         paused=clock.until_seconds is not None and until == clock.until_seconds,
     )
@@ -224,7 +235,7 @@ def advance_to(proposal: CommandProposal, state: BranchState) -> CommandResult:
         raise ValueError("clock changed")
     if not clock.seconds < request.to_seconds <= clock.seconds + 86400:
         raise ValueError("advance must be forward and at most one simulated day")
-    return advance_result(state, clock, request.to_seconds)
+    return advance_result(state, clock, request.to_seconds, stable_event_id(proposal))
 
 
 def command_definitions() -> tuple[CommandDefinition, ...]:
@@ -247,7 +258,7 @@ def command_definitions() -> tuple[CommandDefinition, ...]:
         )
         for name, handler, model, version in (
             ("tabletop.clock.configure", configure, ConfigureRequest, "1.0.0"),
-            ("tabletop.clock.tick", tick, TickRequest, "1.9.0"),
-            ("tabletop.clock.advance", advance_to, AdvanceRequest, "1.8.0"),
+            ("tabletop.clock.tick", tick, TickRequest, "1.10.0"),
+            ("tabletop.clock.advance", advance_to, AdvanceRequest, "1.9.0"),
         )
     )
