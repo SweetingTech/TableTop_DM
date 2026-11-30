@@ -1,5 +1,8 @@
 # Changelog
 
+- Add the authenticated campaign operator tool inventory for existing world, body, story, clock,
+  protection, checkpoint and timeline revision operations.
+
 - Add private, revision-checked temporary protection for living characters. Melee and damaging
   spells can resolve nonlethally or pause the world before a defeat, including on a restored run.
 

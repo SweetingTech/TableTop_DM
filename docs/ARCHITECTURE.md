@@ -31,6 +31,11 @@ recovery or action timing observes it. The outcome and the privileged interventi
 commit together. A checkpoint captures the rule at its recorded boundary, and a restored
 continuation can keep that rule or install a new one before resume.
 
+The campaign operator tool service binds every call to the authenticated actor, world and branch.
+An explicit inventory maps command tools to registered request contracts and passes branch tools
+to the existing checkpoint and revision services. Body tools still require control of the body.
+The operator's HTTP adapter and internal consumers can use the same typed adapters and receipts.
+
 Party membership belongs to embodied entities. The party, invitations, and linked departure
 events are branch projections. Each member consents through the existing body authority.
 The scene presents the charter and membership to members and presents pending invitations

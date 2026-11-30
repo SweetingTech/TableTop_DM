@@ -4301,8 +4301,11 @@ def create_app(
             {"status": "frontend_not_built", "hint": "run npm --prefix frontend run build"}
         ), 503
 
+    from domains.tabletop.campaign.operator.tools import CampaignOperatorTools, DurableTools
+    from kernel.api.campaign_operator import register_campaign_operator
     from kernel.api.npc_goals import make_goal_reader, register_npc_card_binding
     from kernel.api.world_time import register_world_time
+    from kernel.campaign_revisions import PostgresCampaignRevisions
     from kernel.due_work import PostgresDueWork
     from kernel.world_runner import WorldRunner
 
@@ -4324,6 +4327,7 @@ def create_app(
         require_world_access,
     )
     checkpoint_schedules = None
+    durable_operator_tools = None
     if (
         database_dsn
         and durable_checkpoint_holds is not None
@@ -4359,12 +4363,26 @@ def create_app(
             revision_resume,
             refresh_revision_state,
         )
+        durable_operator_tools = DurableTools(
+            archives=checkpoint_archives,
+            revisions=PostgresCampaignRevisions(checkpoint_archives),
+            activation=revision_activation,
+            resume=revision_resume,
+            refresh=refresh_revision_state,
+        )
         checkpoint_schedules = PostgresCheckpointSchedules(
             database_dsn, checkpoint_archives, demo["actor_id"]
         )
         register_checkpoint_schedules(
             app, checkpoint_schedules, current_actor_id, require_world_access
         )
+    operator_tools = CampaignOperatorTools(
+        controller_snapshot,
+        durable_checkpoint_holds or simulation.checkpoint_holds,
+        durable_operator_tools,
+    )
+    app.extensions["campaign_operator_tools"] = operator_tools
+    register_campaign_operator(app, operator_tools, current_actor_id)
     app.extensions["world_runner"] = WorldRunner(
         controller_snapshot,
         PostgresDueWork(database_dsn) if database_dsn else None,

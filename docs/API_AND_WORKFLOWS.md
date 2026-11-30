@@ -869,6 +869,27 @@ resolved the conflict, use the normal clock configuration to resume with the cur
 After rewinding to a checkpoint before a character's death, set the rule on the successor
 before resuming. The archived timeline keeps its original outcome.
 
+### Campaign operator tools
+
+Use `GET /api/v2/worlds/{world_id}/branches/{branch_id}/operator/tools` for the tool names,
+parameter schemas, and run or body requirements allowed by your world grant. The inventory marks
+which services are available in the current storage mode. The same contracts govern programmatic
+operator calls. The [tool inventory](verification/section-l/tool-inventory.md) maps these tools to
+the ordinary DM workflows.
+
+Send `POST` to that path with `/{tool_name}` appended. A call includes an `idempotency_key`
+and `parameters`. Typed command tools also need `run_id`, and controlled-body tools need
+`body_id`. The server binds the authenticated actor and world. Checkpoint and revision tools
+use their own stable request IDs inside `parameters`. Continue to address the original source
+branch for revision status and resume.
+
+Command receipts report `status`, the committed `event_id`, and the resulting `state_hash`.
+A branch service can return HTTP 202 with `PENDING` while its existing checkpoint or revision
+boundary drains. Read `checkpoint.status` or repeat `revision.activate` with the same request
+ID. Use `checkpoint.list` with an optional exact `label` to locate a retained cut and
+`checkpoint.inspect` to verify it. Use `world.inspect` to check current facts and
+`event.inspect` with an event ID in the requested branch to examine the recorded cause.
+
 ### World-scoped reads
 
 World records report `canonical_branch_id` and `continuation_epoch`. The current live run

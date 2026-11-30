@@ -34,6 +34,12 @@ already leased tick cannot advance the paused world. The existing authorized clo
 replaces the stale queue entry on resume. The guard leaves health, mana, initiative and action
 time intact on a pause. Policy configuration and paused attempts emit no sensory observations.
 
+The campaign tool adapter checks the world manager's authority and branch lineage before dispatch.
+It constructs command proposals with the bound actor and routes them through the kernel. It uses
+the normal checkpoint and revision methods for lifecycle calls. Tool receipts carry the committed
+command event and resulting state hash or the typed service result. A draining checkpoint or
+revision is pending until its existing service reports that the boundary is ready.
+
 Party creation and membership changes are typed controlled-body actions. Invitations freeze
 the stated goal at issue and use the issue event ID as their identity. Accept, decline, and
 reunion events retain their invitation ID, and reunion links to the previous departure.
