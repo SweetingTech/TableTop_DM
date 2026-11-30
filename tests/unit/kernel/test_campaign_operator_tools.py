@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import uuid
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
 
 import pytest
 
+from domains.tabletop.campaign.operator import tools as operator_tools
 from domains.tabletop.campaign.operator.tools import COMMAND_TOOLS, SERVICE_TOOLS
 from tests.unit.kernel.test_character_binding_api import _app, setup_bound_character
 from tests.unit.tabletop.test_campaign_setup import starting_world
@@ -148,3 +151,35 @@ def test_tool_commands_return_authoritative_receipts_without_secrets(monkeypatch
         ).status_code
         == 403
     )
+
+
+def test_world_inspection_keeps_hash_and_facts_in_one_read_lock(monkeypatch, tmp_path):
+    app = _app(monkeypatch, tmp_path)
+    admin, _, _, _, _, _, _ = setup_bound_character(app)
+    scope = app.extensions["demo_ids"]
+    source = app.extensions["simulation"]
+    before = source.states.get(scope["branch_id"])
+    captured = Event()
+    continue_inspection = Event()
+    read_facts = operator_tools.world_facts
+
+    def inspect_facts(*args):
+        facts = read_facts(*args)
+        captured.set()
+        assert continue_inspection.wait(3)
+        return facts
+
+    monkeypatch.setattr(operator_tools, "world_facts", inspect_facts)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        read = pool.submit(accepted_tool, admin, scope, "world.inspect", {}, "snapshot")
+        try:
+            assert captured.wait(3)
+            acquired = source._reference_command_lock.acquire(blocking=False)
+            if acquired:
+                source._reference_command_lock.release()
+            assert not acquired
+        finally:
+            continue_inspection.set()
+        inspection = read.result()
+    assert inspection["state_hash"] == before.state_hash
+    assert inspection["output"]["projection_version"] == before.version

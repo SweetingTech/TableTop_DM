@@ -300,29 +300,38 @@ class CampaignOperatorTools:
         if call.body_id is not None or call.run_id is not None:
             raise ValueError("branch service tools use only the authenticated branch scope")
         body = tool.request_model.model_validate(call.parameters)
-        result = self.execute_service(source, scope, branch, name, body)
+        if name == "world.inspect":
+            return source.read_reference(lambda: self.inspect_world(source, scope))
+        result = self.execute_service(source, scope, name, body)
         return ToolReceipt(
             tool=name,
             world_id=scope.world_id,
             branch_id=scope.branch_id,
-            state_hash=branch.state_hash if name == "world.inspect" else None,
             status="PENDING"
             if "DRAINING" in (result.get("phase"), result.get("status"))
             else "DONE",
             output=result,
         )
 
+    @staticmethod
+    def inspect_world(source: SimulationApplication, scope: ToolScope) -> ToolReceipt:
+        state = source.states.get(scope.branch_id)
+        return ToolReceipt(
+            tool="world.inspect",
+            world_id=scope.world_id,
+            branch_id=scope.branch_id,
+            state_hash=state.state_hash,
+            output=world_facts(source, scope, state),
+        )
+
     def execute_service(
         self,
         source: SimulationApplication,
         scope: ToolScope,
-        state: BranchState,
         name: str,
         body: BaseModel,
     ) -> dict[str, Any]:
         world, branch, actor = scope.world_id, scope.branch_id, scope.actor_id
-        if name == "world.inspect":
-            return world_facts(source, scope, state)
         if isinstance(body, EventRequest):
             event = source.events.get(body.event_id)
             if event is None or (event.world_id, event.branch_id) != (world, branch):
