@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="pytest tests">
+  <testsuite name="pytest" errors="0" failures="0" skipped="0" tests="2" time="7.998" timestamp="2026-11-30T02:21:39.164972-05:00">
+    <properties>
+      <property name="tested_revision" value="d2acd1e29f8250f990771cb8c485e2378469e74c" />
+      <property name="command" value="python -m pytest -m e2e -v tests/e2e/test_world_time_isolated.py tests/e2e/test_scene_refresh_isolated.py" />
+    </properties>
+    <testcase classname="tests.e2e.test_world_time_isolated" name="test_returning_player_sees_offscreen_partial_work_and_rain_wait[chromium]" time="3.431" />
+    <testcase classname="tests.e2e.test_scene_refresh_isolated" name="test_scene_refresh_waits_and_never_duplicates_receipts[chromium]" time="3.926" />
+  </testsuite>
+</testsuites>

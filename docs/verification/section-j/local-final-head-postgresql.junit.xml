@@ -1,0 +1,22 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="pytest tests">
+  <testsuite name="pytest" errors="0" failures="0" skipped="0" tests="13" time="90.887" timestamp="2026-11-30T02:23:11.184330-05:00">
+    <properties>
+      <property name="tested_revision" value="d2acd1e29f8250f990771cb8c485e2378469e74c" />
+      <property name="command" value="TTDM_INTEGRATION=1 python -m pytest -v tests/integration/test_campaign_world_setup.py tests/integration/test_campaign_factions.py tests/integration/test_campaign_deities.py tests/integration/test_campaign_story.py tests/integration/test_world_time.py tests/integration/test_campaign_planned_corrections.py" />
+    </properties>
+    <testcase classname="tests.integration.test_campaign_world_setup" name="test_setup_commits_world_cast_and_operator_receipt_once_across_restart" time="6.552" />
+    <testcase classname="tests.integration.test_campaign_factions" name="test_faction_clock_executes_funded_plans_with_no_players_present_after_restart" time="6.830" />
+    <testcase classname="tests.integration.test_campaign_deities" name="test_follower_petition_survives_restart_and_the_world_clock_expires_the_blessing" time="7.183" />
+    <testcase classname="tests.integration.test_campaign_story" name="test_story_raid_and_faction_work_continue_without_a_player_and_choices_keep_consequences" time="7.722" />
+    <testcase classname="tests.integration.test_world_time" name="test_two_stale_workers_one_tick_and_pause_fences_old_work" time="8.028" />
+    <testcase classname="tests.integration.test_world_time" name="test_failed_ledger_write_rolls_back_clock_work_and_weather_then_retries_once" time="5.114" />
+    <testcase classname="tests.integration.test_world_time" name="test_scope_rls_and_executor_revocation_recheck_live_database" time="4.583" />
+    <testcase classname="tests.integration.test_world_time" name="test_actual_world_runner_processes_continue_without_viewers_and_restart" time="10.588" />
+    <testcase classname="tests.integration.test_world_time" name="test_clock_pause_fences_captured_character_action_inside_durable_lock" time="4.466" />
+    <testcase classname="tests.integration.test_world_time" name="test_pause_during_actual_character_runner_preserves_resume_without_handoff" time="6.418" />
+    <testcase classname="tests.integration.test_campaign_planned_corrections" name="test_prepared_correction_and_pointer_commit_atomically_after_restart" time="8.429" />
+    <testcase classname="tests.integration.test_campaign_planned_corrections" name="test_revision_preparation_rejects_an_invalid_combined_state" time="6.381" />
+    <testcase classname="tests.integration.test_campaign_planned_corrections" name="test_031_upgrade_preserves_a_plain_prepared_revision" time="7.785" />
+  </testsuite>
+</testsuites>
