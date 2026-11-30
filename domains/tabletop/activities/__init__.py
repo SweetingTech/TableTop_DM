@@ -8,6 +8,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from domains.tabletop.action_time import wait_seconds
+from domains.tabletop.campaign.faction_plans import FactionOutcome, advance_plans
+from domains.tabletop.campaign.faction_plans import boundaries as faction_boundaries
 from domains.tabletop.effects import anchor_legacy_blessings, boundaries, expire
 from domains.tabletop.rules import incapacitated
 from kernel.command_bus import CommandDefinition
@@ -397,7 +399,9 @@ def progress(state: BranchState, until: int, records: ActivityRecords | None = N
             records[updated.activity_id] = updated
 
 
-def advance_activities(state: BranchState, until: int) -> ActivityRecords:
+def advance_activities(
+    state: BranchState, until: int
+) -> tuple[ActivityRecords, tuple[FactionOutcome, ...]]:
     from domains.tabletop.rest import boundaries as rest_boundaries
     from population.routines import advance_routines, reconcile_relevance
 
@@ -422,9 +426,11 @@ def advance_activities(state: BranchState, until: int) -> ActivityRecords:
     apply_weather(cursor)
     progress(state, cursor, records)
     advance_routines(state, cursor, records, cursor)
+    faction_outcomes = list(advance_plans(state, cursor))
     stops = (
         set(boundaries(state, cursor, until))
         | set(rest_boundaries(state, cursor, until))
+        | faction_boundaries(state, cursor, until)
         | {int(row["due_seconds"]) for _, row in weather if cursor < row["due_seconds"] <= until}
     )
     for stop in sorted(stops):
@@ -435,8 +441,9 @@ def advance_activities(state: BranchState, until: int) -> ActivityRecords:
         # Reconcile without elapsed work so split and whole advances agree at the boundary.
         progress(state, stop, records)
         advance_routines(state, stop, records, stop)
+        faction_outcomes.extend(advance_plans(state, stop))
         cursor = stop
-    return records
+    return records, tuple(faction_outcomes)
 
 
 def command_definitions() -> tuple[CommandDefinition, ...]:

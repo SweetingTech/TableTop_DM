@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from domains.tabletop.campaign.faction_plans import FACTIONS, PLANS, STOCKS
 from domains.tabletop.campaign.setup import DEFINITION
 from kernel.contracts import CommandResult
 
@@ -13,6 +14,9 @@ PRIVATE_PROJECTIONS = frozenset(
         "tabletop.trade_offers",
         "tabletop.parties",
         "tabletop.party_invitations",
+        FACTIONS,
+        PLANS,
+        STOCKS,
     }
 )
 
@@ -26,4 +30,6 @@ def present_command_result(result: CommandResult, *, include_private: bool) -> d
         for index, delta in enumerate(result.deltas)
         if campaign_setup or delta.projection in PRIVATE_PROJECTIONS
     }
-    return result.model_dump(mode="json", exclude={"deltas": private})
+    return result.model_dump(
+        mode="json", exclude={"deltas": private, "result": {"faction_outcomes"}}
+    )

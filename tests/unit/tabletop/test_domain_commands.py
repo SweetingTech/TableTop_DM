@@ -210,6 +210,8 @@ def test_every_tabletop_command_exposes_a_typed_contract(domain):
         "tabletop.economy.withdraw_offer",
         "tabletop.economy.cancel_offer",
         "tabletop.faction.adjust_reputation",
+        "tabletop.faction.configure",
+        "tabletop.faction.schedule",
         "tabletop.divine.bless",
         "tabletop.quest.advance",
         "tabletop.quest.configure",

@@ -37,6 +37,24 @@ receipt. Existing bodies keep their ownership and resources. Faction, deity, rel
 conflict definitions are private starting facts. Characters gain knowledge through their ordinary
 perception and memory flows.
 
+### Faction plans
+
+`tabletop.faction.configure` takes `faction_id`, `expected_revision`, `name`, `members`,
+`territory`, `goals`, and an optional `leader_id`. A manager supplies revision zero to
+create a faction and may include `starting_gold` and `starting_resources` on creation.
+Factions from the initial definition start at revision one. Configuration and completed work
+advance the live revision. Updating an existing faction preserves its treasury and resources.
+
+Submit `tabletop.faction.schedule` as the faction leader's controller, with the leader as
+`embodied_entity_id`. Parameters are `faction_id`, `kind` (`SCOUT` or `GATHER`),
+`location_id`, `item`, and `due_seconds`, within thirty simulated days. The work runs at the
+scheduled time on the configured world clock. It requires the leader to remain capable, free
+to act, and present in the faction's territory. Scouting costs one gold and records the local
+quantity of the requested item. Gathering costs two gold and transfers one unit if the faction
+has applicable scouting intelligence and the stock is still available. Unavailable plans
+resolve without a debit. Managers can inspect the outcome and resulting resources via branch
+replay.
+
 ## In-world parties
 
 Submit party actions through `POST /api/v2/commands` with the acting `embodied_entity_id`

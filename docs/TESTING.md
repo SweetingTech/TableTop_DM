@@ -5,6 +5,11 @@ resident creation, existing-character placement and operator-only facts. The Pos
 restarts the API and verifies an exact retry, one setup event, no sensory grants and replay of the
 complete resulting projection.
 
+Faction plan tests check leader authorization, limited intelligence, resourcing and transfer
+of a finite local stock, and scheduled work invalidated by a change in leadership. The
+PostgreSQL worker test scopes the plan to a controlled leader and then runs the world clock
+with no player requests after restart. It verifies the faction stock and full replay.
+
 Party API tests cover redacted receipts, intended-recipient and body authority, decline, voluntary
 membership, ordinary and hostile exits, and causal reunion. The PostgreSQL test restarts the API
 around consent, verifies an exact retry, and rebuilds the recorded outcome through replay.

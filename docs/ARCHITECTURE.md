@@ -8,6 +8,11 @@ installs authored zones and uses the ordinary entity handler for resident bodies
 characters keep their resources and controllers when placed. Faction goals, divine motives,
 conflict setup and authored relationships are operator data, separate from witnessed memories.
 
+Factions track live membership, leadership, goals, treasury, and intelligence separately from
+their starting definition. Controlled leaders submit scoped plans and the authorized world clock
+resolves them at their due boundaries. Scouting observes local stock and gathering spends from
+the faction treasury against both that intelligence and current regional resources.
+
 Party membership belongs to embodied entities. The party, invitations, and linked departure
 events are branch projections. Each member consents through the existing body authority.
 The scene presents the charter and membership to members and presents pending invitations
