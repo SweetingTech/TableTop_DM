@@ -1,0 +1,256 @@
+J4 Typed story definitions, strengths, engine prerequisites and terminal evidence
+
+Exact tested PR #155 revision d2acd1e29f8250f990771cb8c485e2378469e74c
+
+Each excerpt below is taken verbatim from the named Git blob at the tested revision.
+
+Local PostgreSQL report from this tested revision. Thirteen passed with zero skips, errors, or failures.
+
+Git blob domains/tabletop/campaign/story.py    SHA-256 cb8c770168782e29b627b6d974a0d60efe364384ad35c16e510a3dd8ef1e7f3e
+
+Lines 46–49    Participant
+
+class Participant(SetupModel):
+    entity_id: uuid.UUID
+    role: Literal["INFORMANT", "REQUIRED", "INVITED"]
+    party_id: uuid.UUID | None = None
+
+Lines 52–54    Prerequisite
+
+class Prerequisite(SetupModel):
+    scene_id: Label
+    choice_id: Label | None = None
+
+Lines 57–60    FactionTrigger
+
+class FactionTrigger(SetupModel):
+    faction_id: Label
+    item: Label
+    minimum: Annotated[int, Field(strict=True, ge=1, le=1_000_000)]
+
+Lines 72–75    Clue
+
+class Clue(SetupModel):
+    kind: Literal["CLUE"]
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=600)]
+    choices: tuple[Choice, ...] = Field(min_length=1, max_length=8)
+
+Lines 78–83    Raid
+
+class Raid(SetupModel):
+    kind: Literal["RAID"]
+    attacker: Label
+    defender: Label
+    item: Label
+    units: Annotated[int, Field(strict=True, ge=1, le=100)]
+
+Lines 86–116    SetPiece
+
+class SetPiece(SetupModel):
+    scene_id: Label
+    title: Label
+    strength: Strength
+    location_id: uuid.UUID
+    opens_seconds: Seconds
+    deadline_seconds: Seconds
+    prerequisites: tuple[Prerequisite, ...] = Field(default=(), max_length=8)
+    faction_trigger: FactionTrigger | None = None
+    participants: tuple[Participant, ...] = Field(default=(), max_length=16)
+    effect: Annotated[Clue | Raid, Field(discriminator="kind")]
+
+    @model_validator(mode="after")
+    def valid_scene(self) -> Self:
+        if self.deadline_seconds <= self.opens_seconds:
+            raise ValueError("a set piece must have time to resolve after its trigger")
+        if self.strength == "REQUIRED_EVENT":
+            if not isinstance(self.effect, Raid) or self.participants:
+                raise ValueError("required events must be independent of character participation")
+        elif not isinstance(self.effect, Clue) or not any(
+            participant.role == "INFORMANT" for participant in self.participants
+        ):
+            raise ValueError("choice scenes require a clue and at least one informant")
+        required = any(participant.role == "REQUIRED" for participant in self.participants)
+        if (self.strength == "FIXED_SCENE") != required:
+            raise ValueError("fixed scenes require named presence; other scene types cannot")
+        if isinstance(self.effect, Clue):
+            keys = {choice.choice_id for choice in self.effect.choices}
+            if len(keys) != len(self.effect.choices):
+                raise ValueError("scene choices must have distinct IDs")
+        return self
+
+Lines 119–121    StoryDefinition
+
+class StoryDefinition(SetupModel):
+    schema_version: Literal[1] = 1
+    set_pieces: tuple[SetPiece, ...] = Field(min_length=1, max_length=32)
+
+Lines 142–149    StoryProgress
+
+class StoryProgress(SetupModel):
+    stage: Stage = "PENDING"
+    seconds: int | None = None
+    reason: str | None = None
+    choice_id: str | None = None
+    event_id: uuid.UUID | None = None
+    entity_id: uuid.UUID | None = None
+    transferred_units: int | None = None
+
+Lines 158–160    StoryOutcome
+
+class StoryOutcome(SetupModel):
+    scene_id: str
+    progress: StoryProgress
+
+Lines 180–188    story_order
+
+def story_order(definition: StoryDefinition) -> tuple[str, ...]:
+    return tuple(
+        TopologicalSorter(
+            {
+                scene.scene_id: [row.scene_id for row in scene.prerequisites]
+                for scene in definition.set_pieces
+            }
+        ).static_order()
+    )
+
+Lines 191–255    configure_story
+
+def configure_story(proposal: CommandProposal, state: BranchState) -> CommandResult:
+    if proposal.input_origin != "OPERATOR" or proposal.embodied_entity_id is not None:
+        raise AuthorizationDenied("story configuration requires operator authority")
+    if not state.projections.get(DEFINITION):
+        raise ValueError("install a campaign definition first")
+    if state.projections.get(STORY):
+        raise ValueError("a story definition is already installed on this timeline")
+    definition = ConfigureStory.model_validate(proposal.parameters).definition
+    scenes = {scene.scene_id: scene for scene in definition.set_pieces}
+    if len(scenes) != len(definition.set_pieces):
+        raise ValueError("story scene IDs must be distinct")
+    zones = state.projections.get(ZONES, {})
+    bodies = state.projections.get(ENTITIES, {})
+    parties = state.projections.get(PARTIES, {})
+    factions = read_factions(state)
+    for scene in definition.set_pieces:
+        if str(scene.location_id) not in zones:
+            raise ValueError("a set piece references an unknown location")
+        if any(
+            str(row.entity_id) not in bodies
+            or (row.party_id is not None and str(row.party_id) not in parties)
+            for row in scene.participants
+        ):
+            raise ValueError("a set piece references an unknown participant or party")
+        if isinstance(scene.effect, Raid) and (
+            scene.effect.attacker == scene.effect.defender
+            or {scene.effect.attacker, scene.effect.defender}.difference(factions)
+        ):
+            raise ValueError("a raid needs two defined opposing factions")
+        if scene.faction_trigger and scene.faction_trigger.faction_id not in factions:
+            raise ValueError("a story trigger references an unknown faction")
+        for requirement in scene.prerequisites:
+            source = scenes.get(requirement.scene_id)
+            if (
+                source is None
+                or source.opens_seconds >= scene.deadline_seconds
+                or (
+                    requirement.choice_id is not None
+                    and (
+                        not isinstance(source.effect, Clue)
+                        or requirement.choice_id
+                        not in {row.choice_id for row in source.effect.choices}
+                    )
+                )
+            ):
+                raise ValueError("a set piece has an invalid prerequisite")
+    try:
+        order = story_order(definition)
+    except CycleError as error:
+        raise ValueError("story prerequisites form a cycle") from error
+    director = Director(scenes={key: StoryProgress() for key in order})
+    return CommandResult(
+        result=StoryReceipt(
+            schema_version=definition.schema_version, set_piece_count=len(scenes)
+        ).model_dump(),
+        deltas=(
+            StateDelta(
+                projection=STORY, operation="SET", values=definition.model_dump(mode="json")
+            ),
+            StateDelta(
+                projection=DIRECTOR, operation="SET", values=director.model_dump(mode="json")
+            ),
+        ),
+        domain_tags=("tabletop", "operator", "story_configuration"),
+    )
+
+Lines 412–458    next_scene
+
+def next_scene(
+    state: BranchState,
+    scene: SetPiece,
+    stages: dict[str, StoryProgress],
+    factions: dict[str, FactionState],
+    now: int,
+) -> StoryProgress | None:
+    current = stages[scene.scene_id]
+    if current.stage not in {"PENDING", "OFFERED"} or now < scene.opens_seconds:
+        return None
+    failure: Stage = "MISSED" if scene.strength == "OPPORTUNITY" else "CONFLICT"
+    for requirement in scene.prerequisites:
+        original = stages[requirement.scene_id]
+        if original.stage in {"MISSED", "CONFLICT"}:
+            return StoryProgress(stage=failure, seconds=now, reason="PREREQUISITE_FAILED")
+        if original.stage == "COMPLETED" and requirement.choice_id is not None:
+            if original.choice_id != requirement.choice_id:
+                return StoryProgress(stage="MISSED", seconds=now, reason="ALTERNATIVE_ROUTE")
+    if now >= scene.deadline_seconds:
+        return StoryProgress(stage=failure, seconds=now, reason="DEADLINE")
+    if any(stages[row.scene_id].stage != "COMPLETED" for row in scene.prerequisites):
+        return None
+    trigger = scene.faction_trigger
+    if trigger and factions[trigger.faction_id].faction.resources.get(trigger.item, 0) < (
+        trigger.minimum
+    ):
+        return None
+    if isinstance(scene.effect, Raid):
+        taken = raid_stock(state, scene, scene.effect, factions)
+        if taken:
+            return StoryProgress(stage="COMPLETED", seconds=now, transferred_units=taken)
+        return None
+
+    for role in ("INFORMANT", "INVITED"):
+        group = tuple(row for row in scene.participants if row.role == role)
+        if group and not any(participant_available(state, row) for row in group):
+            return StoryProgress(stage=failure, seconds=now, reason="PARTICIPANTS_UNAVAILABLE")
+    required = tuple(row for row in scene.participants if row.role == "REQUIRED")
+    if any(not participant_available(state, row) for row in required):
+        return StoryProgress(
+            stage="CONFLICT", seconds=now, reason="REQUIRED_PARTICIPANT_UNAVAILABLE"
+        )
+    if any(not in_location(state, row.entity_id, scene.location_id) for row in required):
+        return None
+    if current.stage == "PENDING":
+        return StoryProgress(stage="OFFERED", seconds=now)
+    return None
+
+Lines 490–510    command_definitions
+
+def command_definitions() -> tuple[CommandDefinition, ...]:
+    return (
+        CommandDefinition(
+            command_type=CONFIGURE,
+            required_capabilities=frozenset({"action.propose", "world.read.all", "entity.control"}),
+            allowed_branch_kinds=frozenset({BranchKind.CANONICAL}),
+            handler=configure_story,
+            request_model=ConfigureStory,
+            result_model=StoryReceipt,
+            sensitive_parameters=frozenset({"definition"}),
+        ),
+        CommandDefinition(
+            command_type=CHOOSE,
+            required_capabilities=frozenset({"action.propose", "entity.act"}),
+            allowed_branch_kinds=frozenset({BranchKind.CANONICAL}),
+            handler=choose_route,
+            request_model=ChooseRoute,
+            result_model=ChoiceReceipt,
+            requires_controlled_entity=True,
+        ),
+    )

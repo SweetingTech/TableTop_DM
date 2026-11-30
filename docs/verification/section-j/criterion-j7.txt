@@ -1,0 +1,197 @@
+J7 Same setup, different outcomes, and an offscreen required raid
+
+Exact tested PR #155 revision d2acd1e29f8250f990771cb8c485e2378469e74c
+
+Each excerpt below is taken verbatim from the named Git blob at the tested revision.
+
+Observed route and attendance probe from the same tested source
+
+Same setup route: bargain | ending: Uneasy truce | salt left: 6 | initial raid at world second: 5 | player's original location preserved at raid: True
+Same setup route: leave | ending: Harbor abandoned | salt left: 4 | initial raid at world second: 5 | player's original location preserved at raid: True
+At the raid site: ordinary melee accepted = True | normal withdrawal accepted = True | ending remained unselected = True
+
+Local PostgreSQL report from this tested revision. Thirteen passed with zero skips, errors, or failures.
+
+Git blob tests/unit/tabletop/test_campaign_story.py    SHA-256 abe2a7b5f6690285786b62a06fb9af42edf26cdb85c513c5ca45613cb7e6d9ca
+
+Lines 23–82    adventure
+
+def adventure(hero_id: str) -> tuple[dict, dict]:
+    world = faction_world(hero_id)
+    wharf = world["locations"][0]["zone_id"]
+    saltworks, raider = str(uuid.uuid4()), str(uuid.uuid4())
+    informant = world["residents"][0]["entity_id"]
+    world["locations"].append({"zone_id": saltworks, "name": "Saltworks", "resources": {"salt": 8}})
+    world["residents"].append(
+        {"entity_id": raider, "name": "Brigg", "zone_id": saltworks, "x": 16, "y": 14}
+    )
+    world["factions"][0]["members"].append(raider)
+    world["factions"][1]["territory"].append(saltworks)
+    raid = {
+        "scene_id": "first_raid",
+        "title": "Raid at the Saltworks",
+        "strength": "REQUIRED_EVENT",
+        "location_id": saltworks,
+        "opens_seconds": 5,
+        "deadline_seconds": 40,
+        "effect": {
+            "kind": "RAID",
+            "attacker": "guild",
+            "defender": "boats",
+            "item": "salt",
+            "units": 2,
+        },
+    }
+    return world, {
+        "set_pieces": [
+            raid,
+            {
+                "scene_id": "crossroads",
+                "title": "Mira's Warning",
+                "strength": "OPPORTUNITY",
+                "location_id": wharf,
+                "opens_seconds": 8,
+                "deadline_seconds": 25,
+                "prerequisites": [{"scene_id": "first_raid"}],
+                "participants": [{"entity_id": informant, "role": "INFORMANT"}],
+                "effect": {
+                    "kind": "CLUE",
+                    "text": "Mira saw sacks carried away from the Saltworks.",
+                    "choices": [
+                        {"choice_id": "bargain", "text": "Offer terms", "ending": "Uneasy truce"},
+                        {
+                            "choice_id": "leave",
+                            "text": "Leave by boat",
+                            "ending": "Harbor abandoned",
+                        },
+                    ],
+                },
+            },
+            {
+                **raid,
+                "scene_id": "second_raid",
+                "title": "Follow-up Raid",
+                "opens_seconds": 20,
+                "prerequisites": [{"scene_id": "crossroads", "choice_id": "leave"}],
+            },
+        ]
+    }
+
+Lines 91–128    test_same_story_supports_distinct_endings_and_physical_consequences
+
+def test_same_story_supports_distinct_endings_and_physical_consequences():
+    reference_app, ids = reference()
+    initial = reference_app.states.get(ids["branch_id"])
+    hero = uuid.UUID(next(iter(initial.projections["tabletop.entities"])))
+    world, story = adventure(str(hero))
+    endings, stocks = [], []
+    for choice in ("bargain", "leave"):
+        app, scope = reference()
+        install(app, scope, world, story)
+        state = app.states.get(scope["branch_id"])
+        position = deepcopy(state.projections["tabletop.spatial.positions"][str(hero)])
+        assert visible_offers(state, hero) == ()
+        advance(app, scope, 10)
+        director = state.projections[DIRECTOR]["singleton"]
+        assert director["scenes"]["first_raid"]["stage"] == "COMPLETED"
+        assert director["scenes"]["first_raid"]["seconds"] == 5
+        assert director["ending"] is None
+        offers = visible_offers(state, hero)
+        assert len(offers) == 1 and offers[0].scene_id == "crossroads"
+        assert "ending" not in offers[0].model_dump()["choices"][0]
+        send(
+            app,
+            scope,
+            CHOOSE,
+            {"scene_id": "crossroads", "choice_id": choice},
+            "choice",
+            embodied_entity_id=hero,
+        )
+        advance(app, scope, 40)
+        director = state.projections[DIRECTOR]["singleton"]
+        endings.append(director["ending"])
+        stocks.append(
+            state.projections[STOCKS][world["locations"][1]["zone_id"]]["resources"]["salt"]
+        )
+        assert state.projections["tabletop.spatial.positions"][str(hero)] == position
+        assert app.replay(scope["branch_id"]).state_hash == state.state_hash
+    assert endings == ["Uneasy truce", "Harbor abandoned"]
+    assert stocks == [6, 4]
+
+Git blob tests/integration/test_campaign_story.py    SHA-256 23165aa9ece1b3fdcb2b0a34419ceddd00ac91cec09a540a4d1d4da1c301d76b
+
+Lines 21–93    test_story_raid_and_faction_work_continue_without_a_player_and_choices_keep_consequences
+
+def test_story_raid_and_faction_work_continue_without_a_player_and_choices_keep_consequences(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    app, (admin, player, card, path, _, npc, scope) = prepare(
+        isolated_integration_stack, monkeypatch, tmp_path
+    )
+    hero = card["entity_id"]
+    world, story = adventure(hero)
+    wharf, saltworks = [row["zone_id"] for row in world["locations"]]
+    world["factions"][1].update(leader_id=npc, members=[hero, npc])
+    world["placements"].append({"entity_id": npc, "zone_id": wharf, "x": 12, "y": 11})
+    api_command(admin, scope, SETUP, {"definition": world}, "setup")
+    api_command(admin, scope, CONFIGURE, {"definition": story}, "story")
+    original_position = deepcopy(
+        state_at(app, scope).projections["tabletop.spatial.positions"][hero]
+    )
+    clock = read_clock(state_at(app, scope))
+    assert clock is not None
+    api_command(
+        admin,
+        scope,
+        "tabletop.clock.configure",
+        {
+            "expected_epoch": clock.epoch,
+            "executor_actor_id": str(clock.executor_actor_id),
+            "paused": False,
+            "seconds_per_tick": 10,
+            "wall_time": NOW.isoformat(),
+        },
+        "running-clock",
+    )
+    faction = {
+        "faction_id": "boats",
+        "kind": "SCOUT",
+        "location_id": wharf,
+        "item": "timber",
+        "due_seconds": 8,
+    }
+    planned = submit(admin, scope, SCHEDULE, faction, "scout", body=npc)
+    assert planned.status_code == 200, planned.get_json()
+    before = player.get(f"{path}/scene")
+    assert before.status_code == 200 and "story_opportunities" not in before.get_json()
+
+    restarted, operator = fresh_client(tmp_path)
+    runner = restarted.extensions["world_runner"]
+    assert runner.run_once(NOW + timedelta(seconds=1)) == 1
+    opening = state_at(restarted, scope)
+    assert opening.projections[STOCKS][saltworks]["resources"]["salt"] == 6
+    assert opening.projections[DIRECTOR]["singleton"]["ending"] is None
+    assert opening.projections["tabletop.spatial.positions"][hero] == original_position
+    assert read_factions(opening)["boats"].faction.gold == 5
+    available = player.get(f"{path}/scene").get_json()["story_opportunities"]
+    assert [row["scene_id"] for row in available] == ["crossroads"]
+    assert "Harbor abandoned" not in str(available)
+    chosen = submit(
+        player,
+        scope,
+        CHOOSE,
+        {"scene_id": "crossroads", "choice_id": "leave"},
+        "choose",
+        body=hero,
+    )
+    assert chosen.status_code == 200, chosen.get_json()
+    assert chosen.get_json()["result"]["result"]["ending"] == "Harbor abandoned"
+    assert runner.run_once(NOW + timedelta(seconds=2)) == 1
+    final = state_at(restarted, scope)
+    assert final.projections[STOCKS][saltworks]["resources"]["salt"] == 4
+    before_retry = final.state_hash
+    assert runner.run_once(NOW + timedelta(seconds=2)) == 0
+    assert state_at(restarted, scope).state_hash == before_retry
+    replay = operator.get(f"/api/v2/branches/{scope['branch_id']}/replay")
+    assert replay.status_code == 200 and replay.get_json()["verified"]
+    assert replay.get_json()["state_hash"] == before_retry

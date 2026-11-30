@@ -1,0 +1,303 @@
+J3 Declared domains, scoped follower facts and typed intervention effects
+
+Exact tested PR #155 revision d2acd1e29f8250f990771cb8c485e2378469e74c
+
+Each excerpt below is taken verbatim from the named Git blob at the tested revision.
+
+Local PostgreSQL report from this tested revision. Thirteen passed with zero skips, errors, or failures.
+
+Git blob domains/tabletop/campaign/setup.py    SHA-256 464ab47171a5d84c65fd0824cd537d531a611a1fde1998b2bddf4634ba90445f
+
+Lines 71–76    Deity
+
+class Deity(SetupModel):
+    deity_id: Label
+    name: Label
+    domains: tuple[Label, ...] = Field(min_length=1, max_length=12)
+    motives: tuple[Label, ...] = Field(default=(), max_length=16)
+    followers: tuple[uuid.UUID, ...] = Field(default=(), max_length=64)
+
+Git blob domains/tabletop/campaign/divine_interventions.py    SHA-256 6c8ce402d9279b087316e914a82fd7456d2e6240ac7d2f2bc5c7828ef8fb37be
+
+Lines 25–34    Intervention
+
+class Intervention(SetupModel):
+    rule_id: Label
+    domain: Label
+    motive: Label | None = None
+    condition: Literal["PETITION", "WOUNDED"]
+    blessing: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    cost: Annotated[int, Field(strict=True, ge=1, le=1_000_000)]
+    delay_seconds: Annotated[int, Field(strict=True, ge=1, le=86_400)]
+    cooldown_seconds: Annotated[int, Field(strict=True, ge=0, le=30 * 86_400)]
+    duration_turns: Annotated[int, Field(strict=True, ge=1, le=10_000)]
+
+Lines 44–48    DeityState
+
+class DeityState(SetupModel):
+    revision: int
+    rules: tuple[Intervention, ...]
+    power: Amount
+    ready_seconds: int = 0
+
+Lines 89–123    configure_deity
+
+def configure_deity(proposal: CommandProposal, state: BranchState) -> CommandResult:
+    if proposal.input_origin != "OPERATOR" or proposal.embodied_entity_id is not None:
+        raise AuthorizationDenied("deity configuration requires operator authority")
+    request = ConfigureDeity.model_validate(proposal.parameters)
+    definition = configured_deity(state, request.deity_id)
+    heads = state.projections.get(DEITIES, {}).get("singleton", {})
+    raw = heads.get(request.deity_id)
+    current = DeityState.model_validate(raw) if raw is not None else None
+    if request.expected_revision != (current.revision if current else 0):
+        raise ValueError("deity rule revision changed")
+    if current is not None and request.starting_power is not None:
+        raise ValueError("starting power is only available at first configuration")
+    if len({rule.rule_id for rule in request.rules}) != len(request.rules) or any(
+        rule.domain not in definition["domains"]
+        or (rule.motive is not None and rule.motive not in definition["motives"])
+        for rule in request.rules
+    ):
+        raise ValueError("intervention rules require distinct IDs and declared domains and motives")
+    updated = DeityState(
+        revision=request.expected_revision + 1,
+        rules=request.rules,
+        power=current.power if current else request.starting_power or 0,
+        ready_seconds=current.ready_seconds if current else 0,
+    )
+    return CommandResult(
+        result=DeityVersion(deity_id=request.deity_id, revision=updated.revision).model_dump(),
+        deltas=(
+            StateDelta(
+                projection=DEITIES,
+                operation="MERGE",
+                values={request.deity_id: updated.model_dump(mode="json")},
+            ),
+        ),
+        domain_tags=("tabletop", "operator", "divine_policy"),
+    )
+
+Lines 126–177    submit_petition
+
+def submit_petition(proposal: CommandProposal, state: BranchState) -> CommandResult:
+    from domains.tabletop.world_time import read_clock
+
+    request = PetitionRequest.model_validate(proposal.parameters)
+    follower = proposal.embodied_entity_id
+    definition = configured_deity(state, request.deity_id)
+    if follower is None or str(follower) not in definition["followers"]:
+        raise AuthorizationDenied("only a controlled follower may petition this deity")
+    raw = state.projections.get(DEITIES, {}).get("singleton", {}).get(request.deity_id)
+    if raw is None:
+        raise ValueError("deity has no configured interventions")
+    deity = DeityState.model_validate(raw)
+    rule = next((item for item in deity.rules if item.rule_id == request.rule_id), None)
+    if rule is None:
+        raise ValueError("intervention rule is unavailable")
+    clock = read_clock(state)
+    if not clock or clock.run_id != proposal.run_id:
+        raise ValueError("petitions require a clock for this run")
+    pending = state.projections.get(PETITIONS, {})
+    if len(pending) >= 64:
+        raise ValueError("pending petition limit reached")
+    if any(
+        row["deity_id"] == request.deity_id and row["follower_id"] == str(follower)
+        for row in pending.values()
+    ):
+        raise ValueError("this follower already has a pending petition")
+    body = state.projections.get(ENTITIES, {}).get(str(follower), {})
+    hp, maximum = int(body.get("hp", 0)), int(body.get("max_hp", 0))
+    due = clock.seconds + rule.delay_seconds
+    petition = Petition(
+        **request.model_dump(),
+        petition_id=uuid.uuid5(
+            proposal.run_id, f"petition:{proposal.actor_id}:{proposal.idempotency_key}"
+        ),
+        follower_id=follower,
+        deity_revision=deity.revision,
+        due_seconds=due,
+        expires_if_blessed=due + rule.duration_turns * ROUND_SECONDS,
+        wounded_when_reported=0 < hp * 2 <= maximum,
+    )
+    return CommandResult(
+        result=PetitionReceipt(petition_id=petition.petition_id).model_dump(mode="json"),
+        deltas=(
+            StateDelta(
+                projection=PETITIONS,
+                operation="SET",
+                entity_id=petition.petition_id,
+                values=petition.model_dump(mode="json"),
+            ),
+        ),
+        domain_tags=("tabletop", "operator", "divine_petition"),
+    )
+
+Lines 189–227    respond
+
+def respond(state: BranchState, petition: Petition, now: int) -> DivineOutcome:
+    heads = state.projections.get(DEITIES, {}).get("singleton", {})
+    raw = heads.get(petition.deity_id)
+    body = state.projections.get(ENTITIES, {}).get(str(petition.follower_id), {})
+    outcome = DivineOutcome(
+        petition_id=petition.petition_id,
+        deity_id=petition.deity_id,
+        seconds=now,
+        status="UNAVAILABLE",
+    )
+    if raw is None or not body or dead(body) or int(body.get("hp", 0)) < 1:
+        return outcome
+    deity = DeityState.model_validate(raw)
+    if deity.revision != petition.deity_revision:
+        return outcome
+    rule = next((rule for rule in deity.rules if rule.rule_id == petition.rule_id), None)
+    if rule is None:
+        return outcome
+    if rule.condition == "WOUNDED" and not petition.wounded_when_reported:
+        return outcome.model_copy(update={"status": "CONDITION_UNMET"})
+    if now < deity.ready_seconds:
+        return outcome.model_copy(update={"status": "COOLDOWN"})
+    if rule.cost > deity.power:
+        return outcome.model_copy(update={"status": "UNFUNDED"})
+    result = bless_at(
+        state,
+        BlessRequest(
+            target_id=petition.follower_id,
+            blessing=rule.blessing,
+            duration_turns=rule.duration_turns,
+        ),
+        now,
+    )
+    for delta in result.deltas:
+        state.apply(delta)
+    heads[petition.deity_id] = deity.model_copy(
+        update={"ready_seconds": now + rule.cooldown_seconds, "power": deity.power - rule.cost}
+    ).model_dump(mode="json")
+    return outcome.model_copy(update={"status": "BLESSED"})
+
+Lines 230–240    advance_petitions
+
+def advance_petitions(state: BranchState, now: int) -> tuple[DivineOutcome, ...]:
+    pending = state.projections.get(PETITIONS, {})
+    due = sorted(
+        (Petition.model_validate(row) for row in pending.values() if row["due_seconds"] <= now),
+        key=lambda row: (row.due_seconds, str(row.petition_id)),
+    )
+    results = []
+    for petition in due:
+        results.append(respond(state, petition, now))
+        del pending[str(petition.petition_id)]
+    return tuple(results)
+
+Lines 243–262    command_definitions
+
+def command_definitions() -> tuple[CommandDefinition, ...]:
+    return (
+        CommandDefinition(
+            command_type=CONFIGURE_DEITY,
+            required_capabilities=frozenset({"action.propose", "world.read.all", "divine.invoke"}),
+            allowed_branch_kinds=frozenset({BranchKind.CANONICAL}),
+            handler=configure_deity,
+            request_model=ConfigureDeity,
+            result_model=DeityVersion,
+        ),
+        CommandDefinition(
+            command_type=PETITION,
+            required_capabilities=frozenset({"action.propose", "entity.act"}),
+            allowed_branch_kinds=frozenset({BranchKind.CANONICAL}),
+            handler=submit_petition,
+            request_model=PetitionRequest,
+            result_model=PetitionReceipt,
+            requires_controlled_entity=True,
+        ),
+    )
+
+Git blob domains/tabletop/divine/__init__.py    SHA-256 6651279157b78353b98574eb6a970fa1e25ff9479a304e04fe86002cc19e414e
+
+Lines 28–30    bless
+
+def bless(proposal: CommandProposal, state: BranchState) -> CommandResult:
+    request = BlessRequest.model_validate(proposal.parameters)
+    return bless_at(state, request, clock_now(state, proposal.run_id))
+
+Lines 33–61    bless_at
+
+def bless_at(state: BranchState, request: BlessRequest, now: int | None) -> CommandResult:
+    """Resolve the same physical blessing at an authorized simulated time."""
+    target = state.projections.get("tabletop.entities", {}).get(str(request.target_id))
+    if target is None:
+        raise ValueError("blessing target does not exist")
+    blessings = list(target.get("blessings", []))
+    expiry = (
+        {"expires_seconds": now + request.duration_turns * ROUND_SECONDS} if now is not None else {}
+    )
+    blessings.append(
+        {"name": request.blessing, "remaining_turns": request.duration_turns, **expiry}
+    )
+    return CommandResult(
+        result={
+            "target_id": str(request.target_id),
+            "blessing": request.blessing,
+            "duration_turns": request.duration_turns,
+            **expiry,
+        },
+        deltas=(
+            StateDelta(
+                projection="tabletop.entities",
+                operation="MERGE",
+                entity_id=request.target_id,
+                values={"blessings": blessings},
+            ),
+        ),
+        domain_tags=("tabletop", "divine", "blessing"),
+    )
+
+Git blob tests/integration/test_campaign_deities.py    SHA-256 43f1de8cf973dad04b20d45c55617ef6321da3d88c47548dbd99067c5a8468da
+
+Lines 24–68    test_follower_petition_survives_restart_and_the_world_clock_expires_the_blessing
+
+def test_follower_petition_survives_restart_and_the_world_clock_expires_the_blessing(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    app, (admin, player, card, _, _, _, scope) = prepare(
+        isolated_integration_stack, monkeypatch, tmp_path
+    )
+    follower = card["entity_id"]
+    api_command(admin, scope, SETUP, {"definition": temple_world(follower)}, "setup")
+    api_command(admin, scope, CONFIGURE_DEITY, rule_configuration(), "rules")
+    clock = read_clock(state_at(app, scope))
+    assert clock is not None
+    api_command(
+        admin,
+        scope,
+        "tabletop.clock.configure",
+        {
+            "expected_epoch": clock.epoch,
+            "executor_actor_id": str(clock.executor_actor_id),
+            "paused": False,
+            "seconds_per_tick": 10,
+            "wall_time": NOW.isoformat(),
+        },
+        "running-clock",
+    )
+    request = {"deity_id": "tide", "rule_id": "passage"}
+    accepted = submit(player, scope, PETITION, request, "petition", body=follower)
+    assert accepted.status_code == 200, accepted.get_json()
+    assert {delta["projection"] for delta in accepted.get_json()["result"]["deltas"]}.isdisjoint(
+        {PETITIONS, DEITIES}
+    )
+    restarted, operator = fresh_client(tmp_path)
+    runner = restarted.extensions["world_runner"]
+    assert runner.run_once(NOW + timedelta(seconds=1)) == 1
+    blessed = state_at(restarted, scope)
+    assert (
+        blessed.projections["tabletop.entities"][follower]["blessings"][0]["expires_seconds"] == 14
+    )
+    assert blessed.projections[DEITIES]["singleton"]["tide"]["power"] == 1
+    assert runner.run_once(NOW + timedelta(seconds=2)) == 1
+    final = state_at(restarted, scope)
+    assert final.projections["tabletop.entities"][follower]["blessings"] == []
+    assert final.projections[DEITIES]["singleton"]["tide"]["power"] == 1
+    replay = operator.get(f"/api/v2/branches/{scope['branch_id']}/replay")
+    assert replay.status_code == 200 and replay.get_json()["verified"]
+    assert replay.get_json()["state_hash"] == final.state_hash
