@@ -10,6 +10,10 @@ of a finite local stock, and scheduled work invalidated by a change in leadershi
 PostgreSQL worker test scopes the plan to a controlled leader and then runs the world clock
 with no player requests after restart. It verifies the faction stock and full replay.
 
+Divine petition tests cover current follower control, the condition known at petition time,
+power, cooldown, and exact effect expiry. The PostgreSQL worker test restarts after a committed
+petition, applies the blessing once, expires it without player requests and verifies replay.
+
 Party API tests cover redacted receipts, intended-recipient and body authority, decline, voluntary
 membership, ordinary and hostile exits, and causal reunion. The PostgreSQL test restarts the API
 around consent, verifies an exact retry, and rebuilds the recorded outcome through replay.

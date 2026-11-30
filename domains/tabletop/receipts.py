@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from domains.tabletop.campaign.divine_interventions import DEITIES, PETITIONS
 from domains.tabletop.campaign.faction_plans import FACTIONS, PLANS, STOCKS
 from domains.tabletop.campaign.setup import DEFINITION
 from kernel.contracts import CommandResult
@@ -17,6 +18,8 @@ PRIVATE_PROJECTIONS = frozenset(
         FACTIONS,
         PLANS,
         STOCKS,
+        DEITIES,
+        PETITIONS,
     }
 )
 
@@ -31,5 +34,5 @@ def present_command_result(result: CommandResult, *, include_private: bool) -> d
         if campaign_setup or delta.projection in PRIVATE_PROJECTIONS
     }
     return result.model_dump(
-        mode="json", exclude={"deltas": private, "result": {"faction_outcomes"}}
+        mode="json", exclude={"deltas": private, "result": {"faction_outcomes", "divine_outcomes"}}
     )

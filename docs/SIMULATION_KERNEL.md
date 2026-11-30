@@ -12,6 +12,12 @@ gather transfers stock into faction holdings. Clock receipts record processed pl
 skipped work without applying costs. Setup, faction and stock projections stay
 inside the same branch transaction and unaffiliated receipts hide the private deltas.
 
+Petition submission requires a controlled follower. The command queues only a scoped reported
+fact, the deity rule revision, and a simulated due time. Clock resolution applies the same
+blessing mechanics as the typed divine command. It commits power and cooldown together with the
+body effect and removes the effect at its absolute expiry boundary. Private divine projections
+and scheduled outcomes are filtered from ordinary receipts.
+
 Party creation and membership changes are typed controlled-body actions. Invitations freeze
 the stated goal at issue and use the issue event ID as their identity. Accept, decline, and
 reunion events retain their invitation ID, and reunion links to the previous departure.

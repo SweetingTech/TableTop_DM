@@ -27,11 +27,15 @@ class BlessResult(BaseModel):
 
 def bless(proposal: CommandProposal, state: BranchState) -> CommandResult:
     request = BlessRequest.model_validate(proposal.parameters)
+    return bless_at(state, request, clock_now(state, proposal.run_id))
+
+
+def bless_at(state: BranchState, request: BlessRequest, now: int | None) -> CommandResult:
+    """Resolve the same physical blessing at an authorized simulated time."""
     target = state.projections.get("tabletop.entities", {}).get(str(request.target_id))
     if target is None:
         raise ValueError("blessing target does not exist")
     blessings = list(target.get("blessings", []))
-    now = clock_now(state, proposal.run_id)
     expiry = (
         {"expires_seconds": now + request.duration_turns * ROUND_SECONDS} if now is not None else {}
     )
