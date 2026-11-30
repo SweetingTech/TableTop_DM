@@ -5,6 +5,11 @@ for each world. The grant uses the existing world capability tables. The applica
 after restart. Revoking it removes the service actor's ability to run further operator tools.
 Grant timeline operations explicitly for worlds where the service may restore or correct history.
 
+Apply migration `033_campaign_operator_tasks.sql` before starting `python main.py operator-runner`
+with the same PostgreSQL runtime configuration as the API. The runner processes the current
+world grant and recovers expired leases. Inspect the world's operator task endpoint for receipts,
+prerequisites, failures and cancellation status.
+
 Apply `020_contextual_support_evidence.sql` before updating the app and character runner.
 The migration preserves existing choice rows and expands the source guard for the new version.
 

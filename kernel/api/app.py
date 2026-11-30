@@ -4302,13 +4302,16 @@ def create_app(
         ), 503
 
     from domains.tabletop.campaign.operator.principal import configure_reference
+    from domains.tabletop.campaign.operator.runner import OperatorTaskRunner
     from domains.tabletop.campaign.operator.tools import CampaignOperatorTools, DurableTools
     from kernel.api.campaign_operator import register_campaign_operator
     from kernel.api.npc_goals import make_goal_reader, register_npc_card_binding
+    from kernel.api.operator_tasks import register_operator_tasks
     from kernel.api.world_time import register_world_time
     from kernel.campaign_revisions import PostgresCampaignRevisions
     from kernel.due_work import PostgresDueWork
     from kernel.operator_grants import PostgresOperatorGrants
+    from kernel.operator_task_repository import PostgresOperatorTasks
     from kernel.world_runner import WorldRunner
 
     simulation.goal_input_reader = make_goal_reader(
@@ -4396,6 +4399,10 @@ def create_app(
         if database_dsn
         else configure_operator_reference,
     )
+    if database_dsn:
+        operator_tasks = PostgresOperatorTasks(database_dsn)
+        app.extensions["operator_task_runner"] = OperatorTaskRunner(operator_tools, operator_tasks)
+        register_operator_tasks(app, operator_tools, operator_tasks, current_actor_id)
     app.extensions["world_runner"] = WorldRunner(
         controller_snapshot,
         PostgresDueWork(database_dsn) if database_dsn else None,

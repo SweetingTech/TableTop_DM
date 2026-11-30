@@ -29,6 +29,9 @@ def parser() -> argparse.ArgumentParser:
     commands.add_parser(
         "world-runner", help="advance explicitly enabled world clocks and offscreen activities"
     )
+    commands.add_parser(
+        "operator-runner", help="execute durable tasks under each world's campaign DM grant"
+    )
 
     scenario = commands.add_parser("scenario", help="run simulated-player onboarding")
     scenario.add_argument("--cohort-size", type=int, default=12)
@@ -49,7 +52,8 @@ def parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = parser().parse_args(argv)
+    root = parser()
+    args = root.parse_args(argv)
     if args.command == "serve":
         from kernel.api.app import app
 
@@ -73,6 +77,14 @@ def main(argv: list[str] | None = None) -> int:
         app.extensions[
             "character_runner" if args.command == "runner" else "world_runner"
         ].run_forever()
+        return 0
+    if args.command == "operator-runner":
+        from kernel.api.app import app
+
+        runner = app.extensions.get("operator_task_runner")
+        if runner is None:
+            root.error("operator-runner requires the durable PostgreSQL store")
+        runner.run_forever()
         return 0
     if args.command == "scenario":
         from experiments.onboarding import OnboardingExperiment

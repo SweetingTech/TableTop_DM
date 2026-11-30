@@ -1,0 +1,178 @@
+"""Advance one durable operator step under its world grant and fenced lease."""
+
+from __future__ import annotations
+
+import time
+import uuid
+
+from domains.tabletop.campaign.operator.principal import OPERATE, principal_id
+from domains.tabletop.campaign.operator.tasks import (
+    OperatorTask,
+    TaskLease,
+    TaskLeaseLost,
+    TaskProgress,
+    TaskQueue,
+    TaskStatus,
+    TaskStep,
+    VerifiedStep,
+)
+from domains.tabletop.campaign.operator.tools import (
+    COMMAND_TOOLS,
+    CampaignOperatorTools,
+    ToolInvocation,
+    ToolReceipt,
+    ToolScope,
+)
+from kernel.errors import AuthorizationDenied, KernelError
+from kernel.event_factory import stable_event_id
+from kernel.state import stable_hash
+
+MAX_PENDING_POLLS = 120
+
+
+def invocation(task: OperatorTask, step: TaskStep, number: int) -> tuple[ToolScope, ToolInvocation]:
+    if step.branch == "ORIGINAL":
+        branch_id, run_id = task.branch_id, task.run_id
+    else:
+        branch_id, run_id = task.progress.active_branch_id, task.progress.active_run_id
+    return ToolScope(task.world_id, branch_id, task.operator_actor_id), ToolInvocation(
+        idempotency_key=f"operator-task:{task.task_id}:{number}",
+        run_id=run_id if step.tool in COMMAND_TOOLS else None,
+        body_id=step.body_id,
+        parameters=step.parameters,
+    )
+
+
+class OperatorTaskRunner:
+    def __init__(self, tools: CampaignOperatorTools, queue: TaskQueue) -> None:
+        self.tools = tools
+        self.queue = queue
+
+    def run_once(self) -> int:
+        source = self.tools.snapshot()
+        processed = 0
+        for world in sorted(source.worlds):
+            actor = principal_id(world)
+            authority = source.world_authorities.get((world, actor))
+            if authority is None or OPERATE not in authority.capabilities:
+                continue
+            lease = self.queue.claim(world, actor)
+            if lease is None:
+                continue
+            try:
+                self.process(lease)
+            except TaskLeaseLost:
+                continue
+            processed += 1
+        return processed
+
+    def process(self, lease: TaskLease) -> OperatorTask:
+        self.queue.require_lease(lease)
+        task = lease.task
+        progress = task.progress
+        completed = len(progress.receipts)
+        if completed >= len(task.request.steps):
+            return self.queue.finish(lease, progress, "COMPLETED")
+        step = task.request.steps[completed]
+        scope, call = invocation(task, step, completed + 1)
+        try:
+            receipt = self.tools.execute(scope, step.tool, call)
+            if receipt.status == "DONE":
+                verified = self.verify(scope, receipt, completed + 1)
+                progress = self.advance(progress, receipt, verified)
+        except (AuthorizationDenied, PermissionError):
+            return self.queue.finish(
+                lease, progress.model_copy(update={"failure": "authority_unavailable"}), "BLOCKED"
+            )
+        except (KeyError, ValueError, KernelError):
+            return self.queue.finish(
+                lease,
+                progress.model_copy(update={"failure": "tool_or_verification_failed"}),
+                "FAILED",
+            )
+        if receipt.status == "PENDING":
+            return self.wait_for_result(lease, progress, receipt)
+        if receipt.status == "REJECTED":
+            blocked = progress.model_copy(
+                update={"failure": "tool_rejected", "last_receipt": receipt}
+            )
+            return self.queue.finish(lease, blocked, "BLOCKED")
+        status: TaskStatus = (
+            "COMPLETED" if len(progress.receipts) == len(task.request.steps) else "QUEUED"
+        )
+        return self.queue.finish(lease, progress, status)
+
+    def wait_for_result(
+        self, lease: TaskLease, progress: TaskProgress, receipt: ToolReceipt
+    ) -> OperatorTask:
+        attempts = progress.attempts + 1
+        if attempts >= MAX_PENDING_POLLS:
+            timed_out = progress.model_copy(
+                update={
+                    "attempts": attempts,
+                    "failure": "tool_still_pending",
+                    "last_receipt": receipt,
+                }
+            )
+            return self.queue.finish(lease, timed_out, "BLOCKED")
+        waiting = progress.model_copy(update={"attempts": attempts, "last_receipt": receipt})
+        return self.queue.finish(lease, waiting, "QUEUED", delay_seconds=1)
+
+    def verify(self, scope: ToolScope, receipt: ToolReceipt, number: int) -> VerifiedStep:
+        if receipt.world_id != scope.world_id or receipt.branch_id != scope.branch_id:
+            raise ValueError("operator receipt is outside its requested scope")
+        if receipt.tool not in COMMAND_TOOLS:
+            return VerifiedStep(
+                number=number,
+                receipt=receipt,
+                verification="AUTHORITATIVE_READ"
+                if receipt.tool in {"world.inspect", "event.inspect", "checkpoint.list"}
+                else "SERVICE_RECEIPT",
+            )
+        if receipt.event_id is None or receipt.state_hash is None:
+            raise ValueError("command did not return committed evidence")
+        source = self.tools.snapshot()
+        event = source.events.get(receipt.event_id)
+        command = next(
+            (
+                record
+                for record in reversed(source.command_history.get(scope.branch_id, ()))
+                if stable_event_id(record.proposal) == receipt.event_id
+            ),
+            None,
+        )
+        if (
+            event is None
+            or event.world_id != scope.world_id
+            or event.branch_id != scope.branch_id
+            or event.run_id != receipt.run_id
+            or event.actor_id != scope.actor_id
+            or event.event_type != receipt.tool
+            or stable_hash(event.payload) != stable_hash(receipt.output)
+            or command is None
+            or not command.result.accepted
+            or command.expected_state_hash != receipt.state_hash
+        ):
+            raise ValueError("operator command event could not be verified")
+        return VerifiedStep(number=number, receipt=receipt, verification="COMMITTED_EVENT")
+
+    @staticmethod
+    def advance(
+        progress: TaskProgress, receipt: ToolReceipt, verified: VerifiedStep
+    ) -> TaskProgress:
+        updates = {
+            "receipts": (*progress.receipts, verified),
+            "attempts": 0,
+            "failure": None,
+            "last_receipt": None,
+        }
+        if receipt.tool == "revision.activate":
+            continuation = receipt.output["receipt"]
+            updates["active_branch_id"] = uuid.UUID(continuation["branch_id"])
+            updates["active_run_id"] = uuid.UUID(continuation["run_id"])
+        return progress.model_copy(update=updates)
+
+    def run_forever(self) -> None:
+        while True:
+            self.run_once()
+            time.sleep(0.5)

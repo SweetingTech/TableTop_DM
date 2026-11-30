@@ -1,0 +1,91 @@
+"""Private operator instructions, ordered steps and authoritative receipts."""
+
+from __future__ import annotations
+
+import uuid
+from typing import Annotated, Literal, Protocol, Self
+
+from pydantic import AwareDatetime, Field, JsonValue, StringConstraints, model_validator
+
+from domains.tabletop.campaign.operator.tools import EmptyRequest, ToolReceipt
+
+TaskStatus = Literal["QUEUED", "RUNNING", "COMPLETED", "FAILED", "BLOCKED", "CANCELLED"]
+
+
+class TaskLeaseLost(ValueError):
+    """The task lease no longer authorizes the worker to make progress."""
+
+
+class TaskStep(EmptyRequest):
+    tool: Annotated[str, StringConstraints(min_length=1, max_length=100)]
+    parameters: dict[str, JsonValue] = Field(default_factory=dict)
+    body_id: uuid.UUID | None = None
+    branch: Literal["ACTIVE", "ORIGINAL"] = "ACTIVE"
+
+
+class TaskRequest(EmptyRequest):
+    instruction: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)
+    ]
+    idempotency_key: Annotated[str, StringConstraints(min_length=1, max_length=200)]
+    branch_id: uuid.UUID
+    run_id: uuid.UUID
+    steps: tuple[TaskStep, ...] = Field(min_length=1, max_length=32)
+    depends_on: tuple[uuid.UUID, ...] = Field(default=(), max_length=16)
+
+    @model_validator(mode="after")
+    def distinct_dependencies(self) -> Self:
+        if len(set(self.depends_on)) != len(self.depends_on):
+            raise ValueError("task dependencies must be distinct")
+        return self
+
+
+class VerifiedStep(EmptyRequest):
+    number: int = Field(ge=1)
+    receipt: ToolReceipt
+    verification: Literal["COMMITTED_EVENT", "AUTHORITATIVE_READ", "SERVICE_RECEIPT"]
+
+
+class TaskProgress(EmptyRequest):
+    active_branch_id: uuid.UUID
+    active_run_id: uuid.UUID
+    receipts: tuple[VerifiedStep, ...] = ()
+    attempts: int = Field(default=0, ge=0)
+    failure: str | None = None
+    last_receipt: ToolReceipt | None = None
+
+
+class OperatorTask(EmptyRequest):
+    task_id: uuid.UUID
+    world_id: uuid.UUID
+    branch_id: uuid.UUID
+    run_id: uuid.UUID
+    requester_actor_id: uuid.UUID
+    operator_actor_id: uuid.UUID
+    request: TaskRequest
+    progress: TaskProgress
+    status: TaskStatus
+    revision: int
+    cancel_requested: bool
+    created_at: AwareDatetime
+    updated_at: AwareDatetime
+
+
+class TaskLease(EmptyRequest):
+    task: OperatorTask
+    token: uuid.UUID = Field(repr=False)
+
+
+class TaskQueue(Protocol):
+    def claim(self, world: uuid.UUID, actor: uuid.UUID) -> TaskLease | None: ...
+
+    def require_lease(self, lease: TaskLease) -> None: ...
+
+    def finish(
+        self,
+        lease: TaskLease,
+        progress: TaskProgress,
+        status: TaskStatus,
+        *,
+        delay_seconds: int = 0,
+    ) -> OperatorTask: ...

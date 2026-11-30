@@ -42,6 +42,12 @@ flag. The service actor's granted capabilities remain independent of product rol
 body control. The durable control-plane sync leaves this actor's grants to the provisioning
 transaction, so stale processes cannot restore revoked privileges.
 
+An operator task records the authenticated instruction and ordered typed steps in PostgreSQL.
+Its scoped lease gives one worker the next step. Step identities derive from task ID and ordinal,
+so a worker that restarts after a world commit can recover the same command receipt. The task
+stores receipts, pending output and failure codes privately. Revision activation updates the
+task's active scope while preserving the original branch for the matching resume request.
+
 Party membership belongs to embodied entities. The party, invitations, and linked departure
 events are branch projections. Each member consents through the existing body authority.
 The scene presents the charter and membership to members and presents pending invitations

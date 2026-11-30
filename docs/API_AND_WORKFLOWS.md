@@ -903,6 +903,25 @@ The service uses the fixed grants listed in the [operator grant inventory](verif
 Models supply tool selections and parameters through the operator service. The server authenticates
 and binds the service actor to its world before executing the same command adapters.
 
+### Durable campaign operator tasks
+
+With PostgreSQL migration 033 applied and the world's operator principal enabled, submit
+`POST /api/v2/worlds/{world_id}/operator/tasks` as a world manager. Provide an `instruction`,
+an `idempotency_key`, the active canonical `branch_id` and `run_id`, and up to 32 typed
+`steps`. Each step names an inventory `tool` and supplies `parameters` and, where required,
+`body_id`. An optional `depends_on` list holds up to sixteen existing task IDs in the same world.
+Use the same request body and key to recover the existing task.
+
+The worker advances the active branch and run after a revision activation. Steps default to
+`"branch": "ACTIVE"`. Use `"branch": "ORIGINAL"` when a later revision status or resume
+tool still needs the source branch. Queue jobs retain their completed receipts through restart
+or an explicit retry.
+
+Read the collection or `/{task_id}` under the same path to inspect progress, verified receipts,
+and the current failure code. Use `POST /{task_id}/cancel` to stop future steps. A step already
+leased may finish and record its effect. Use `POST /{task_id}/retry` to continue a failed or
+blocked task at its first unfinished step. The runner command is `python main.py operator-runner`.
+
 ### World-scoped reads
 
 World records report `canonical_branch_id` and `continuation_epoch`. The current live run

@@ -45,6 +45,11 @@ The kernel rechecks that world's capabilities on command execution. An administr
 ordinary management and explicitly grant timeline operations. Tool discovery and execution use
 the same conditional grant. Service decisions retain their own actor ID in committed receipts.
 
+Operator tasks advance through the same typed tools as interactive calls. The worker checks its
+lease and current world grant before a step. Command verification reads the persisted event and
+command ledger for the same world, branch, run, actor and resulting state hash. A retried step
+uses its original command identity. Task receipts and progress stay in a separate private store.
+
 Party creation and membership changes are typed controlled-body actions. Invitations freeze
 the stated goal at issue and use the issue event ID as their identity. Accept, decline, and
 reunion events retain their invitation ID, and reunion links to the previous departure.
