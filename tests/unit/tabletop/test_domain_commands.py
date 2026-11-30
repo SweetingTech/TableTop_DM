@@ -184,6 +184,7 @@ def test_every_tabletop_command_exposes_a_typed_contract(domain):
         "tabletop.timeline.correct",
         "tabletop.rest.start",
         "tabletop.body.configure",
+        "tabletop.campaign.setup",
         "tabletop.equipment.equip",
         "tabletop.encounter.start",
         "tabletop.encounter.stop",
