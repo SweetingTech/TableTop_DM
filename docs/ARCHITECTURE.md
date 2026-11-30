@@ -2,6 +2,12 @@
 
 ## System shape
 
+A campaign starts with a versioned definition in the canonical branch projection. The setup
+command validates the complete roster and cross-references before emitting any changes. It
+installs authored zones and uses the ordinary entity handler for resident bodies. Existing
+characters keep their resources and controllers when placed. Faction goals, divine motives,
+conflict setup and authored relationships are operator data, separate from witnessed memories.
+
 Party membership belongs to embodied entities. The party, invitations, and linked departure
 events are branch projections. Each member consents through the existing body authority.
 The scene presents the charter and membership to members and presents pending invitations

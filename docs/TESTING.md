@@ -1,5 +1,10 @@
 # Testing
 
+Campaign setup tests exercise manager authority, invalid cross-references with no partial writes,
+resident creation, existing-character placement and operator-only facts. The PostgreSQL journey
+restarts the API and verifies an exact retry, one setup event, no sensory grants and replay of the
+complete resulting projection.
+
 Party API tests cover redacted receipts, intended-recipient and body authority, decline, voluntary
 membership, ordinary and hostile exits, and causal reunion. The PostgreSQL test restarts the API
 around consent, verifies an exact retry, and rebuilds the recorded outcome through replay.

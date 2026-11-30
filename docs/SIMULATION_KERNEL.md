@@ -1,5 +1,11 @@
 # Simulation-kernel contract
 
+`tabletop.campaign.setup` commits the versioned definition, new entities, their initial body
+resources, zones and existing-character placements together. The command requires canonical
+operator authority and validates references against that branch plus the new cast. Its ledger,
+event and outbox share the same atomic write. The event is operator-only and grants no sensory
+observations. Replay applies the recorded deltas, including the private definition.
+
 Party creation and membership changes are typed controlled-body actions. Invitations freeze
 the stated goal at issue and use the issue event ID as their identity. Accept, decline, and
 reunion events retain their invitation ID, and reunion links to the previous departure.

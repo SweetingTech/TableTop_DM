@@ -13,6 +13,30 @@ cached retries. The committed receipt, event, hash and replay records are unchan
 ordinary public results and scene synchronization still describe the action. Client parameters
 cannot request privileged presentation or grant capabilities.
 
+## Campaign world setup
+
+Submit `tabletop.campaign.setup` to `POST /api/v2/commands` with the canonical world, branch,
+run and a stable idempotency key. Use a world manager account and omit `embodied_entity_id`.
+Set `parameters.definition` to a version 1 definition with `campaign_id` (UUID) and `title`.
+The optional collections describe the starting world.
+
+| Collection | Entry fields |
+| --- | --- |
+| `locations` | `zone_id` (UUID), `name`, optional ambient light, noise and `resources` item counts |
+| `residents` | `entity_id` (new UUID), `name`, `x`, `y`, optional `z`, `zone_id`, body capacities, gold and inventory |
+| `placements` | `entity_id` (existing body), `x`, `y`, optional `z` and `zone_id` |
+| `factions` | `faction_id`, `name`, optional body `members`, `leader_id`, `territory`, `goals`, gold and resources |
+| `deities` | `deity_id`, `name`, one or more `domains`, optional `motives` and body `followers` |
+| `relationships` | `subject_id`, `target_id` (body UUIDs), and an authored `kind` |
+| `conflicts` | `conflict_id`, `title`, two or more distinct faction IDs in `factions`, and optional `location_id` |
+
+The zone defaults to `world`. Validate the schema against `GET /api/v2/commands/contracts`.
+Setup rejects unknown references, conflicting IDs, blocked placements and attempts to install a
+second definition on the same timeline. A retry with the original key returns the original
+receipt. Existing bodies keep their ownership and resources. Faction, deity, relationship and
+conflict definitions are private starting facts. Characters gain knowledge through their ordinary
+perception and memory flows.
+
 ## In-world parties
 
 Submit party actions through `POST /api/v2/commands` with the acting `embodied_entity_id`

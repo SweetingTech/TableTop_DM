@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from domains.tabletop.campaign.setup import DEFINITION
 from kernel.contracts import CommandResult
 
 PRIVATE_PROJECTIONS = frozenset(
@@ -19,9 +20,10 @@ PRIVATE_PROJECTIONS = frozenset(
 def present_command_result(result: CommandResult, *, include_private: bool) -> dict[str, Any]:
     if include_private:
         return result.model_dump(mode="json")
+    campaign_setup = any(delta.projection == DEFINITION for delta in result.deltas)
     private = {
         index
         for index, delta in enumerate(result.deltas)
-        if delta.projection in PRIVATE_PROJECTIONS
+        if campaign_setup or delta.projection in PRIVATE_PROJECTIONS
     }
     return result.model_dump(mode="json", exclude={"deltas": private})
