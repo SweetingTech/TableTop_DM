@@ -1,0 +1,93 @@
+Tested revision c90d53b81d3dbf243c2534ae2b0d8b49b6f3bd87
+GitHub PR #156. These captures are from local processes.
+
+Command: python scripts/test.py fast
+All checks passed!
+420 files already formatted
+........................................................................ [  9%]
+........................................................................ [ 18%]
+........................................................................ [ 27%]
+........................................................................ [ 37%]
+........................................................................ [ 46%]
+........................................................................ [ 55%]
+........................................................................ [ 65%]
+........................................................................ [ 74%]
+........................................................................ [ 83%]
+........................................................................ [ 93%]
+......................................................                   [100%]
+774 passed, 297 deselected in 138.11s (0:02:18)
+
+> tabletop-simulation-kernel-ui@2.0.0 lint
+> eslint .
+
+
+> tabletop-simulation-kernel-ui@2.0.0 test
+> vitest run
+
+
+ RUN  v4.1.10 D:/github/TableTop_DM-Protection/frontend
+
+
+ Test Files  13 passed (13)
+      Tests  72 passed (72)
+   Start at  02:50:50
+   Duration  4.75s (transform 1.10s, setup 4.26s, import 2.09s, tests 8.90s, environment 18.62s)
+
+
+> tabletop-simulation-kernel-ui@2.0.0 build
+> tsc -b && vite build
+
+vite v8.2.1 building client environment for production...
+
+transforming...✓ 1848 modules transformed.
+rendering chunks...
+computing gzip size...
+../static/v2/index.html                                 0.58 kB │ gzip:  0.34 kB
+../static/v2/assets/index-I-EROuN8.css                 40.04 kB │ gzip:  8.82 kB
+../static/v2/assets/plus-Czs7z-ja.js                    0.14 kB │ gzip:  0.14 kB
+../static/v2/assets/circle-check-BVMx9NJZ.js            0.16 kB │ gzip:  0.16 kB
+../static/v2/assets/play-Dtz4lJfh.js                    0.18 kB │ gzip:  0.17 kB
+../static/v2/assets/git-branch-zHVxZG_6.js              0.21 kB │ gzip:  0.18 kB
+../static/v2/assets/shield-DxVocnC9.js                  0.26 kB │ gzip:  0.21 kB
+../static/v2/assets/user-plus-DD1rv06i.js               0.30 kB │ gzip:  0.22 kB
+../static/v2/assets/save-BxXo_5a5.js                    0.31 kB │ gzip:  0.22 kB
+../static/v2/assets/trash-2-DhWL3bX2.js                 0.31 kB │ gzip:  0.21 kB
+../static/v2/assets/scale-CvVP_GWd.js                   0.32 kB │ gzip:  0.21 kB
+../static/v2/assets/shield-alert-DgdJIbFP.js            0.34 kB │ gzip:  0.25 kB
+../static/v2/assets/useAsyncResource-jDnpPquY.js        0.46 kB │ gzip:  0.29 kB
+../static/v2/assets/swords-Ds2pUxR7.js                  0.54 kB │ gzip:  0.28 kB
+../static/v2/assets/Primitives-y8-13U4Z.js              1.33 kB │ gzip:  0.57 kB
+../static/v2/assets/PopulationStudioPage-Cx6A3-tL.js    7.77 kB │ gzip:  2.74 kB
+../static/v2/assets/CalibrationPage-BQDQti8I.js         8.48 kB │ gzip:  2.86 kB
+../static/v2/assets/SettingsPage-CSfuSF4W.js            8.87 kB │ gzip:  2.99 kB
+../static/v2/assets/PersonaStudioPage-BfcqdkmL.js       9.66 kB │ gzip:  3.51 kB
+../static/v2/assets/AdminDashboardPage-z9Wnafig.js      9.94 kB │ gzip:  2.80 kB
+../static/v2/assets/RunInspectorPage-CpLLSOQM.js       11.14 kB │ gzip:  3.74 kB
+../static/v2/assets/ScenarioLabPage-Drps9f5b.js        11.79 kB │ gzip:  3.96 kB
+../static/v2/assets/DungeonMasterPage-_K8znRlE.js      12.59 kB │ gzip:  3.82 kB
+../static/v2/assets/States-DVuYADxX.js                 12.63 kB │ gzip:  5.09 kB
+../static/v2/assets/ControlPlanePage-2DO4hZ-T.js       16.30 kB │ gzip:  4.37 kB
+../static/v2/assets/PlayerDashboardPage-DKTCSZqK.js    19.30 kB │ gzip:  5.90 kB
+../static/v2/assets/GameConsolePage-BpkBWJCo.js        31.15 kB │ gzip: 10.62 kB
+../static/v2/assets/index-C-Gxvcg1.js                 249.74 kB │ gzip: 80.69 kB
+
+✓ built in 375ms
+
+Command: python -m mypy kernel persona cognition population experiments domains identity infra main.py
+Success: no issues found in 178 source files
+
+Command: python -m pytest -rA tests/unit/tabletop/test_campaign_protection.py tests/integration/test_campaign_protection.py --junitxml ttdm-k-criteria.xml
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="5" time="24.585" timestamp="2026-11-30T02:50:39.283429-05:00" hostname="JazzyGo"><testcase classname="tests.unit.tabletop.test_campaign_protection" name="test_exact_expiry_scope_and_story_milestone_are_deterministic" time="0.003" /><testcase classname="tests.unit.tabletop.test_campaign_protection" name="test_rule_requires_operator_future_expiry_and_exact_revision" time="0.003" /><testcase classname="tests.unit.tabletop.test_campaign_protection" name="test_melee_reports_actual_damage_without_a_private_explanation" time="0.002" /><testcase classname="tests.integration.test_campaign_protection" name="test_quest_giver_survives_until_expiry_and_rewind_can_install_new_protection" time="14.402" /><testcase classname="tests.integration.test_campaign_protection" name="test_player_triggered_pause_is_atomic_and_fences_a_previously_leased_tick" time="9.446" /></testsuite></testsuites>
+
+Command: python -m pytest -m e2e tests/e2e/test_tactical_choices_isolated.py tests/e2e/test_death_recovery_isolated.py tests/e2e/test_scene_refresh_isolated.py --junitxml ttdm-k-e2e.xml
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="3" time="13.302" timestamp="2026-11-30T02:49:08.521139-05:00" hostname="JazzyGo"><testcase classname="tests.e2e.test_tactical_choices_isolated" name="test_player_guards_casts_and_runner_chooses_resource_aware_healing[chromium]" time="4.321" /><testcase classname="tests.e2e.test_death_recovery_isolated" name="test_console_first_aid_then_clocked_recovery_preserves_authored_card[chromium]" time="4.668" /><testcase classname="tests.e2e.test_scene_refresh_isolated" name="test_scene_refresh_waits_and_never_duplicates_receipts[chromium]" time="3.649" /></testsuite></testsuites>
+
+Command: python -m pytest -m integration -v on five disjoint file sets in Linux Python 3.11.18.
+JUnit suite attributes and exact Section K testcase elements from the five Linux report files:
+shard-2.xml {'name': 'pytest', 'errors': '0', 'failures': '0', 'skipped': '0', 'tests': '38', 'time': '212.168', 'timestamp': '2026-11-30T07:58:18.696227+00:00', 'hostname': 'a26ca0cea808'}
+shard-3.xml {'name': 'pytest', 'errors': '0', 'failures': '0', 'skipped': '0', 'tests': '44', 'time': '207.513', 'timestamp': '2026-11-30T07:58:18.692212+00:00', 'hostname': 'a26ca0cea808'}
+shard-4.xml {'name': 'pytest', 'errors': '0', 'failures': '0', 'skipped': '0', 'tests': '67', 'time': '235.251', 'timestamp': '2026-11-30T07:58:18.703501+00:00', 'hostname': 'a26ca0cea808'}
+shard-5.xml {'name': 'pytest', 'errors': '0', 'failures': '0', 'skipped': '0', 'tests': '45', 'time': '230.504', 'timestamp': '2026-11-30T07:58:18.700378+00:00', 'hostname': 'a26ca0cea808'}
+<testcase classname="tests.integration.test_campaign_protection" name="test_quest_giver_survives_until_expiry_and_rewind_can_install_new_protection" time="8.391" />
+<testcase classname="tests.integration.test_campaign_protection" name="test_player_triggered_pause_is_atomic_and_fences_a_previously_leased_tick" time="6.329" />
+shard-6.xml {'name': 'pytest', 'errors': '0', 'failures': '0', 'skipped': '0', 'tests': '53', 'time': '329.066', 'timestamp': '2026-11-30T07:58:18.701389+00:00', 'hostname': 'a26ca0cea808'}
