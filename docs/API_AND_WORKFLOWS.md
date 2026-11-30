@@ -905,7 +905,7 @@ and binds the service actor to its world before executing the same command adapt
 
 ### Durable campaign operator tasks
 
-With PostgreSQL migration 033 applied and the world's operator principal enabled, submit
+With PostgreSQL migrations through 034 applied and the world's operator principal enabled, submit
 `POST /api/v2/worlds/{world_id}/operator/tasks` as a world manager. Provide an `instruction`,
 an `idempotency_key`, the active canonical `branch_id` and `run_id`, and up to 32 typed
 `steps`. Each step names an inventory `tool` and supplies `parameters` and, where required,
@@ -921,6 +921,14 @@ Read the collection or `/{task_id}` under the same path to inspect progress, ver
 and the current failure code. Use `POST /{task_id}/cancel` to stop future steps. A step already
 leased may finish and record its effect. Use `POST /{task_id}/retry` to continue a failed or
 blocked task at its first unfinished step. The runner command is `python main.py operator-runner`.
+
+A typed or generated plan may use `task.delegate` with an `instruction` and up to eight typed
+`steps` in its `parameters`. The child runs under the same world grant and fixed branch/run.
+Children may execute ordinary world tools in that scope. Nested delegation and checkpoint or
+revision tools are rejected. The parent waits for the child and records its durable receipt.
+The child appears in task status with `parent_task_id` and `delegated_step`. Cancelling the
+parent cancels its unstarted child. If the child is blocked, fix the cause and retry the parent
+and child through their normal task endpoints.
 
 ### Natural-language operator instructions
 

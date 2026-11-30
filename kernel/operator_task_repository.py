@@ -8,8 +8,10 @@ from psycopg2.extras import RealDictCursor
 
 from domains.tabletop.campaign.operator.principal import principal_id
 from domains.tabletop.campaign.operator.tasks import (
+    DELEGATE_TOOL,
     Clarification,
     ClarificationRequest,
+    DelegationRequest,
     OperatorTask,
     TaskLease,
     TaskLeaseLost,
@@ -22,7 +24,8 @@ from kernel.state import stable_hash
 
 TASK_COLUMNS = (
     "task_id, world_id, branch_id, run_id, requester_actor_id, operator_actor_id, "
-    "request, progress, status, revision, cancel_requested, created_at, updated_at"
+    "parent_task_id, delegated_step, request, progress, status, revision, cancel_requested, "
+    "created_at, updated_at"
 )
 
 
@@ -122,6 +125,80 @@ class PostgresOperatorTasks:
                     raise KeyError(task_id)
                 return OperatorTask.model_validate(row)
 
+    def delegate(self, lease: TaskLease, step: int, request: DelegationRequest) -> OperatorTask:
+        parent = lease.task
+        plan = parent.progress.plan
+        steps = plan.steps if plan is not None else parent.request.steps
+        if (
+            step != len(parent.progress.receipts) + 1
+            or not steps
+            or step > len(steps)
+            or steps[step - 1].tool != DELEGATE_TOOL
+            or DelegationRequest.model_validate(steps[step - 1].parameters) != request
+        ):
+            raise OperatorTaskConflict("delegation must match the current recorded task step")
+        scope = (str(parent.world_id), str(parent.task_id))
+        child_id = uuid.uuid5(parent.task_id, f"delegate:{step}")
+        body = TaskRequest(
+            instruction=request.instruction,
+            idempotency_key=f"operator-delegation:{child_id}",
+            branch_id=parent.progress.active_branch_id,
+            run_id=parent.progress.active_run_id,
+            steps=request.steps,
+        )
+        progress = TaskProgress(active_branch_id=body.branch_id, active_run_id=body.run_id)
+        digest = stable_hash(body.model_dump(mode="json"))
+        with transaction(actor_id=parent.operator_actor_id, dsn=self.dsn) as connection:
+            with connection.cursor(cursor_factory=RealDictCursor) as cursor:
+                cursor.execute(
+                    """
+                    SELECT 1 FROM sim.campaign_operator_tasks
+                    WHERE (world_id,task_id,lease_token)=(%s,%s,%s)
+                      AND status='RUNNING' AND lease_until>clock_timestamp()
+                      AND parent_task_id IS NULL AND NOT cancel_requested
+                    FOR UPDATE
+                    """,
+                    (*scope, str(lease.token)),
+                )
+                if cursor.fetchone() is None:
+                    raise TaskLeaseLost("the delegation has no current parent lease")
+                cursor.execute(
+                    f"""
+                    INSERT INTO sim.campaign_operator_tasks
+                      (task_id,world_id,branch_id,run_id,requester_actor_id,operator_actor_id,
+                       idempotency_key,request_hash,request,progress,status,parent_task_id,
+                       delegated_step)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb,'QUEUED',%s,%s)
+                    ON CONFLICT (world_id,parent_task_id,delegated_step) DO NOTHING
+                    RETURNING {TASK_COLUMNS}
+                    """,
+                    (
+                        str(child_id),
+                        scope[0],
+                        str(body.branch_id),
+                        str(body.run_id),
+                        str(parent.requester_actor_id),
+                        str(parent.operator_actor_id),
+                        body.idempotency_key,
+                        digest,
+                        body.model_dump_json(),
+                        progress.model_dump_json(),
+                        scope[1],
+                        step,
+                    ),
+                )
+                row = cursor.fetchone()
+                if row is None:
+                    cursor.execute(
+                        f"SELECT {TASK_COLUMNS}, request_hash FROM sim.campaign_operator_tasks "
+                        "WHERE (world_id,parent_task_id,delegated_step)=(%s,%s,%s)",
+                        (*scope, step),
+                    )
+                    row = cursor.fetchone()
+                    if row is None or row.pop("request_hash") != digest:
+                        raise OperatorTaskConflict("delegated step already has a different task")
+                return OperatorTask.model_validate(row)
+
     def list(
         self, world: uuid.UUID, actor: uuid.UUID, *, limit: int = 30
     ) -> tuple[OperatorTask, ...]:
@@ -154,6 +231,11 @@ class PostgresOperatorTasks:
                         WHERE (dependency.world_id,dependency.task_id)=(work.world_id,work.task_id)
                           AND prerequisite.status<>'COMPLETED'
                       )
+                      AND (work.parent_task_id IS NULL OR work.cancel_requested OR EXISTS (
+                        SELECT 1 FROM sim.campaign_operator_tasks parent
+                        WHERE (parent.world_id,parent.task_id)=(work.world_id,work.parent_task_id)
+                          AND NOT parent.cancel_requested AND parent.status IN ('QUEUED','RUNNING')
+                      ))
                     ORDER BY work.available_at,work.created_at,work.task_id
                     LIMIT 1
                     FOR UPDATE OF work SKIP LOCKED
@@ -221,6 +303,7 @@ class PostgresOperatorTasks:
                     SELECT 1 FROM sim.campaign_operator_tasks
                     WHERE (world_id,task_id,operator_actor_id,lease_token)=(%s,%s,%s,%s)
                       AND status='RUNNING' AND lease_until>clock_timestamp()
+                      AND (parent_task_id IS NULL OR NOT cancel_requested)
                     """,
                     tuple(
                         map(str, (task.world_id, task.task_id, task.operator_actor_id, lease.token))
@@ -245,6 +328,19 @@ class PostgresOperatorTasks:
                     (str(world), str(task_id)),
                 )
                 row = cursor.fetchone()
+                if row is not None:
+                    cursor.execute(
+                        """
+                        UPDATE sim.campaign_operator_tasks
+                        SET cancel_requested=true,
+                            status=CASE WHEN status='RUNNING' THEN status ELSE 'CANCELLED' END,
+                            revision=revision+1,updated_at=clock_timestamp()
+                        WHERE (world_id,parent_task_id)=(%s,%s)
+                          AND status IN ('QUEUED','RUNNING','BLOCKED','FAILED')
+                          AND NOT cancel_requested
+                        """,
+                        (str(world), str(task_id)),
+                    )
         return (
             OperatorTask.model_validate(row)
             if row is not None

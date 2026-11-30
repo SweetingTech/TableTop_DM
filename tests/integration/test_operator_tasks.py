@@ -226,6 +226,8 @@ def test_033_upgrade_retains_existing_world_grant_and_enforces_task_constraints(
                 assert cursor.fetchone() == (None,)
             shutil.copy2(migration, prior)
             assert migrate(owner, prior) == 1 and migrate(owner, prior) == 0
+            shutil.copy2(migrations / "034_campaign_operator_delegations.sql", prior)
+            assert migrate(owner, prior) == 1 and migrate(owner, prior) == 0
             restarted, operator = fresh_client(tmp_path)
             assert operator.get(grant_path(scope["world_id"])).get_json() == grant
             task = submit_task(

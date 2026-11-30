@@ -10,6 +10,7 @@ from pydantic import AwareDatetime, Field, JsonValue, StringConstraints, model_v
 from domains.tabletop.campaign.operator.tools import EmptyRequest, ToolReceipt
 
 TaskStatus = Literal["QUEUED", "RUNNING", "COMPLETED", "FAILED", "BLOCKED", "CANCELLED"]
+DELEGATE_TOOL = "task.delegate"
 
 
 class TaskLeaseLost(ValueError):
@@ -21,6 +22,24 @@ class TaskStep(EmptyRequest):
     parameters: dict[str, JsonValue] = Field(default_factory=dict)
     body_id: uuid.UUID | None = None
     branch: Literal["ACTIVE", "ORIGINAL"] = "ACTIVE"
+
+
+class DelegationRequest(EmptyRequest):
+    instruction: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)
+    ]
+    steps: tuple[TaskStep, ...] = Field(min_length=1, max_length=8)
+
+    @model_validator(mode="after")
+    def fixed_scope(self) -> Self:
+        if any(
+            step.branch != "ACTIVE"
+            or step.tool == DELEGATE_TOOL
+            or step.tool.startswith(("checkpoint.", "revision."))
+            for step in self.steps
+        ):
+            raise ValueError("delegated steps must stay within their assigned branch")
+        return self
 
 
 class TaskRequest(EmptyRequest):
@@ -43,7 +62,9 @@ class TaskRequest(EmptyRequest):
 class VerifiedStep(EmptyRequest):
     number: int = Field(ge=1)
     receipt: ToolReceipt
-    verification: Literal["COMMITTED_EVENT", "AUTHORITATIVE_READ", "SERVICE_RECEIPT"]
+    verification: Literal[
+        "COMMITTED_EVENT", "AUTHORITATIVE_READ", "SERVICE_RECEIPT", "DELEGATED_TASK"
+    ]
 
 
 class PlannedTask(EmptyRequest):
@@ -84,6 +105,8 @@ class OperatorTask(EmptyRequest):
     run_id: uuid.UUID
     requester_actor_id: uuid.UUID
     operator_actor_id: uuid.UUID
+    parent_task_id: uuid.UUID | None = None
+    delegated_step: int | None = None
     request: TaskRequest
     progress: TaskProgress
     status: TaskStatus
@@ -102,6 +125,8 @@ class TaskQueue(Protocol):
     def claim(self, world: uuid.UUID, actor: uuid.UUID) -> TaskLease | None: ...
 
     def require_lease(self, lease: TaskLease) -> None: ...
+
+    def delegate(self, lease: TaskLease, step: int, request: DelegationRequest) -> OperatorTask: ...
 
     def finish(
         self,

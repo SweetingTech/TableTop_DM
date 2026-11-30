@@ -50,6 +50,11 @@ lease and current world grant before a step. Command verification reads the pers
 command ledger for the same world, branch, run, actor and resulting state hash. A retried step
 uses its original command identity. Task receipts and progress stay in a separate private store.
 
+A delegated child is created only during the owning parent's active lease. The parent and step
+number identify the one child assignment. PostgreSQL fences insertion to the active scope of
+the parent and the same world operator. The child carries a fixed branch and run. Its steps
+use their own kernel command identities and the parent verifies the child's persisted progress.
+
 Operator planning pins the provider and prompt versions, seed, and inspected state hash to a
 validated plan. The kernel applies the normal world, branch, actor and tool checks to every
 step against current state. Recovered tasks resume the stored plan and its verified receipts.

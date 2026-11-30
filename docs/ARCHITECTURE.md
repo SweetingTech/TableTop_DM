@@ -48,6 +48,11 @@ so a worker that restarts after a world commit can recover the same command rece
 stores receipts, pending output and failure codes privately. Revision activation updates the
 task's active scope while preserving the original branch for the matching resume request.
 
+An operator may delegate a bounded group of steps to a child task. The child uses the parent
+lease's active world, branch, run, and service actor, and receives its own fenced queue lease.
+The parent waits for the child receipt before advancing. The child identity derives from the
+parent and step ordinal, so replaying dispatch finds the original work.
+
 The model planner receives the authenticated instruction, its clarification answers, and scoped
 operator facts and tool contracts. It produces typed steps or one material question. The worker
 validates and persists a plan before invoking its first tool. Character speech and subjective

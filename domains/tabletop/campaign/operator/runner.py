@@ -9,10 +9,14 @@ from domains.tabletop.campaign.operator.planning import (
     OPERATOR_PROMPT_VERSION,
     OperatorPlanningProvider,
     prepare_planning,
+    task_inventory,
+    validate_task_steps,
     validated_plan,
 )
 from domains.tabletop.campaign.operator.principal import OPERATE, principal_id
 from domains.tabletop.campaign.operator.tasks import (
+    DELEGATE_TOOL,
+    DelegationRequest,
     OperatorTask,
     PlannedTask,
     TaskLease,
@@ -80,9 +84,11 @@ class OperatorTaskRunner:
         return processed
 
     def process(self, lease: TaskLease) -> OperatorTask:
-        self.queue.require_lease(lease)
         task = lease.task
         progress = task.progress
+        if task.cancel_requested:
+            return self.queue.finish(lease, progress, "CANCELLED")
+        self.queue.require_lease(lease)
         steps = progress.plan.steps if progress.plan is not None else task.request.steps
         if steps is None:
             return self.plan(lease)
@@ -92,10 +98,16 @@ class OperatorTaskRunner:
         step = steps[completed]
         scope, call = invocation(task, step, completed + 1)
         try:
-            receipt = self.tools.execute(scope, step.tool, call)
+            receipt = (
+                self.delegate(lease, scope, step, completed + 1)
+                if step.tool == DELEGATE_TOOL
+                else self.tools.execute(scope, step.tool, call)
+            )
             if receipt.status == "DONE":
                 verified = self.verify(scope, receipt, completed + 1)
                 progress = self.advance(progress, receipt, verified)
+        except TaskLeaseLost:
+            raise
         except (AuthorizationDenied, PermissionError):
             return self.queue.finish(
                 lease, progress.model_copy(update={"failure": "authority_unavailable"}), "BLOCKED"
@@ -115,6 +127,41 @@ class OperatorTaskRunner:
             return self.queue.finish(lease, blocked, "BLOCKED")
         status: TaskStatus = "COMPLETED" if len(progress.receipts) == len(steps) else "QUEUED"
         return self.queue.finish(lease, progress, status)
+
+    def delegate(
+        self, lease: TaskLease, scope: ToolScope, step: TaskStep, number: int
+    ) -> ToolReceipt:
+        source, _ = self.tools.scoped_source(scope)
+        if (
+            lease.task.parent_task_id is not None
+            or step.body_id is not None
+            or step.branch != "ACTIVE"
+            or source.worlds[scope.world_id].canonical_branch_id != scope.branch_id
+        ):
+            raise AuthorizationDenied("task delegation must stay in the active world and branch")
+        request = DelegationRequest.model_validate(step.parameters)
+        validate_task_steps(self.tools, request.steps, task_inventory(self.tools, scope))
+        child = self.queue.delegate(lease, number, request)
+        status = (
+            "DONE"
+            if child.status == "COMPLETED"
+            else "PENDING"
+            if child.status in {"QUEUED", "RUNNING"}
+            else "REJECTED"
+        )
+        return ToolReceipt(
+            tool=DELEGATE_TOOL,
+            world_id=scope.world_id,
+            branch_id=scope.branch_id,
+            run_id=child.run_id,
+            status=status,
+            output={
+                "task_id": str(child.task_id),
+                "status": child.status,
+                "verified_steps": len(child.progress.receipts),
+                "failure": child.progress.failure,
+            },
+        )
 
     def plan(self, lease: TaskLease) -> OperatorTask:
         task = lease.task
@@ -185,6 +232,8 @@ class OperatorTaskRunner:
     def verify(self, scope: ToolScope, receipt: ToolReceipt, number: int) -> VerifiedStep:
         if receipt.world_id != scope.world_id or receipt.branch_id != scope.branch_id:
             raise ValueError("operator receipt is outside its requested scope")
+        if receipt.tool == DELEGATE_TOOL:
+            return VerifiedStep(number=number, receipt=receipt, verification="DELEGATED_TASK")
         if receipt.tool not in COMMAND_TOOLS:
             return VerifiedStep(
                 number=number,

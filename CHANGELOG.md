@@ -1,5 +1,8 @@
 # Changelog
 
+- Add scoped child tasks to the campaign operator queue. Delegated steps persist across worker
+  restarts and publish verified child receipts to their parent task.
+
 - Add opt-in OpenAI-compatible campaign DM planning, persisted typed plans, and material
   clarifications through the authenticated operator task API.
 

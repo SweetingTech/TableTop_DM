@@ -9,7 +9,9 @@ from typing import Annotated, Any, Protocol, Self
 from pydantic import AwareDatetime, Field, StringConstraints, model_validator
 
 from domains.tabletop.campaign.operator.tasks import (
+    DELEGATE_TOOL,
     Clarification,
+    DelegationRequest,
     OperatorTask,
     TaskStep,
 )
@@ -22,7 +24,7 @@ from domains.tabletop.campaign.operator.tools import (
 )
 from kernel.errors import AuthorizationDenied
 
-OPERATOR_PROMPT_VERSION = "campaign-operator-plan-1.0.0"
+OPERATOR_PROMPT_VERSION = "campaign-operator-plan-1.1.0"
 OPERATOR_CONTEXT_BYTES = 65_536
 
 
@@ -70,11 +72,21 @@ def compact_schema(value: Any) -> Any:
     return value
 
 
+def task_inventory(tools: CampaignOperatorTools, scope: ToolScope) -> tuple[dict[str, Any], ...]:
+    return (
+        *(row for row in tools.inventory(scope) if row["available"]),
+        {
+            "name": DELEGATE_TOOL,
+            "requires_body": False,
+            "available": True,
+            "parameters": DelegationRequest.model_json_schema(),
+        },
+    )
+
+
 def prepare_planning(tools: CampaignOperatorTools, task: OperatorTask) -> tuple[PlanningInput, str]:
     scope = ToolScope(task.world_id, task.progress.active_branch_id, task.operator_actor_id)
-    inventory = tuple(
-        compact_schema(entry) for entry in tools.inventory(scope) if entry["available"]
-    )
+    inventory = tuple(compact_schema(entry) for entry in task_inventory(tools, scope))
     read = tools.execute(scope, "world.inspect", ToolInvocation(idempotency_key="plan-facts"))
     if read.state_hash is None:
         raise ValueError("world inspection did not provide a state hash")
@@ -143,14 +155,33 @@ def validated_plan(
     if isinstance(raw, str):
         raw = json.loads(raw)
     result = PlanningResponse.model_validate(raw)
-    permitted = {row["name"]: row for row in request.tools}
+    validate_task_steps(tools, result.steps or (), request.tools)
+    return result
+
+
+def validate_task_steps(
+    tools: CampaignOperatorTools,
+    steps: tuple[TaskStep, ...],
+    inventory: tuple[dict[str, Any], ...],
+    *,
+    validate_arguments: bool = True,
+) -> None:
+    permitted = {row["name"]: row for row in inventory}
     bus = tools.snapshot().bus
-    for step in result.steps or ():
+    for step in steps:
         tool = permitted.get(step.tool)
         if tool is None:
             raise AuthorizationDenied("operator provider selected a tool outside the world grant")
         if tool["requires_body"] != (step.body_id is not None):
             raise ValueError("operator provider selected an invalid tool body")
+        if step.tool == DELEGATE_TOOL:
+            if step.branch != "ACTIVE":
+                raise ValueError("delegation requires the current task branch")
+            delegated = DelegationRequest.model_validate(step.parameters)
+            validate_task_steps(tools, delegated.steps, inventory)
+            continue
+        if not validate_arguments:
+            continue
         service = SERVICE_TOOLS.get(step.tool)
         model = (
             service.request_model
@@ -161,4 +192,3 @@ def validated_plan(
         if step.parameters.keys() - model.model_fields.keys():
             raise ValueError("operator provider proposed unknown tool parameters")
         model.model_validate(step.parameters)
-    return result
