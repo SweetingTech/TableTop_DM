@@ -23,6 +23,13 @@ and an NPC-led faction scouting plan. The player's body stays at the wharf and t
 remains open until their explicit choice. Only the visible route choices are exposed in the
 scene. A later tick applies the dependent raid and repeating that tick leaves stock unchanged.
 
+The [local PostgreSQL result](local-postgresql.junit.xml) records 13 passed cases at
+`6448a862f68dbdd15fe0356a383b8b0a28c0468b`. It includes the four campaign cases, the
+world-clock worker lane, and planned corrections. The machine hostname was omitted.
+The same source passed the Chromium scene-refresh and world-time journeys.
+The fast gate passed 771 Python unit and contract tests, 72 frontend tests, lint and the
+production build. Mypy checked 177 source files.
+
 Run the four durable campaign cases against disposable PostgreSQL and Redis.
 
 ```powershell
