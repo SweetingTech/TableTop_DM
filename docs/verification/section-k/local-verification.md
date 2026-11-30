@@ -7,6 +7,11 @@ Ruff lint and format, frontend lint, Vite build, and mypy on 178 source files al
 Chromium passed three journeys covering the tactical console, death recovery, and scene refresh.
 No GitHub Actions rerun was used.
 
+The complete integration lane passed on Linux with Python 3.11.18, PostgreSQL 16 and Redis 7.
+Five processes ran `pytest -m integration -v` on disjoint file sets from a Git archive of the
+exact head. The JUnit totals were 38, 44, 67, 45 and 53 passing cases, for 247 distinct cases
+with zero failures, errors or skips. Each process used a separate PostgreSQL instance.
+
 The [five-case JUnit report](protection-local-junit.xml) records local Python and PostgreSQL
 verification from the same application and test tree. It records no failures, errors or skips.
 The durable cases used local disposable PostgreSQL 16 and Redis 7. The browser journeys used
