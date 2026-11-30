@@ -50,6 +50,10 @@ lease and current world grant before a step. Command verification reads the pers
 command ledger for the same world, branch, run, actor and resulting state hash. A retried step
 uses its original command identity. Task receipts and progress stay in a separate private store.
 
+Operator planning pins the provider and prompt versions, seed, and inspected state hash to a
+validated plan. The kernel applies the normal world, branch, actor and tool checks to every
+step against current state. Recovered tasks resume the stored plan and its verified receipts.
+
 Party creation and membership changes are typed controlled-body actions. Invitations freeze
 the stated goal at issue and use the issue event ID as their identity. Accept, decline, and
 reunion events retain their invitation ID, and reunion links to the previous departure.

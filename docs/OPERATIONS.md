@@ -10,6 +10,19 @@ with the same PostgreSQL runtime configuration as the API. The runner processes 
 world grant and recovers expired leases. Inspect the world's operator task endpoint for receipts,
 prerequisites, failures and cancellation status.
 
+## Campaign DM model
+
+The managed stack starts `operator-runner` automatically. It can execute a supplied typed plan
+with `TTDM_OPERATOR_MODE=off`. To enable natural-language planning, set
+`TTDM_OPERATOR_MODE=openai-compatible`, `TTDM_OPERATOR_BASE_URL` to the provider's API base, and
+`TTDM_OPERATOR_MODEL` to the selected model. Set `TTDM_OPERATOR_API_KEY` on the worker if that
+endpoint requires a key. The deployment passes these settings to the operator worker. Use the
+world grant endpoint to enable that actor in the worlds it should manage.
+
+The task status shows persisted plans, material clarifications and stable provider failure codes.
+Configure the provider and retry an unplanned task if it was blocked. A task with a saved plan
+can proceed through its remaining steps.
+
 Apply `020_contextual_support_evidence.sql` before updating the app and character runner.
 The migration preserves existing choice rows and expands the source guard for the new version.
 

@@ -8,7 +8,7 @@ from collections.abc import Callable
 from flask import Flask, jsonify, request
 
 from domains.tabletop.campaign.operator.principal import principal_id
-from domains.tabletop.campaign.operator.tasks import OperatorTask, TaskRequest
+from domains.tabletop.campaign.operator.tasks import ClarificationRequest, OperatorTask, TaskRequest
 from domains.tabletop.campaign.operator.tools import (
     INSPECT_AUTHORITY,
     CampaignOperatorTools,
@@ -60,7 +60,7 @@ def register_operator_tasks(
         ):
             raise ValueError("task requires the world's active canonical run")
         inventory = {row["name"]: row for row in tools.inventory(scope) if row["available"]}
-        for step in body.steps:
+        for step in body.steps or ():
             tool = inventory.get(step.tool)
             if tool is None or tool["requires_body"] != (step.body_id is not None):
                 raise ValueError("task step is unavailable under this operator grant")
@@ -86,3 +86,9 @@ def register_operator_tasks(
     @app.post(root + "/<uuid:task_id>/retry")
     def retry_operator_task(world_id: uuid.UUID, task_id: uuid.UUID):
         return response(tasks.retry(world_id, manager(world_id), task_id))
+
+    @app.post(root + "/<uuid:task_id>/clarification")
+    def clarify_operator_task(world_id: uuid.UUID, task_id: uuid.UUID):
+        actor = manager(world_id)
+        body = ClarificationRequest.model_validate(request.get_json(silent=True) or {})
+        return response(tasks.clarify(world_id, actor, task_id, body))

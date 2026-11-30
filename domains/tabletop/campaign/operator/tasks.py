@@ -30,7 +30,7 @@ class TaskRequest(EmptyRequest):
     idempotency_key: Annotated[str, StringConstraints(min_length=1, max_length=200)]
     branch_id: uuid.UUID
     run_id: uuid.UUID
-    steps: tuple[TaskStep, ...] = Field(min_length=1, max_length=32)
+    steps: Annotated[tuple[TaskStep, ...], Field(min_length=1, max_length=32)] | None = None
     depends_on: tuple[uuid.UUID, ...] = Field(default=(), max_length=16)
 
     @model_validator(mode="after")
@@ -46,6 +46,25 @@ class VerifiedStep(EmptyRequest):
     verification: Literal["COMMITTED_EVENT", "AUTHORITATIVE_READ", "SERVICE_RECEIPT"]
 
 
+class PlannedTask(EmptyRequest):
+    steps: tuple[TaskStep, ...] = Field(min_length=1, max_length=32)
+    provider_version: str
+    prompt_version: str
+    source_state_hash: str
+    seed: int
+
+
+class Clarification(EmptyRequest):
+    question: str
+    answer: str
+    revision: int
+
+
+class ClarificationRequest(EmptyRequest):
+    expected_revision: int = Field(ge=0)
+    answer: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+
+
 class TaskProgress(EmptyRequest):
     active_branch_id: uuid.UUID
     active_run_id: uuid.UUID
@@ -53,6 +72,9 @@ class TaskProgress(EmptyRequest):
     attempts: int = Field(default=0, ge=0)
     failure: str | None = None
     last_receipt: ToolReceipt | None = None
+    plan: PlannedTask | None = None
+    question: str | None = None
+    clarifications: tuple[Clarification, ...] = ()
 
 
 class OperatorTask(EmptyRequest):

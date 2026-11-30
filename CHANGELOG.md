@@ -1,5 +1,8 @@
 # Changelog
 
+- Add opt-in OpenAI-compatible campaign DM planning, persisted typed plans, and material
+  clarifications through the authenticated operator task API.
+
 - Add private, durable campaign operator tasks with scoped ordered steps, verified receipts,
   dependency scheduling, cancellation, retry, and recovery from an expired worker lease.
 

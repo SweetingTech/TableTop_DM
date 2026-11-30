@@ -56,6 +56,7 @@ from cognition.openai_compatible import (
     DELIBERATION_PROMPT,
     configured_deliberation,
     configured_dialogue,
+    configured_operator,
 )
 from cognition.perception import PerceptionProfile
 from cognition.planning import GoapAction
@@ -72,6 +73,7 @@ from cognition.relationships import (
 )
 from cognition.runner import CharacterDecisionService, CharacterRunner
 from cognition.store import MindStore
+from domains.tabletop.campaign.operator.planning import OperatorPlanningProvider
 from domains.tabletop.campaign.story import visible_offers as visible_story_offers
 from domains.tabletop.character_actions import ACTION_CATALOG_VERSION
 from domains.tabletop.character_bindings import (
@@ -491,6 +493,7 @@ def create_app(
     *,
     artifact_root: Path | None = None,
     deliberation_provider: DeliberationProvider | None = None,
+    operator_provider: OperatorPlanningProvider | None = None,
 ) -> Flask:
     root = (artifact_root or Path(os.environ.get("TTDM_ARTIFACT_ROOT", "artifacts"))).resolve()
     static_root = Path(__file__).resolve().parents[2] / "static" / "v2"
@@ -4401,7 +4404,11 @@ def create_app(
     )
     if database_dsn:
         operator_tasks = PostgresOperatorTasks(database_dsn)
-        app.extensions["operator_task_runner"] = OperatorTaskRunner(operator_tools, operator_tasks)
+        app.extensions["operator_task_runner"] = OperatorTaskRunner(
+            operator_tools,
+            operator_tasks,
+            operator_provider if operator_provider is not None else configured_operator(),
+        )
         register_operator_tasks(app, operator_tools, operator_tasks, current_actor_id)
     app.extensions["world_runner"] = WorldRunner(
         controller_snapshot,

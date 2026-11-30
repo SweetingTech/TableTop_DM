@@ -1,0 +1,71 @@
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime
+
+import pytest
+from pydantic import ValidationError
+
+from cognition.openai_compatible import configured_operator
+from domains.tabletop.campaign.operator.planning import (
+    PlanningInput,
+    PlanningResponse,
+    compact_schema,
+)
+from tests.unit.cognition.test_deliberation_transport import model_server
+
+pytestmark = pytest.mark.unit
+operator_model_server = model_server
+
+
+def test_operator_transport_is_opt_in_and_uses_distinct_planning_context(
+    operator_model_server, monkeypatch
+):
+    endpoint, requests, replies = operator_model_server
+    monkeypatch.setenv("TTDM_OPERATOR_MODE", "off")
+    assert configured_operator() is None
+    monkeypatch.setenv("TTDM_OPERATOR_MODE", "openai-compatible")
+    monkeypatch.setenv("TTDM_OPERATOR_BASE_URL", endpoint)
+    monkeypatch.setenv("TTDM_OPERATOR_MODEL", "campaign-fixture")
+    replies.append(
+        (
+            200,
+            {
+                "choices": [
+                    {
+                        "finish_reason": "stop",
+                        "message": {"content": json.dumps({"steps": [{"tool": "world.inspect"}]})},
+                    }
+                ]
+            },
+        )
+    )
+    provider = configured_operator()
+    assert provider is not None
+    context = PlanningInput(
+        instruction="Inspect my world",
+        clarifications=(),
+        facts={"continuation_epoch": 1},
+        tools=({"name": "world.inspect"},),
+        observed_at=datetime.now(UTC),
+        seed=7,
+    )
+    result = PlanningResponse.model_validate(provider.complete(context))
+    assert result.steps is not None and result.steps[0].tool == "world.inspect"
+    path, request = requests[0]
+    assert path == "/v1/chat/completions" and request["model"] == "campaign-fixture"
+    assert "world manager" in request["messages"][0]["content"]
+    assert json.loads(request["messages"][1]["content"]) == context.model_dump(
+        mode="json", exclude={"seed"}
+    )
+
+
+def test_operator_plan_has_one_outcome_and_keeps_schema_property_names():
+    with pytest.raises(ValidationError):
+        PlanningResponse.model_validate(
+            {"question": "Where?", "steps": [{"tool": "world.inspect"}]}
+        )
+    with pytest.raises(ValidationError):
+        PlanningResponse.model_validate({"steps": [{"tool": "world.inspect"}], "success": True})
+    schema = {"properties": {"description": {"title": "Description", "type": "string"}}}
+    assert compact_schema(schema) == {"properties": {"description": {"type": "string"}}}
