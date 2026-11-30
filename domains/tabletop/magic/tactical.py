@@ -7,6 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from domains.tabletop.campaign.protection import ProtectedDamage, guard_damage
 from domains.tabletop.rules import (
     DEFAULT_SPELLS,
     RULES_VERSION,
@@ -84,6 +85,12 @@ def invoke(proposal: CommandProposal, state: BranchState) -> CommandResult:
     ):
         raise ValueError("target is not in visible spell reach")
     health = int(target.get("hp", 0))
+    protected = (
+        guard_damage(proposal, state, request.target_id, "SPELL", health, power)
+        if effect == "DAMAGE"
+        else ProtectedDamage(power)
+    )
+    power = protected.damage
     after = (
         max(0, health - power)
         if effect == "DAMAGE"
@@ -91,22 +98,16 @@ def invoke(proposal: CommandProposal, state: BranchState) -> CommandResult:
     )
     if effect == "HEAL" and after == health:
         raise ValueError("target does not need healing")
-    return CommandResult(
-        result={
-            "rules_version": RULES_VERSION,
-            "caster_id": str(proposal.embodied_entity_id),
-            "target_id": str(request.target_id),
-            "spell_id": request.spell_id,
-            "effect": effect,
-            "power": power,
-            "mana_after": int(caster.get("mana", 0)) - cost,
-        },
-        deltas=(
+    mana_after = int(caster.get("mana", 0))
+    deltas = protected.deltas
+    if not protected.paused:
+        mana_after -= cost
+        deltas += (
             StateDelta(
                 projection="tabletop.entities",
                 operation="MERGE",
                 entity_id=proposal.embodied_entity_id,
-                values={"mana": int(caster.get("mana", 0)) - cost},
+                values={"mana": mana_after},
             ),
             StateDelta(
                 projection="tabletop.entities",
@@ -114,8 +115,20 @@ def invoke(proposal: CommandProposal, state: BranchState) -> CommandResult:
                 entity_id=request.target_id,
                 values={"hp": after, "defeated": after <= 0},
             ),
-        ),
-        domain_tags=("tabletop", "magic", "invocation"),
+        )
+    return CommandResult(
+        accepted=not protected.paused,
+        result={
+            "rules_version": RULES_VERSION,
+            "caster_id": str(proposal.embodied_entity_id),
+            "target_id": str(request.target_id),
+            "spell_id": request.spell_id,
+            "effect": effect,
+            "power": power,
+            "mana_after": mana_after,
+        },
+        deltas=deltas,
+        domain_tags=("operator",) if protected.paused else ("tabletop", "magic", "invocation"),
     )
 
 
@@ -132,7 +145,7 @@ def invoke_emission(proposal, result, before, after):
 def command_definition() -> CommandDefinition:
     return CommandDefinition(
         command_type="tabletop.magic.invoke",
-        version="2.1.0",
+        version="2.2.0",
         required_capabilities=frozenset({"action.propose", "entity.act"}),
         allowed_branch_kinds=frozenset({BranchKind.CANONICAL, BranchKind.TRIAL}),
         handler=invoke,

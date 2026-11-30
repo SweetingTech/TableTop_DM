@@ -1,5 +1,8 @@
 # Changelog
 
+- Add private, revision-checked temporary protection for living characters. Melee and damaging
+  spells can resolve nonlethally or pause the world before a defeat, including on a restored run.
+
 - Run authored story set pieces on the campaign clock. Required raids affect local stock,
   nearby informants offer choices, and later scenes can depend on the route characters choose.
 

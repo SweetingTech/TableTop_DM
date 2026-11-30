@@ -133,6 +133,11 @@ schedule and offscreen work together. Stop a stale prior-run encounter before be
 one with those bodies. Stopping preserves body readiness and append-only evidence. Starting
 character ability scores are body-owned after binding, so card patches cannot change them.
 
+Temporary protection uses the existing clock and branch projection. If it pauses a conflict,
+inspect the affected body's intervention record in the operator view, revise or cancel the rule
+as needed, and resume using the current clock epoch. An in-flight worker from the old epoch
+cannot advance time. The normal resume command replaces its due-work record.
+
 Rest uses the existing world clock; there is no new process or migration. Start a configured clock
 or advance its paused simulated time to progress rest and NPC sleep. New character bodies carry
 canonical maximum mana. For legacy bodies, explicitly configure known HP/mana caps through the

@@ -8,6 +8,7 @@ from domains.tabletop.battlefield import command_definitions as battlefield
 from domains.tabletop.body_configuration import command_definitions as body_configuration
 from domains.tabletop.campaign.divine_interventions import command_definitions as interventions
 from domains.tabletop.campaign.faction_plans import command_definitions as faction_plans
+from domains.tabletop.campaign.protection import command_definitions as protection
 from domains.tabletop.campaign.setup import command_definition as campaign_setup
 from domains.tabletop.campaign.story import command_definitions as campaign_story
 from domains.tabletop.combat import command_definition as combat
@@ -58,6 +59,7 @@ def command_definitions(
         *faction_plans(),
         *interventions(),
         *campaign_story(),
+        *protection(),
         onboarding(),
         *dialogue(),
         entities(),

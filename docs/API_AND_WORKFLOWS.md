@@ -848,6 +848,27 @@ clock if the branch has one. Set `run_clock: false` to keep time paused. Control
 modes are reconciled against current ownership and grants. The receipt reports which
 controllers are human, autonomous, or paused. Repeating the same request returns that receipt.
 
+### Temporary character protection
+
+A world manager submits `tabletop.protection.configure` to `POST /api/v2/commands` on the
+canonical world, branch, and run. Leave `embodied_entity_id` out. Parameters are
+`entity_id` for a living body, `expected_revision` (0 for the first rule), `scope`
+(`ANY_DAMAGE`, `MELEE`, or `SPELL`), `behavior` (`NONLETHAL` or `PAUSE`), a private
+`reason`, and a future `expires_seconds` on this run's clock. Optional `until_scene_id`
+names an unfinished authored scene and ends protection as soon as that scene completes.
+A missed scene leaves the hard time limit in effect. Use `tabletop.protection.cancel` with
+`entity_id` and the current `expected_revision` to remove a rule. Both commands increment the
+revision and return the original receipt on an exact idempotent retry.
+
+`NONLETHAL` lets a qualifying hit land with enough damage to leave 1 HP. Characters perceive
+the ordinary attack or spell effect. `PAUSE` declines the qualifying action, consumes no mana
+or action time, and pauses automatic time and autonomous characters. The submitting client gets
+an unsuccessful action receipt and nearby characters get no sensory event. The private world
+projection records the reason and links any intervention to its event. Once the operator has
+resolved the conflict, use the normal clock configuration to resume with the current epoch.
+After rewinding to a checkpoint before a character's death, set the rule on the successor
+before resuming. The archived timeline keeps its original outcome.
+
 ### World-scoped reads
 
 World records report `canonical_branch_id` and `continuation_epoch`. The current live run

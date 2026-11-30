@@ -19,6 +19,11 @@ routes from the same story, a required raid and scheduled faction activity witho
 requests, and a restart between setup and clock execution. The unit cases also check
 expired opportunities, dead informants, departed party members and conflicting fixed scenes.
 
+The [Section K acceptance cases](verification/section-k/acceptance.md) verify exact time
+and story-milestone expiry, operator access, nonlethal melee and spell outcomes, a private
+pause triggered by a player, and a restored timeline where the formerly dead quest giver survives.
+PostgreSQL coverage includes rollback, retry, restart, and an old worker's preexisting tick lease.
+
 Party API tests cover redacted receipts, intended-recipient and body authority, decline, voluntary
 membership, ordinary and hostile exits, and causal reunion. The PostgreSQL test restarts the API
 around consent, verifies an exact retry, and rebuilds the recorded outcome through replay.

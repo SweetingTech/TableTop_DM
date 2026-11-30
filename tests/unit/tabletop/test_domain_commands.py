@@ -182,6 +182,8 @@ def test_every_tabletop_command_exposes_a_typed_contract(domain):
         "tabletop.combat.stabilize",
         "tabletop.recovery.resurrect",
         "tabletop.timeline.correct",
+        "tabletop.protection.configure",
+        "tabletop.protection.cancel",
         "tabletop.rest.start",
         "tabletop.body.configure",
         "tabletop.campaign.setup",

@@ -26,6 +26,14 @@ informant and any authored attendance or party scope. The director records misse
 scenes and continues required world work. Clock outcomes and the private authoring projection
 remain in the operator view.
 
+The damage guard evaluates the locked branch state using simulated seconds and the current story
+milestone. `NONLETHAL` caps an otherwise defeating hit at the damage that leaves 1 HP. The
+ordinary attack or spell event describes that damage. `PAUSE` declines the physical action and
+writes a clock pause and intervention record atomically. It advances the clock epoch, so even an
+already leased tick cannot advance the paused world. The existing authorized clock configuration
+replaces the stale queue entry on resume. The guard leaves health, mana, initiative and action
+time intact on a pause. Policy configuration and paused attempts emit no sensory observations.
+
 Party creation and membership changes are typed controlled-body actions. Invitations freeze
 the stated goal at issue and use the issue event ID as their identity. Accept, decline, and
 reunion events retain their invitation ID, and reunion links to the previous departure.

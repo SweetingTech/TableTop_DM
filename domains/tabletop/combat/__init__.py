@@ -5,6 +5,7 @@ import uuid
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from domains.tabletop.campaign.protection import guard_damage
 from domains.tabletop.rules import RULES_VERSION, attack_profile, capable, dead
 from domains.tabletop.spatial.perception import GridSpatialPerceptionResolver
 from kernel.command_bus import CommandDefinition
@@ -87,24 +88,12 @@ def attack(proposal: CommandProposal, state: BranchState) -> CommandResult:
             + profile.damage_bonus,
         )
     hp_before = int(target.get("hp", 0))
+    protected = guard_damage(proposal, state, request.target_id, "MELEE", hp_before, damage)
+    damage = protected.damage
     hp_after = max(0, hp_before - damage)
-    return CommandResult(
-        result={
-            "rules_version": RULES_VERSION,
-            "weapon_id": profile.weapon.weapon_id,
-            "ability": profile.ability,
-            "attack_bonus": profile.attack_bonus,
-            "damage_bonus": profile.damage_bonus,
-            "proficiency_bonus": profile.proficiency_bonus,
-            "attacker_id": str(attacker_id),
-            "target_id": str(request.target_id),
-            "attack_roll": attack_roll,
-            "hit": hit,
-            "damage": damage,
-            "hp_before": hp_before,
-            "hp_after": hp_after,
-        },
-        deltas=(
+    deltas = protected.deltas
+    if not protected.paused:
+        deltas += (
             StateDelta(
                 projection="tabletop.entities",
                 operation="MERGE",
@@ -115,8 +104,26 @@ def attack(proposal: CommandProposal, state: BranchState) -> CommandResult:
                     **({"guarded": False} if target.get("guarded") else {}),
                 },
             ),
-        ),
-        domain_tags=("tabletop", "combat", "attack"),
+        )
+    return CommandResult(
+        accepted=not protected.paused,
+        result={
+            "rules_version": RULES_VERSION,
+            "weapon_id": profile.weapon.weapon_id,
+            "ability": profile.ability,
+            "attack_bonus": profile.attack_bonus,
+            "damage_bonus": profile.damage_bonus,
+            "proficiency_bonus": profile.proficiency_bonus,
+            "attacker_id": str(attacker_id),
+            "target_id": str(request.target_id),
+            "attack_roll": attack_roll,
+            "hit": hit and not protected.paused,
+            "damage": damage,
+            "hp_before": hp_before,
+            "hp_after": hp_after,
+        },
+        deltas=deltas,
+        domain_tags=("operator",) if protected.paused else ("tabletop", "combat", "attack"),
     )
 
 
@@ -136,7 +143,7 @@ def attack_emission(
 def command_definition() -> CommandDefinition:
     return CommandDefinition(
         command_type="tabletop.combat.attack",
-        version="2.3.0",
+        version="2.4.0",
         required_capabilities=frozenset({"action.propose", "entity.act"}),
         allowed_branch_kinds=frozenset({BranchKind.CANONICAL, BranchKind.TRIAL}),
         handler=attack,

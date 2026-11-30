@@ -24,6 +24,13 @@ projection. Required raids require a physically present faction and change regio
 Character choices are available through a visible local informant. Fixed scenes can require
 presence, and an unsatisfied required scene is visible to the operator.
 
+Temporary character protection belongs to the canonical branch projection. A versioned operator
+rule scopes the subject, the harm it covers, the deadline, and an optional earlier story
+milestone. The melee and spell handlers apply the rule to their proposed physical outcome before
+recovery or action timing observes it. The outcome and the privileged intervention record
+commit together. A checkpoint captures the rule at its recorded boundary, and a restored
+continuation can keep that rule or install a new one before resume.
+
 Party membership belongs to embodied entities. The party, invitations, and linked departure
 events are branch projections. Each member consents through the existing body authority.
 The scene presents the charter and membership to members and presents pending invitations
