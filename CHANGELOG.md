@@ -1,5 +1,8 @@
 # Changelog
 
+- Add private, durable campaign operator tasks with scoped ordered steps, verified receipts,
+  dependency scheduling, cancellation, retry, and recovery from an expired worker lease.
+
 - Add a dedicated campaign DM service actor with an explicit per-world management grant,
   optional timeline authority, and durable revocation.
 

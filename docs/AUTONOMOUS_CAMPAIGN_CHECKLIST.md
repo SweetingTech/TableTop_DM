@@ -540,8 +540,9 @@ Verification: [Section K acceptance cases](verification/section-k/acceptance.md)
   lacks `canonical.promote`; revision/operator powers need their own explicit grant and policy.
   Never give a model database credentials or arbitrary delta/SQL tools as a substitute.
   [Grant policy and verification](verification/section-l/principal-grant.md).
-- [ ] L3 — Add durable instruction → task → steps → tool receipts → verification state under
+- [x] L3 — Add durable instruction → task → steps → tool receipts → verification state under
   `campaign/operator/` (proposed). Support progress, dependencies, cancellation, retry, and restart.
+  [Execution evidence](verification/section-l/task-execution.md).
 - [ ] L4 — Wire natural-language instruction handling to injected providers and the tool registry.
   Execute routine authorized work without per-step approval; ask only for material ambiguity or authority beyond the grant.
 - [ ] L5 — Add supported task delegation/work queues with bounded scope, persistent ownership,

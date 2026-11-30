@@ -1,5 +1,9 @@
 # Network and deployment
 
+Run `python main.py operator-runner` alongside the durable API and world runner after migration
+033. The worker connects to the existing PostgreSQL service. Operator task status uses the
+authenticated API on its existing port.
+
 The durable world runner uses the existing PostgreSQL connection for clock work leases.
 Apply migrations through 020 before replacing the application and runner images. Scoped
 narration uses the same authenticated API and PostgreSQL connection. Prose is generated locally.

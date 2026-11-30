@@ -51,6 +51,9 @@ on their card, backstory, and observed play history.
   to configure the world, manage its clock, find checkpoints, restore a timeline, and inspect receipts.
 - An administrator can [grant a campaign DM service actor](docs/API_AND_WORKFLOWS.md#campaign-operator-principal)
   authority in one world. Checkpoint and timeline operations require an additional grant.
+- World managers can [queue a durable operator task](docs/API_AND_WORKFLOWS.md#durable-campaign-operator-tasks)
+  with an instruction and typed steps. The runner records verified receipts and resumes
+  unfinished work after restart.
 - World managers can [hold a branch at its committed boundary](docs/API_AND_WORKFLOWS.md#checkpoint-holds).
   The hold survives a restart and reports when the projector has finished the outstanding events.
 - World managers can [capture a named campaign checkpoint](docs/API_AND_WORKFLOWS.md#campaign-checkpoint-capture)
