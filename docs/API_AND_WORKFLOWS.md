@@ -55,6 +55,21 @@ has applicable scouting intelligence and the stock is still available. Unavailab
 resolve without a debit. Managers can inspect the outcome and resulting resources via branch
 replay.
 
+### Divine interventions
+
+World managers configure a deity from the campaign definition with `tabletop.divine.configure`.
+Supply `deity_id`, `expected_revision` (zero for first configuration), and one to sixteen
+`rules`. The first configuration can set `starting_power`. Each rule has a `rule_id`,
+an authored `domain`, optional authored `motive`, `condition` (`PETITION` or `WOUNDED`),
+`blessing`, positive `cost`,
+`delay_seconds`, `duration_turns`, and `cooldown_seconds`.
+
+A controlled follower submits `tabletop.divine.petition` with its body as `embodied_entity_id`
+and the `deity_id` and `rule_id` parameters. For a wounded petition, the deity learns whether
+that follower was at or below half health when it submitted the request. At the scheduled time
+the deity can spend power, enter cooldown, and bless the follower. The effect expires on the
+world clock. Rule changes invalidate outstanding petitions for the older revision.
+
 ## In-world parties
 
 Submit party actions through `POST /api/v2/commands` with the acting `embodied_entity_id`

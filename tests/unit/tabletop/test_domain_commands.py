@@ -213,6 +213,8 @@ def test_every_tabletop_command_exposes_a_typed_contract(domain):
         "tabletop.faction.configure",
         "tabletop.faction.schedule",
         "tabletop.divine.bless",
+        "tabletop.divine.configure",
+        "tabletop.divine.petition",
         "tabletop.quest.advance",
         "tabletop.quest.configure",
         "tabletop.quest.accept",

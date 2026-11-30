@@ -1,5 +1,8 @@
 # Changelog
 
+- Add follower petitions and delayed divine responses with scoped knowledge, power costs,
+  cooldowns and simulated expiry.
+
 - Let authorized faction leaders schedule paid local scouting and supply gathering. Resolve
   those plans on the world clock against scoped intelligence, stock, and current leadership.
 

@@ -8,6 +8,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from domains.tabletop.action_time import wait_seconds
+from domains.tabletop.campaign.divine_interventions import DivineOutcome, advance_petitions
+from domains.tabletop.campaign.divine_interventions import boundaries as divine_boundaries
 from domains.tabletop.campaign.faction_plans import FactionOutcome, advance_plans
 from domains.tabletop.campaign.faction_plans import boundaries as faction_boundaries
 from domains.tabletop.effects import anchor_legacy_blessings, boundaries, expire
@@ -401,7 +403,7 @@ def progress(state: BranchState, until: int, records: ActivityRecords | None = N
 
 def advance_activities(
     state: BranchState, until: int
-) -> tuple[ActivityRecords, tuple[FactionOutcome, ...]]:
+) -> tuple[ActivityRecords, tuple[FactionOutcome, ...], tuple[DivineOutcome, ...]]:
     from domains.tabletop.rest import boundaries as rest_boundaries
     from population.routines import advance_routines, reconcile_relevance
 
@@ -427,10 +429,12 @@ def advance_activities(
     progress(state, cursor, records)
     advance_routines(state, cursor, records, cursor)
     faction_outcomes = list(advance_plans(state, cursor))
+    divine_outcomes = list(advance_petitions(state, cursor))
     stops = (
         set(boundaries(state, cursor, until))
         | set(rest_boundaries(state, cursor, until))
         | faction_boundaries(state, cursor, until)
+        | divine_boundaries(state, cursor, until)
         | {int(row["due_seconds"]) for _, row in weather if cursor < row["due_seconds"] <= until}
     )
     for stop in sorted(stops):
@@ -442,8 +446,9 @@ def advance_activities(
         progress(state, stop, records)
         advance_routines(state, stop, records, stop)
         faction_outcomes.extend(advance_plans(state, stop))
+        divine_outcomes.extend(advance_petitions(state, stop))
         cursor = stop
-    return records, tuple(faction_outcomes)
+    return records, tuple(faction_outcomes), tuple(divine_outcomes)
 
 
 def command_definitions() -> tuple[CommandDefinition, ...]:

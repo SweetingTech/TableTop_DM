@@ -13,6 +13,11 @@ their starting definition. Controlled leaders submit scoped plans and the author
 resolves them at their due boundaries. Scouting observes local stock and gathering spends from
 the faction treasury against both that intelligence and current regional resources.
 
+Divine interventions use the authored domains, motives, and follower membership. A follower's
+petition freezes the relevant fact the deity learned and the rule revision. Clock execution
+uses that recorded knowledge and rechecks the physical target, rule revision, power and cooldown.
+Successful responses use the existing divine blessing effect.
+
 Party membership belongs to embodied entities. The party, invitations, and linked departure
 events are branch projections. Each member consents through the existing body authority.
 The scene presents the charter and membership to members and presents pending invitations
