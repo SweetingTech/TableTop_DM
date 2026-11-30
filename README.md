@@ -35,6 +35,8 @@ on their card, backstory, and observed play history.
   conversation, weather interruptions, and a finite stopping condition with the production workers.
 - Commands, snapshots, replay, and isolated trials retain a history the DM can inspect. The
   campaign roadmap tracks complete rewind, authored story direction, and an executable AI DM.
+- World managers can [install a campaign definition](docs/API_AND_WORKFLOWS.md#campaign-world-setup)
+  with locations, residents, starting character positions, factions, gods, and conflicts.
 - World managers can [hold a branch at its committed boundary](docs/API_AND_WORKFLOWS.md#checkpoint-holds).
   The hold survives a restart and reports when the projector has finished the outstanding events.
 - World managers can [capture a named campaign checkpoint](docs/API_AND_WORKFLOWS.md#campaign-checkpoint-capture)

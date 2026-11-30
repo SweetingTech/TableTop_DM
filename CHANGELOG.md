@@ -1,5 +1,8 @@
 # Changelog
 
+- Add a typed campaign setup transaction for the world definition, initial cast and character
+  placement. Validate references before the command creates bodies or writes the definition.
+
 - Fence narration requests that finish after their timeline is archived. Keep existing
   operator audit entries and verify successor narration and knowledge after restart.
 
