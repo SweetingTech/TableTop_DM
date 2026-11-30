@@ -17,7 +17,7 @@ from kernel.campaign_activation import ACTIVATE_CAMPAIGN_REVISION
 from kernel.checkpoint_holds import CheckpointHoldConflict
 from kernel.database import transaction
 from tests.integration.test_campaign_checkpoint_retention import manual_capture
-from tests.integration.test_campaign_corrections import state_at
+from tests.integration.test_campaign_corrections import spawn, state_at
 from tests.integration.test_campaign_revision_plans import request_for, revision_path
 from tests.integration.test_relationship_snapshot_repairs import fresh_client
 from tests.integration.test_world_time import prepare
@@ -164,6 +164,42 @@ def test_prepared_correction_and_pointer_commit_atomically_after_restart(
     )
     assert resume.status_code == 200, resume.get_json()
     assert operator.post(activate).get_json() == activation
+
+
+def test_revision_preparation_rejects_an_invalid_combined_state(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    stack = isolated_integration_stack
+    app, (admin, _, _, _, _, target, initial) = prepare(stack, monkeypatch, tmp_path)
+    invalid_body = spawn(
+        admin, initial, app.extensions["demo_ids"]["actor_id"], "Wounded guard", hp=15, max_hp=10
+    )
+    original = state_at(app, initial)
+    root = revision_path(initial)
+    patches = [
+        {"fact": "HIT_POINTS", "entity_id": target, "hit_points": 6},
+        {"fact": "POSITION", "entity_id": target, "x": 4, "y": 2},
+    ]
+    body = {**request_for(manual_capture(admin, initial)), "corrections": patches}
+    rejected = admin.post(root, json=body)
+    assert rejected.status_code == 400, rejected.get_json()
+    assert state_at(app, initial).state_hash == original.state_hash
+    with transaction(dsn=stack.admin_url) as connection, connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT 1 FROM sim.campaign_revision_plans WHERE request_id=%s", (body["request_id"],)
+        )
+        assert cursor.fetchone() is None
+
+    body["corrections"] = [
+        *patches,
+        {"fact": "HIT_POINTS", "entity_id": invalid_body, "hit_points": 10},
+    ]
+    prepared = admin.post(root, json=body)
+    assert prepared.status_code == 200, prepared.get_json()
+    plan = prepared.get_json()
+    planned = plan["provenance"]["planned_correction"]
+    assert planned["resulting_state_hash"] != plan["candidate_state_hash"]
+    assert_revision_not_published(stack, initial, plan["successor_branch_id"])
 
 
 def test_031_upgrade_preserves_a_plain_prepared_revision(integration_stack, monkeypatch, tmp_path):

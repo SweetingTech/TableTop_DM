@@ -357,9 +357,11 @@ The versioned restore hash covers run references in initiative, trade, recovery,
 timing and timed conditions. Committed history keeps the source identifiers and randomness.
 
 Corrections record selected physical deltas with an operator-only reason. They require
-the paused restored run and an exact projection hash. A resurrection is a separate
-physical event. It clears death state and pending death saves within normal body
-limits, keeps earlier committed consequences, and uses frozen spatial perception.
+the paused restored run and an exact projection hash. Both direct and preplanned
+corrections apply the entire batch to an isolated candidate and validate body health
+limits and spatial records across that candidate before saving deltas or a plan.
+A resurrection is a separate physical event. It clears death state and pending death saves
+within normal body limits, keeps earlier committed consequences, and uses frozen spatial perception.
 
 Preplanned corrections are applied inside activation through the same typed repository.
 A deferred database check binds the committed deltas and event to the prepared projection

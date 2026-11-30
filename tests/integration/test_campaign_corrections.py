@@ -330,6 +330,49 @@ def test_correction_rejects_invalid_scope_authority_and_entire_invalid_batches(
     assert api_command(admin, new, CORRECT, request, "valid")["event"] == corrected["event"]
 
 
+def test_correction_validates_all_bodies_after_applying_the_batch(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    stack = isolated_integration_stack
+    app, (admin, _, _, _, _, target, initial) = prepare(stack, monkeypatch, tmp_path)
+    invalid_body = spawn(
+        admin, initial, app.extensions["demo_ids"]["actor_id"], "Wounded guard", hp=15, max_hp=10
+    )
+    _, new = activate_from(admin, initial, manual_capture(admin, initial))
+    before = state_at(app, new)
+    patches = [
+        {"fact": "HIT_POINTS", "entity_id": target, "hit_points": 6},
+        {"fact": "POSITION", "entity_id": target, "x": 4, "y": 2},
+    ]
+    request = {
+        "expected_epoch": 1,
+        "expected_state_hash": before.state_hash,
+        "reason": "Restore the guards' recorded state",
+        "corrections": patches,
+    }
+    rejected = submit(admin, new, CORRECT, request, "invalid-combined-state")
+    assert rejected.status_code == 400, rejected.get_json()
+    assert state_at(app, new).state_hash == before.state_hash
+    with transaction(dsn=stack.admin_url) as connection, connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT 1 FROM sim.command_log WHERE branch_id=%s AND command_type=%s",
+            (new["branch_id"], CORRECT),
+        )
+        assert cursor.fetchone() is None
+
+    request["corrections"] = [
+        *patches,
+        {"fact": "HIT_POINTS", "entity_id": invalid_body, "hit_points": 10},
+    ]
+    corrected = api_command(admin, new, CORRECT, request, "valid-combined-state")
+    assert corrected["result"]["result"]["corrected_facts"] == 3
+    after = state_at(app, new)
+    assert after.state_hash != before.state_hash
+    entities = after.projections["tabletop.entities"]
+    assert (entities[target]["hp"], entities[target]["x"], entities[target]["y"]) == (6, 4, 2)
+    assert entities[invalid_body]["hp"] == 10
+
+
 def test_correction_waits_for_run_before_locking_branch(
     isolated_integration_stack, monkeypatch, tmp_path
 ):

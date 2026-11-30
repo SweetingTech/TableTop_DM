@@ -3,7 +3,14 @@ from __future__ import annotations
 import uuid
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    ValidationError,
+    model_validator,
+)
 
 from domains.tabletop.rules import dead
 from domains.tabletop.spatial.models import SpatialPosition
@@ -106,6 +113,19 @@ def correct_timeline(proposal: CommandProposal, state: BranchState) -> CommandRe
     return resolve_correction(state, request)
 
 
+def validate_corrected_state(state: BranchState) -> None:
+    for body in state.projections.get(ENTITIES, {}).values():
+        hp = body.get("hp", 0)
+        maximum = body.get("max_hp", hp)
+        if type(hp) is not int or type(maximum) is not int or not 0 <= hp <= maximum:
+            raise ValueError("resulting state contains hit points outside valid body limits")
+    for entity_id, position in state.projections.get(POSITIONS, {}).items():
+        try:
+            SpatialPosition.model_validate({**position, "entity_id": entity_id})
+        except ValidationError:
+            raise ValueError("resulting state contains an invalid spatial position") from None
+
+
 def resolve_correction(state: BranchState, request: CorrectTimelineRequest) -> CommandResult:
     if request.expected_state_hash != state.state_hash:
         raise CheckpointHoldConflict("the paused revision state changed before correction")
@@ -129,6 +149,10 @@ def resolve_correction(state: BranchState, request: CorrectTimelineRequest) -> C
                 values={"hp": patch.hit_points},
             )
         )
+    candidate = state.working_copy()
+    for delta in deltas:
+        candidate.apply(delta)
+    validate_corrected_state(candidate)
     return CommandResult(
         result=CorrectTimelineResult(
             epoch=request.expected_epoch, corrected_facts=len(request.corrections)
