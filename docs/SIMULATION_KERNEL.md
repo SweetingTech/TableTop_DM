@@ -6,6 +6,12 @@ operator authority and validates references against that branch plus the new cas
 event and outbox share the same atomic write. The event is operator-only and grants no sensory
 observations. Replay applies the recorded deltas, including the private definition.
 
+Faction plans record the controlled leader and scheduled time. The clock rechecks leadership,
+territory, location and physical availability before debiting the faction's treasury. A successful
+gather transfers stock into faction holdings. Clock receipts record processed plans and record
+skipped work without applying costs. Setup, faction and stock projections stay
+inside the same branch transaction and unaffiliated receipts hide the private deltas.
+
 Party creation and membership changes are typed controlled-body actions. Invitations freeze
 the stated goal at issue and use the issue event ID as their identity. Accept, decline, and
 reunion events retain their invitation ID, and reunion links to the previous departure.

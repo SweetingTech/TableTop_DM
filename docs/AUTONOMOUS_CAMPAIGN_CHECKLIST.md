@@ -501,7 +501,7 @@ check successor controller grants, clock resumption, and serialization with hand
 - [x] J1 — Add versioned campaign/world definitions and validated setup commands for locations,
   initial population, factions, gods, resources, relationships, conflicts, and character placement.
   Reuse entity spawning; existing reputation/blessing commands are only individual effects.
-- [ ] J2 — Add faction membership, leadership, territory, goals, resources, intelligence, and scheduled
+- [x] J2 — Add faction membership, leadership, territory, goals, resources, intelligence, and scheduled
   plans. Factions act through authorized agents with costs and limited knowledge.
 - [ ] J3 — Define gods' domains, motives, followers, knowledge, intervention conditions/costs, and
   cooldowns. Apply effects through divine commands and expire durations on the world clock.

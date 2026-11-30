@@ -1,5 +1,8 @@
 # Changelog
 
+- Let authorized faction leaders schedule paid local scouting and supply gathering. Resolve
+  those plans on the world clock against scoped intelligence, stock, and current leadership.
+
 - Add a typed campaign setup transaction for the world definition, initial cast and character
   placement. Validate references before the command creates bodies or writes the definition.
 

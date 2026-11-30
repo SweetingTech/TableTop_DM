@@ -37,6 +37,8 @@ on their card, backstory, and observed play history.
   campaign roadmap tracks complete rewind, authored story direction, and an executable AI DM.
 - World managers can [install a campaign definition](docs/API_AND_WORKFLOWS.md#campaign-world-setup)
   with locations, residents, starting character positions, factions, gods, and conflicts.
+- Faction leaders can [schedule paid scouting and supply work](docs/API_AND_WORKFLOWS.md#faction-plans).
+  The world clock processes those plans while players are away.
 - World managers can [hold a branch at its committed boundary](docs/API_AND_WORKFLOWS.md#checkpoint-holds).
   The hold survives a restart and reports when the projector has finished the outstanding events.
 - World managers can [capture a named campaign checkpoint](docs/API_AND_WORKFLOWS.md#campaign-checkpoint-capture)

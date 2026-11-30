@@ -15,6 +15,7 @@ from domains.tabletop.activities import (
     ActivityRecord,
     advance_activities,
 )
+from domains.tabletop.campaign.faction_plans import FACTIONS, PLANS, STOCKS, FactionOutcome
 from kernel.command_bus import CommandDefinition
 from kernel.contracts import BranchKind, CommandProposal, CommandResult, StateDelta
 from kernel.state import BranchState
@@ -69,6 +70,7 @@ class ClockResult(BaseModel):
     epoch: int = Field(ge=1)
     step: int = Field(default=0, ge=0)
     activity_records: tuple[ActivityRecord, ...] = ()
+    faction_outcomes: tuple[FactionOutcome, ...] = ()
 
 
 def read_clock(state: BranchState) -> Clock | None:
@@ -102,7 +104,7 @@ def configure(proposal: CommandProposal, state: BranchState) -> CommandResult:
 
 def advance_result(state: BranchState, clock: Clock, until: int, **updates) -> CommandResult:
     working = state.working_copy()
-    records = advance_activities(working, until)
+    records, faction_outcomes = advance_activities(working, until)
     updated = clock.model_copy(update={"seconds": until, "step": clock.step + 1, **updates})
     deltas = [StateDelta(projection=CLOCK, operation="SET", values=updated.model_dump(mode="json"))]
     current = working.projections.get(ACTIVITIES, {})
@@ -126,6 +128,9 @@ def advance_result(state: BranchState, clock: Clock, until: int, **updates) -> C
         "tabletop.routines",
         "tabletop.obligations",
         "tabletop.spatial.positions",
+        FACTIONS,
+        PLANS,
+        STOCKS,
     ):
         before, after = (
             state.projections.get(projection, {}),
@@ -152,7 +157,18 @@ def advance_result(state: BranchState, clock: Clock, until: int, **updates) -> C
             epoch=updated.epoch,
             step=updated.step,
             activity_records=replaced,
-        ).model_dump(mode="json", exclude=None if replaced else {"activity_records"}),
+            faction_outcomes=faction_outcomes,
+        ).model_dump(
+            mode="json",
+            exclude={
+                name
+                for name, rows in (
+                    ("activity_records", replaced),
+                    ("faction_outcomes", faction_outcomes),
+                )
+                if not rows
+            },
+        ),
         deltas=tuple(deltas),
         domain_tags=("operator", "world_time"),
     )
@@ -225,7 +241,7 @@ def command_definitions() -> tuple[CommandDefinition, ...]:
         )
         for name, handler, model, version in (
             ("tabletop.clock.configure", configure, ConfigureRequest, "1.0.0"),
-            ("tabletop.clock.tick", tick, TickRequest, "1.7.0"),
-            ("tabletop.clock.advance", advance_to, AdvanceRequest, "1.6.0"),
+            ("tabletop.clock.tick", tick, TickRequest, "1.8.0"),
+            ("tabletop.clock.advance", advance_to, AdvanceRequest, "1.7.0"),
         )
     )
