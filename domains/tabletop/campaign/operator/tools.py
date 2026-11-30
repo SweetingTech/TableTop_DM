@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Callable
+from copy import deepcopy
 from dataclasses import dataclass
 from typing import Annotated, Any, Literal
 
@@ -11,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from domains.tabletop.campaign.divine_interventions import DEITIES
 from domains.tabletop.campaign.faction_plans import FACTIONS, STOCKS
+from domains.tabletop.campaign.operator.principal import REVISE, require_service_principal
 from domains.tabletop.campaign.protection import PROTECTIONS
 from domains.tabletop.campaign.setup import DEFINITION, ENTITIES, POSITIONS, ZONES
 from domains.tabletop.campaign.story import DIRECTOR
@@ -19,7 +21,7 @@ from domains.tabletop.world_time import read_clock
 from kernel.application import SimulationApplication
 from kernel.campaign_revisions import PostgresCampaignRevisions, PrepareCampaignRevision
 from kernel.checkpoint_holds import CHECKPOINT_AUTHORITY, CheckpointHolds
-from kernel.contracts import BranchKind, CommandProposal
+from kernel.contracts import Actor, ActorKind, BranchKind, CommandProposal
 from kernel.errors import AuthorizationDenied
 from kernel.postgres_campaign_checkpoints import PostgresCampaignCheckpoints
 from kernel.revision_activation import PostgresRevisionActivation
@@ -146,6 +148,16 @@ SERVICE_TOOLS = {
     "revision.resume": ServiceTool(RevisionResumeRequest, CHECKPOINT_AUTHORITY, True),
 }
 
+TIMELINE_TOOLS = frozenset(
+    name for name in SERVICE_TOOLS if name.startswith(("checkpoint.", "revision."))
+) | {"tabletop.timeline.correct", "tabletop.recovery.resurrect"}
+
+
+def can_use_tool(actor: Actor, name: str, required: frozenset[str]) -> bool:
+    if actor.kind is ActorKind.AGENT and name in TIMELINE_TOOLS:
+        required |= {REVISE}
+    return actor.has_capabilities(required)
+
 
 def world_facts(source: SimulationApplication, scope: ToolScope, state: BranchState) -> dict:
     world = source.worlds[scope.world_id]
@@ -214,7 +226,10 @@ class CampaignOperatorTools:
 
     def scoped_source(self, scope: ToolScope) -> tuple[SimulationApplication, BranchState]:
         source = self.snapshot()
-        if not source.authority(scope.world_id, scope.actor_id).has_capabilities(INSPECT_AUTHORITY):
+        actor = source.authority(scope.world_id, scope.actor_id)
+        if actor.kind is ActorKind.AGENT:
+            require_service_principal(scope.world_id, actor)
+        if not actor.has_capabilities(INSPECT_AUTHORITY):
             raise AuthorizationDenied("operator tools require world management authority")
         branch = source.states.get(scope.branch_id)
         if branch.world_id != scope.world_id:
@@ -228,7 +243,7 @@ class CampaignOperatorTools:
         for name in COMMAND_TOOLS:
             definition = source.bus.definition(name)
             required = definition.required_capabilities | {"action.commit"}
-            if not actor.has_capabilities(required):
+            if not can_use_tool(actor, name, required):
                 continue
             assert definition.request_model is not None
             tools.append(
@@ -252,14 +267,17 @@ class CampaignOperatorTools:
                 "available": not tool.durable or self.durable is not None,
             }
             for name, tool in SERVICE_TOOLS.items()
-            if actor.has_capabilities(tool.capabilities)
+            if can_use_tool(actor, name, tool.capabilities)
         )
         return tuple(tools)
 
     def execute(self, scope: ToolScope, name: str, call: ToolInvocation) -> ToolReceipt:
         source, branch = self.scoped_source(scope)
+        actor = source.authority(scope.world_id, scope.actor_id)
         if name in COMMAND_TOOLS:
             definition = source.bus.definition(name)
+            if not can_use_tool(actor, name, definition.required_capabilities | {"action.commit"}):
+                raise AuthorizationDenied("operator has insufficient authority for this tool")
             if call.run_id is None:
                 raise ValueError("command tools require a run ID")
             if branch.kind is not BranchKind.CANONICAL:
@@ -290,12 +308,12 @@ class CampaignOperatorTools:
                 status="DONE" if receipt.result.accepted else "REJECTED",
                 event_id=receipt.event.event_id,
                 state_hash=receipt.state_hash,
-                output=receipt.result.result,
+                output=deepcopy(receipt.result.result),
             )
         tool = SERVICE_TOOLS.get(name)
         if tool is None:
             raise KeyError(name)
-        if not source.authority(scope.world_id, scope.actor_id).has_capabilities(tool.capabilities):
+        if not can_use_tool(actor, name, tool.capabilities):
             raise AuthorizationDenied("operator has insufficient authority for this tool")
         if call.body_id is not None or call.run_id is not None:
             raise ValueError("branch service tools use only the authenticated branch scope")
@@ -321,7 +339,7 @@ class CampaignOperatorTools:
             world_id=scope.world_id,
             branch_id=scope.branch_id,
             state_hash=state.state_hash,
-            output=world_facts(source, scope, state),
+            output=deepcopy(world_facts(source, scope, state)),
         )
 
     def execute_service(

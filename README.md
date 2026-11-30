@@ -49,6 +49,8 @@ on their card, backstory, and observed play history.
   Protection ends at a simulated deadline or a specified story milestone.
 - World managers can [discover and call typed campaign tools](docs/API_AND_WORKFLOWS.md#campaign-operator-tools)
   to configure the world, manage its clock, find checkpoints, restore a timeline, and inspect receipts.
+- An administrator can [grant a campaign DM service actor](docs/API_AND_WORKFLOWS.md#campaign-operator-principal)
+  authority in one world. Checkpoint and timeline operations require an additional grant.
 - World managers can [hold a branch at its committed boundary](docs/API_AND_WORKFLOWS.md#checkpoint-holds).
   The hold survives a restart and reports when the projector has finished the outstanding events.
 - World managers can [capture a named campaign checkpoint](docs/API_AND_WORKFLOWS.md#campaign-checkpoint-capture)

@@ -36,6 +36,12 @@ An explicit inventory maps command tools to registered request contracts and pas
 to the existing checkpoint and revision services. Body tools still require control of the body.
 The operator's HTTP adapter and internal consumers can use the same typed adapters and receipts.
 
+Each enabled campaign DM has a separate service actor and capabilities in its world. Operators
+with administrator authority can provision or revoke that grant. Timeline tools check a separate
+flag. The service actor's granted capabilities remain independent of product roles and character
+body control. The durable control-plane sync leaves this actor's grants to the provisioning
+transaction, so stale processes cannot restore revoked privileges.
+
 Party membership belongs to embodied entities. The party, invitations, and linked departure
 events are branch projections. Each member consents through the existing body authority.
 The scene presents the charter and membership to members and presents pending invitations

@@ -1,5 +1,10 @@
 # Operations, storage, migrations, and security
 
+Provision the [campaign DM actor](API_AND_WORKFLOWS.md#campaign-operator-principal) separately
+for each world. The grant uses the existing world capability tables. The application loads it
+after restart. Revoking it removes the service actor's ability to run further operator tools.
+Grant timeline operations explicitly for worlds where the service may restore or correct history.
+
 Apply `020_contextual_support_evidence.sql` before updating the app and character runner.
 The migration preserves existing choice rows and expands the source guard for the new version.
 

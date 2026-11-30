@@ -890,6 +890,19 @@ ID. Use `checkpoint.list` with an optional exact `label` to locate a retained cu
 `checkpoint.inspect` to verify it. Use `world.inspect` to check current facts and
 `event.inspect` with an event ID in the requested branch to examine the recorded cause.
 
+### Campaign operator principal
+
+A world manager can read `GET /api/v2/worlds/{world_id}/operator/principal` for the world,
+service actor ID, and current grant. A world administrator uses `PUT` on the same route with
+`{"enabled": true}` to grant ordinary management. Set `"allow_revision": true` explicitly to
+include checkpoint, timeline, correction and resurrection tools. Send `{"enabled": false}` to
+revoke the service actor's world capabilities. Each world has its own actor ID. An authenticated
+human still uses their own actor for the public campaign tool calls.
+
+The service uses the fixed grants listed in the [operator grant inventory](verification/section-l/principal-grant.md).
+Models supply tool selections and parameters through the operator service. The server authenticates
+and binds the service actor to its world before executing the same command adapters.
+
 ### World-scoped reads
 
 World records report `canonical_branch_id` and `continuation_epoch`. The current live run

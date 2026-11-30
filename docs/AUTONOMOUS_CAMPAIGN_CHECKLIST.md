@@ -536,9 +536,10 @@ Verification: [Section K acceptance cases](verification/section-k/acceptance.md)
   spawn/place, manage factions/gods/parties, direct story, run/pause, checkpoint/revise, protect,
   inspect causes, and verify results. Include human-accessible tools for each supported operation.
   [Tool inventory and verification](verification/section-l/tool-inventory.md).
-- [ ] L2 — Add a world-scoped DM agent principal with explicit capabilities. Ordinary DM currently
+- [x] L2 — Add a world-scoped DM agent principal with explicit capabilities. Ordinary DM currently
   lacks `canonical.promote`; revision/operator powers need their own explicit grant and policy.
   Never give a model database credentials or arbitrary delta/SQL tools as a substitute.
+  [Grant policy and verification](verification/section-l/principal-grant.md).
 - [ ] L3 — Add durable instruction → task → steps → tool receipts → verification state under
   `campaign/operator/` (proposed). Support progress, dependencies, cancellation, retry, and restart.
 - [ ] L4 — Wire natural-language instruction handling to injected providers and the tool registry.

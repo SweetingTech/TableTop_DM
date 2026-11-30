@@ -5,6 +5,7 @@ import uuid
 
 import psycopg2.extras
 
+from domains.tabletop.campaign.operator.principal import principal_id
 from kernel.application import (
     EntityRecord,
     RunRecord,
@@ -130,6 +131,9 @@ class PostgresControlPlane:
                         (str(actor.actor_id), actor.kind.value, actor.display_name),
                     )
                 for (world_id, actor_id), authority in simulation.world_authorities.items():
+                    if actor_id == principal_id(world_id):
+                        # Only the explicit world grant transaction may provision this actor.
+                        continue
                     for role in authority.roles:
                         cursor.execute(
                             """
