@@ -29,6 +29,10 @@ coverage for a signed-in DM, the player denial, cross-world calls, and body auth
 The PostgreSQL operator tool journey captures and locates a named checkpoint, restarts the API,
 and verifies typed preparation, activation and resumption through the same public entry points.
 
+The [operator grant cases](verification/section-l/principal-grant.md) verify a same-world
+service actor, explicit timeline access, player and ordinary DM grant denial, and durable
+revocation across API restart and stale control-plane synchronization.
+
 Party API tests cover redacted receipts, intended-recipient and body authority, decline, voluntary
 membership, ordinary and hostile exits, and causal reunion. The PostgreSQL test restarts the API
 around consent, verifies an exact retry, and rebuilds the recorded outcome through replay.

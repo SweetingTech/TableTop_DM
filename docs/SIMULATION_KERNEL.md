@@ -40,6 +40,11 @@ the normal checkpoint and revision methods for lifecycle calls. Tool receipts ca
 command event and resulting state hash or the typed service result. A draining checkpoint or
 revision is pending until its existing service reports that the boundary is ready.
 
+The internal operator tool caller uses the campaign DM actor assigned to the request's world.
+The kernel rechecks that world's capabilities on command execution. An administrator can enable
+ordinary management and explicitly grant timeline operations. Tool discovery and execution use
+the same conditional grant. Service decisions retain their own actor ID in committed receipts.
+
 Party creation and membership changes are typed controlled-body actions. Invitations freeze
 the stated goal at issue and use the issue event ID as their identity. Accept, decline, and
 reunion events retain their invitation ID, and reunion links to the previous departure.

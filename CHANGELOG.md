@@ -1,5 +1,8 @@
 # Changelog
 
+- Add a dedicated campaign DM service actor with an explicit per-world management grant,
+  optional timeline authority, and durable revocation.
+
 - Add the authenticated campaign operator tool inventory for existing world, body, story, clock,
   protection, checkpoint and timeline revision operations.
 
