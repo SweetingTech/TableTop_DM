@@ -1,0 +1,373 @@
+Tested revision d5427a0808a0dfadd25b241f7cb3409b1291265d
+Orderly TableTop DM Task 13 criterion L2
+Dedicated per-world operator with explicit optional timeline rights and durable revocation.
+Source excerpts are from the tested revision. JUnit rows are copied from that local run.
+Durable test lanes used Linux/Python 3.11 and isolated PostgreSQL/Redis services.
+The natural-language journeys use a deterministic injected provider. The loopback transport test exercises the OpenAI-compatible HTTP adapter.
+
+Exact test receipts
+PASS shard-4.xml tests.integration.test_campaign_operator_principal::test_world_operator_grant_survives_restart_and_stale_sync_cannot_restore_revocation (5.747s)
+PASS shard-4.xml tests.integration.test_operator_acceptance::test_natural_rewind_protect_and_continue_survives_worker_restart (9.798s)
+PASS shard-4.xml tests.integration.test_operator_acceptance::test_035_backfills_only_existing_enabled_timeline_grants (4.067s)
+PASS ttdm-l8-unit-proof.xml tests.unit.kernel.test_campaign_operator_principal::test_reference_operator_grant_is_explicit_and_separate_from_human_role (0.578s)
+
+https://github.com/SweetingTech/TableTop_DM/blob/d5427a0808a0dfadd25b241f7cb3409b1291265d/domains/tabletop/campaign/operator/principal.py#L1-L112
+"""Dedicated service actor identity and fixed, world-scoped operator grants."""
+
+from __future__ import annotations
+
+import uuid
+from typing import TYPE_CHECKING, Self
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from kernel.contracts import Actor, ActorKind
+from kernel.errors import AuthorizationDenied
+
+if TYPE_CHECKING:
+    from kernel.application import SimulationApplication
+
+OPERATOR_ROLE = "CAMPAIGN_OPERATOR"
+OPERATOR_NAME = "Campaign DM"
+OPERATE = "campaign.operator"
+REVISE = "campaign.operator.revise"
+GRANT_AUTHORITY = "canonical.promote"
+MANAGEMENT = frozenset(
+    {
+        OPERATE,
+        "world.read",
+        "world.read.all",
+        "action.propose",
+        "action.commit",
+        "entity.create",
+        "entity.control",
+        "entity.act",
+        "faction.manage",
+        "divine.invoke",
+    }
+)
+REVISION = frozenset(
+    {REVISE, "run.branch", "mind.read.all", "mind.write.all", "entity.read.secret"}
+)
+
+
+class OperatorGrant(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    enabled: bool = Field(strict=True)
+    allow_revision: bool = Field(default=False, strict=True)
+
+    @model_validator(mode="after")
+    def revision_requires_enabled(self) -> Self:
+        if self.allow_revision and not self.enabled:
+            raise ValueError("revision authority requires an enabled campaign operator")
+        return self
+
+    def capabilities(self) -> frozenset[str]:
+        if not self.enabled:
+            return frozenset()
+        return MANAGEMENT | REVISION if self.allow_revision else MANAGEMENT
+
+
+class OperatorGrantStatus(OperatorGrant):
+    world_id: uuid.UUID
+    actor_id: uuid.UUID
+
+
+def principal_id(world_id: uuid.UUID) -> uuid.UUID:
+    return uuid.uuid5(world_id, "tabletop-dm:campaign-operator:v1")
+
+
+def grant_status(world_id: uuid.UUID, authority: Actor | None) -> OperatorGrantStatus:
+    capabilities = authority.capabilities if authority is not None else frozenset()
+    enabled = authority is not None and OPERATOR_ROLE in authority.roles and OPERATE in capabilities
+    return OperatorGrantStatus(
+        world_id=world_id,
+        actor_id=principal_id(world_id),
+        enabled=enabled,
+        allow_revision=enabled and REVISE in capabilities,
+    )
+
+
+def require_service_principal(world_id: uuid.UUID, actor: Actor) -> None:
+    if (
+        actor.kind is not ActorKind.AGENT
+        or actor.actor_id != principal_id(world_id)
+        or OPERATOR_ROLE not in actor.roles
+        or OPERATE not in actor.capabilities
+    ):
+        raise AuthorizationDenied("this world has not granted campaign operator authority")
+
+
+def configure_reference(
+    source: SimulationApplication, world_id: uuid.UUID, grantor: uuid.UUID, grant: OperatorGrant
+) -> OperatorGrantStatus:
+    def configure() -> OperatorGrantStatus:
+        if GRANT_AUTHORITY not in source.authority(world_id, grantor).capabilities:
+            raise AuthorizationDenied(
+                "operator grants require administrator authority in this world"
+            )
+        identity = principal_id(world_id)
+        prior = source.world_authorities.get((world_id, identity))
+        if identity not in source.actors:
+            source.create_actor(OPERATOR_NAME, ActorKind.AGENT, set(), set(), actor_id=identity)
+        actor = source.actors[identity]
+        if actor.kind is not ActorKind.AGENT or actor.display_name != OPERATOR_NAME:
+            raise AuthorizationDenied("campaign operator identity is unavailable")
+        authority = source.grant_authority(
+            world_id,
+            identity,
+            roles={OPERATOR_ROLE},
+            capabilities=grant.capabilities(),
+            controlled_entity_ids=prior.controlled_entity_ids if prior is not None else frozenset(),
+        )
+        return grant_status(world_id, authority)
+
+    return source.read_reference(configure)
+
+https://github.com/SweetingTech/TableTop_DM/blob/d5427a0808a0dfadd25b241f7cb3409b1291265d/kernel/operator_grants.py#L1-L70
+"""Persist one dedicated operator grant using the existing world authority tables."""
+
+from __future__ import annotations
+
+import uuid
+
+from domains.tabletop.campaign.operator.principal import (
+    GRANT_AUTHORITY,
+    OPERATOR_NAME,
+    OPERATOR_ROLE,
+    OperatorGrant,
+    OperatorGrantStatus,
+    principal_id,
+)
+from kernel.database import transaction
+from kernel.errors import AuthorizationDenied
+
+
+class PostgresOperatorGrants:
+    def __init__(self, dsn: str) -> None:
+        self.dsn = dsn
+
+    def configure(
+        self, world_id: uuid.UUID, grantor: uuid.UUID, grant: OperatorGrant
+    ) -> OperatorGrantStatus:
+        identity = principal_id(world_id)
+        world, actor = str(world_id), str(identity)
+        with transaction(actor_id=grantor, dsn=self.dsn) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT sim.has_world_capability(%s, %s)", (world, GRANT_AUTHORITY))
+                authorized = cursor.fetchone()
+                if authorized is None or not authorized[0]:
+                    raise AuthorizationDenied(
+                        "operator grants require administrator authority in this world"
+                    )
+                cursor.execute(
+                    """
+                    INSERT INTO sim.actors(id,actor_kind,display_name) VALUES (%s,'AGENT',%s)
+                    ON CONFLICT (id) DO NOTHING
+                    """,
+                    (actor, OPERATOR_NAME),
+                )
+                cursor.execute(
+                    "SELECT actor_kind,display_name,is_active FROM sim.actors "
+                    "WHERE id=%s FOR UPDATE",
+                    (actor,),
+                )
+                if cursor.fetchone() != ("AGENT", OPERATOR_NAME, True):
+                    raise AuthorizationDenied("campaign operator identity is unavailable")
+                cursor.execute(
+                    """
+                    INSERT INTO sim.actor_roles(world_id,actor_id,role) VALUES (%s,%s,%s)
+                    ON CONFLICT DO NOTHING
+                    """,
+                    (world, actor, OPERATOR_ROLE),
+                )
+                capabilities = sorted(grant.capabilities())
+                cursor.execute(
+                    "DELETE FROM sim.actor_capabilities WHERE (world_id,actor_id)=(%s,%s) "
+                    "AND capability <> ALL(%s::text[])",
+                    (world, actor, capabilities),
+                )
+                cursor.executemany(
+                    """
+                    INSERT INTO sim.actor_capabilities(world_id,actor_id,capability)
+                    VALUES (%s,%s,%s) ON CONFLICT DO NOTHING
+                    """,
+                    [(world, actor, item) for item in capabilities],
+                )
+        return OperatorGrantStatus(world_id=world_id, actor_id=identity, **grant.model_dump())
+
+https://github.com/SweetingTech/TableTop_DM/blob/d5427a0808a0dfadd25b241f7cb3409b1291265d/infra/sql/migrations/035_campaign_operator_timeline_grant.sql#L1-L14
+INSERT INTO sim.actor_capabilities (world_id, actor_id, capability)
+SELECT revision.world_id, revision.actor_id, additional.capability
+FROM sim.actor_capabilities revision
+JOIN sim.actor_roles role ON (role.world_id,role.actor_id)=(revision.world_id,revision.actor_id)
+JOIN sim.actors actor ON actor.id=revision.actor_id
+CROSS JOIN (VALUES ('entity.read.secret'), ('mind.write.all')) AS additional(capability)
+WHERE revision.capability='campaign.operator.revise' AND role.role='CAMPAIGN_OPERATOR'
+  AND actor.is_active AND actor.actor_kind='AGENT'
+  AND EXISTS (
+      SELECT 1 FROM sim.actor_capabilities enabled
+      WHERE (enabled.world_id,enabled.actor_id)=(revision.world_id,revision.actor_id)
+        AND enabled.capability='campaign.operator'
+  )
+ON CONFLICT DO NOTHING;
+
+https://github.com/SweetingTech/TableTop_DM/blob/d5427a0808a0dfadd25b241f7cb3409b1291265d/tests/integration/test_campaign_operator_principal.py#L18-L79
+def test_world_operator_grant_survives_restart_and_stale_sync_cannot_restore_revocation(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    stack = isolated_integration_stack
+    _, (admin, player, _, _, _, _, base) = prepare(stack, monkeypatch, tmp_path)
+    world, branch = uuid.UUID(base["world_id"]), uuid.UUID(base["branch_id"])
+    url = grant_path(world)
+    assert player.put(url, json={"enabled": True}).status_code == 403
+    grant = admin.put(url, json={"enabled": True, "allow_revision": True})
+    assert grant.status_code == 200, grant.get_json()
+    expected = grant.get_json()
+    assert expected["actor_id"] == str(principal_id(world))
+    stale_app, stale_admin = fresh_client(tmp_path)
+    assert stale_admin.get(url).get_json() == expected
+    tools = stale_app.extensions["campaign_operator_tools"]
+    scope = ToolScope(world, branch, principal_id(world))
+    assert "revision.activate" in {row["name"] for row in tools.inventory(scope)}
+    other = stale_admin.post("/api/v2/worlds", json={"name": "Other world"}).get_json()
+    with pytest.raises(AuthorizationDenied):
+        tools.inventory(
+            ToolScope(
+                uuid.UUID(other["world_id"]),
+                uuid.UUID(other["canonical_branch_id"]),
+                scope.actor_id,
+            )
+        )
+    result = tools.execute(scope, "world.inspect", ToolInvocation(idempotency_key="scope-check"))
+    assert result.world_id == world and result.state_hash
+    spawned = tools.execute(
+        scope,
+        "tabletop.entity.spawn",
+        ToolInvocation(
+            idempotency_key="agent-spawn",
+            run_id=uuid.UUID(base["run_id"]),
+            parameters={"entity_id": uuid.uuid4(), "name": "Sentinel", "entity_type": "NPC"},
+        ),
+    )
+    assert tools.snapshot().events[spawned.event_id].actor_id == scope.actor_id
+    with transaction(actor_id=scope.actor_id, dsn=stack.database_url) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT sim.has_world_capability(%s,'action.commit'), "
+                "sim.has_world_capability(%s,'canonical.promote'), "
+                "sim.has_world_capability(%s,'action.commit')",
+                (str(world), str(world), other["world_id"]),
+            )
+            assert cursor.fetchone() == (True, False, False)
+
+    _, current = fresh_client(tmp_path)
+    disabled = current.put(url, json={"enabled": False})
+    assert disabled.status_code == 200 and disabled.get_json()["enabled"] is False
+    assert (
+        stale_admin.post("/api/v2/worlds", json={"name": "Stale sync trigger"}).status_code == 201
+    )
+    restarted, operator = fresh_client(tmp_path)
+    assert operator.get(url).get_json() == disabled.get_json()
+    with pytest.raises(AuthorizationDenied):
+        restarted.extensions["campaign_operator_tools"].inventory(scope)
+    with transaction(actor_id=scope.actor_id, dsn=stack.database_url) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT sim.has_world_capability(%s,'action.commit')", (str(world),))
+            assert cursor.fetchone() == (False,)
+
+https://github.com/SweetingTech/TableTop_DM/blob/d5427a0808a0dfadd25b241f7cb3409b1291265d/tests/integration/test_operator_acceptance.py#L339-L386
+def test_035_backfills_only_existing_enabled_timeline_grants(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    stack = isolated_integration_stack
+    _, (manager, _, _, _, _, _, base) = prepare(stack, monkeypatch, tmp_path)
+    ordinary = manager.post("/api/v2/worlds", json={"name": "Ordinary operator"}).get_json()
+    assert (
+        manager.put(
+            grant_path(base["world_id"]), json={"enabled": True, "allow_revision": True}
+        ).status_code
+        == 200
+    )
+    world_grant(manager, ordinary)
+    selected = str(principal_id(uuid.UUID(base["world_id"])))
+    control = str(principal_id(uuid.UUID(ordinary["world_id"])))
+    required = ("entity.read.secret", "mind.write.all")
+    directory = Path(__file__).resolve().parents[2] / "infra" / "sql" / "migrations"
+    migration = (directory / "035_campaign_operator_timeline_grant.sql").read_text(encoding="utf-8")
+    with closing(psycopg2.connect(stack.admin_url)) as connection:
+        with connection.cursor(cursor_factory=RealDictCursor) as cursor:
+            # Recreate the optional grants present at the end of migration 034.
+            cursor.execute(
+                "DELETE FROM sim.actor_capabilities WHERE actor_id=%s AND capability IN %s",
+                (selected, required),
+            )
+            connection.commit()
+            cursor.execute(migration)
+            connection.rollback()
+            table = "sim.actor_capabilities"
+            query = (
+                f"SELECT actor_id,capability FROM {table} "
+                "WHERE actor_id IN %s AND capability IN %s ORDER BY capability"
+            )
+            cursor.execute(query, ((selected, control), required))
+            assert cursor.fetchall() == []
+            cursor.execute(migration)
+            cursor.execute(migration)
+            cursor.execute(query, ((selected, control), required))
+            assert [(row["actor_id"], row["capability"]) for row in cursor] == [
+                (selected, capability) for capability in required
+            ]
+            cursor.execute(
+                "SELECT 1 FROM sim.actor_capabilities "
+                "WHERE actor_id=%s AND capability='canonical.promote'",
+                (selected,),
+            )
+            assert cursor.fetchone() is None
+            connection.commit()
+
+https://github.com/SweetingTech/TableTop_DM/blob/d5427a0808a0dfadd25b241f7cb3409b1291265d/domains/tabletop/campaign/operator/planning.py#L152-L194
+def validated_plan(
+    raw: object, request: PlanningInput, tools: CampaignOperatorTools
+) -> PlanningResponse:
+    if isinstance(raw, str):
+        raw = json.loads(raw)
+    result = PlanningResponse.model_validate(raw)
+    validate_task_steps(tools, result.steps or (), request.tools)
+    return result
+
+
+def validate_task_steps(
+    tools: CampaignOperatorTools,
+    steps: tuple[TaskStep, ...],
+    inventory: tuple[dict[str, Any], ...],
+    *,
+    validate_arguments: bool = True,
+) -> None:
+    permitted = {row["name"]: row for row in inventory}
+    bus = tools.snapshot().bus
+    for step in steps:
+        tool = permitted.get(step.tool)
+        if tool is None:
+            raise AuthorizationDenied("operator provider selected a tool outside the world grant")
+        if tool["requires_body"] != (step.body_id is not None):
+            raise ValueError("operator provider selected an invalid tool body")
+        if step.tool == DELEGATE_TOOL:
+            if step.branch != "ACTIVE":
+                raise ValueError("delegation requires the current task branch")
+            delegated = DelegationRequest.model_validate(step.parameters)
+            validate_task_steps(tools, delegated.steps, inventory)
+            continue
+        if not validate_arguments:
+            continue
+        service = SERVICE_TOOLS.get(step.tool)
+        model = (
+            service.request_model
+            if service is not None
+            else bus.definition(step.tool).request_model
+        )
+        assert model is not None
+        if step.parameters.keys() - model.model_fields.keys():
+            raise ValueError("operator provider proposed unknown tool parameters")
+        model.model_validate(step.parameters)

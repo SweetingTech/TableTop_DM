@@ -1,0 +1,550 @@
+Tested revision d5427a0808a0dfadd25b241f7cb3409b1291265d
+Orderly TableTop DM Task 13 criterion L8
+Natural-language rival factions, actual capital arrival, and interrupted rewind/protect/resume.
+Source excerpts are from the tested revision. JUnit rows are copied from that local run.
+Durable test lanes used Linux/Python 3.11 and isolated PostgreSQL/Redis services.
+The natural-language journeys use a deterministic injected provider. The loopback transport test exercises the OpenAI-compatible HTTP adapter.
+
+Exact test receipts
+PASS shard-4.xml tests.integration.test_operator_acceptance::test_natural_world_setup_and_run_until_actual_capital_arrival (7.575s)
+PASS shard-4.xml tests.integration.test_operator_acceptance::test_natural_rewind_protect_and_continue_survives_worker_restart (9.798s)
+PASS shard-4.xml tests.integration.test_operator_acceptance::test_035_backfills_only_existing_enabled_timeline_grants (4.067s)
+PASS ttdm-l8-unit-proof.xml tests.unit.kernel.test_world_time::test_configuring_arrival_rejects_unbounded_ticks_and_does_not_restart_a_present_body (0.004s)
+
+https://github.com/SweetingTech/TableTop_DM/blob/d5427a0808a0dfadd25b241f7cb3409b1291265d/tests/integration/test_operator_acceptance.py#L60-L337
+def test_natural_world_setup_and_run_until_actual_capital_arrival(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    monkeypatch.setenv("TTDM_OPERATOR_MODE", "off")
+    stack = isolated_integration_stack
+    app, (admin, player, card, path, _, courier, scope) = prepare(stack, monkeypatch, tmp_path)
+    world_grant(admin, scope)
+    world, _ = adventure(card["entity_id"])
+    capital = world["locations"][0]["zone_id"]
+    world["locations"][0]["name"] = "Capital"
+    world["placements"].append({"entity_id": courier, "zone_id": capital, "x": 20, "y": 20})
+    world["factions"].append({"faction_id": "wardens", "name": "Capital Wardens"})
+    factions = ["boats", "guild", "wardens"]
+    world["conflicts"][0]["factions"] = factions
+    rivalry = tool(
+        "world.verify", conditions=[{"kind": "FACTION_RIVALRY", "faction_ids": factions}]
+    )
+    destination = {"entity_id": courier, "zone_id": capital, "point": {"x": 23, "y": 20}}
+    initial = read_clock(state_at(app, scope))
+    assert initial is not None
+    provider = OperatorFixture(
+        {"steps": [{"tool": "world.inspect"}, rivalry]},
+        {"steps": [tool(SETUP, definition=world), rivalry]},
+        {
+            "steps": [
+                tool(
+                    "tabletop.clock.configure",
+                    expected_epoch=initial.epoch,
+                    executor_actor_id=str(initial.executor_actor_id),
+                    wall_time=NOW.isoformat(),
+                    paused=False,
+                    seconds_per_tick=30,
+                    until_arrival=destination,
+                ),
+                tool(
+                    "world.verify",
+                    conditions=[{"kind": "CLOCK_ARRIVAL", "target": destination}],
+                    wait_until_seconds=30,
+                ),
+            ]
+        },
+    )
+    runner = app.extensions["operator_task_runner"]
+    runner.provider = provider
+    premature = instruct(admin, scope, "Check that three rival factions exist", "before-factions")
+    for _ in range(3):
+        assert runner.run_once() == 1
+    blocked = task_read(admin, premature, "BLOCKED")["progress"]
+    assert blocked["failed_step"] == 2 and blocked["failure"] == "postcondition_unmet"
+    assert not blocked["last_receipt"]["output"]["checks"][0]["matched"]
+    assert len(blocked["receipts"]) == 1
+
+    create = instruct(admin, scope, "Create three rival factions", "three-rival-factions")
+    for _ in range(3):
+        assert runner.run_once() == 1
+    established = task_read(admin, create, "COMPLETED")["progress"]["receipts"]
+    assert [row["verification"] for row in established] == [
+        "COMMITTED_EVENT",
+        "AUTHORITATIVE_READ",
+    ]
+    faction_result = established[1]["receipt"]
+    assert faction_result["state_hash"] == state_at(app, scope).state_hash
+    assert faction_result["output"]["checks"][0]["observed"] == {
+        "factions": factions,
+        "rivalries": [["boats", "guild"], ["boats", "wardens"], ["guild", "wardens"]],
+    }
+    assert admin.post(premature + "/retry").status_code == 200
+    assert runner.run_once() == 1
+    recovered = task_read(admin, premature, "COMPLETED")["progress"]
+    assert recovered["receipts"][0] == blocked["receipts"][0]
+    assert recovered["failed_step"] is None and recovered["failure"] is None
+
+    seed_routine(app, admin, scope, courier)
+    api_command(
+        admin,
+        scope,
+        "tabletop.routine.configure",
+        {
+            "entity_id": courier,
+            "expected_version": 1,
+            "work_seconds": 120,
+            "rest_seconds": 60,
+            "hunger_limit": 10000,
+            "fatigue_limit": 10000,
+            "life": {
+                "home": {"zone_id": capital, "x": 20, "y": 20},
+                "workplace": {"zone_id": capital, "x": 23, "y": 20},
+                "step_seconds": 2,
+                "sleep_start_seconds": 600,
+                "sleep_seconds": 60,
+            },
+        },
+        "capital-route",
+    )
+    travel = instruct(admin, scope, "Run until the courier reaches the capital gate", "capital")
+    for _ in range(3):
+        assert runner.run_once() == 1
+    waiting = task_read(admin, travel, "QUEUED")["progress"]
+    assert waiting["last_receipt"]["status"] == "PENDING"
+    assert not waiting["last_receipt"]["output"]["checks"][0]["matched"]
+    assert provider.requests[-1].facts["zones"][capital]["name"] == "Capital"
+
+    restarted, manager = fresh_client(tmp_path)
+    assert restarted.extensions["operator_task_runner"].provider is None
+    world_runner = restarted.extensions["world_runner"]
+    assert world_runner.run_once(NOW + timedelta(seconds=1)) == 1
+    assert world_runner.run_once(NOW + timedelta(seconds=2)) == 0
+    reached = state_at(restarted, scope)
+    clock = read_clock(reached)
+    assert clock is not None and clock.paused and clock.seconds == clock.arrived_at == 6
+    assert reached.projections["tabletop.spatial.positions"][courier]["x"] == 23
+    assert reached.projections["tabletop.spatial.positions"][card["entity_id"]]["x"] == 11
+    ready_to_poll(stack, travel)
+    assert restarted.extensions["operator_task_runner"].run_once() == 1
+    observed = task_read(manager, travel, "COMPLETED")["progress"]["receipts"][1]["receipt"]
+    assert observed["state_hash"] == reached.state_hash
+    assert observed["output"]["checks"][0]["observed"] == {"arrived_at": 6}
+    assert len(provider.requests) == 3
+    assert player.get(travel).status_code == 403
+    assert "Run until the courier" not in player.get(path + "/scene").get_data(as_text=True)
+    replay = manager.get(f"/api/v2/branches/{scope['branch_id']}/replay").get_json()
+    assert replay["verified"] and replay["state_hash"] == reached.state_hash
+
+
+def test_natural_rewind_protect_and_continue_survives_worker_restart(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    monkeypatch.setenv("TTDM_OPERATOR_MODE", "off")
+    stack = isolated_integration_stack
+    app, (manager, player, card, path, _, _, base) = prepare(stack, monkeypatch, tmp_path)
+    grant = manager.put(
+        grant_path(base["world_id"]), json={"enabled": True, "allow_revision": True}
+    )
+    assert grant.status_code == 200, grant.get_json()
+    actor = app.extensions["demo_ids"]["actor_id"]
+    giver = spawn(manager, base, actor, "Ferryman", x=1, y=1, hp=2, max_hp=6, gold=10)
+    raiders = [
+        spawn(
+            manager,
+            base,
+            actor,
+            f"Raider {index}",
+            x=index - 1,
+            y=2,
+            hp=10,
+            max_hp=10,
+            mana=8,
+            max_mana=8,
+            known_spells=["ARCANE_BOLT"],
+        )
+        for index in range(4)
+    ]
+    definition, story = adventure(card["entity_id"])
+    definition["placements"] = []
+    api_command(manager, base, SETUP, {"definition": definition}, "raid-world")
+    api_command(manager, base, CONFIGURE, {"definition": story}, "raid-story")
+    saltworks = story["set_pieces"][0]["location_id"]
+    quest = configure_quest(
+        manager,
+        base,
+        giver,
+        [{"kind": "MOVE", "description": "Check the crossing", "x": -1, "y": 0}],
+    )
+    accepted(player, base, card, quest)
+    hold = hold_path(base)
+    hold_id = str(uuid.uuid4())
+    assert manager.post(hold, json={"request_id": hold_id}).get_json()["status"] == "READY"
+    capture = manager.post(hold + f"/{hold_id}/capture", json={"label": "Before the raid"})
+    assert capture.status_code == 200, capture.get_json()
+    checkpoint = capture.get_json()["manifest"]["checkpoint_id"]
+    assert manager.post(hold + f"/{hold_id}/release").status_code == 200
+    api_command(
+        manager,
+        base,
+        "tabletop.clock.advance",
+        {"expected_epoch": 1, "expected_seconds": 0, "to_seconds": 20},
+        "archived-raid",
+    )
+    deaths = set()
+    for index, raider in enumerate(raiders):
+        hit = bolt(manager, base, raider, giver, f"archived-hit-{index}")
+        assert hit.status_code == 200, hit.get_json()
+        deaths.add(hit.get_json()["event"]["event_id"])
+    archived = state_at(app, base)
+    assert archived.projections["tabletop.entities"][giver]["dead"]
+    assert archived.projections[STOCKS][saltworks]["resources"]["salt"] == 6
+
+    revision_id = str(uuid.uuid4())
+    private_instruction = "Return before the raid, keep the Ferryman alive, continue"
+    provider = OperatorFixture(
+        {
+            "steps": [
+                tool(
+                    "revision.prepare",
+                    request_id=revision_id,
+                    expected_epoch=0,
+                    source_checkpoint_id=checkpoint,
+                    source_live_run_id=base["run_id"],
+                    reason=private_instruction,
+                ),
+                tool("revision.activate", request_id=revision_id),
+                tool("tabletop.protection.configure", **protection(giver)),
+                {
+                    **tool(
+                        "revision.resume",
+                        revision_request_id=revision_id,
+                        request_id=str(uuid.uuid4()),
+                        expected_epoch=1,
+                    ),
+                    "branch": "ORIGINAL",
+                },
+                tool(
+                    "world.verify",
+                    conditions=[
+                        {"kind": "BODY_ALIVE", "entity_id": giver},
+                        {"kind": "CLOCK_RUNNING"},
+                        {"kind": "STORY_STAGE", "scene_id": "first_raid", "stage": "COMPLETED"},
+                    ],
+                    wait_until_seconds=19,
+                ),
+            ]
+        }
+    )
+    runner = app.extensions["operator_task_runner"]
+    runner.provider = provider
+    url = instruct(manager, base, private_instruction, "return-protect-continue")
+    for _ in range(3):
+        assert runner.run_once() == 1
+    pending = task_read(manager, url, "QUEUED")["progress"]
+    assert len(pending["receipts"]) == 2
+    assert provider.requests[0].facts["checkpoints"] == [
+        {"label": "Before the raid", "checkpoint_id": checkpoint, "seconds": 0}
+    ]
+    successor = {
+        "world_id": base["world_id"],
+        "branch_id": pending["active_branch_id"],
+        "run_id": pending["active_run_id"],
+    }
+    assert successor["branch_id"] != base["branch_id"]
+    assert not state_at(app, successor).projections["tabletop.entities"][giver].get("dead")
+
+    restarted, operator = fresh_client(tmp_path)
+    resumed = restarted.extensions["operator_task_runner"]
+    assert resumed.provider is None and len(provider.requests) == 1
+    assert resumed.run_once() == 1 and resumed.run_once() == 1
+    shielded = state_at(restarted, successor)
+    assert giver in shielded.projections[PROTECTIONS]
+    hit = bolt(operator, successor, raiders[0], giver, "replayed-raid-hit")
+    assert hit.status_code == 200, hit.get_json()
+    assert hit.get_json()["event"]["payload"]["power"] == 1
+    assert resumed.run_once() == 1
+    assert task_read(operator, url, "QUEUED")["progress"]["last_receipt"]["status"] == "PENDING"
+    clock = read_clock(state_at(restarted, successor))
+    assert clock is not None and not clock.paused and clock.seconds == 0
+    world_runner = restarted.extensions["world_runner"]
+    for second in range(5):
+        assert world_runner.run_once(clock.next_due + timedelta(seconds=second)) == 1
+    ready_to_poll(stack, url)
+    assert resumed.run_once() == 1 and resumed.run_once() == 0
+    completed = task_read(operator, url, "COMPLETED")["progress"]
+    assert len(completed["receipts"]) == 5
+    proof = completed["receipts"][-1]["receipt"]
+    assert [check["observed"] for check in proof["output"]["checks"]] == [
+        {"alive": True, "hp": 1},
+        {"running": True},
+        {"stage": "COMPLETED"},
+    ]
+    restored = state_at(restarted, successor)
+    assert proof["state_hash"] == restored.state_hash
+    raid = restored.projections[DIRECTOR]["singleton"]["scenes"]["first_raid"]
+    assert raid["stage"] == "COMPLETED"
+    assert restored.projections[STOCKS][saltworks]["resources"]["salt"] == 6
+    assert state_at(restarted, base).state_hash == archived.state_hash
+    successor_path = path.replace(base["branch_id"], successor["branch_id"])
+    scene = player.get(successor_path + "/scene").get_json()
+    assert private_instruction not in str(scene)
+    assert not {row["source_event_id"] for row in scene["recent_observations"]} & deaths
+
+
+https://github.com/SweetingTech/TableTop_DM/blob/d5427a0808a0dfadd25b241f7cb3409b1291265d/domains/tabletop/world_time.py#L30-L141
+
+class ArrivalPoint(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    x: int = Field(ge=-(2**31), le=2**31 - 1)
+    y: int = Field(ge=-(2**31), le=2**31 - 1)
+    z: int = Field(default=0, ge=-(2**31), le=2**31 - 1)
+
+
+class ClockArrival(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    entity_id: uuid.UUID
+    zone_id: uuid.UUID | Literal["world"]
+    point: ArrivalPoint | None = None
+
+    def reached(self, state: BranchState) -> bool:
+        entity = str(self.entity_id)
+        body = state.projections.get("tabletop.entities", {}).get(entity)
+        if body is None or body.get("dead", False):
+            return False
+        actual = position(state, entity)
+        return actual["zone_id"] == str(self.zone_id) and (
+            self.point is None
+            or (actual["x"], actual["y"], actual["z"]) == (self.point.x, self.point.y, self.point.z)
+        )
+
+
+class Clock(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    run_id: uuid.UUID
+    executor_actor_id: uuid.UUID
+    seconds: int = Field(default=0, ge=0)
+    epoch: int = Field(ge=1)
+    step: int = Field(default=0, ge=0)
+    paused: bool = True
+    seconds_per_tick: int = Field(default=1, ge=1, le=3600)
+    offline_policy: Literal["FREEZE", "CATCH_UP"] = "FREEZE"
+    max_catch_up_ticks: int = Field(default=10, ge=1, le=60)
+    until_seconds: int | None = Field(default=None, ge=0)
+    until_arrival: ClockArrival | None = Field(default=None, exclude_if=lambda value: value is None)
+    arrived_at: int | None = Field(default=None, ge=0, exclude_if=lambda value: value is None)
+    next_due: AwareDatetime
+
+
+class ConfigureRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    expected_epoch: int = Field(ge=0)
+    executor_actor_id: uuid.UUID
+    paused: bool = True
+    seconds_per_tick: int = Field(default=1, ge=1, le=3600)
+    offline_policy: Literal["FREEZE", "CATCH_UP"] = "FREEZE"
+    max_catch_up_ticks: int = Field(default=10, ge=1, le=60)
+    until_seconds: int | None = Field(default=None, ge=0)
+    until_arrival: ClockArrival | None = Field(default=None, exclude_if=lambda value: value is None)
+    wall_time: AwareDatetime
+
+
+class TickRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    epoch: int = Field(ge=1)
+    step: int = Field(ge=0)
+    wall_time: AwareDatetime
+    lease_token: uuid.UUID | None = None
+
+
+class AdvanceRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    expected_epoch: int = Field(ge=1)
+    expected_seconds: int = Field(ge=0)
+    to_seconds: int = Field(ge=1)
+
+
+class ClockResult(BaseModel):
+    seconds: int = Field(ge=0)
+    epoch: int = Field(ge=1)
+    step: int = Field(default=0, ge=0)
+    activity_records: tuple[ActivityRecord, ...] = ()
+    faction_outcomes: tuple[FactionOutcome, ...] = ()
+    divine_outcomes: tuple[DivineOutcome, ...] = ()
+    story_outcomes: tuple[StoryOutcome, ...] = ()
+
+
+def read_clock(state: BranchState) -> Clock | None:
+    raw = state.projections.get(CLOCK, {}).get("singleton")
+    return Clock.model_validate(raw) if raw else None
+
+
+def configure(proposal: CommandProposal, state: BranchState) -> CommandResult:
+    request = ConfigureRequest.model_validate(proposal.parameters)
+    old = read_clock(state)
+    if request.expected_epoch != (old.epoch if old else 0):
+        raise ValueError("clock epoch changed")
+    seconds = old.seconds if old else 0
+    if request.until_seconds is not None and request.until_seconds <= seconds:
+        raise ValueError("clock boundary must be in the future")
+    arrival = request.until_arrival
+    if arrival is not None and (
+        request.paused
+        or request.seconds_per_tick > MAX_ARRIVAL_TICK_SECONDS
+        or str(arrival.entity_id) not in state.projections.get("tabletop.entities", {})
+        or (
+            arrival.zone_id != "world"
+            and str(arrival.zone_id) not in state.projections.get("tabletop.spatial.zones", {})
+        )
+    ):
+        raise ValueError("arrival needs a running clock, known body and place, and a bounded tick")
+    already_arrived = arrival is not None and arrival.reached(state)
+    clock = Clock(
+        **request.model_dump(exclude={"expected_epoch", "wall_time", "paused"}),
+        run_id=proposal.run_id,
+        seconds=seconds,
+        epoch=request.expected_epoch + 1,
+        paused=request.paused or already_arrived,
+
+https://github.com/SweetingTech/TableTop_DM/blob/d5427a0808a0dfadd25b241f7cb3409b1291265d/domains/tabletop/world_time.py#L226-L266
+                for name, rows in (
+                    ("activity_records", replaced),
+                    ("faction_outcomes", faction_outcomes),
+                    ("divine_outcomes", divine_outcomes),
+                    ("story_outcomes", story_outcomes),
+                )
+                if not rows
+            },
+        ),
+        deltas=tuple(deltas),
+        domain_tags=("operator", "world_time"),
+    )
+
+
+def tick(proposal: CommandProposal, state: BranchState) -> CommandResult:
+    request = TickRequest.model_validate(proposal.parameters)
+    clock = read_clock(state)
+    if clock is None or clock.paused or clock.run_id != proposal.run_id:
+        raise ValueError("clock is not running for this run")
+    if (request.epoch, request.step, proposal.actor_id) != (
+        clock.epoch,
+        clock.step,
+        clock.executor_actor_id,
+    ):
+        raise ValueError("clock owner or epoch/step changed")
+    if request.wall_time < clock.next_due:
+        raise ValueError("clock tick is not due")
+    count = (
+        1
+        if clock.offline_policy == "FREEZE"
+        else min(
+            clock.max_catch_up_ticks, int((request.wall_time - clock.next_due).total_seconds()) + 1
+        )
+    )
+    if clock.until_arrival is not None:
+        count = min(count, MAX_ARRIVAL_TICK_SECONDS // clock.seconds_per_tick)
+    until = clock.seconds + count * clock.seconds_per_tick
+    if clock.until_seconds is not None:
+        until = min(until, clock.until_seconds)
+    next_due = (
+        request.wall_time.astimezone(UTC) if clock.offline_policy == "FREEZE" else clock.next_due
+
+https://github.com/SweetingTech/TableTop_DM/blob/d5427a0808a0dfadd25b241f7cb3409b1291265d/domains/tabletop/activities/__init__.py#L407-L476
+def advance_activities(
+    state: BranchState,
+    until: int,
+    event_id: uuid.UUID | None = None,
+    *,
+    stop_when: Callable[[BranchState], bool] | None = None,
+) -> tuple[
+    int,
+    ActivityRecords,
+    tuple[FactionOutcome, ...],
+    tuple[DivineOutcome, ...],
+    tuple[StoryOutcome, ...],
+]:
+    from domains.tabletop.rest import boundaries as rest_boundaries
+    from population.routines import advance_routines, reconcile_relevance
+
+    cursor = seconds(state)
+    reconcile_relevance(state, cursor)
+    anchor_legacy_blessings(state, cursor)
+    expire(state, cursor)
+    pending = state.projections.get(SCHEDULE, {})
+    weather = sorted(
+        tuple(pending.items()), key=lambda item: (item[1]["due_seconds"], item[1]["order"], item[0])
+    )
+
+    def apply_weather(now: int) -> None:
+        for key, row in weather:
+            if key in pending and row["due_seconds"] <= now:
+                state.projections.setdefault(WEATHER, {}).setdefault("singleton", {})[
+                    row["zone_id"]
+                ] = row["raining"]
+                del pending[key]
+
+    records: ActivityRecords = {}
+    apply_weather(cursor)
+    progress(state, cursor, records)
+    advance_routines(state, cursor, records, cursor)
+    faction_outcomes = list(advance_plans(state, cursor))
+    divine_outcomes = list(advance_petitions(state, cursor))
+    story_outcomes = list(advance_story(state, cursor, event_id))
+    stops = (
+        set(boundaries(state, cursor, until))
+        | set(rest_boundaries(state, cursor, until))
+        | faction_boundaries(state, cursor, until)
+        | divine_boundaries(state, cursor, until)
+        | story_boundaries(state, cursor, until)
+        | {int(row["due_seconds"]) for _, row in weather if cursor < row["due_seconds"] <= until}
+    )
+    if stop_when is not None:
+        # Travel can enter and leave a place inside a clock tick. Resolve each second of a
+        # bounded arrival tick so the remaining world stops at the same transition.
+        stops = set() if stop_when(state) else stops | set(range(cursor + 1, until + 1))
+    for stop in sorted(stops):
+        progress(state, stop, records)
+        advance_routines(state, stop, records, cursor)
+        expire(state, stop)
+        apply_weather(stop)
+        # Reconcile without elapsed work so split and whole advances agree at the boundary.
+        progress(state, stop, records)
+        advance_routines(state, stop, records, stop)
+        faction_outcomes.extend(advance_plans(state, stop))
+        divine_outcomes.extend(advance_petitions(state, stop))
+        story_outcomes.extend(advance_story(state, stop, event_id))
+        cursor = stop
+        if stop_when is not None and stop_when(state):
+            break
+    return cursor, records, tuple(faction_outcomes), tuple(divine_outcomes), tuple(story_outcomes)
+
+
+def command_definitions() -> tuple[CommandDefinition, ...]:
+
+https://github.com/SweetingTech/TableTop_DM/blob/d5427a0808a0dfadd25b241f7cb3409b1291265d/docs/verification/section-l/operator-acceptance.md#L1-L27
+# AI DM acceptance
+
+```powershell
+$env:TTDM_INTEGRATION = '1'
+uv run pytest -m integration -v tests/integration/test_operator_acceptance.py
+```
+
+The authenticated natural-language task first attempts to verify a rivalry that does not
+exist. It reports the failed verification with the earlier receipt intact. A second task
+creates three rival factions and confirms each rivalry in the authoritative definition. The
+first task can then retry from its failed verification.
+
+An offscreen courier takes three existing routine travel steps to the capital gate. A configured
+30-second tick stops at the actual sixth second and leaves the player's position intact. The
+operator task restarts while the arrival check is pending and recovers the result and state
+hash without another provider call.
+
+A raid commits, the Ferryman dies, and the operator requests a return to the checkpoint before
+the raid. The task activates the restored branch, resumes after a worker restart, protects the
+Ferryman and continues the clock. A repeated attack leaves him alive at 1 HP. The raid reaches
+its completed stage on the new branch. The original branch retains the death, while the player
+scene on the successor omits the operator instruction and discarded attack events.
+
+The provider returns deterministic fixture plans. The runner and clock use their normal
+PostgreSQL paths and world-scoped grants. The migration case reconstructs an existing optional
+grant, proves that the new permissions roll back, and reapplies the migration without widening
+the ordinary operator grant.

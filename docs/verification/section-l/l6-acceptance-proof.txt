@@ -1,0 +1,381 @@
+Tested revision d5427a0808a0dfadd25b241f7cb3409b1291265d
+Orderly TableTop DM Task 13 criterion L6
+Verify observed canonical state, retain failed step and receipt, and resume partial tasks.
+Source excerpts are from the tested revision. JUnit rows are copied from that local run.
+Durable test lanes used Linux/Python 3.11 and isolated PostgreSQL/Redis services.
+The natural-language journeys use a deterministic injected provider. The loopback transport test exercises the OpenAI-compatible HTTP adapter.
+
+Exact test receipts
+PASS shard-2.xml tests.integration.test_operator_tasks::test_restart_recovers_a_committed_step_without_duplicate_world_effect (4.766s)
+PASS shard-2.xml tests.integration.test_operator_tasks::test_dependencies_retry_and_cancel_fence_following_steps (4.781s)
+PASS shard-2.xml tests.integration.test_operator_tasks::test_033_upgrade_retains_existing_world_grant_and_enforces_task_constraints (4.116s)
+PASS shard-4.xml tests.integration.test_operator_acceptance::test_natural_world_setup_and_run_until_actual_capital_arrival (7.575s)
+PASS ttdm-l8-unit-proof.xml tests.unit.kernel.test_operator_tasks::test_task_rejects_unbounded_or_unscoped_steps (0.001s)
+PASS ttdm-l8-unit-proof.xml tests.unit.kernel.test_operator_tasks::test_step_ids_and_original_scope_survive_activation (0.001s)
+PASS ttdm-l8-unit-proof.xml tests.unit.kernel.test_operator_tasks::test_task_verification_reads_the_committed_outcome_digest (0.050s)
+
+https://github.com/SweetingTech/TableTop_DM/blob/d5427a0808a0dfadd25b241f7cb3409b1291265d/domains/tabletop/campaign/operator/verification.py#L1-L123
+"""Typed, read-only checks against one authoritative campaign snapshot."""
+
+from __future__ import annotations
+
+import uuid
+from itertools import combinations
+from typing import Annotated, Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+from domains.tabletop.campaign.faction_plans import read_factions
+from domains.tabletop.campaign.setup import DEFINITION, ENTITIES
+from domains.tabletop.campaign.story import DIRECTOR, Stage
+from domains.tabletop.world_time import Clock, ClockArrival, read_clock
+from kernel.state import BranchState
+
+FactionID = Annotated[str, StringConstraints(min_length=1, max_length=120)]
+
+
+class StateCondition(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class RivalFactions(StateCondition):
+    kind: Literal["FACTION_RIVALRY"]
+    faction_ids: tuple[FactionID, ...] = Field(min_length=2, max_length=16)
+
+
+class ArrivalCondition(StateCondition):
+    kind: Literal["CLOCK_ARRIVAL"]
+    target: ClockArrival
+
+
+class LivingBody(StateCondition):
+    kind: Literal["BODY_ALIVE"]
+    entity_id: uuid.UUID
+
+
+class RunningClock(StateCondition):
+    kind: Literal["CLOCK_RUNNING"]
+
+
+class StoryStage(StateCondition):
+    kind: Literal["STORY_STAGE"]
+    scene_id: Annotated[str, StringConstraints(min_length=1, max_length=120)]
+    stage: Stage
+
+
+Condition = Annotated[
+    RivalFactions | ArrivalCondition | LivingBody | RunningClock | StoryStage,
+    Field(discriminator="kind"),
+]
+
+
+class WorldVerificationRequest(StateCondition):
+    conditions: tuple[Condition, ...] = Field(min_length=1, max_length=16)
+    wait_until_seconds: int | None = Field(default=None, ge=0)
+
+
+def check_condition(
+    state: BranchState, clock: Clock | None, condition: Condition
+) -> tuple[bool, dict[str, Any]]:
+    match condition:
+        case RivalFactions():
+            factions = read_factions(state)
+            definition = state.projections.get(DEFINITION, {}).get("singleton", {})
+            rivals = {
+                frozenset(pair)
+                for conflict in definition.get("conflicts", ())
+                for pair in combinations(conflict["factions"], 2)
+            }
+            found = sorted(set(condition.faction_ids).intersection(factions))
+            pairs = [
+                pair
+                for pair in combinations(sorted(set(condition.faction_ids)), 2)
+                if frozenset(pair) in rivals
+            ]
+            complete = len(found) == len(condition.faction_ids) and len(pairs) == (
+                len(found) * (len(found) - 1) // 2
+            )
+            return complete, {"factions": found, "rivalries": pairs}
+        case ArrivalCondition():
+            arrived = (
+                clock.arrived_at
+                if clock and clock.paused and clock.until_arrival == condition.target
+                else None
+            )
+            return arrived is not None, {"arrived_at": arrived}
+        case LivingBody():
+            body = state.projections.get(ENTITIES, {}).get(str(condition.entity_id))
+            alive = body is not None and not body.get("dead", False)
+            return alive, {"alive": alive, "hp": body.get("hp") if body else None}
+        case RunningClock():
+            running = clock is not None and not clock.paused
+            return running, {"running": running}
+        case StoryStage():
+            scene = state.projections.get(DIRECTOR, {}).get("singleton", {}).get("scenes", {})
+            actual = scene.get(condition.scene_id, {}).get("stage")
+            return actual == condition.stage, {"stage": actual}
+
+
+def verify_conditions(
+    state: BranchState, request: WorldVerificationRequest
+) -> tuple[Literal["DONE", "PENDING", "REJECTED"], dict[str, Any]]:
+    clock = read_clock(state)
+    checks = []
+    for condition in request.conditions:
+        matched, actual = check_condition(state, clock, condition)
+        checks.append(
+            {"expected": condition.model_dump(mode="json"), "matched": matched, "observed": actual}
+        )
+    if all(check["matched"] for check in checks):
+        status: Literal["DONE", "PENDING", "REJECTED"] = "DONE"
+    elif (
+        clock is not None
+        and not clock.paused
+        and request.wait_until_seconds is not None
+        and clock.seconds < request.wait_until_seconds
+    ):
+        status = "PENDING"
+    else:
+        status = "REJECTED"
+    return status, {"checks": checks, "simulated_seconds": clock.seconds if clock else None}
+
+https://github.com/SweetingTech/TableTop_DM/blob/d5427a0808a0dfadd25b241f7cb3409b1291265d/domains/tabletop/campaign/operator/tools.py#L355-L370
+    @staticmethod
+    def verify_world(
+        source: SimulationApplication, scope: ToolScope, request: WorldVerificationRequest
+    ) -> ToolReceipt:
+        if source.worlds[scope.world_id].canonical_branch_id != scope.branch_id:
+            raise AuthorizationDenied("world goals require the active campaign branch")
+        state = source.states.get(scope.branch_id)
+        status, facts = verify_conditions(state, request)
+        return ToolReceipt(
+            tool="world.verify",
+            world_id=scope.world_id,
+            branch_id=scope.branch_id,
+            state_hash=state.state_hash,
+            status=status,
+            output=facts,
+        )
+
+https://github.com/SweetingTech/TableTop_DM/blob/d5427a0808a0dfadd25b241f7cb3409b1291265d/domains/tabletop/campaign/operator/runner.py#L86-L148
+    def process(self, lease: TaskLease) -> OperatorTask:
+        task = lease.task
+        progress = task.progress
+        if task.cancel_requested:
+            return self.queue.finish(lease, progress, "CANCELLED")
+        self.queue.require_lease(lease)
+        steps = progress.plan.steps if progress.plan is not None else task.request.steps
+        if steps is None:
+            return self.plan(lease)
+        completed = len(progress.receipts)
+        if completed >= len(steps):
+            return self.queue.finish(lease, progress, "COMPLETED")
+        step = steps[completed]
+        number = completed + 1
+        scope, call = invocation(task, step, number)
+        receipt = None
+        try:
+            receipt = (
+                self.delegate(lease, scope, step, number)
+                if step.tool == DELEGATE_TOOL
+                else self.tools.execute(scope, step.tool, call)
+            )
+            if receipt.status == "DONE":
+                verified = self.verify(scope, receipt, number)
+                progress = self.advance(progress, receipt, verified)
+        except TaskLeaseLost:
+            raise
+        except (AuthorizationDenied, PermissionError):
+            return self.queue.finish(
+                lease,
+                progress.model_copy(
+                    update={"failure": "authority_unavailable", "failed_step": number}
+                ),
+                "BLOCKED",
+            )
+        except (KeyError, ValueError, KernelError):
+            return self.queue.finish(
+                lease,
+                progress.model_copy(
+                    update={
+                        "failure": "verification_failed" if receipt else "tool_failed",
+                        "failed_step": number,
+                        "last_receipt": receipt,
+                    }
+                ),
+                "FAILED",
+            )
+        if receipt.status == "PENDING":
+            return self.wait_for_result(lease, progress, receipt)
+        if receipt.status == "REJECTED":
+            blocked = progress.model_copy(
+                update={
+                    "failure": "postcondition_unmet"
+                    if step.tool == "world.verify"
+                    else "tool_rejected",
+                    "failed_step": number,
+                    "last_receipt": receipt,
+                }
+            )
+            return self.queue.finish(lease, blocked, "BLOCKED")
+        status: TaskStatus = "COMPLETED" if len(progress.receipts) == len(steps) else "QUEUED"
+        return self.queue.finish(lease, progress, status)
+
+
+https://github.com/SweetingTech/TableTop_DM/blob/d5427a0808a0dfadd25b241f7cb3409b1291265d/domains/tabletop/campaign/operator/runner.py#L234-L308
+    def wait_for_result(
+        self, lease: TaskLease, progress: TaskProgress, receipt: ToolReceipt
+    ) -> OperatorTask:
+        attempts = progress.attempts + 1
+        if attempts >= MAX_PENDING_POLLS and receipt.tool != "world.verify":
+            timed_out = progress.model_copy(
+                update={
+                    "attempts": attempts,
+                    "failure": "tool_still_pending",
+                    "failed_step": len(progress.receipts) + 1,
+                    "last_receipt": receipt,
+                }
+            )
+            return self.queue.finish(lease, timed_out, "BLOCKED")
+        waiting = progress.model_copy(update={"attempts": attempts, "last_receipt": receipt})
+        return self.queue.finish(lease, waiting, "QUEUED", delay_seconds=1)
+
+    def verify(self, scope: ToolScope, receipt: ToolReceipt, number: int) -> VerifiedStep:
+        if receipt.world_id != scope.world_id or receipt.branch_id != scope.branch_id:
+            raise ValueError("operator receipt is outside its requested scope")
+        if receipt.tool == DELEGATE_TOOL:
+            return VerifiedStep(number=number, receipt=receipt, verification="DELEGATED_TASK")
+        if receipt.tool not in COMMAND_TOOLS:
+            return VerifiedStep(
+                number=number,
+                receipt=receipt,
+                verification="AUTHORITATIVE_READ"
+                if receipt.tool
+                in {"world.inspect", "world.verify", "event.inspect", "checkpoint.list"}
+                else "SERVICE_RECEIPT",
+            )
+        if receipt.event_id is None or receipt.state_hash is None:
+            raise ValueError("command did not return committed evidence")
+        source = self.tools.snapshot()
+        event = source.events.get(receipt.event_id)
+        command = next(
+            (
+                record
+                for record in reversed(source.command_history.get(scope.branch_id, ()))
+                if stable_event_id(record.proposal) == receipt.event_id
+            ),
+            None,
+        )
+        if (
+            event is None
+            or event.world_id != scope.world_id
+            or event.branch_id != scope.branch_id
+            or event.run_id != receipt.run_id
+            or event.actor_id != scope.actor_id
+            or event.event_type != receipt.tool
+            or stable_hash(event.payload) != stable_hash(receipt.output)
+            or command is None
+            or not command.result.accepted
+            or command.expected_state_hash != receipt.state_hash
+        ):
+            raise ValueError("operator command event could not be verified")
+        return VerifiedStep(number=number, receipt=receipt, verification="COMMITTED_EVENT")
+
+    @staticmethod
+    def advance(
+        progress: TaskProgress, receipt: ToolReceipt, verified: VerifiedStep
+    ) -> TaskProgress:
+        updates = {
+            "receipts": (*progress.receipts, verified),
+            "attempts": 0,
+            "failure": None,
+            "failed_step": None,
+            "last_receipt": None,
+        }
+        if receipt.tool == "revision.activate":
+            continuation = receipt.output["receipt"]
+            updates["active_branch_id"] = uuid.UUID(continuation["branch_id"])
+            updates["active_run_id"] = uuid.UUID(continuation["run_id"])
+        return progress.model_copy(update=updates)
+
+
+https://github.com/SweetingTech/TableTop_DM/blob/d5427a0808a0dfadd25b241f7cb3409b1291265d/tests/integration/test_operator_acceptance.py#L60-L138
+def test_natural_world_setup_and_run_until_actual_capital_arrival(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    monkeypatch.setenv("TTDM_OPERATOR_MODE", "off")
+    stack = isolated_integration_stack
+    app, (admin, player, card, path, _, courier, scope) = prepare(stack, monkeypatch, tmp_path)
+    world_grant(admin, scope)
+    world, _ = adventure(card["entity_id"])
+    capital = world["locations"][0]["zone_id"]
+    world["locations"][0]["name"] = "Capital"
+    world["placements"].append({"entity_id": courier, "zone_id": capital, "x": 20, "y": 20})
+    world["factions"].append({"faction_id": "wardens", "name": "Capital Wardens"})
+    factions = ["boats", "guild", "wardens"]
+    world["conflicts"][0]["factions"] = factions
+    rivalry = tool(
+        "world.verify", conditions=[{"kind": "FACTION_RIVALRY", "faction_ids": factions}]
+    )
+    destination = {"entity_id": courier, "zone_id": capital, "point": {"x": 23, "y": 20}}
+    initial = read_clock(state_at(app, scope))
+    assert initial is not None
+    provider = OperatorFixture(
+        {"steps": [{"tool": "world.inspect"}, rivalry]},
+        {"steps": [tool(SETUP, definition=world), rivalry]},
+        {
+            "steps": [
+                tool(
+                    "tabletop.clock.configure",
+                    expected_epoch=initial.epoch,
+                    executor_actor_id=str(initial.executor_actor_id),
+                    wall_time=NOW.isoformat(),
+                    paused=False,
+                    seconds_per_tick=30,
+                    until_arrival=destination,
+                ),
+                tool(
+                    "world.verify",
+                    conditions=[{"kind": "CLOCK_ARRIVAL", "target": destination}],
+                    wait_until_seconds=30,
+                ),
+            ]
+        },
+    )
+    runner = app.extensions["operator_task_runner"]
+    runner.provider = provider
+    premature = instruct(admin, scope, "Check that three rival factions exist", "before-factions")
+    for _ in range(3):
+        assert runner.run_once() == 1
+    blocked = task_read(admin, premature, "BLOCKED")["progress"]
+    assert blocked["failed_step"] == 2 and blocked["failure"] == "postcondition_unmet"
+    assert not blocked["last_receipt"]["output"]["checks"][0]["matched"]
+    assert len(blocked["receipts"]) == 1
+
+    create = instruct(admin, scope, "Create three rival factions", "three-rival-factions")
+    for _ in range(3):
+        assert runner.run_once() == 1
+    established = task_read(admin, create, "COMPLETED")["progress"]["receipts"]
+    assert [row["verification"] for row in established] == [
+        "COMMITTED_EVENT",
+        "AUTHORITATIVE_READ",
+    ]
+    faction_result = established[1]["receipt"]
+    assert faction_result["state_hash"] == state_at(app, scope).state_hash
+    assert faction_result["output"]["checks"][0]["observed"] == {
+        "factions": factions,
+        "rivalries": [["boats", "guild"], ["boats", "wardens"], ["guild", "wardens"]],
+    }
+    assert admin.post(premature + "/retry").status_code == 200
+    assert runner.run_once() == 1
+    recovered = task_read(admin, premature, "COMPLETED")["progress"]
+    assert recovered["receipts"][0] == blocked["receipts"][0]
+    assert recovered["failed_step"] is None and recovered["failure"] is None
+
+    seed_routine(app, admin, scope, courier)
+    api_command(
+        admin,
+        scope,
+        "tabletop.routine.configure",
+        {
+            "entity_id": courier,

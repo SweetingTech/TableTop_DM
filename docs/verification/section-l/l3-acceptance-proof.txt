@@ -1,0 +1,521 @@
+Tested revision d5427a0808a0dfadd25b241f7cb3409b1291265d
+Orderly TableTop DM Task 13 criterion L3
+Durable instruction, steps, queue, partial receipts, retry, cancellation and same-command restart.
+Source excerpts are from the tested revision. JUnit rows are copied from that local run.
+Durable test lanes used Linux/Python 3.11 and isolated PostgreSQL/Redis services.
+The natural-language journeys use a deterministic injected provider. The loopback transport test exercises the OpenAI-compatible HTTP adapter.
+
+Exact test receipts
+PASS shard-2.xml tests.integration.test_operator_tasks::test_restart_recovers_a_committed_step_without_duplicate_world_effect (4.766s)
+PASS shard-2.xml tests.integration.test_operator_tasks::test_dependencies_retry_and_cancel_fence_following_steps (4.781s)
+PASS shard-2.xml tests.integration.test_operator_tasks::test_033_upgrade_retains_existing_world_grant_and_enforces_task_constraints (4.116s)
+PASS ttdm-l8-unit-proof.xml tests.unit.kernel.test_operator_tasks::test_task_rejects_unbounded_or_unscoped_steps (0.001s)
+PASS ttdm-l8-unit-proof.xml tests.unit.kernel.test_operator_tasks::test_step_ids_and_original_scope_survive_activation (0.001s)
+PASS ttdm-l8-unit-proof.xml tests.unit.kernel.test_operator_tasks::test_task_verification_reads_the_committed_outcome_digest (0.050s)
+
+https://github.com/SweetingTech/TableTop_DM/blob/d5427a0808a0dfadd25b241f7cb3409b1291265d/domains/tabletop/campaign/operator/tasks.py#L45-L139
+class TaskRequest(EmptyRequest):
+    instruction: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)
+    ]
+    idempotency_key: Annotated[str, StringConstraints(min_length=1, max_length=200)]
+    branch_id: uuid.UUID
+    run_id: uuid.UUID
+    steps: Annotated[tuple[TaskStep, ...], Field(min_length=1, max_length=32)] | None = None
+    depends_on: tuple[uuid.UUID, ...] = Field(default=(), max_length=16)
+
+    @model_validator(mode="after")
+    def distinct_dependencies(self) -> Self:
+        if len(set(self.depends_on)) != len(self.depends_on):
+            raise ValueError("task dependencies must be distinct")
+        return self
+
+
+class VerifiedStep(EmptyRequest):
+    number: int = Field(ge=1)
+    receipt: ToolReceipt
+    verification: Literal[
+        "COMMITTED_EVENT", "AUTHORITATIVE_READ", "SERVICE_RECEIPT", "DELEGATED_TASK"
+    ]
+
+
+class PlannedTask(EmptyRequest):
+    steps: tuple[TaskStep, ...] = Field(min_length=1, max_length=32)
+    provider_version: str
+    prompt_version: str
+    source_state_hash: str
+    seed: int
+
+
+class Clarification(EmptyRequest):
+    question: str
+    answer: str
+    revision: int
+
+
+class ClarificationRequest(EmptyRequest):
+    expected_revision: int = Field(ge=0)
+    answer: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+
+
+class TaskProgress(EmptyRequest):
+    active_branch_id: uuid.UUID
+    active_run_id: uuid.UUID
+    receipts: tuple[VerifiedStep, ...] = ()
+    attempts: int = Field(default=0, ge=0)
+    failure: str | None = None
+    failed_step: int | None = Field(default=None, ge=1)
+    last_receipt: ToolReceipt | None = None
+    plan: PlannedTask | None = None
+    question: str | None = None
+    clarifications: tuple[Clarification, ...] = ()
+
+
+class OperatorTask(EmptyRequest):
+    task_id: uuid.UUID
+    world_id: uuid.UUID
+    branch_id: uuid.UUID
+    run_id: uuid.UUID
+    requester_actor_id: uuid.UUID
+    operator_actor_id: uuid.UUID
+    parent_task_id: uuid.UUID | None = None
+    delegated_step: int | None = None
+    request: TaskRequest
+    progress: TaskProgress
+    status: TaskStatus
+    revision: int
+    cancel_requested: bool
+    created_at: AwareDatetime
+    updated_at: AwareDatetime
+
+
+class TaskLease(EmptyRequest):
+    task: OperatorTask
+    token: uuid.UUID = Field(repr=False)
+
+
+class TaskQueue(Protocol):
+    def claim(self, world: uuid.UUID, actor: uuid.UUID) -> TaskLease | None: ...
+
+    def require_lease(self, lease: TaskLease) -> None: ...
+
+    def delegate(self, lease: TaskLease, step: int, request: DelegationRequest) -> OperatorTask: ...
+
+    def finish(
+        self,
+        lease: TaskLease,
+        progress: TaskProgress,
+        status: TaskStatus,
+        *,
+        delay_seconds: int = 0,
+    ) -> OperatorTask: ...
+
+https://github.com/SweetingTech/TableTop_DM/blob/d5427a0808a0dfadd25b241f7cb3409b1291265d/kernel/operator_task_repository.py#L214-L313
+    def claim(self, world: uuid.UUID, actor: uuid.UUID) -> TaskLease | None:
+        token = uuid.uuid4()
+        with transaction(actor_id=actor, dsn=self.dsn) as connection:
+            with connection.cursor(cursor_factory=RealDictCursor) as cursor:
+                cursor.execute(
+                    """
+                    SELECT work.task_id
+                    FROM sim.campaign_operator_tasks work
+                    WHERE (work.world_id,work.operator_actor_id)=(%s,%s)
+                      AND work.available_at <= clock_timestamp()
+                      AND (work.status='QUEUED'
+                           OR (work.status='RUNNING' AND work.lease_until<=clock_timestamp()))
+                      AND NOT EXISTS (
+                        SELECT 1 FROM sim.campaign_operator_task_dependencies dependency
+                        JOIN sim.campaign_operator_tasks prerequisite
+                          ON (prerequisite.world_id,prerequisite.task_id)=
+                             (dependency.world_id,dependency.prerequisite_id)
+                        WHERE (dependency.world_id,dependency.task_id)=(work.world_id,work.task_id)
+                          AND prerequisite.status<>'COMPLETED'
+                      )
+                      AND (work.parent_task_id IS NULL OR work.cancel_requested OR EXISTS (
+                        SELECT 1 FROM sim.campaign_operator_tasks parent
+                        WHERE (parent.world_id,parent.task_id)=(work.world_id,work.parent_task_id)
+                          AND NOT parent.cancel_requested AND parent.status IN ('QUEUED','RUNNING')
+                      ))
+                    ORDER BY work.available_at,work.created_at,work.task_id
+                    LIMIT 1
+                    FOR UPDATE OF work SKIP LOCKED
+                    """,
+                    (str(world), str(actor)),
+                )
+                candidate = cursor.fetchone()
+                if candidate is None:
+                    return None
+                cursor.execute(
+                    f"""
+                    UPDATE sim.campaign_operator_tasks
+                    SET status='RUNNING',lease_token=%s,
+                        lease_until=clock_timestamp()+interval '60 seconds',
+                        revision=revision+1,updated_at=clock_timestamp()
+                    WHERE (world_id,task_id)=(%s,%s)
+                    RETURNING {TASK_COLUMNS}
+                    """,
+                    (str(token), str(world), candidate["task_id"]),
+                )
+                return TaskLease(task=OperatorTask.model_validate(cursor.fetchone()), token=token)
+
+    def finish(
+        self,
+        lease: TaskLease,
+        progress: TaskProgress,
+        status: TaskStatus,
+        *,
+        delay_seconds: int = 0,
+    ) -> OperatorTask:
+        task = lease.task
+        with transaction(actor_id=task.operator_actor_id, dsn=self.dsn) as connection:
+            with connection.cursor(cursor_factory=RealDictCursor) as cursor:
+                cursor.execute(
+                    f"""
+                    UPDATE sim.campaign_operator_tasks
+                    SET status=CASE WHEN cancel_requested THEN 'CANCELLED' ELSE %s END,
+                        progress=%s::jsonb,lease_token=NULL,lease_until=NULL,
+                        available_at=clock_timestamp()+make_interval(secs=>%s),
+                        revision=revision+1,updated_at=clock_timestamp()
+                    WHERE (world_id,task_id,lease_token)=(%s,%s,%s)
+                      AND status='RUNNING' AND lease_until>clock_timestamp()
+                    RETURNING {TASK_COLUMNS}
+                    """,
+                    (
+                        status,
+                        progress.model_dump_json(),
+                        delay_seconds,
+                        str(task.world_id),
+                        str(task.task_id),
+                        str(lease.token),
+                    ),
+                )
+                row = cursor.fetchone()
+                if row is None:
+                    raise TaskLeaseLost("operator task lease expired or grant changed")
+                return OperatorTask.model_validate(row)
+
+    def require_lease(self, lease: TaskLease) -> None:
+        task = lease.task
+        with transaction(actor_id=task.operator_actor_id, dsn=self.dsn) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT 1 FROM sim.campaign_operator_tasks
+                    WHERE (world_id,task_id,operator_actor_id,lease_token)=(%s,%s,%s,%s)
+                      AND status='RUNNING' AND lease_until>clock_timestamp()
+                      AND (parent_task_id IS NULL OR NOT cancel_requested)
+                    """,
+                    tuple(
+                        map(str, (task.world_id, task.task_id, task.operator_actor_id, lease.token))
+                    ),
+                )
+                if cursor.fetchone() is None:
+                    raise TaskLeaseLost("operator task lease expired or grant changed")
+
+https://github.com/SweetingTech/TableTop_DM/blob/d5427a0808a0dfadd25b241f7cb3409b1291265d/kernel/operator_task_repository.py#L315-L375
+    def cancel(self, world: uuid.UUID, actor: uuid.UUID, task_id: uuid.UUID) -> OperatorTask:
+        with transaction(actor_id=actor, dsn=self.dsn) as connection:
+            with connection.cursor(cursor_factory=RealDictCursor) as cursor:
+                cursor.execute(
+                    f"""
+                    UPDATE sim.campaign_operator_tasks
+                    SET cancel_requested=true,
+                        status=CASE WHEN status='RUNNING' THEN status ELSE 'CANCELLED' END,
+                        revision=revision+1,updated_at=clock_timestamp()
+                    WHERE (world_id,task_id)=(%s,%s)
+                      AND status IN ('QUEUED','RUNNING','BLOCKED','FAILED') AND NOT cancel_requested
+                    RETURNING {TASK_COLUMNS}
+                    """,
+                    (str(world), str(task_id)),
+                )
+                row = cursor.fetchone()
+                if row is not None:
+                    cursor.execute(
+                        """
+                        UPDATE sim.campaign_operator_tasks
+                        SET cancel_requested=true,
+                            status=CASE WHEN status='RUNNING' THEN status ELSE 'CANCELLED' END,
+                            revision=revision+1,updated_at=clock_timestamp()
+                        WHERE (world_id,parent_task_id)=(%s,%s)
+                          AND status IN ('QUEUED','RUNNING','BLOCKED','FAILED')
+                          AND NOT cancel_requested
+                        """,
+                        (str(world), str(task_id)),
+                    )
+        return (
+            OperatorTask.model_validate(row)
+            if row is not None
+            else self.read(world, actor, task_id)
+        )
+
+    def retry(self, world: uuid.UUID, actor: uuid.UUID, task_id: uuid.UUID) -> OperatorTask:
+        with transaction(actor_id=actor, dsn=self.dsn) as connection:
+            with connection.cursor(cursor_factory=RealDictCursor) as cursor:
+                cursor.execute(
+                    f"""
+                    UPDATE sim.campaign_operator_tasks
+                    SET status='QUEUED',
+                        progress=progress ||
+                            '{{"attempts":0,"failure":null,"failed_step":null}}'::jsonb,
+                        available_at=clock_timestamp(),revision=revision+1,
+                        updated_at=clock_timestamp()
+                    WHERE (world_id,task_id)=(%s,%s)
+                      AND status IN ('FAILED','BLOCKED') AND NOT cancel_requested
+                      AND progress->>'question' IS NULL
+                    RETURNING {TASK_COLUMNS}
+                    """,
+                    (str(world), str(task_id)),
+                )
+                row = cursor.fetchone()
+        if row is None:
+            current = self.read(world, actor, task_id)
+            if current.status != "QUEUED":
+                raise OperatorTaskConflict("only a failed or blocked task can be retried")
+            return current
+        return OperatorTask.model_validate(row)
+
+
+https://github.com/SweetingTech/TableTop_DM/blob/d5427a0808a0dfadd25b241f7cb3409b1291265d/tests/integration/test_operator_tasks.py#L53-L197
+def test_restart_recovers_a_committed_step_without_duplicate_world_effect(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    stack = isolated_integration_stack
+    app, (admin, player, _, scene, _, _, scope) = prepare(stack, monkeypatch, tmp_path)
+    world = uuid.UUID(scope["world_id"])
+    actor = principal_id(world)
+    world_grant(admin, scope)
+    captain = str(uuid.uuid4())
+    body = task_body(
+        scope,
+        "watch-captain",
+        [
+            {
+                "tool": "tabletop.entity.spawn",
+                "parameters": {"entity_id": captain, "name": "Watch captain", "entity_type": "NPC"},
+            },
+            {"tool": "world.inspect"},
+        ],
+    )
+    assert player.post(task_path(scope), json=body).status_code == 403
+    first = submit_task(admin, scope, body)
+    repeated = admin.post(task_path(scope), json=body)
+    assert repeated.status_code == 200 and repeated.get_json() == first
+    assert (
+        admin.post(
+            task_path(scope), json={**body, "instruction": "Different instruction"}
+        ).status_code
+        == 409
+    )
+    task_url = f"{task_path(scope)}/{first['task_id']}"
+    assert player.get(task_url).status_code == 403
+    runner = app.extensions["operator_task_runner"]
+    lease = runner.queue.claim(world, actor)
+    assert lease and lease.task.status == "RUNNING"
+    assert runner.queue.claim(world, actor) is None
+    bound, call = invocation(lease.task, lease.task.request.steps[0], 1)
+    committed = runner.tools.execute(bound, "tabletop.entity.spawn", call)
+    assert committed.event_id
+    with transaction(dsn=stack.admin_url) as connection, connection.cursor() as cursor:
+        cursor.execute(
+            "UPDATE sim.campaign_operator_tasks "
+            "SET lease_until=clock_timestamp()-interval '1 second' WHERE task_id=%s",
+            (first["task_id"],),
+        )
+    with pytest.raises(TaskLeaseLost):
+        runner.process(lease)
+
+    restarted, operator = fresh_client(tmp_path)
+    durable = restarted.extensions["operator_task_runner"]
+    assert durable.run_once() == 1
+    partial = operator.get(task_url).get_json()
+    assert partial["status"] == "QUEUED"
+    assert partial["progress"]["receipts"][0]["receipt"]["event_id"] == str(committed.event_id)
+    assert durable.run_once() == 1
+    finished = operator.get(task_url)
+    assert finished.status_code == 200 and finished.headers["Cache-Control"] == "no-store"
+    report = finished.get_json()
+    assert report["status"] == "COMPLETED"
+    receipts = report["progress"]["receipts"]
+    assert [record["verification"] for record in receipts] == [
+        "COMMITTED_EVENT",
+        "AUTHORITATIVE_READ",
+    ]
+    assert any(row["entity_id"] == captain for row in receipts[1]["receipt"]["output"]["entities"])
+    assert durable.run_once() == 0
+    player_scene = player.get(scene + "/scene").get_data(as_text=True)
+    assert body["instruction"] not in player_scene and first["task_id"] not in player_scene
+    with transaction(dsn=stack.admin_url) as connection, connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT count(*) FROM sim.command_log "
+            "WHERE (run_id,actor_id,idempotency_key)=(%s,%s,%s)",
+            (scope["run_id"], str(actor), call.idempotency_key),
+        )
+        assert cursor.fetchone() == (1,)
+
+
+def test_dependencies_retry_and_cancel_fence_following_steps(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    app, (admin, _, _, _, _, _, scope) = prepare(isolated_integration_stack, monkeypatch, tmp_path)
+    world_grant(admin, scope)
+    actor = principal_id(uuid.UUID(scope["world_id"]))
+    initial = app.extensions["campaign_operator_tools"].snapshot()
+    clock = initial.states.get(uuid.UUID(scope["branch_id"])).projections["tabletop.clock"][
+        "singleton"
+    ]
+    advance = {
+        "tool": "tabletop.clock.advance",
+        "parameters": {"expected_epoch": 2, "expected_seconds": 0, "to_seconds": 5},
+    }
+    parent = submit_task(admin, scope, task_body(scope, "advance", [advance]))
+    child = submit_task(
+        admin, scope, task_body(scope, "observe", [{"tool": "world.inspect"}], [parent["task_id"]])
+    )
+    runner = app.extensions["operator_task_runner"]
+    assert runner.run_once() == 1
+    parent_url, child_url = (f"{task_path(scope)}/{task['task_id']}" for task in (parent, child))
+    assert admin.get(parent_url).get_json()["status"] == "FAILED"
+    assert runner.run_once() == 0
+    assert admin.get(child_url).get_json()["status"] == "QUEUED"
+    api_command(
+        admin,
+        scope,
+        "tabletop.clock.configure",
+        {
+            "expected_epoch": 1,
+            "executor_actor_id": clock["executor_actor_id"],
+            "wall_time": NOW.isoformat(),
+        },
+        "correct-epoch",
+    )
+    assert admin.post(parent_url + "/retry").get_json()["status"] == "QUEUED"
+    assert runner.run_once() == 1 and runner.run_once() == 1
+    assert admin.get(parent_url).get_json()["status"] == "COMPLETED"
+    assert (
+        admin.get(child_url).get_json()["progress"]["receipts"][0]["receipt"]["output"]["clock"][
+            "seconds"
+        ]
+        == 5
+    )
+
+    incomplete = submit_task(
+        admin,
+        scope,
+        task_body(scope, "cancelled", [{"tool": "world.inspect"}, {"tool": "world.inspect"}]),
+    )
+    lease = runner.queue.claim(uuid.UUID(scope["world_id"]), actor)
+    assert lease and str(lease.task.task_id) == incomplete["task_id"]
+    cancel_url = f"{task_path(scope)}/{incomplete['task_id']}/cancel"
+    requested = admin.post(cancel_url).get_json()
+    assert requested["cancel_requested"] and requested["status"] == "RUNNING"
+    stopped = runner.process(lease)
+    assert stopped.status == "CANCELLED" and len(stopped.progress.receipts) == 1
+    assert runner.run_once() == 0
+    missing = task_body(
+        scope, "missing-prerequisite", [{"tool": "world.inspect"}], [str(uuid.uuid4())]
+    )
+    assert admin.post(task_path(scope), json=missing).status_code == 400
+    assert all(
+        task["request"]["idempotency_key"] != "missing-prerequisite"
+        for task in admin.get(task_path(scope)).get_json()["tasks"]
+    )
+
+
+
+https://github.com/SweetingTech/TableTop_DM/blob/d5427a0808a0dfadd25b241f7cb3409b1291265d/infra/sql/migrations/033_campaign_operator_tasks.sql#L1-L96
+CREATE TABLE sim.campaign_operator_tasks (
+    task_id uuid PRIMARY KEY,
+    world_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    run_id uuid NOT NULL,
+    requester_actor_id uuid NOT NULL REFERENCES sim.actors(id),
+    operator_actor_id uuid NOT NULL,
+    operator_role text GENERATED ALWAYS AS ('CAMPAIGN_OPERATOR'::text) STORED,
+    idempotency_key text NOT NULL CHECK (length(idempotency_key) BETWEEN 1 AND 200),
+    request_hash text NOT NULL CHECK (request_hash ~ '^[0-9a-f]{64}$'),
+    request jsonb NOT NULL CHECK (jsonb_typeof(request) = 'object'),
+    progress jsonb NOT NULL CHECK (jsonb_typeof(progress) = 'object'),
+    status text NOT NULL CHECK (status IN ('QUEUED','RUNNING','COMPLETED','FAILED','BLOCKED','CANCELLED')),
+    revision bigint NOT NULL DEFAULT 0 CHECK (revision >= 0),
+    cancel_requested boolean NOT NULL DEFAULT false,
+    available_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    lease_token uuid,
+    lease_until timestamptz,
+    UNIQUE (world_id, task_id),
+    UNIQUE (world_id, requester_actor_id, idempotency_key),
+    FOREIGN KEY (world_id, branch_id, run_id) REFERENCES sim.runs(world_id, branch_id, id),
+    FOREIGN KEY (world_id, operator_actor_id, operator_role)
+      REFERENCES sim.actor_roles(world_id, actor_id, role),
+    CHECK ((status = 'RUNNING' AND lease_token IS NOT NULL AND lease_until IS NOT NULL)
+        OR (status <> 'RUNNING' AND lease_token IS NULL AND lease_until IS NULL))
+);
+
+CREATE INDEX campaign_operator_task_queue
+  ON sim.campaign_operator_tasks(world_id, operator_actor_id, available_at, created_at, task_id)
+  WHERE status IN ('QUEUED','RUNNING');
+
+CREATE TABLE sim.campaign_operator_task_dependencies (
+    world_id uuid NOT NULL,
+    task_id uuid NOT NULL,
+    prerequisite_id uuid NOT NULL,
+    PRIMARY KEY (world_id, task_id, prerequisite_id),
+    FOREIGN KEY (world_id, task_id) REFERENCES sim.campaign_operator_tasks(world_id, task_id),
+    FOREIGN KEY (world_id, prerequisite_id) REFERENCES sim.campaign_operator_tasks(world_id, task_id),
+    CHECK (task_id <> prerequisite_id)
+);
+
+ALTER TABLE sim.campaign_operator_tasks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sim.campaign_operator_tasks FORCE ROW LEVEL SECURITY;
+ALTER TABLE sim.campaign_operator_task_dependencies ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sim.campaign_operator_task_dependencies FORCE ROW LEVEL SECURITY;
+
+CREATE FUNCTION sim.can_manage_operator_tasks(target_world uuid) RETURNS boolean
+LANGUAGE sql STABLE SET search_path = pg_catalog, sim AS $$
+    SELECT sim.has_world_capability(target_world, 'world.read.all')
+       AND sim.has_world_capability(target_world, 'entity.control')
+       AND EXISTS (SELECT 1 FROM sim.actors
+                   WHERE id=sim.current_actor_id() AND actor_kind='HUMAN' AND is_active);
+$$;
+
+REVOKE ALL ON FUNCTION sim.can_manage_operator_tasks(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION sim.can_manage_operator_tasks(uuid) TO tabletop_app;
+
+CREATE POLICY campaign_operator_tasks_read ON sim.campaign_operator_tasks FOR SELECT USING (
+    sim.can_manage_operator_tasks(world_id)
+    OR (operator_actor_id=sim.current_actor_id()
+        AND sim.has_world_capability(world_id, 'campaign.operator'))
+);
+CREATE POLICY campaign_operator_tasks_create ON sim.campaign_operator_tasks FOR INSERT WITH CHECK (
+    requester_actor_id=sim.current_actor_id() AND sim.can_manage_operator_tasks(world_id)
+);
+CREATE POLICY campaign_operator_tasks_progress ON sim.campaign_operator_tasks FOR UPDATE USING (
+    sim.can_manage_operator_tasks(world_id)
+    OR (operator_actor_id=sim.current_actor_id()
+        AND sim.has_world_capability(world_id, 'campaign.operator'))
+) WITH CHECK (
+    sim.can_manage_operator_tasks(world_id)
+    OR (operator_actor_id=sim.current_actor_id()
+        AND sim.has_world_capability(world_id, 'campaign.operator'))
+);
+CREATE POLICY campaign_operator_task_dependencies_read ON sim.campaign_operator_task_dependencies
+FOR SELECT USING (
+    EXISTS (SELECT 1 FROM sim.campaign_operator_tasks task
+            WHERE (task.world_id,task.task_id) =
+              (campaign_operator_task_dependencies.world_id,campaign_operator_task_dependencies.task_id))
+);
+CREATE POLICY campaign_operator_task_dependencies_create ON sim.campaign_operator_task_dependencies
+FOR INSERT WITH CHECK (
+    sim.can_manage_operator_tasks(world_id)
+    AND EXISTS (SELECT 1 FROM sim.campaign_operator_tasks task
+                WHERE (task.world_id,task.task_id) =
+                  (campaign_operator_task_dependencies.world_id,campaign_operator_task_dependencies.task_id)
+                  AND task.requester_actor_id=sim.current_actor_id())
+);
+
+REVOKE ALL ON sim.campaign_operator_tasks, sim.campaign_operator_task_dependencies FROM PUBLIC;
+GRANT SELECT, INSERT ON sim.campaign_operator_tasks,
+  sim.campaign_operator_task_dependencies TO tabletop_app;
+GRANT UPDATE (progress,status,revision,cancel_requested,available_at,updated_at,lease_token,lease_until)
+  ON sim.campaign_operator_tasks TO tabletop_app;

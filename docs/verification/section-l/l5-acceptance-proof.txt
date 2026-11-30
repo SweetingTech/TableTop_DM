@@ -1,0 +1,420 @@
+Tested revision d5427a0808a0dfadd25b241f7cb3409b1291265d
+Orderly TableTop DM Task 13 criterion L5
+Bounded delegated work has its own persistent lease and exactly one child per parent step.
+Source excerpts are from the tested revision. JUnit rows are copied from that local run.
+Durable test lanes used Linux/Python 3.11 and isolated PostgreSQL/Redis services.
+The natural-language journeys use a deterministic injected provider. The loopback transport test exercises the OpenAI-compatible HTTP adapter.
+
+Exact test receipts
+PASS shard-5.xml tests.integration.test_operator_delegation::test_delegated_child_outlives_parent_worker_and_is_verified_once (4.861s)
+PASS shard-5.xml tests.integration.test_operator_delegation::test_delegation_stays_bounded_and_cancelling_parent_cancels_unstarted_child (5.059s)
+PASS shard-5.xml tests.integration.test_operator_delegation::test_034_upgrade_adds_child_scope_without_changing_existing_tasks (4.075s)
+
+https://github.com/SweetingTech/TableTop_DM/blob/d5427a0808a0dfadd25b241f7cb3409b1291265d/domains/tabletop/campaign/operator/tasks.py#L20-L43
+class TaskStep(EmptyRequest):
+    tool: Annotated[str, StringConstraints(min_length=1, max_length=100)]
+    parameters: dict[str, JsonValue] = Field(default_factory=dict)
+    body_id: uuid.UUID | None = None
+    branch: Literal["ACTIVE", "ORIGINAL"] = "ACTIVE"
+
+
+class DelegationRequest(EmptyRequest):
+    instruction: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)
+    ]
+    steps: tuple[TaskStep, ...] = Field(min_length=1, max_length=8)
+
+    @model_validator(mode="after")
+    def fixed_scope(self) -> Self:
+        if any(
+            step.branch != "ACTIVE"
+            or step.tool == DELEGATE_TOOL
+            or step.tool.startswith(("checkpoint.", "revision."))
+            for step in self.steps
+        ):
+            raise ValueError("delegated steps must stay within their assigned branch")
+        return self
+
+
+https://github.com/SweetingTech/TableTop_DM/blob/d5427a0808a0dfadd25b241f7cb3409b1291265d/domains/tabletop/campaign/operator/runner.py#L149-L183
+    def delegate(
+        self, lease: TaskLease, scope: ToolScope, step: TaskStep, number: int
+    ) -> ToolReceipt:
+        source, _ = self.tools.scoped_source(scope)
+        if (
+            lease.task.parent_task_id is not None
+            or step.body_id is not None
+            or step.branch != "ACTIVE"
+            or source.worlds[scope.world_id].canonical_branch_id != scope.branch_id
+        ):
+            raise AuthorizationDenied("task delegation must stay in the active world and branch")
+        request = DelegationRequest.model_validate(step.parameters)
+        validate_task_steps(self.tools, request.steps, task_inventory(self.tools, scope))
+        child = self.queue.delegate(lease, number, request)
+        status = (
+            "DONE"
+            if child.status == "COMPLETED"
+            else "PENDING"
+            if child.status in {"QUEUED", "RUNNING"}
+            else "REJECTED"
+        )
+        return ToolReceipt(
+            tool=DELEGATE_TOOL,
+            world_id=scope.world_id,
+            branch_id=scope.branch_id,
+            run_id=child.run_id,
+            status=status,
+            output={
+                "task_id": str(child.task_id),
+                "status": child.status,
+                "verified_steps": len(child.progress.receipts),
+                "failure": child.progress.failure,
+            },
+        )
+
+
+https://github.com/SweetingTech/TableTop_DM/blob/d5427a0808a0dfadd25b241f7cb3409b1291265d/kernel/operator_task_repository.py#L128-L200
+    def delegate(self, lease: TaskLease, step: int, request: DelegationRequest) -> OperatorTask:
+        parent = lease.task
+        plan = parent.progress.plan
+        steps = plan.steps if plan is not None else parent.request.steps
+        if (
+            step != len(parent.progress.receipts) + 1
+            or not steps
+            or step > len(steps)
+            or steps[step - 1].tool != DELEGATE_TOOL
+            or DelegationRequest.model_validate(steps[step - 1].parameters) != request
+        ):
+            raise OperatorTaskConflict("delegation must match the current recorded task step")
+        scope = (str(parent.world_id), str(parent.task_id))
+        child_id = uuid.uuid5(parent.task_id, f"delegate:{step}")
+        body = TaskRequest(
+            instruction=request.instruction,
+            idempotency_key=f"operator-delegation:{child_id}",
+            branch_id=parent.progress.active_branch_id,
+            run_id=parent.progress.active_run_id,
+            steps=request.steps,
+        )
+        progress = TaskProgress(active_branch_id=body.branch_id, active_run_id=body.run_id)
+        digest = stable_hash(body.model_dump(mode="json"))
+        with transaction(actor_id=parent.operator_actor_id, dsn=self.dsn) as connection:
+            with connection.cursor(cursor_factory=RealDictCursor) as cursor:
+                cursor.execute(
+                    """
+                    SELECT 1 FROM sim.campaign_operator_tasks
+                    WHERE (world_id,task_id,lease_token)=(%s,%s,%s)
+                      AND status='RUNNING' AND lease_until>clock_timestamp()
+                      AND parent_task_id IS NULL AND NOT cancel_requested
+                    FOR UPDATE
+                    """,
+                    (*scope, str(lease.token)),
+                )
+                if cursor.fetchone() is None:
+                    raise TaskLeaseLost("the delegation has no current parent lease")
+                cursor.execute(
+                    f"""
+                    INSERT INTO sim.campaign_operator_tasks
+                      (task_id,world_id,branch_id,run_id,requester_actor_id,operator_actor_id,
+                       idempotency_key,request_hash,request,progress,status,parent_task_id,
+                       delegated_step)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb,'QUEUED',%s,%s)
+                    ON CONFLICT (world_id,parent_task_id,delegated_step) DO NOTHING
+                    RETURNING {TASK_COLUMNS}
+                    """,
+                    (
+                        str(child_id),
+                        scope[0],
+                        str(body.branch_id),
+                        str(body.run_id),
+                        str(parent.requester_actor_id),
+                        str(parent.operator_actor_id),
+                        body.idempotency_key,
+                        digest,
+                        body.model_dump_json(),
+                        progress.model_dump_json(),
+                        scope[1],
+                        step,
+                    ),
+                )
+                row = cursor.fetchone()
+                if row is None:
+                    cursor.execute(
+                        f"SELECT {TASK_COLUMNS}, request_hash FROM sim.campaign_operator_tasks "
+                        "WHERE (world_id,parent_task_id,delegated_step)=(%s,%s,%s)",
+                        (*scope, step),
+                    )
+                    row = cursor.fetchone()
+                    if row is None or row.pop("request_hash") != digest:
+                        raise OperatorTaskConflict("delegated step already has a different task")
+                return OperatorTask.model_validate(row)
+
+https://github.com/SweetingTech/TableTop_DM/blob/d5427a0808a0dfadd25b241f7cb3409b1291265d/kernel/operator_task_repository.py#L214-L260
+    def claim(self, world: uuid.UUID, actor: uuid.UUID) -> TaskLease | None:
+        token = uuid.uuid4()
+        with transaction(actor_id=actor, dsn=self.dsn) as connection:
+            with connection.cursor(cursor_factory=RealDictCursor) as cursor:
+                cursor.execute(
+                    """
+                    SELECT work.task_id
+                    FROM sim.campaign_operator_tasks work
+                    WHERE (work.world_id,work.operator_actor_id)=(%s,%s)
+                      AND work.available_at <= clock_timestamp()
+                      AND (work.status='QUEUED'
+                           OR (work.status='RUNNING' AND work.lease_until<=clock_timestamp()))
+                      AND NOT EXISTS (
+                        SELECT 1 FROM sim.campaign_operator_task_dependencies dependency
+                        JOIN sim.campaign_operator_tasks prerequisite
+                          ON (prerequisite.world_id,prerequisite.task_id)=
+                             (dependency.world_id,dependency.prerequisite_id)
+                        WHERE (dependency.world_id,dependency.task_id)=(work.world_id,work.task_id)
+                          AND prerequisite.status<>'COMPLETED'
+                      )
+                      AND (work.parent_task_id IS NULL OR work.cancel_requested OR EXISTS (
+                        SELECT 1 FROM sim.campaign_operator_tasks parent
+                        WHERE (parent.world_id,parent.task_id)=(work.world_id,work.parent_task_id)
+                          AND NOT parent.cancel_requested AND parent.status IN ('QUEUED','RUNNING')
+                      ))
+                    ORDER BY work.available_at,work.created_at,work.task_id
+                    LIMIT 1
+                    FOR UPDATE OF work SKIP LOCKED
+                    """,
+                    (str(world), str(actor)),
+                )
+                candidate = cursor.fetchone()
+                if candidate is None:
+                    return None
+                cursor.execute(
+                    f"""
+                    UPDATE sim.campaign_operator_tasks
+                    SET status='RUNNING',lease_token=%s,
+                        lease_until=clock_timestamp()+interval '60 seconds',
+                        revision=revision+1,updated_at=clock_timestamp()
+                    WHERE (world_id,task_id)=(%s,%s)
+                    RETURNING {TASK_COLUMNS}
+                    """,
+                    (str(token), str(world), candidate["task_id"]),
+                )
+                return TaskLease(task=OperatorTask.model_validate(cursor.fetchone()), token=token)
+
+
+https://github.com/SweetingTech/TableTop_DM/blob/d5427a0808a0dfadd25b241f7cb3409b1291265d/infra/sql/migrations/034_campaign_operator_delegations.sql#L1-L31
+ALTER TABLE sim.campaign_operator_tasks
+    ADD COLUMN parent_task_id uuid,
+    ADD COLUMN delegated_step integer,
+    ADD CONSTRAINT campaign_operator_delegate_parent
+      FOREIGN KEY (world_id, parent_task_id) REFERENCES sim.campaign_operator_tasks(world_id, task_id),
+    ADD CONSTRAINT campaign_operator_delegate_step
+      UNIQUE (world_id, parent_task_id, delegated_step),
+    ADD CONSTRAINT campaign_operator_delegate_scope CHECK (
+        (parent_task_id IS NULL AND delegated_step IS NULL) OR
+        (parent_task_id IS NOT NULL AND parent_task_id <> task_id
+            AND delegated_step IS NOT NULL AND delegated_step BETWEEN 1 AND 32)
+    );
+
+DROP POLICY campaign_operator_tasks_create ON sim.campaign_operator_tasks;
+CREATE POLICY campaign_operator_tasks_create ON sim.campaign_operator_tasks FOR INSERT WITH CHECK (
+    (parent_task_id IS NULL AND requester_actor_id=sim.current_actor_id()
+        AND sim.can_manage_operator_tasks(world_id))
+    OR
+    (parent_task_id IS NOT NULL AND status='QUEUED' AND operator_actor_id=sim.current_actor_id()
+        AND sim.has_world_capability(world_id, 'campaign.operator')
+        AND EXISTS (
+            SELECT 1 FROM sim.campaign_operator_tasks parent
+            WHERE (parent.world_id,parent.task_id,parent.requester_actor_id,parent.operator_actor_id)=
+                  (campaign_operator_tasks.world_id,campaign_operator_tasks.parent_task_id,
+                   campaign_operator_tasks.requester_actor_id,campaign_operator_tasks.operator_actor_id)
+              AND parent.parent_task_id IS NULL AND parent.status='RUNNING'
+              AND parent.lease_until>clock_timestamp() AND NOT parent.cancel_requested
+              AND parent.progress->>'active_branch_id'=campaign_operator_tasks.branch_id::text
+              AND parent.progress->>'active_run_id'=campaign_operator_tasks.run_id::text
+        ))
+);
+
+https://github.com/SweetingTech/TableTop_DM/blob/d5427a0808a0dfadd25b241f7cb3409b1291265d/tests/integration/test_operator_delegation.py#L32-L218
+def test_delegated_child_outlives_parent_worker_and_is_verified_once(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    stack = isolated_integration_stack
+    app, (admin, player, _, _, _, _, scope) = prepare(stack, monkeypatch, tmp_path)
+    world = uuid.UUID(scope["world_id"])
+    actor = principal_id(world)
+    world_grant(admin, scope)
+    courier = str(uuid.uuid4())
+    plan = delegated(
+        [
+            {
+                "tool": "tabletop.entity.spawn",
+                "parameters": {"entity_id": courier, "name": "Courier", "entity_type": "NPC"},
+            }
+        ]
+    )
+    submitted = submit_task(admin, scope, task_body(scope, "district-survey", [plan]))
+    runner = app.extensions["operator_task_runner"]
+    lease = runner.queue.claim(world, actor)
+    assert lease is not None
+    request = DelegationRequest.model_validate(plan["parameters"])
+    created = runner.queue.delegate(lease, 1, request)
+    assert created.parent_task_id == lease.task.task_id and created.delegated_step == 1
+    assert created.branch_id == uuid.UUID(scope["branch_id"]) and created.operator_actor_id == actor
+    assert runner.queue.delegate(lease, 1, request) == created
+    child_url = f"{task_path(scope)}/{created.task_id}"
+    assert player.get(child_url).status_code == 403
+    with transaction(actor_id=actor, dsn=stack.database_url) as connection:
+        with connection.cursor() as cursor, pytest.raises(psycopg2.errors.InsufficientPrivilege):
+            cursor.execute(
+                """
+                INSERT INTO sim.campaign_operator_tasks
+                  (task_id,world_id,branch_id,run_id,requester_actor_id,operator_actor_id,
+                   idempotency_key,request_hash,request,progress,status,parent_task_id,delegated_step)
+                SELECT %s,world_id,branch_id,run_id,requester_actor_id,operator_actor_id,
+                   'unbounded-child',request_hash,request,progress,'QUEUED',NULL,NULL
+                FROM sim.campaign_operator_tasks WHERE task_id=%s
+                """,
+                (str(uuid.uuid4()), str(created.task_id)),
+            )
+        connection.rollback()
+    with transaction(dsn=stack.admin_url) as connection, connection.cursor() as cursor:
+        cursor.execute(
+            "UPDATE sim.campaign_operator_tasks "
+            "SET lease_until=clock_timestamp()-interval '1 second' WHERE task_id=%s",
+            (submitted["task_id"],),
+        )
+    with pytest.raises(TaskLeaseLost):
+        runner.queue.delegate(lease, 1, request)
+
+    restarted, operator = fresh_client(tmp_path)
+    durable = restarted.extensions["operator_task_runner"]
+    assert durable.run_once() == 1
+    parent_url = f"{task_path(scope)}/{submitted['task_id']}"
+    waiting = operator.get(parent_url).get_json()
+    assert waiting["progress"]["last_receipt"]["output"]["task_id"] == str(created.task_id)
+    assert durable.run_once() == 1
+    child = operator.get(child_url).get_json()
+    assert child["status"] == "COMPLETED"
+    assert child["progress"]["receipts"][0]["verification"] == "COMMITTED_EVENT"
+    with transaction(dsn=stack.admin_url) as connection, connection.cursor() as cursor:
+        cursor.execute(
+            "UPDATE sim.campaign_operator_tasks "
+            "SET available_at=clock_timestamp() WHERE task_id=%s",
+            (submitted["task_id"],),
+        )
+    assert durable.run_once() == 1 and durable.run_once() == 0
+    parent = operator.get(parent_url).get_json()
+    verified = parent["progress"]["receipts"][0]
+    assert parent["status"] == "COMPLETED" and verified["verification"] == "DELEGATED_TASK"
+    assert verified["receipt"]["output"] == {
+        "task_id": str(created.task_id),
+        "status": "COMPLETED",
+        "verified_steps": 1,
+        "failure": None,
+    }
+    all_tasks = operator.get(task_path(scope)).get_json()["tasks"]
+    assert [row["task_id"] for row in all_tasks if row["parent_task_id"]] == [str(created.task_id)]
+    with transaction(dsn=stack.admin_url) as connection, connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT count(*) FROM sim.command_log WHERE (actor_id,idempotency_key)=(%s,%s)",
+            (str(actor), f"operator-task:{created.task_id}:1"),
+        )
+        assert cursor.fetchone() == (1,)
+
+
+def test_delegation_stays_bounded_and_cancelling_parent_cancels_unstarted_child(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    app, (admin, _, _, _, _, _, scope) = prepare(isolated_integration_stack, monkeypatch, tmp_path)
+    world_grant(admin, scope)
+    read = {"tool": "world.inspect"}
+    for steps in (
+        [read] * 9,
+        [{**read, "branch": "ORIGINAL"}],
+        [delegated([read])],
+        [{"tool": "revision.activate"}],
+        [{"tool": "tabletop.entity.spawn", "parameters": {"unrecognized": True}}],
+    ):
+        request = task_body(scope, "invalid-delegation", [delegated(steps)])
+        assert admin.post(task_path(scope), json=request).status_code == 400
+    task = submit_task(admin, scope, task_body(scope, "cancel-delegation", [delegated([read])]))
+    runner = app.extensions["operator_task_runner"]
+    assert runner.run_once() == 1
+    parent_url = f"{task_path(scope)}/{task['task_id']}"
+    waiting = admin.get(parent_url).get_json()
+    assert waiting["progress"]["last_receipt"]["status"] == "PENDING"
+    child = waiting["progress"]["last_receipt"]["output"]["task_id"]
+    assert admin.post(parent_url + "/cancel").get_json()["status"] == "CANCELLED"
+    assert admin.get(f"{task_path(scope)}/{child}").get_json()["status"] == "CANCELLED"
+    assert runner.run_once() == 0
+
+
+def test_034_upgrade_adds_child_scope_without_changing_existing_tasks(
+    integration_stack, monkeypatch, tmp_path
+):
+    name = "ttdm_delegation_upgrade_" + uuid.uuid4().hex
+    stack = integration_stack
+    owner = make_dsn(stack.admin_url, dbname=name)
+    runtime = make_dsn(stack.database_url, dbname=name)
+    migrations = discover(Path(__file__).resolve().parents[2] / "infra/sql/migrations")
+    prior = tmp_path / "prior"
+    prior.mkdir()
+    for item in migrations[:33]:
+        shutil.copy2(item.path, prior)
+    with closing(psycopg2.connect(stack.admin_url)) as maintenance:
+        maintenance.autocommit = True
+        with maintenance.cursor() as cursor:
+            cursor.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
+        try:
+            assert migrate(owner, prior) == 33
+            _, (admin, _, _, _, _, _, scope) = prepare(
+                replace(stack, admin_url=owner, database_url=runtime), monkeypatch, tmp_path
+            )
+            world = uuid.UUID(scope["world_id"])
+            world_grant(admin, scope)
+            parent, manager = (
+                str(uuid.uuid4()),
+                admin.get("/api/v2/auth/session").json["user"]["actor_id"],
+            )
+            with transaction(dsn=owner) as connection, connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    INSERT INTO sim.campaign_operator_tasks
+                      (task_id,world_id,branch_id,run_id,requester_actor_id,operator_actor_id,
+                      idempotency_key,request_hash,request,progress,status)
+                    VALUES (%s,%s,%s,%s,%s,%s,'original',%s,'{}','{}','QUEUED')
+                    """,
+                    (
+                        parent,
+                        str(world),
+                        scope["branch_id"],
+                        scope["run_id"],
+                        manager,
+                        str(principal_id(world)),
+                        "a" * 64,
+                    ),
+                )
+            with closing(psycopg2.connect(owner)) as connection, connection.cursor() as cursor:
+                cursor.execute(migrations[33].path.read_text(encoding="utf-8"))
+                connection.rollback()
+                cursor.execute(
+                    "SELECT count(*) FROM information_schema.columns WHERE table_schema='sim' "
+                    "AND table_name='campaign_operator_tasks' AND column_name='parent_task_id'"
+                )
+                assert cursor.fetchone() == (0,)
+            shutil.copy2(migrations[33].path, prior)
+            assert migrate(owner, prior) == 1 and migrate(owner, prior) == 0
+            with transaction(dsn=owner) as connection, connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT idempotency_key, parent_task_id, delegated_step FROM "
+                    "sim.campaign_operator_tasks WHERE task_id=%s",
+                    (parent,),
+                )
+                assert cursor.fetchone() == ("original", None, None)
+            with pytest.raises(psycopg2.errors.CheckViolation):
+                with transaction(dsn=owner) as connection, connection.cursor() as cursor:
+                    cursor.execute(
+                        "UPDATE sim.campaign_operator_tasks SET delegated_step=1 WHERE task_id=%s",
+                        (parent,),
+                    )
+        finally:
+            with maintenance.cursor() as cursor:
+                cursor.execute(
+                    sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name))
+                )

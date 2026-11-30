@@ -1,0 +1,316 @@
+Tested revision d5427a0808a0dfadd25b241f7cb3409b1291265d
+Orderly TableTop DM Task 13 criterion L1
+Authenticated human and model callers share typed campaign tools, authority and results.
+Source excerpts are from the tested revision. JUnit rows are copied from that local run.
+Durable test lanes used Linux/Python 3.11 and isolated PostgreSQL/Redis services.
+The natural-language journeys use a deterministic injected provider. The loopback transport test exercises the OpenAI-compatible HTTP adapter.
+
+Exact test receipts
+PASS shard-4.xml tests.integration.test_operator_acceptance::test_natural_world_setup_and_run_until_actual_capital_arrival (7.575s)
+PASS shard-5.xml tests.integration.test_campaign_operator_tools::test_checkpoint_and_revision_tools_use_existing_durable_receipts_across_restart (4.652s)
+PASS ttdm-l8-unit-proof.xml tests.unit.kernel.test_campaign_operator_tools::test_human_operator_tool_inventory_does_not_grant_player_or_cross_world_access (0.527s)
+PASS ttdm-l8-unit-proof.xml tests.unit.kernel.test_campaign_operator_tools::test_tool_commands_return_authoritative_receipts_without_secrets (0.624s)
+PASS ttdm-l8-unit-proof.xml tests.unit.kernel.test_campaign_operator_tools::test_world_inspection_keeps_hash_and_facts_in_one_read_lock (0.621s)
+
+https://github.com/SweetingTech/TableTop_DM/blob/d5427a0808a0dfadd25b241f7cb3409b1291265d/docs/verification/section-l/tool-inventory.md#L1-L22
+# Campaign operator tool inventory
+
+World managers can call every listed tool through the authenticated
+[campaign operator endpoint](../../API_AND_WORKFLOWS.md#campaign-operator-tools).
+The inventory response includes each request schema and the run and body requirements.
+
+| Work | Typed tools | Authoritative result |
+| --- | --- | --- |
+| Inspect the world and install a campaign | `world.inspect`, `tabletop.campaign.setup` | World, branch, clock, visible operator facts, and the committed setup receipt |
+| Spawn and place bodies | `tabletop.entity.spawn`, `tabletop.spatial.move`, `tabletop.map.configure` | New body and placement facts. Movement uses the authenticated controller and normal physical rules. |
+| Configure and direct factions and gods | `tabletop.faction.configure`, `tabletop.faction.adjust_reputation`, `tabletop.faction.schedule`, `tabletop.divine.configure`, `tabletop.divine.bless` | Faction and deity rules, plan receipt, and the ordinary blessing event |
+| Coordinate a party | `tabletop.party.create`, `invite`, `respond`, `leave`, `plan`, `follow`, `transfer_leadership`, `supplies` | Existing party actions. Each actor retains their normal invitation, consent and body-control checks. |
+| Direct set pieces | `tabletop.campaign.configure_story` | Versioned campaign scenes, local prerequisites and fixed scenes on the simulated clock |
+| Start, pause and advance time | `tabletop.clock.configure`, `tabletop.clock.advance` | Clock epoch, progress and committed outcomes |
+| Capture and find a checkpoint | `checkpoint.begin`, `checkpoint.status`, `checkpoint.capture`, `checkpoint.release`, `checkpoint.list`, `checkpoint.inspect` | Held boundary state, archive receipt, and verified retained checkpoint |
+| Restore and correct a timeline | `revision.prepare`, `revision.inspect`, `revision.cancel`, `revision.activate`, `revision.resume`, `tabletop.timeline.correct`, `tabletop.recovery.resurrect` | Exact revision plan, committed continuation, authorized correction or resurrection |
+| Protect a living character | `tabletop.protection.configure`, `tabletop.protection.cancel` | Revision-checked rule and active protection |
+| Inspect causes and verify results | `event.inspect`, `world.inspect`, `checkpoint.inspect`, `revision.inspect` | Branch-scoped causal event, current facts and typed checkpoint or revision receipt |
+
+Run the [reference API tests](../../../tests/unit/kernel/test_campaign_operator_tools.py) and the
+[durable checkpoint and revision journey](../../../tests/integration/test_campaign_operator_tools.py).
+The durable journey uses the [PostgreSQL and Redis fixtures](../../TESTING.md).
+
+https://github.com/SweetingTech/TableTop_DM/blob/d5427a0808a0dfadd25b241f7cb3409b1291265d/kernel/api/campaign_operator.py#L1-L64
+"""Human entry point to the same typed tool service used by campaign automation."""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Callable
+
+from flask import Flask, jsonify, request
+
+from domains.tabletop.campaign.operator.principal import (
+    OperatorGrant,
+    OperatorGrantStatus,
+    grant_status,
+    principal_id,
+)
+from domains.tabletop.campaign.operator.tools import (
+    INSPECT_AUTHORITY,
+    CampaignOperatorTools,
+    ToolInvocation,
+    ToolScope,
+)
+from kernel.errors import AuthorizationDenied
+
+
+def register_campaign_operator(
+    app: Flask,
+    tools: CampaignOperatorTools,
+    current_actor: Callable[[], uuid.UUID],
+    configure_grant: Callable[[uuid.UUID, uuid.UUID, OperatorGrant], OperatorGrantStatus],
+) -> None:
+    root = "/api/v2/worlds/<uuid:world_id>/branches/<uuid:branch_id>/operator/tools"
+
+    @app.get(root)
+    def operator_inventory(world_id: uuid.UUID, branch_id: uuid.UUID):
+        scope = ToolScope(world_id, branch_id, current_actor())
+        response = jsonify({"tools": tools.inventory(scope)})
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.post(root + "/<tool_name>")
+    def run_operator_tool(world_id: uuid.UUID, branch_id: uuid.UUID, tool_name: str):
+        scope = ToolScope(world_id, branch_id, current_actor())
+        body = ToolInvocation.model_validate(request.get_json(silent=True) or {})
+        result = tools.execute(scope, tool_name, body)
+        response = jsonify(result.model_dump(mode="json"))
+        response.headers["Cache-Control"] = "no-store"
+        return response, 202 if result.status == "PENDING" else 200
+
+    @app.route("/api/v2/worlds/<uuid:world_id>/operator/principal", methods=["GET", "PUT"])
+    def campaign_operator_principal(world_id: uuid.UUID):
+        actor_id = current_actor()
+        if request.method == "PUT":
+            grant = OperatorGrant.model_validate(request.get_json(silent=True) or {})
+            status = configure_grant(world_id, actor_id, grant)
+        else:
+            source = tools.snapshot()
+            if not source.authority(world_id, actor_id).has_capabilities(INSPECT_AUTHORITY):
+                raise AuthorizationDenied("operator grant inspection requires world management")
+            status = grant_status(
+                world_id, source.world_authorities.get((world_id, principal_id(world_id)))
+            )
+        response = jsonify(status.model_dump(mode="json"))
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+https://github.com/SweetingTech/TableTop_DM/blob/d5427a0808a0dfadd25b241f7cb3409b1291265d/domains/tabletop/campaign/operator/tools.py#L33-L65
+from kernel.state import BranchState
+
+INSPECT_AUTHORITY = frozenset({"world.read.all", "entity.control"})
+
+# A newly registered command stays unavailable here until its operator use is reviewed.
+COMMAND_TOOLS = (
+    "tabletop.campaign.setup",
+    "tabletop.entity.spawn",
+    "tabletop.spatial.move",
+    "tabletop.map.configure",
+    "tabletop.faction.configure",
+    "tabletop.faction.adjust_reputation",
+    "tabletop.faction.schedule",
+    "tabletop.divine.configure",
+    "tabletop.divine.bless",
+    "tabletop.party.create",
+    "tabletop.party.invite",
+    "tabletop.party.respond",
+    "tabletop.party.leave",
+    "tabletop.party.plan",
+    "tabletop.party.follow",
+    "tabletop.party.transfer_leadership",
+    "tabletop.party.supplies",
+    "tabletop.campaign.configure_story",
+    "tabletop.clock.configure",
+    "tabletop.clock.advance",
+    "tabletop.protection.configure",
+    "tabletop.protection.cancel",
+    "tabletop.timeline.correct",
+    "tabletop.recovery.resurrect",
+)
+
+
+
+https://github.com/SweetingTech/TableTop_DM/blob/d5427a0808a0dfadd25b241f7cb3409b1291265d/domains/tabletop/campaign/operator/tools.py#L140-L166
+    "world.inspect": ServiceTool(EmptyRequest, INSPECT_AUTHORITY),
+    "world.verify": ServiceTool(WorldVerificationRequest, INSPECT_AUTHORITY),
+    "event.inspect": ServiceTool(EventRequest, INSPECT_AUTHORITY),
+    "checkpoint.begin": ServiceTool(HoldRequest, CHECKPOINT_AUTHORITY),
+    "checkpoint.status": ServiceTool(HoldRequest, CHECKPOINT_AUTHORITY),
+    "checkpoint.release": ServiceTool(HoldRequest, CHECKPOINT_AUTHORITY),
+    "checkpoint.capture": ServiceTool(CaptureRequest, CHECKPOINT_AUTHORITY, True),
+    "checkpoint.list": ServiceTool(CheckpointIndexRequest, CHECKPOINT_AUTHORITY, True),
+    "checkpoint.inspect": ServiceTool(CheckpointRequest, CHECKPOINT_AUTHORITY, True),
+    "revision.prepare": ServiceTool(PrepareCampaignRevision, CHECKPOINT_AUTHORITY, True),
+    "revision.inspect": ServiceTool(HoldRequest, CHECKPOINT_AUTHORITY, True),
+    "revision.cancel": ServiceTool(HoldRequest, CHECKPOINT_AUTHORITY, True),
+    "revision.activate": ServiceTool(HoldRequest, CHECKPOINT_AUTHORITY, True),
+    "revision.resume": ServiceTool(RevisionResumeRequest, CHECKPOINT_AUTHORITY, True),
+}
+
+TIMELINE_TOOLS = frozenset(
+    name for name in SERVICE_TOOLS if name.startswith(("checkpoint.", "revision."))
+) | {"tabletop.timeline.correct", "tabletop.recovery.resurrect"}
+
+
+def can_use_tool(actor: Actor, name: str, required: frozenset[str]) -> bool:
+    if actor.kind is ActorKind.AGENT and name in TIMELINE_TOOLS:
+        required |= {REVISE}
+    return actor.has_capabilities(required)
+
+
+
+https://github.com/SweetingTech/TableTop_DM/blob/d5427a0808a0dfadd25b241f7cb3409b1291265d/domains/tabletop/campaign/operator/tools.py#L224-L370
+class CampaignOperatorTools:
+    def __init__(
+        self,
+        snapshot: Callable[[], SimulationApplication],
+        holds: CheckpointHolds,
+        durable: DurableTools | None = None,
+    ) -> None:
+        self.snapshot = snapshot
+        self.holds = holds
+        self.durable = durable
+
+    def scoped_source(self, scope: ToolScope) -> tuple[SimulationApplication, BranchState]:
+        source = self.snapshot()
+        actor = source.authority(scope.world_id, scope.actor_id)
+        if actor.kind is ActorKind.AGENT:
+            require_service_principal(scope.world_id, actor)
+        if not actor.has_capabilities(INSPECT_AUTHORITY):
+            raise AuthorizationDenied("operator tools require world management authority")
+        branch = source.states.get(scope.branch_id)
+        if branch.world_id != scope.world_id:
+            raise AuthorizationDenied("operator tool branch does not belong to this world")
+        return source, branch
+
+    def inventory(self, scope: ToolScope) -> tuple[dict[str, Any], ...]:
+        source, _ = self.scoped_source(scope)
+        actor = source.authority(scope.world_id, scope.actor_id)
+        tools = []
+        for name in COMMAND_TOOLS:
+            definition = source.bus.definition(name)
+            required = definition.required_capabilities | {"action.commit"}
+            if not can_use_tool(actor, name, required):
+                continue
+            assert definition.request_model is not None
+            tools.append(
+                {
+                    "name": name,
+                    "parameters": {
+                        **definition.request_model.model_json_schema(),
+                        "additionalProperties": False,
+                    },
+                    "requires_body": definition.requires_controlled_entity,
+                    "requires_run": True,
+                    "available": not definition.requires_durable_scope or self.durable is not None,
+                }
+            )
+        tools.extend(
+            {
+                "name": name,
+                "parameters": tool.request_model.model_json_schema(),
+                "requires_body": False,
+                "requires_run": False,
+                "available": not tool.durable or self.durable is not None,
+            }
+            for name, tool in SERVICE_TOOLS.items()
+            if can_use_tool(actor, name, tool.capabilities)
+        )
+        return tuple(tools)
+
+    def execute(self, scope: ToolScope, name: str, call: ToolInvocation) -> ToolReceipt:
+        source, branch = self.scoped_source(scope)
+        actor = source.authority(scope.world_id, scope.actor_id)
+        if name in COMMAND_TOOLS:
+            definition = source.bus.definition(name)
+            if not can_use_tool(actor, name, definition.required_capabilities | {"action.commit"}):
+                raise AuthorizationDenied("operator has insufficient authority for this tool")
+            if call.run_id is None:
+                raise ValueError("command tools require a run ID")
+            if branch.kind is not BranchKind.CANONICAL:
+                raise AuthorizationDenied("operator commands require a canonical branch")
+            if definition.requires_controlled_entity != (call.body_id is not None):
+                raise ValueError("body presence does not match the operator tool contract")
+            assert definition.request_model is not None
+            if call.parameters.keys() - definition.request_model.model_fields.keys():
+                raise ValueError("unknown operator tool parameters")
+            receipt = source.submit(
+                CommandProposal(
+                    world_id=scope.world_id,
+                    branch_id=scope.branch_id,
+                    run_id=call.run_id,
+                    actor_id=scope.actor_id,
+                    embodied_entity_id=call.body_id,
+                    command_type=name,
+                    parameters=call.parameters,
+                    input_origin="OPERATOR",
+                    idempotency_key=call.idempotency_key,
+                )
+            )
+            return ToolReceipt(
+                tool=name,
+                world_id=scope.world_id,
+                branch_id=scope.branch_id,
+                run_id=call.run_id,
+                status="DONE" if receipt.result.accepted else "REJECTED",
+                event_id=receipt.event.event_id,
+                state_hash=receipt.state_hash,
+                output=deepcopy(receipt.result.result),
+            )
+        tool = SERVICE_TOOLS.get(name)
+        if tool is None:
+            raise KeyError(name)
+        if not can_use_tool(actor, name, tool.capabilities):
+            raise AuthorizationDenied("operator has insufficient authority for this tool")
+        if call.body_id is not None or call.run_id is not None:
+            raise ValueError("branch service tools use only the authenticated branch scope")
+        body = tool.request_model.model_validate(call.parameters)
+        if name == "world.inspect":
+            return source.read_reference(lambda: self.inspect_world(source, scope))
+        if isinstance(body, WorldVerificationRequest):
+            return source.read_reference(lambda: self.verify_world(source, scope, body))
+        result = self.execute_service(source, scope, name, body)
+        return ToolReceipt(
+            tool=name,
+            world_id=scope.world_id,
+            branch_id=scope.branch_id,
+            status="PENDING"
+            if "DRAINING" in (result.get("phase"), result.get("status"))
+            else "DONE",
+            output=result,
+        )
+
+    @staticmethod
+    def inspect_world(source: SimulationApplication, scope: ToolScope) -> ToolReceipt:
+        state = source.states.get(scope.branch_id)
+        return ToolReceipt(
+            tool="world.inspect",
+            world_id=scope.world_id,
+            branch_id=scope.branch_id,
+            state_hash=state.state_hash,
+            output=deepcopy(world_facts(source, scope, state)),
+        )
+
+    @staticmethod
+    def verify_world(
+        source: SimulationApplication, scope: ToolScope, request: WorldVerificationRequest
+    ) -> ToolReceipt:
+        if source.worlds[scope.world_id].canonical_branch_id != scope.branch_id:
+            raise AuthorizationDenied("world goals require the active campaign branch")
+        state = source.states.get(scope.branch_id)
+        status, facts = verify_conditions(state, request)
+        return ToolReceipt(
+            tool="world.verify",
+            world_id=scope.world_id,
+            branch_id=scope.branch_id,
+            state_hash=state.state_hash,
+            status=status,
+            output=facts,
+        )
