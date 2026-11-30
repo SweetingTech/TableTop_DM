@@ -1,0 +1,98 @@
+Tested revision 34df9d6c55d2c484d699b1e674827f4dcd1285a0
+PR #159, Section L3 durable operator tasks
+All output is from local processes.
+
+Command: python scripts/test.py fast
+All checks passed!
+438 files already formatted
+........................................................................ [  9%]
+........................................................................ [ 18%]
+........................................................................ [ 27%]
+........................................................................ [ 36%]
+........................................................................ [ 46%]
+........................................................................ [ 55%]
+........................................................................ [ 64%]
+........................................................................ [ 73%]
+........................................................................ [ 82%]
+........................................................................ [ 92%]
+.............................................................            [100%]
+781 passed, 302 deselected in 143.51s (0:02:23)
+
+> tabletop-simulation-kernel-ui@2.0.0 lint
+> eslint .
+
+
+> tabletop-simulation-kernel-ui@2.0.0 test
+> vitest run
+
+
+ RUN  v4.1.10 D:/github/TableTop_DM-OperatorTasks/frontend
+
+
+ Test Files  13 passed (13)
+      Tests  72 passed (72)
+   Start at  04:09:35
+   Duration  7.83s (transform 2.23s, setup 12.56s, import 3.81s, tests 8.32s, environment 44.64s)
+
+
+> tabletop-simulation-kernel-ui@2.0.0 build
+> tsc -b && vite build
+
+vite v8.2.1 building client environment for production...
+
+transforming...✓ 1848 modules transformed.
+rendering chunks...
+computing gzip size...
+../static/v2/index.html                                 0.58 kB │ gzip:  0.34 kB
+../static/v2/assets/index-I-EROuN8.css                 40.04 kB │ gzip:  8.82 kB
+../static/v2/assets/plus-Czs7z-ja.js                    0.14 kB │ gzip:  0.14 kB
+../static/v2/assets/circle-check-BVMx9NJZ.js            0.16 kB │ gzip:  0.16 kB
+../static/v2/assets/play-Dtz4lJfh.js                    0.18 kB │ gzip:  0.17 kB
+../static/v2/assets/git-branch-zHVxZG_6.js              0.21 kB │ gzip:  0.18 kB
+../static/v2/assets/shield-DxVocnC9.js                  0.26 kB │ gzip:  0.21 kB
+../static/v2/assets/user-plus-DD1rv06i.js               0.30 kB │ gzip:  0.22 kB
+../static/v2/assets/save-BxXo_5a5.js                    0.31 kB │ gzip:  0.22 kB
+../static/v2/assets/trash-2-DhWL3bX2.js                 0.31 kB │ gzip:  0.21 kB
+../static/v2/assets/scale-CvVP_GWd.js                   0.32 kB │ gzip:  0.21 kB
+../static/v2/assets/shield-alert-DgdJIbFP.js            0.34 kB │ gzip:  0.25 kB
+../static/v2/assets/useAsyncResource-jDnpPquY.js        0.46 kB │ gzip:  0.29 kB
+../static/v2/assets/swords-Ds2pUxR7.js                  0.54 kB │ gzip:  0.28 kB
+../static/v2/assets/Primitives-y8-13U4Z.js              1.33 kB │ gzip:  0.57 kB
+../static/v2/assets/PopulationStudioPage-Cx6A3-tL.js    7.77 kB │ gzip:  2.74 kB
+../static/v2/assets/CalibrationPage-BQDQti8I.js         8.48 kB │ gzip:  2.86 kB
+../static/v2/assets/SettingsPage-CSfuSF4W.js            8.87 kB │ gzip:  2.99 kB
+../static/v2/assets/PersonaStudioPage-BfcqdkmL.js       9.66 kB │ gzip:  3.51 kB
+../static/v2/assets/AdminDashboardPage-z9Wnafig.js      9.94 kB │ gzip:  2.80 kB
+../static/v2/assets/RunInspectorPage-CpLLSOQM.js       11.14 kB │ gzip:  3.74 kB
+../static/v2/assets/ScenarioLabPage-Drps9f5b.js        11.79 kB │ gzip:  3.96 kB
+../static/v2/assets/DungeonMasterPage-_K8znRlE.js      12.59 kB │ gzip:  3.82 kB
+../static/v2/assets/States-DVuYADxX.js                 12.63 kB │ gzip:  5.09 kB
+../static/v2/assets/ControlPlanePage-2DO4hZ-T.js       16.30 kB │ gzip:  4.37 kB
+../static/v2/assets/PlayerDashboardPage-DKTCSZqK.js    19.30 kB │ gzip:  5.90 kB
+../static/v2/assets/GameConsolePage-BpkBWJCo.js        31.15 kB │ gzip: 10.62 kB
+../static/v2/assets/index-C-Gxvcg1.js                 249.74 kB │ gzip: 80.69 kB
+
+✓ built in 502ms
+
+Command: python -m mypy kernel persona cognition population experiments domains identity infra main.py
+Success: no issues found in 187 source files
+
+Command: python -m pytest -m integration -v in five Linux shards
+Linux Python 3.11.18. Disjoint pytest -m integration -v file sets.
+shard-2.xml {'name': 'pytest', 'errors': '0', 'failures': '0', 'skipped': '0', 'tests': '43', 'time': '165.216', 'timestamp': '2026-11-30T09:07:07.166032+00:00', 'hostname': 'ebd67e1a7f73'}
+shard-3.xml {'name': 'pytest', 'errors': '0', 'failures': '0', 'skipped': '0', 'tests': '59', 'time': '364.210', 'timestamp': '2026-11-30T09:07:07.162561+00:00', 'hostname': 'ebd67e1a7f73'}
+shard-4.xml {'name': 'pytest', 'errors': '0', 'failures': '0', 'skipped': '0', 'tests': '45', 'time': '214.245', 'timestamp': '2026-11-30T09:07:07.162978+00:00', 'hostname': 'ebd67e1a7f73'}
+<testcase classname="tests.integration.test_operator_tasks" name="test_restart_recovers_a_committed_step_without_duplicate_world_effect" time="5.069" />
+<testcase classname="tests.integration.test_operator_tasks" name="test_dependencies_retry_and_cancel_fence_following_steps" time="4.840" />
+<testcase classname="tests.integration.test_operator_tasks" name="test_033_upgrade_retains_existing_world_grant_and_enforces_task_constraints" time="4.198" />
+shard-5.xml {'name': 'pytest', 'errors': '0', 'failures': '0', 'skipped': '0', 'tests': '46', 'time': '219.155', 'timestamp': '2026-11-30T09:07:07.156253+00:00', 'hostname': 'ebd67e1a7f73'}
+shard-6.xml {'name': 'pytest', 'errors': '0', 'failures': '0', 'skipped': '0', 'tests': '59', 'time': '267.533', 'timestamp': '2026-11-30T09:07:07.156351+00:00', 'hostname': 'ebd67e1a7f73'}
+
+Command: python -m pytest tests/unit/kernel/test_operator_tasks.py tests/integration/test_operator_tasks.py tests/contracts/test_infra_contract.py
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="17" time="33.684" timestamp="2026-11-30T04:03:32.424082-05:00" hostname="JazzyGo"><testcase classname="tests.unit.kernel.test_operator_tasks" name="test_task_rejects_unbounded_or_unscoped_steps" time="0.001" /><testcase classname="tests.unit.kernel.test_operator_tasks" name="test_step_ids_and_original_scope_survive_activation" time="0.001" /><testcase classname="tests.unit.kernel.test_operator_tasks" name="test_task_verification_reads_the_committed_outcome_digest" time="0.003" /><testcase classname="tests.integration.test_operator_tasks" name="test_restart_recovers_a_committed_step_without_duplicate_world_effect" time="9.709" /><testcase classname="tests.integration.test_operator_tasks" name="test_dependencies_retry_and_cancel_fence_following_steps" time="10.034" /><testcase classname="tests.integration.test_operator_tasks" name="test_033_upgrade_retains_existing_world_grant_and_enforces_task_constraints" time="10.910" /><testcase classname="tests.contracts.test_infra_contract" name="test_clean_break_has_one_numbered_baseline" time="0.005" /><testcase classname="tests.contracts.test_infra_contract" name="test_migration_discovery_rejects_gaps_and_unmanaged_sql" time="0.006" /><testcase classname="tests.contracts.test_infra_contract" name="test_baseline_encodes_isolation_append_only_and_forced_rls" time="0.001" /><testcase classname="tests.contracts.test_infra_contract" name="test_compose_separates_migration_and_runtime_credentials" time="0.015" /><testcase classname="tests.contracts.test_infra_contract" name="test_compose_publishes_only_loopback_and_requires_service_passwords" time="0.012" /><testcase classname="tests.contracts.test_infra_contract" name="test_manager_generates_private_runtime_credentials_instead_of_copying_template" time="0.027" /><testcase classname="tests.contracts.test_infra_contract" name="test_manager_upgrades_an_existing_env_for_the_hardened_stack" time="0.031" /><testcase classname="tests.contracts.test_infra_contract" name="test_manager_repairs_derived_urls_when_service_passwords_were_missing" time="0.018" /><testcase classname="tests.contracts.test_infra_contract" name="test_env_example_defaults_to_mock_and_telemetry_off" time="0.001" /><testcase classname="tests.contracts.test_infra_contract" name="test_ci_covers_backend_frontend_integration_image_and_user_journeys" time="0.003" /><testcase classname="tests.contracts.test_infra_contract" name="test_production_image_builds_frontend_and_runs_unprivileged" time="0.112" /></testsuite></testsuites>
+
+Command: python -m pytest -m e2e tests/e2e/test_world_time_isolated.py tests/e2e/test_scene_refresh_isolated.py
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="2" time="11.126" timestamp="2026-11-30T04:07:41.689684-05:00" hostname="JazzyGo"><testcase classname="tests.e2e.test_world_time_isolated" name="test_returning_player_sees_offscreen_partial_work_and_rain_wait[chromium]" time="6.670" /><testcase classname="tests.e2e.test_scene_refresh_isolated" name="test_scene_refresh_waits_and_never_duplicates_receipts[chromium]" time="3.639" /></testsuite></testsuites>
+
+Command: uv build --wheel and python scripts/verify_wheel.py
+wheel runtime assets verified: tabletop_dm-2.0.0-py3-none-any.whl
