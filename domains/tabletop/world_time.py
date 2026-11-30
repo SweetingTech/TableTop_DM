@@ -108,7 +108,7 @@ def configure(proposal: CommandProposal, state: BranchState) -> CommandResult:
 
 
 def advance_result(
-    state: BranchState, clock: Clock, until: int, event_id: uuid.UUID, **updates
+    state: BranchState, clock: Clock, until: int, event_id: uuid.UUID | None = None, **updates
 ) -> CommandResult:
     working = state.working_copy()
     records, faction_outcomes, divine_outcomes, story_outcomes = advance_activities(

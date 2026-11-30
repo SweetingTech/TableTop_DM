@@ -404,7 +404,7 @@ def progress(state: BranchState, until: int, records: ActivityRecords | None = N
 
 
 def advance_activities(
-    state: BranchState, until: int, event_id: uuid.UUID
+    state: BranchState, until: int, event_id: uuid.UUID | None = None
 ) -> tuple[
     ActivityRecords, tuple[FactionOutcome, ...], tuple[DivineOutcome, ...], tuple[StoryOutcome, ...]
 ]:

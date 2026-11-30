@@ -59,7 +59,7 @@ def test_story_raid_and_faction_work_continue_without_a_player_and_choices_keep_
     planned = submit(admin, scope, SCHEDULE, faction, "scout", body=npc)
     assert planned.status_code == 200, planned.get_json()
     before = player.get(f"{path}/scene")
-    assert before.status_code == 200 and before.get_json()["story_opportunities"] == []
+    assert before.status_code == 200 and "story_opportunities" not in before.get_json()
 
     restarted, operator = fresh_client(tmp_path)
     runner = restarted.extensions["world_runner"]

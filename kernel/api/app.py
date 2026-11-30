@@ -2456,10 +2456,11 @@ def create_app(
         source = controller_snapshot()
         scene, observed_minds = read_scene(world_id, branch_id, observer_entity_id, source)
         payload = scene.model_dump(mode="json")
-        payload["story_opportunities"] = [
-            offer.model_dump(mode="json")
-            for offer in visible_story_offers(source.states.get(branch_id), observer_entity_id)
-        ]
+        story_offers = visible_story_offers(source.states.get(branch_id), observer_entity_id)
+        if story_offers:
+            payload["story_opportunities"] = [
+                offer.model_dump(mode="json") for offer in story_offers
+            ]
         try:
             require_projected_experience(
                 world_id=world_id,

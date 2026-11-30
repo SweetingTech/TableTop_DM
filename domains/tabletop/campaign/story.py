@@ -458,7 +458,9 @@ def next_scene(
     return None
 
 
-def advance_story(state: BranchState, now: int, event_id: uuid.UUID) -> tuple[StoryOutcome, ...]:
+def advance_story(
+    state: BranchState, now: int, event_id: uuid.UUID | None
+) -> tuple[StoryOutcome, ...]:
     active = loaded_story(state)
     if active is None:
         return ()
