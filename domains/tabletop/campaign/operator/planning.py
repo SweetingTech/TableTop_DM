@@ -24,7 +24,7 @@ from domains.tabletop.campaign.operator.tools import (
 )
 from kernel.errors import AuthorizationDenied
 
-OPERATOR_PROMPT_VERSION = "campaign-operator-plan-1.1.0"
+OPERATOR_PROMPT_VERSION = "campaign-operator-plan-1.2.0"
 OPERATOR_CONTEXT_BYTES = 65_536
 
 

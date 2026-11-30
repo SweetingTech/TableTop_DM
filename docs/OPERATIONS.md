@@ -5,10 +5,12 @@ for each world. The grant uses the existing world capability tables. The applica
 after restart. Revoking it removes the service actor's ability to run further operator tools.
 Grant timeline operations explicitly for worlds where the service may restore or correct history.
 
-Apply migrations through `034_campaign_operator_delegations.sql` before starting `python main.py operator-runner`
+Apply migrations through `035_campaign_operator_timeline_grant.sql` before starting `python main.py operator-runner`
 with the same PostgreSQL runtime configuration as the API. The runner processes the current
 world grant and recovers expired leases. Inspect the world's operator task endpoint for receipts,
 prerequisites, delegated child IDs, failures and cancellation status.
+Migration 035 upgrades already enabled optional timeline grants so the service can use the
+durable checkpoint, restore and resume services in that world.
 
 ## Campaign DM model
 

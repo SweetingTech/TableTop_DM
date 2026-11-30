@@ -58,6 +58,11 @@ operator facts and tool contracts. It produces typed steps or one material quest
 validates and persists a plan before invoking its first tool. Character speech and subjective
 context follow separate paths and never enter the instruction queue.
 
+Explicit outcome checks read a single authoritative active-branch snapshot and record the state
+hash and observed values in the task receipt. An arrival condition lives on the world clock and
+is evaluated inside its normal typed tick. It stops the world at the first matching position
+while existing character and offscreen travel policies choose their own movement.
+
 Party membership belongs to embodied entities. The party, invitations, and linked departure
 events are branch projections. Each member consents through the existing body authority.
 The scene presents the charter and membership to members and presents pending invitations

@@ -354,7 +354,8 @@ class PostgresOperatorTasks:
                     f"""
                     UPDATE sim.campaign_operator_tasks
                     SET status='QUEUED',
-                        progress=progress || '{{"attempts":0,"failure":null}}'::jsonb,
+                        progress=progress ||
+                            '{{"attempts":0,"failure":null,"failed_step":null}}'::jsonb,
                         available_at=clock_timestamp(),revision=revision+1,
                         updated_at=clock_timestamp()
                     WHERE (world_id,task_id)=(%s,%s)

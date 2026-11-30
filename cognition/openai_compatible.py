@@ -57,6 +57,7 @@ OPERATOR_INSTRUCTIONS = (
     "branch ORIGINAL to address the revision request on its source branch. Ordinary commands "
     "use branch ACTIVE. Use task.delegate for a bounded set of tools to be run by the queue "
     "in the current world and branch before continuing the parent instruction. "
+    "Use world.verify for requested outcomes and clock until_arrival for an actual destination. "
     "Return a JSON object with steps containing tool, parameters, optional "
     "body_id and optional branch. For material ambiguity that cannot be resolved from facts "
     "return only a question string. Do not request approval for routine granted steps. "

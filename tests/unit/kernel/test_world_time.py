@@ -118,6 +118,24 @@ def test_catch_up_is_bounded_and_stops_exactly_at_until_boundary():
     assert hashes[0] == hashes[1]
 
 
+def test_configuring_arrival_rejects_unbounded_ticks_and_does_not_restart_a_present_body():
+    app, ids = reference()
+    state = app.states.get(ids["branch_id"])
+    target = {
+        "entity_id": next(iter(state.projections["tabletop.entities"])),
+        "zone_id": "world",
+    }
+    configure(app, ids, paused=True)
+    existing = state.projections["tabletop.clock"]["singleton"]
+    assert "until_arrival" not in existing and "arrived_at" not in existing
+    with pytest.raises(ValueError, match="bounded tick"):
+        configure(app, ids, paused=False, seconds_per_tick=61, until_arrival=target)
+    configure(app, ids, paused=False, seconds_per_tick=10, until_arrival=target)
+    clock = read_clock(state)
+    assert clock is not None and clock.paused and clock.arrived_at == clock.seconds == 0
+    assert WorldRunner(lambda: app).run_once(NOW + timedelta(seconds=100)) == 0
+
+
 def test_paused_run_and_wrong_executor_reject_without_writes():
     app, ids = reference()
     configure(app, ids, paused=False)

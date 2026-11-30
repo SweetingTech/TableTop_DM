@@ -3,7 +3,7 @@
 | Grant | World capabilities |
 | --- | --- |
 | Ordinary management | `campaign.operator`, `world.read`, `world.read.all`, `action.propose`, `action.commit`, `entity.create`, `entity.control`, `entity.act`, `faction.manage`, `divine.invoke` |
-| Optional timeline operations | `campaign.operator.revise`, `run.branch`, `mind.read.all` |
+| Optional timeline operations | `campaign.operator.revise`, `run.branch`, `mind.read.all`, `mind.write.all`, `entity.read.secret` |
 
 The provisioning route requires the administrator's current `canonical.promote` capability in
 the requested world. The campaign continuation service uses the optional timeline grant and the

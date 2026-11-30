@@ -14,6 +14,7 @@ from domains.tabletop.activities import (
     WEATHER,
     ActivityRecord,
     advance_activities,
+    position,
 )
 from domains.tabletop.campaign.divine_interventions import DEITIES, PETITIONS, DivineOutcome
 from domains.tabletop.campaign.faction_plans import FACTIONS, PLANS, STOCKS, FactionOutcome
@@ -24,6 +25,32 @@ from kernel.event_factory import stable_event_id
 from kernel.state import BranchState
 
 CLOCK = "tabletop.clock"
+MAX_ARRIVAL_TICK_SECONDS = 60
+
+
+class ArrivalPoint(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    x: int = Field(ge=-(2**31), le=2**31 - 1)
+    y: int = Field(ge=-(2**31), le=2**31 - 1)
+    z: int = Field(default=0, ge=-(2**31), le=2**31 - 1)
+
+
+class ClockArrival(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    entity_id: uuid.UUID
+    zone_id: uuid.UUID | Literal["world"]
+    point: ArrivalPoint | None = None
+
+    def reached(self, state: BranchState) -> bool:
+        entity = str(self.entity_id)
+        body = state.projections.get("tabletop.entities", {}).get(entity)
+        if body is None or body.get("dead", False):
+            return False
+        actual = position(state, entity)
+        return actual["zone_id"] == str(self.zone_id) and (
+            self.point is None
+            or (actual["x"], actual["y"], actual["z"]) == (self.point.x, self.point.y, self.point.z)
+        )
 
 
 class Clock(BaseModel):
@@ -38,6 +65,8 @@ class Clock(BaseModel):
     offline_policy: Literal["FREEZE", "CATCH_UP"] = "FREEZE"
     max_catch_up_ticks: int = Field(default=10, ge=1, le=60)
     until_seconds: int | None = Field(default=None, ge=0)
+    until_arrival: ClockArrival | None = Field(default=None, exclude_if=lambda value: value is None)
+    arrived_at: int | None = Field(default=None, ge=0, exclude_if=lambda value: value is None)
     next_due: AwareDatetime
 
 
@@ -50,6 +79,7 @@ class ConfigureRequest(BaseModel):
     offline_policy: Literal["FREEZE", "CATCH_UP"] = "FREEZE"
     max_catch_up_ticks: int = Field(default=10, ge=1, le=60)
     until_seconds: int | None = Field(default=None, ge=0)
+    until_arrival: ClockArrival | None = Field(default=None, exclude_if=lambda value: value is None)
     wall_time: AwareDatetime
 
 
@@ -91,11 +121,25 @@ def configure(proposal: CommandProposal, state: BranchState) -> CommandResult:
     seconds = old.seconds if old else 0
     if request.until_seconds is not None and request.until_seconds <= seconds:
         raise ValueError("clock boundary must be in the future")
+    arrival = request.until_arrival
+    if arrival is not None and (
+        request.paused
+        or request.seconds_per_tick > MAX_ARRIVAL_TICK_SECONDS
+        or str(arrival.entity_id) not in state.projections.get("tabletop.entities", {})
+        or (
+            arrival.zone_id != "world"
+            and str(arrival.zone_id) not in state.projections.get("tabletop.spatial.zones", {})
+        )
+    ):
+        raise ValueError("arrival needs a running clock, known body and place, and a bounded tick")
+    already_arrived = arrival is not None and arrival.reached(state)
     clock = Clock(
-        **request.model_dump(exclude={"expected_epoch", "wall_time"}),
+        **request.model_dump(exclude={"expected_epoch", "wall_time", "paused"}),
         run_id=proposal.run_id,
         seconds=seconds,
         epoch=request.expected_epoch + 1,
+        paused=request.paused or already_arrived,
+        arrived_at=seconds if already_arrived else None,
         next_due=request.wall_time.astimezone(UTC) + timedelta(seconds=1),
     )
     return CommandResult(
@@ -111,9 +155,12 @@ def advance_result(
     state: BranchState, clock: Clock, until: int, event_id: uuid.UUID | None = None, **updates
 ) -> CommandResult:
     working = state.working_copy()
-    records, faction_outcomes, divine_outcomes, story_outcomes = advance_activities(
-        working, until, event_id
+    arrival = clock.until_arrival if not clock.paused else None
+    until, records, faction_outcomes, divine_outcomes, story_outcomes = advance_activities(
+        working, until, event_id, stop_when=arrival.reached if arrival is not None else None
     )
+    if arrival is not None and arrival.reached(working):
+        updates.update(paused=True, arrived_at=until)
     updated = clock.model_copy(update={"seconds": until, "step": clock.step + 1, **updates})
     deltas = [StateDelta(projection=CLOCK, operation="SET", values=updated.model_dump(mode="json"))]
     current = working.projections.get(ACTIVITIES, {})
@@ -210,6 +257,8 @@ def tick(proposal: CommandProposal, state: BranchState) -> CommandResult:
             clock.max_catch_up_ticks, int((request.wall_time - clock.next_due).total_seconds()) + 1
         )
     )
+    if clock.until_arrival is not None:
+        count = min(count, MAX_ARRIVAL_TICK_SECONDS // clock.seconds_per_tick)
     until = clock.seconds + count * clock.seconds_per_tick
     if clock.until_seconds is not None:
         until = min(until, clock.until_seconds)

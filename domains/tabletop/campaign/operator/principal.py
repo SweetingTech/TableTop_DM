@@ -32,7 +32,9 @@ MANAGEMENT = frozenset(
         "divine.invoke",
     }
 )
-REVISION = frozenset({REVISE, "run.branch", "mind.read.all"})
+REVISION = frozenset(
+    {REVISE, "run.branch", "mind.read.all", "mind.write.all", "entity.read.secret"}
+)
 
 
 class OperatorGrant(BaseModel):

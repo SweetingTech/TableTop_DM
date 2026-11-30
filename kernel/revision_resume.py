@@ -220,6 +220,7 @@ class PostgresRevisionResume:
                 if clock.until_seconds is not None and clock.until_seconds > clock.seconds
                 else None
             ),
+            until_arrival=clock.until_arrival if clock.arrived_at is None else None,
             wall_time=now,
         )
         proposal = CommandProposal(

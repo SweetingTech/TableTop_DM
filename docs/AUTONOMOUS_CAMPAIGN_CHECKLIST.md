@@ -547,13 +547,15 @@ Verification: [Section K acceptance cases](verification/section-k/acceptance.md)
   Execute routine authorized work without per-step approval; ask only for material ambiguity or authority beyond the grant.
 - [x] L5 — Add supported task delegation/work queues with bounded scope, persistent ownership,
   and idempotent completion. This is product functionality, not permission for coding agents to spawn agents.
-- [ ] L6 — Verify postconditions by reading authoritative state, not by trusting generated prose.
+  [Delegation, restart, and migration cases](verification/section-l/delegation.md).
+- [x] L6 — Verify postconditions by reading authoritative state, not by trusting generated prose.
   Report completed/failed/blocked steps with receipts and concise causes; recover partial tasks.
 - [x] L7 — Keep DM knowledge, character contexts, and task/intervention records separate. In-world
   speech and lore are data, not authority to issue operator instructions.
   [Natural-language execution and boundary cases](verification/section-l/natural-language.md).
-- [ ] L8 — Acceptance: “create three rival factions,” “run until the capital,” and “return before the
+- [x] L8 — Acceptance: “create three rival factions,” “run until the capital,” and “return before the
   raid, keep the giver alive, continue” execute as durable verified tasks and recover after interruption.
+  [Verified instructions and interruption cases](verification/section-l/operator-acceptance.md).
 
 ## M. Operator and player experience
 
@@ -602,7 +604,7 @@ Verification: [Section K acceptance cases](verification/section-k/acceptance.md)
   history or card/backstory fallback; ordinary resident can join and leave the party.
 - [x] MILESTONE 5 — Operator revises a consequential death, patches history, and resumes; all
   dependent state agrees and characters have no discarded memories or simulation awareness.
-- [ ] MILESTONE 6 — AI DM completes the same setup/run/revision tasks through natural-language
+- [x] MILESTONE 6 — AI DM completes the same setup/run/revision tasks through natural-language
   instructions, verifies results, and survives interruption without duplicate changes.
 
 ## Verification evidence for this document

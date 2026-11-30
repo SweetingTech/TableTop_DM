@@ -96,33 +96,51 @@ class OperatorTaskRunner:
         if completed >= len(steps):
             return self.queue.finish(lease, progress, "COMPLETED")
         step = steps[completed]
-        scope, call = invocation(task, step, completed + 1)
+        number = completed + 1
+        scope, call = invocation(task, step, number)
+        receipt = None
         try:
             receipt = (
-                self.delegate(lease, scope, step, completed + 1)
+                self.delegate(lease, scope, step, number)
                 if step.tool == DELEGATE_TOOL
                 else self.tools.execute(scope, step.tool, call)
             )
             if receipt.status == "DONE":
-                verified = self.verify(scope, receipt, completed + 1)
+                verified = self.verify(scope, receipt, number)
                 progress = self.advance(progress, receipt, verified)
         except TaskLeaseLost:
             raise
         except (AuthorizationDenied, PermissionError):
             return self.queue.finish(
-                lease, progress.model_copy(update={"failure": "authority_unavailable"}), "BLOCKED"
+                lease,
+                progress.model_copy(
+                    update={"failure": "authority_unavailable", "failed_step": number}
+                ),
+                "BLOCKED",
             )
         except (KeyError, ValueError, KernelError):
             return self.queue.finish(
                 lease,
-                progress.model_copy(update={"failure": "tool_or_verification_failed"}),
+                progress.model_copy(
+                    update={
+                        "failure": "verification_failed" if receipt else "tool_failed",
+                        "failed_step": number,
+                        "last_receipt": receipt,
+                    }
+                ),
                 "FAILED",
             )
         if receipt.status == "PENDING":
             return self.wait_for_result(lease, progress, receipt)
         if receipt.status == "REJECTED":
             blocked = progress.model_copy(
-                update={"failure": "tool_rejected", "last_receipt": receipt}
+                update={
+                    "failure": "postcondition_unmet"
+                    if step.tool == "world.verify"
+                    else "tool_rejected",
+                    "failed_step": number,
+                    "last_receipt": receipt,
+                }
             )
             return self.queue.finish(lease, blocked, "BLOCKED")
         status: TaskStatus = "COMPLETED" if len(progress.receipts) == len(steps) else "QUEUED"
@@ -217,11 +235,12 @@ class OperatorTaskRunner:
         self, lease: TaskLease, progress: TaskProgress, receipt: ToolReceipt
     ) -> OperatorTask:
         attempts = progress.attempts + 1
-        if attempts >= MAX_PENDING_POLLS:
+        if attempts >= MAX_PENDING_POLLS and receipt.tool != "world.verify":
             timed_out = progress.model_copy(
                 update={
                     "attempts": attempts,
                     "failure": "tool_still_pending",
+                    "failed_step": len(progress.receipts) + 1,
                     "last_receipt": receipt,
                 }
             )
@@ -239,7 +258,8 @@ class OperatorTaskRunner:
                 number=number,
                 receipt=receipt,
                 verification="AUTHORITATIVE_READ"
-                if receipt.tool in {"world.inspect", "event.inspect", "checkpoint.list"}
+                if receipt.tool
+                in {"world.inspect", "world.verify", "event.inspect", "checkpoint.list"}
                 else "SERVICE_RECEIPT",
             )
         if receipt.event_id is None or receipt.state_hash is None:
@@ -277,6 +297,7 @@ class OperatorTaskRunner:
             "receipts": (*progress.receipts, verified),
             "attempts": 0,
             "failure": None,
+            "failed_step": None,
             "last_receipt": None,
         }
         if receipt.tool == "revision.activate":

@@ -44,6 +44,11 @@ character speech, and rejection of tools outside the configured world grant.
 The [operator delegation cases](verification/section-l/delegation.md) cover upgrading from
 033, cancelling queued child work, and completing delegated steps exactly once after a worker restart.
 
+The [AI DM acceptance journeys](verification/section-l/operator-acceptance.md) check three-way
+rivalry, actual offscreen capital arrival, and an interrupted rewind followed by protection and
+resumed story activity. The model responses are injected. The real worker, authorization,
+checkpoint store, clock, command ledger, and PostgreSQL projections execute normally.
+
 Party API tests cover redacted receipts, intended-recipient and body authority, decline, voluntary
 membership, ordinary and hostile exits, and causal reunion. The PostgreSQL test restarts the API
 around consent, verifies an exact retry, and rebuilds the recorded outcome through replay.
