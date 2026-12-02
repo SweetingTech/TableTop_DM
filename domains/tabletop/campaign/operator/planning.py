@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import re
+import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Any, Protocol, Self
 
@@ -22,10 +24,32 @@ from domains.tabletop.campaign.operator.tools import (
     ToolInvocation,
     ToolScope,
 )
+from domains.tabletop.campaign.operator.verification import (
+    ArrivalCondition,
+    LivingBody,
+    ProtectedBody,
+    RestoredCheckpoint,
+    RivalFactions,
+    RunningClock,
+    StoryStage,
+    WorldVerificationRequest,
+)
+from domains.tabletop.world_time import ClockArrival
 from kernel.errors import AuthorizationDenied
 
-OPERATOR_PROMPT_VERSION = "campaign-operator-plan-1.2.0"
+OPERATOR_PROMPT_VERSION = "campaign-operator-plan-1.3.0"
 OPERATOR_CONTEXT_BYTES = 65_536
+RIVAL_COUNTS = (
+    "two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen"
+).split()
+RIVAL_REQUEST = re.compile(
+    rf"create\s+({'|'.join(RIVAL_COUNTS)}|[0-9]{{1,2}})\s+rival\s+factions[.!]?",
+    re.IGNORECASE,
+)
+ARRIVAL_REQUEST = re.compile(r"run until (?:the )?(.+?) reaches (?:the )?(.+?)[.!]?", re.IGNORECASE)
+RETURN_REQUEST = re.compile(
+    r"return before (.+?), keep (?:the )?(.+?) alive, (?:and )?continue[.!]?", re.IGNORECASE
+)
 
 
 class PlanningInput(EmptyRequest):
@@ -35,6 +59,7 @@ class PlanningInput(EmptyRequest):
     tools: tuple[dict[str, Any], ...]
     observed_at: AwareDatetime
     seed: int
+    outcome: WorldVerificationRequest | None = None
 
 
 class PlanningResponse(EmptyRequest):
@@ -84,6 +109,144 @@ def task_inventory(tools: CampaignOperatorTools, scope: ToolScope) -> tuple[dict
     )
 
 
+def declared_outcome(task: OperatorTask) -> WorldVerificationRequest | None:
+    return next(
+        (
+            item.outcome
+            for item in reversed(task.progress.clarifications)
+            if item.outcome is not None
+        ),
+        task.request.outcome,
+    )
+
+
+def label_key(label: str) -> str:
+    return " ".join(label.casefold().split())
+
+
+def arrival_outcome(
+    facts: dict[str, Any], subject: str, destination: str
+) -> WorldVerificationRequest | None:
+    bodies = [row for row in facts["entities"] if label_key(row["name"]) == subject]
+    zones = [
+        {"zone_id": zone_id}
+        for zone_id, zone in facts["zones"].items()
+        if label_key(zone["name"]) == destination
+    ]
+    landmarks = [
+        {
+            "zone_id": row["location"]["zone_id"],
+            "point": {key: row["location"].get(key, 0) for key in ("x", "y", "z")},
+        }
+        for row in facts["entities"]
+        if row["type"] == "LANDMARK"
+        and label_key(row["name"]) == destination
+        and {"x", "y", "zone_id"} <= row["location"].keys()
+    ]
+    places = [*zones, *landmarks]
+    if len(bodies) != 1 or len(places) != 1:
+        return None
+    target = ClockArrival.model_validate({"entity_id": bodies[0]["entity_id"], **places[0]})
+    return WorldVerificationRequest(
+        conditions=(ArrivalCondition(kind="CLOCK_ARRIVAL", target=target),)
+    )
+
+
+def rewind_outcome(
+    facts: dict[str, Any], before: str, subject: str
+) -> WorldVerificationRequest | None:
+    checkpoints = [
+        row for row in facts.get("checkpoints", ()) if label_key(row["label"]) == f"before {before}"
+    ]
+    bodies = [row for row in facts["entities"] if label_key(row["name"]) == subject]
+    if len(checkpoints) != 1 or len(bodies) != 1:
+        return None
+    checkpoint = checkpoints[0]
+    label = re.compile(rf"\b{re.escape(before.removeprefix('the '))}\b")
+    scenes = [
+        scene
+        for scene in facts["story_outline"]
+        if label.search(label_key(scene["title"]))
+        and facts["story_stages"].get(scene["scene_id"]) == "COMPLETED"
+        and checkpoint["seconds"] < scene["opens_seconds"]
+    ]
+    if len(scenes) != 1:
+        return None
+    entity_id = uuid.UUID(bodies[0]["entity_id"])
+    return WorldVerificationRequest(
+        conditions=(
+            RestoredCheckpoint(
+                kind="RESTORED_CHECKPOINT",
+                checkpoint_id=uuid.UUID(checkpoint["checkpoint_id"]),
+                source_branch_id=uuid.UUID(facts["canonical_branch_id"]),
+            ),
+            LivingBody(kind="BODY_ALIVE", entity_id=entity_id),
+            ProtectedBody(kind="BODY_PROTECTED", entity_id=entity_id),
+            RunningClock(kind="CLOCK_RUNNING"),
+            StoryStage(kind="STORY_STAGE", scene_id=scenes[0]["scene_id"], stage="COMPLETED"),
+        ),
+        wait_until_seconds=scenes[0]["deadline_seconds"],
+    )
+
+
+def resolve_named_outcome(
+    instruction: str, facts: dict[str, Any]
+) -> WorldVerificationRequest | None:
+    normalized = label_key(instruction)
+    if match := ARRIVAL_REQUEST.fullmatch(normalized):
+        return arrival_outcome(facts, *match.groups())
+    if match := RETURN_REQUEST.fullmatch(normalized):
+        return rewind_outcome(facts, *match.groups())
+    return None
+
+
+def required_rivals(instruction: str) -> int | None:
+    match = RIVAL_REQUEST.fullmatch(instruction.strip())
+    if match is None:
+        return None
+    count = match[1].lower()
+    number = int(count) if count.isdecimal() else RIVAL_COUNTS.index(count) + 2
+    return number if 2 <= number <= 16 else None
+
+
+def plan_outcome(
+    request: PlanningInput, steps: tuple[TaskStep, ...]
+) -> WorldVerificationRequest | None:
+    count = required_rivals(request.instruction)
+    if count is None:
+        return request.outcome
+
+    # The instruction fixes the count. The manager or planner may name the factions.
+    proposed = request.outcome
+    if proposed is None:
+        terminal = steps[-1]
+        if terminal.tool != "world.verify" or terminal.branch != "ACTIVE":
+            raise ValueError("rival faction creation requires a terminal rivalry check")
+        proposed = WorldVerificationRequest.model_validate(terminal.parameters)
+    existing = tuple(sorted(request.facts["factions"]))
+    rivalry = next(
+        (
+            condition
+            for condition in proposed.conditions
+            if isinstance(condition, RivalFactions)
+            and len(set(condition.faction_ids)) == len(condition.faction_ids) == count
+            and not set(condition.faction_ids).intersection(existing)
+        ),
+        None,
+    )
+    if rivalry is None:
+        raise ValueError("rivalry check does not match the requested number of new factions")
+    pinned = rivalry.model_copy(update={"previous_faction_ids": existing})
+    if request.outcome is None:
+        return WorldVerificationRequest(conditions=(pinned,))
+    conditions = tuple(
+        pinned if condition == rivalry else condition for condition in proposed.conditions
+    )
+    return WorldVerificationRequest(
+        conditions=conditions, wait_until_seconds=request.outcome.wait_until_seconds
+    )
+
+
 def prepare_planning(tools: CampaignOperatorTools, task: OperatorTask) -> tuple[PlanningInput, str]:
     scope = ToolScope(task.world_id, task.progress.active_branch_id, task.operator_actor_id)
     inventory = tuple(compact_schema(entry) for entry in task_inventory(tools, scope))
@@ -124,6 +287,7 @@ def prepare_planning(tools: CampaignOperatorTools, task: OperatorTask) -> tuple[
         scene: progress.get("stage")
         for scene, progress in current["story_progress"].get("scenes", {}).items()
     }
+    facts["story_outline"] = current["story_outline"]
     if any(item["name"] == "checkpoint.list" for item in inventory):
         checkpoint_result = tools.execute(
             scope,
@@ -146,6 +310,7 @@ def prepare_planning(tools: CampaignOperatorTools, task: OperatorTask) -> tuple[
         tools=inventory,
         observed_at=datetime.now(UTC),
         seed=seed,
+        outcome=declared_outcome(task) or resolve_named_outcome(task.request.instruction, facts),
     ), read.state_hash
 
 

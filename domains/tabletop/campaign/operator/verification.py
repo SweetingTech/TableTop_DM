@@ -9,6 +9,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from domains.tabletop.campaign.faction_plans import read_factions
+from domains.tabletop.campaign.protection import PROTECTIONS, milestone_stage
 from domains.tabletop.campaign.setup import DEFINITION, ENTITIES
 from domains.tabletop.campaign.story import DIRECTOR, Stage
 from domains.tabletop.world_time import Clock, ClockArrival, read_clock
@@ -24,6 +25,9 @@ class StateCondition(BaseModel):
 class RivalFactions(StateCondition):
     kind: Literal["FACTION_RIVALRY"]
     faction_ids: tuple[FactionID, ...] = Field(min_length=2, max_length=16)
+    previous_faction_ids: tuple[FactionID, ...] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 class ArrivalCondition(StateCondition):
@@ -33,6 +37,11 @@ class ArrivalCondition(StateCondition):
 
 class LivingBody(StateCondition):
     kind: Literal["BODY_ALIVE"]
+    entity_id: uuid.UUID
+
+
+class ProtectedBody(StateCondition):
+    kind: Literal["BODY_PROTECTED"]
     entity_id: uuid.UUID
 
 
@@ -46,8 +55,20 @@ class StoryStage(StateCondition):
     stage: Stage
 
 
+class RestoredCheckpoint(StateCondition):
+    kind: Literal["RESTORED_CHECKPOINT"]
+    checkpoint_id: uuid.UUID
+    source_branch_id: uuid.UUID | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
 Condition = Annotated[
-    RivalFactions | ArrivalCondition | LivingBody | RunningClock | StoryStage,
+    RivalFactions
+    | ArrivalCondition
+    | LivingBody
+    | ProtectedBody
+    | RunningClock
+    | StoryStage
+    | RestoredCheckpoint,
     Field(discriminator="kind"),
 ]
 
@@ -58,7 +79,10 @@ class WorldVerificationRequest(StateCondition):
 
 
 def check_condition(
-    state: BranchState, clock: Clock | None, condition: Condition
+    state: BranchState,
+    clock: Clock | None,
+    condition: Condition,
+    restoration: dict[str, str] | None = None,
 ) -> tuple[bool, dict[str, Any]]:
     match condition:
         case RivalFactions():
@@ -78,7 +102,13 @@ def check_condition(
             complete = len(found) == len(condition.faction_ids) and len(pairs) == (
                 len(found) * (len(found) - 1) // 2
             )
-            return complete, {"factions": found, "rivalries": pairs}
+            observed = {"factions": found, "rivalries": pairs}
+            if condition.previous_faction_ids is not None:
+                previous = set(condition.previous_faction_ids)
+                additions = set(factions) - previous
+                complete = complete and previous.issubset(factions) and additions == set(found)
+                observed["new_factions"] = sorted(additions)
+            return complete, observed
         case ArrivalCondition():
             arrived = (
                 clock.arrived_at
@@ -90,6 +120,17 @@ def check_condition(
             body = state.projections.get(ENTITIES, {}).get(str(condition.entity_id))
             alive = body is not None and not body.get("dead", False)
             return alive, {"alive": alive, "hp": body.get("hp") if body else None}
+        case ProtectedBody():
+            rule = state.projections.get(PROTECTIONS, {}).get(str(condition.entity_id), {})
+            milestone = rule.get("until_scene_id")
+            protected = (
+                bool(rule.get("enabled"))
+                and rule.get("scope") == "ANY_DAMAGE"
+                and clock is not None
+                and clock.seconds < rule["expires_seconds"]
+                and (milestone is None or milestone_stage(state, milestone) != "COMPLETED")
+            )
+            return protected, {"protected": protected}
         case RunningClock():
             running = clock is not None and not clock.paused
             return running, {"running": running}
@@ -97,15 +138,24 @@ def check_condition(
             scene = state.projections.get(DIRECTOR, {}).get("singleton", {}).get("scenes", {})
             actual = scene.get(condition.scene_id, {}).get("stage")
             return actual == condition.stage, {"stage": actual}
+        case RestoredCheckpoint():
+            restored = restoration or {}
+            matched = restored.get("checkpoint_id") == str(condition.checkpoint_id) and (
+                condition.source_branch_id is None
+                or restored.get("source_branch_id") == str(condition.source_branch_id)
+            )
+            return matched, restored
 
 
 def verify_conditions(
-    state: BranchState, request: WorldVerificationRequest
+    state: BranchState,
+    request: WorldVerificationRequest,
+    restoration: dict[str, str] | None = None,
 ) -> tuple[Literal["DONE", "PENDING", "REJECTED"], dict[str, Any]]:
     clock = read_clock(state)
     checks = []
     for condition in request.conditions:
-        matched, actual = check_condition(state, clock, condition)
+        matched, actual = check_condition(state, clock, condition, restoration)
         checks.append(
             {"expected": condition.model_dump(mode="json"), "matched": matched, "observed": actual}
         )
@@ -114,8 +164,14 @@ def verify_conditions(
     elif (
         clock is not None
         and not clock.paused
-        and request.wait_until_seconds is not None
-        and clock.seconds < request.wait_until_seconds
+        and (
+            clock.seconds < request.wait_until_seconds
+            if request.wait_until_seconds is not None
+            else any(
+                isinstance(condition, ArrivalCondition) and condition.target == clock.until_arrival
+                for condition in request.conditions
+            )
+        )
     ):
         status = "PENDING"
     else:

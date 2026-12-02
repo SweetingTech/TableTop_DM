@@ -24,13 +24,16 @@ class OperatorFixture:
         return self.replies.pop(0)
 
 
-def natural(scope, instruction, key):
-    return {
+def natural(scope, instruction, key, *, outcome=None):
+    request = {
         "instruction": instruction,
         "idempotency_key": key,
         "branch_id": scope["branch_id"],
         "run_id": scope["run_id"],
     }
+    if outcome is not None:
+        request["outcome"] = outcome
+    return request
 
 
 def test_generated_plan_is_private_and_restarts_without_another_provider_call(
@@ -68,7 +71,8 @@ def test_generated_plan_is_private_and_restarts_without_another_provider_call(
     runner = app.extensions["operator_task_runner"]
     runner.provider = provider
     instruction = "Post a North Gate Sentinel. PRIVATE_OPERATOR_NOTE"
-    task = submit_task(admin, scope, natural(scope, instruction, "sentinel"))
+    outcome = {"conditions": [{"kind": "BODY_ALIVE", "entity_id": sentinel}]}
+    task = submit_task(admin, scope, natural(scope, instruction, "sentinel", outcome=outcome))
     url = f"{task_path(scope)}/{task['task_id']}"
     assert runner.run_once() == 1
     queued = admin.get(url).get_json()
@@ -82,10 +86,13 @@ def test_generated_plan_is_private_and_restarts_without_another_provider_call(
     restarted, operator = fresh_client(tmp_path)
     loop = restarted.extensions["operator_task_runner"]
     assert loop.provider is None
-    assert loop.run_once() == 1 and loop.run_once() == 1
+    for _ in range(3):
+        assert loop.run_once() == 1
     complete = operator.get(url).get_json()
     assert complete["status"] == "COMPLETED" and complete["progress"]["plan"] == planned
-    assert len(complete["progress"]["receipts"]) == 2 and len(provider.requests) == 1
+    receipts = complete["progress"]["receipts"]
+    assert len(receipts) == 3 and len(provider.requests) == 1
+    assert receipts[-1]["receipt"]["output"]["checks"][0]["observed"]["alive"]
     visible = player.get(scene + "/scene").get_data(as_text=True)
     assert instruction not in visible and "PRIVATE_OPERATOR_NOTE" not in visible
     assert player.get(url).status_code == 403
@@ -94,26 +101,30 @@ def test_generated_plan_is_private_and_restarts_without_another_provider_call(
 def test_material_clarification_and_disallowed_tools_do_not_commit_world_changes(
     isolated_integration_stack, monkeypatch, tmp_path
 ):
-    app, (admin, player, _, _, _, _, scope) = prepare(
+    app, (admin, player, card, _, _, _, scope) = prepare(
         isolated_integration_stack, monkeypatch, tmp_path
     )
     world_grant(admin, scope)
     runner = app.extensions["operator_task_runner"]
     provider = OperatorFixture(
-        {"question": "Which gate should the sentinel watch?"},
+        {"question": "Which guard should I check?"},
         {"steps": [{"tool": "world.inspect"}]},
         {"steps": [{"tool": "revision.activate", "parameters": {"request_id": str(uuid.uuid4())}}]},
     )
     runner.provider = provider
-    task = submit_task(admin, scope, natural(scope, "Send a guard to the gate", "gate"))
+    task = submit_task(admin, scope, natural(scope, "Check whether the guard is alive", "guard"))
     url = f"{task_path(scope)}/{task['task_id']}"
     assert runner.run_once() == 1
     blocked = admin.get(url).get_json()
     assert blocked["status"] == "BLOCKED"
-    assert blocked["progress"]["question"] == "Which gate should the sentinel watch?"
+    assert blocked["progress"]["question"] == "Which guard should I check?"
     assert blocked["progress"]["receipts"] == []
     assert admin.post(url + "/retry").status_code == 409
-    answer = {"expected_revision": blocked["revision"], "answer": "The north gate."}
+    answer = {
+        "expected_revision": blocked["revision"],
+        "answer": "The guard I selected.",
+        "outcome": {"conditions": [{"kind": "BODY_ALIVE", "entity_id": card["entity_id"]}]},
+    }
     assert player.post(url + "/clarification", json=answer).status_code == 403
     assert (
         admin.post(url + "/clarification", json={**answer, "expected_revision": 0}).status_code
@@ -122,7 +133,8 @@ def test_material_clarification_and_disallowed_tools_do_not_commit_world_changes
     addressed = admin.post(url + "/clarification", json=answer)
     assert addressed.status_code == 200 and addressed.get_json()["status"] == "QUEUED"
     assert admin.post(url + "/clarification", json=answer).get_json() == addressed.get_json()
-    assert runner.run_once() == 1 and runner.run_once() == 1
+    for _ in range(3):
+        assert runner.run_once() == 1
     assert admin.get(url).get_json()["status"] == "COMPLETED"
     assert provider.requests[1].clarifications[0].answer == answer["answer"]
 
@@ -132,3 +144,64 @@ def test_material_clarification_and_disallowed_tools_do_not_commit_world_changes
     assert denied_task["status"] == "BLOCKED"
     assert denied_task["progress"]["failure"] == "invalid_operator_plan"
     assert denied_task["progress"]["receipts"] == []
+
+
+def test_planner_cannot_replace_an_authenticated_outcome(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    app, (admin, _, card, _, _, _, scope) = prepare(
+        isolated_integration_stack, monkeypatch, tmp_path
+    )
+    world_grant(admin, scope)
+    runner = app.extensions["operator_task_runner"]
+    wrong_check = {"kind": "BODY_ALIVE", "entity_id": card["entity_id"]}
+    plan = {"steps": [{"tool": "world.verify", "parameters": {"conditions": [wrong_check]}}]}
+    runner.provider = OperatorFixture(plan, plan)
+    instruction = "Bring the ranger back alive"
+    task = submit_task(admin, scope, natural(scope, instruction, "ranger"))
+    url = f"{task_path(scope)}/{task['task_id']}"
+    assert runner.run_once() == 1
+    blocked = admin.get(url).get_json()
+    assert blocked["status"] == "BLOCKED" and blocked["progress"]["failure"] == "outcome_required"
+    assert blocked["progress"]["receipts"] == []
+    answer = {"expected_revision": blocked["revision"], "answer": "The selected ranger"}
+    assert admin.post(url + "/clarification", json=answer).status_code == 409
+    right_check = {"kind": "BODY_ALIVE", "entity_id": str(uuid.uuid4())}
+    answer["outcome"] = {"conditions": [right_check]}
+    assert admin.post(url + "/clarification", json=answer).status_code == 200
+    for _ in range(3):
+        assert runner.run_once() == 1
+    final = admin.get(url).get_json()
+    progress = final["progress"]
+    assert final["status"] == "BLOCKED" and progress["failure"] == "postcondition_unmet"
+    assert progress["receipts"][0]["receipt"]["output"]["checks"][0]["matched"]
+    check = progress["last_receipt"]["output"]["checks"][0]
+    assert check["expected"] == right_check and not check["matched"]
+
+
+def test_invalid_typed_terminal_check_fails_only_its_own_task(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    app, (admin, _, card, _, _, _, scope) = prepare(
+        isolated_integration_stack, monkeypatch, tmp_path
+    )
+    world_grant(admin, scope)
+    outcome = {"conditions": [{"kind": "BODY_ALIVE", "entity_id": card["entity_id"]}]}
+    tasks = [
+        submit_task(
+            admin,
+            scope,
+            {
+                **natural(scope, "Check the body", name, outcome=outcome),
+                "steps": [{"tool": name}],
+            },
+        )
+        for name in ("world.verify", "world.inspect")
+    ]
+    bad, good = (f"{task_path(scope)}/{task['task_id']}" for task in tasks)
+    runner = app.extensions["operator_task_runner"]
+    for _ in range(3):
+        assert runner.run_once() == 1
+    invalid = admin.get(bad).get_json()
+    assert invalid["status"] == "FAILED" and invalid["progress"]["failure"] == "tool_failed"
+    assert admin.get(good).get_json()["status"] == "COMPLETED"

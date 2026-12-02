@@ -55,7 +55,8 @@ on their card, backstory, and observed play history.
   with an instruction and typed steps. The runner records verified receipts and resumes
   unfinished work after restart. A task can delegate a bounded set of steps to the same world's queue.
 - A configured [campaign DM model](docs/API_AND_WORKFLOWS.md#natural-language-operator-instructions)
-  can turn a world manager's instruction into a durable, typed plan and execute it under the world's grant.
+  can turn a world manager's instruction into a durable, typed plan and execute it under the world's
+  grant. A generated task completes after the worker verifies the requested outcome in saved world state.
 - The campaign clock can stop when a named body reaches its destination. Operator tasks can verify
   the arrival, rival faction setup, character survival and story progress against saved world state.
 - World managers can [hold a branch at its committed boundary](docs/API_AND_WORKFLOWS.md#checkpoint-holds).

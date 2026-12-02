@@ -23,7 +23,8 @@ world grant endpoint to enable that actor in the worlds it should manage.
 
 The task status shows persisted plans, material clarifications and stable provider failure codes.
 Configure the provider and retry an unplanned task if it was blocked. A task with a saved plan
-can proceed through its remaining steps.
+and verified outcome conditions can proceed through its remaining steps. An unfinished legacy
+plan without those conditions can accept a typed outcome from the manager and resume its receipts.
 
 Apply `020_contextual_support_evidence.sql` before updating the app and character runner.
 The migration preserves existing choice rows and expands the source guard for the new version.

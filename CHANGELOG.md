@@ -1,5 +1,8 @@
 # Changelog
 
+- Require a verified campaign outcome before a generated AI DM task completes. Recover the saved
+  plan, verified steps and outcome across an actual operator worker process restart.
+
 - Verify operator task outcomes against the active campaign and stop the world clock at an
   actual arrival. The optional timeline grant now supports checkpoint inspection, revision,
   protection and resume through the AI DM task runner.

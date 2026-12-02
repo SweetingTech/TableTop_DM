@@ -39,15 +39,18 @@ cancellation, and recovery from a failed step. The packaging verifier checks mig
 
 The [natural-language operator cases](verification/section-l/natural-language.md) exercise the
 loopback provider adapter, durable plan recovery, clarification authorization, separation from
-character speech, and rejection of tools outside the configured world grant.
+character speech, and rejection of tools outside the configured world grant. Regression cases
+reject an inspection in place of faction creation and block completion when the planner verifies a
+different condition from the manager's requested outcome.
 
 The [operator delegation cases](verification/section-l/delegation.md) cover upgrading from
 033, cancelling queued child work, and completing delegated steps exactly once after a worker restart.
 
 The [AI DM acceptance journeys](verification/section-l/operator-acceptance.md) check three-way
 rivalry, actual offscreen capital arrival, and an interrupted rewind followed by protection and
-resumed story activity. The model responses are injected. The real worker, authorization,
-checkpoint store, clock, command ledger, and PostgreSQL projections execute normally.
+resumed story activity. The rewind test starts the CLI worker with a scripted loopback provider,
+exits that process with four persisted receipts and a pending check, and starts a new CLI worker
+with the provider disabled. The new worker verifies the same requested outcome over PostgreSQL.
 
 Party API tests cover redacted receipts, intended-recipient and body authority, decline, voluntary
 membership, ordinary and hostile exits, and causal reunion. The PostgreSQL test restarts the API

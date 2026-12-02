@@ -56,8 +56,10 @@ the parent and the same world operator. The child carries a fixed branch and run
 use their own kernel command identities and the parent verifies the child's persisted progress.
 
 Operator planning pins the provider and prompt versions, seed, and inspected state hash to a
-validated plan. The kernel applies the normal world, branch, actor and tool checks to every
-step against current state. Recovered tasks resume the stored plan and its verified receipts.
+validated plan. A generated task also pins an outcome supplied by the authenticated manager or
+derived from a supported instruction and authoritative starting state. The final active-branch
+read must match the pinned outcome before completion. The kernel applies the normal world, branch,
+actor and tool checks to every step. Recovered tasks resume the stored plan and verified receipts.
 
 The clock can store an arrival target for an existing body and zone, with optional coordinates.
 A conditioned tick advances at most 60 simulated seconds and tests the position at each second.

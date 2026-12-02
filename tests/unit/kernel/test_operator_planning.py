@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import uuid
 from datetime import UTC, datetime
 
 import pytest
@@ -11,7 +12,10 @@ from domains.tabletop.campaign.operator.planning import (
     PlanningInput,
     PlanningResponse,
     compact_schema,
+    plan_outcome,
+    resolve_named_outcome,
 )
+from domains.tabletop.campaign.operator.tasks import TaskStep
 from tests.unit.cognition.test_deliberation_transport import model_server
 
 pytestmark = pytest.mark.unit
@@ -69,3 +73,53 @@ def test_operator_plan_has_one_outcome_and_keeps_schema_property_names():
         PlanningResponse.model_validate({"steps": [{"tool": "world.inspect"}], "success": True})
     schema = {"properties": {"description": {"title": "Description", "type": "string"}}}
     assert compact_schema(schema) == {"properties": {"description": {"type": "string"}}}
+
+
+@pytest.mark.parametrize(
+    ("ids", "expected"),
+    [
+        (["a", "b", "c"], True),
+        (["a", "b"], False),
+        (["a", "a", "c"], False),
+        (["a", "b", "old"], False),
+    ],
+)
+def test_rival_faction_outcome_matches_requested_count_and_excludes_existing(ids, expected):
+    request = PlanningInput(
+        instruction="Create three rival factions.",
+        clarifications=(),
+        facts={"factions": {"old": {}}},
+        tools=(),
+        observed_at=datetime.now(UTC),
+        seed=7,
+    )
+    parameters = {"conditions": [{"kind": "FACTION_RIVALRY", "faction_ids": ids}]}
+    steps = (TaskStep(tool="world.verify", parameters=parameters),)
+    if expected:
+        outcome = plan_outcome(request, steps)
+        parameters["conditions"][0]["previous_faction_ids"] = ["old"]
+        assert (
+            outcome is not None and outcome.model_dump(mode="json", exclude_none=True) == parameters
+        )
+    else:
+        with pytest.raises(ValueError, match="requested number of new factions"):
+            plan_outcome(request, steps)
+
+
+def test_named_arrival_requires_an_unambiguous_subject_and_destination():
+    courier, capital = (str(uuid.uuid4()) for _ in range(2))
+    facts = {
+        "entities": [{"name": "Courier", "type": "NPC", "entity_id": courier}],
+        "zones": {capital: {"name": "Capital"}},
+    }
+    instruction = "Run until the Courier reaches the Capital."
+    outcome = resolve_named_outcome(instruction, facts)
+    assert outcome is not None
+    assert outcome.model_dump(mode="json")["conditions"] == [
+        {
+            "kind": "CLOCK_ARRIVAL",
+            "target": {"entity_id": courier, "zone_id": capital, "point": None},
+        }
+    ]
+    facts["zones"][str(uuid.uuid4())] = {"name": "Capital"}
+    assert resolve_named_outcome(instruction, facts) is None
