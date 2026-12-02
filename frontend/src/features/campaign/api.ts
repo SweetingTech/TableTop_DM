@@ -1,4 +1,4 @@
-import { apiRequest } from "../../core/api/client";
+import { ApiError, apiRequest } from "../../core/api/client";
 import type { ViewpointSummary } from "../../core/api/types";
 import { loadViewpoints, type ViewpointTimeline } from "../game-console/api";
 
@@ -168,7 +168,14 @@ export async function configureClock(snapshot: CampaignSnapshot, configuration: 
 }
 
 export async function listOperatorTasks(worldId: string, signal?: AbortSignal): Promise<OperatorTask[]> {
-  return (await apiRequest<{ tasks: OperatorTask[] }>(tasksPath(worldId), { signal, cache: "no-store" })).tasks;
+  try {
+    return (await apiRequest<{ tasks: OperatorTask[] }>(tasksPath(worldId), { signal, cache: "no-store" })).tasks;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404 && error.message === "not_found") {
+      throw new Error("AI DM task history requires a durable campaign server.", { cause: error });
+    }
+    throw error;
+  }
 }
 
 export function createOperatorTask(scope: CampaignScope, instruction: string, outcome: WorldOutcome | undefined, key: string) {
