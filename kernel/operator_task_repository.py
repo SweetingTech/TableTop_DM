@@ -390,7 +390,9 @@ class PostgresOperatorTasks:
                 task = OperatorTask.model_validate(row)
                 progress = task.progress
                 if any(
-                    item.revision == request.expected_revision and item.answer == request.answer
+                    item.revision == request.expected_revision
+                    and item.answer == request.answer
+                    and item.outcome == request.outcome
                     for item in progress.clarifications
                 ):
                     return task
@@ -403,8 +405,13 @@ class PostgresOperatorTasks:
                     raise OperatorTaskConflict(
                         "operator task has no matching clarification request"
                     )
+                if progress.failure == "outcome_required" and request.outcome is None:
+                    raise OperatorTaskConflict("operator task requires typed outcome conditions")
                 answer = Clarification(
-                    question=progress.question, answer=request.answer, revision=task.revision
+                    question=progress.question,
+                    answer=request.answer,
+                    revision=task.revision,
+                    outcome=request.outcome,
                 )
                 clarified = progress.model_copy(
                     update={

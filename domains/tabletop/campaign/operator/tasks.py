@@ -8,6 +8,7 @@ from typing import Annotated, Literal, Protocol, Self
 from pydantic import AwareDatetime, Field, JsonValue, StringConstraints, model_validator
 
 from domains.tabletop.campaign.operator.tools import EmptyRequest, ToolReceipt
+from domains.tabletop.campaign.operator.verification import WorldVerificationRequest
 
 TaskStatus = Literal["QUEUED", "RUNNING", "COMPLETED", "FAILED", "BLOCKED", "CANCELLED"]
 DELEGATE_TOOL = "task.delegate"
@@ -50,6 +51,7 @@ class TaskRequest(EmptyRequest):
     branch_id: uuid.UUID
     run_id: uuid.UUID
     steps: Annotated[tuple[TaskStep, ...], Field(min_length=1, max_length=32)] | None = None
+    outcome: WorldVerificationRequest | None = Field(default=None, exclude_if=lambda v: v is None)
     depends_on: tuple[uuid.UUID, ...] = Field(default=(), max_length=16)
 
     @model_validator(mode="after")
@@ -73,17 +75,20 @@ class PlannedTask(EmptyRequest):
     prompt_version: str
     source_state_hash: str
     seed: int
+    outcome: WorldVerificationRequest | None = None
 
 
 class Clarification(EmptyRequest):
     question: str
     answer: str
     revision: int
+    outcome: WorldVerificationRequest | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class ClarificationRequest(EmptyRequest):
     expected_revision: int = Field(ge=0)
     answer: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+    outcome: WorldVerificationRequest | None = None
 
 
 class TaskProgress(EmptyRequest):

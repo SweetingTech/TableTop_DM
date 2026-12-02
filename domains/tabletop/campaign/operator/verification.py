@@ -24,6 +24,9 @@ class StateCondition(BaseModel):
 class RivalFactions(StateCondition):
     kind: Literal["FACTION_RIVALRY"]
     faction_ids: tuple[FactionID, ...] = Field(min_length=2, max_length=16)
+    previous_faction_ids: tuple[FactionID, ...] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 class ArrivalCondition(StateCondition):
@@ -46,8 +49,13 @@ class StoryStage(StateCondition):
     stage: Stage
 
 
+class RestoredCheckpoint(StateCondition):
+    kind: Literal["RESTORED_CHECKPOINT"]
+    checkpoint_id: uuid.UUID
+
+
 Condition = Annotated[
-    RivalFactions | ArrivalCondition | LivingBody | RunningClock | StoryStage,
+    RivalFactions | ArrivalCondition | LivingBody | RunningClock | StoryStage | RestoredCheckpoint,
     Field(discriminator="kind"),
 ]
 
@@ -58,7 +66,10 @@ class WorldVerificationRequest(StateCondition):
 
 
 def check_condition(
-    state: BranchState, clock: Clock | None, condition: Condition
+    state: BranchState,
+    clock: Clock | None,
+    condition: Condition,
+    restored_checkpoint_id: str | None = None,
 ) -> tuple[bool, dict[str, Any]]:
     match condition:
         case RivalFactions():
@@ -78,7 +89,13 @@ def check_condition(
             complete = len(found) == len(condition.faction_ids) and len(pairs) == (
                 len(found) * (len(found) - 1) // 2
             )
-            return complete, {"factions": found, "rivalries": pairs}
+            observed = {"factions": found, "rivalries": pairs}
+            if condition.previous_faction_ids is not None:
+                previous = set(condition.previous_faction_ids)
+                additions = set(factions) - previous
+                complete = complete and previous.issubset(factions) and additions == set(found)
+                observed["new_factions"] = sorted(additions)
+            return complete, observed
         case ArrivalCondition():
             arrived = (
                 clock.arrived_at
@@ -97,15 +114,21 @@ def check_condition(
             scene = state.projections.get(DIRECTOR, {}).get("singleton", {}).get("scenes", {})
             actual = scene.get(condition.scene_id, {}).get("stage")
             return actual == condition.stage, {"stage": actual}
+        case RestoredCheckpoint():
+            return restored_checkpoint_id == str(condition.checkpoint_id), {
+                "checkpoint_id": restored_checkpoint_id
+            }
 
 
 def verify_conditions(
-    state: BranchState, request: WorldVerificationRequest
+    state: BranchState,
+    request: WorldVerificationRequest,
+    restored_checkpoint_id: str | None = None,
 ) -> tuple[Literal["DONE", "PENDING", "REJECTED"], dict[str, Any]]:
     clock = read_clock(state)
     checks = []
     for condition in request.conditions:
-        matched, actual = check_condition(state, clock, condition)
+        matched, actual = check_condition(state, clock, condition, restored_checkpoint_id)
         checks.append(
             {"expected": condition.model_dump(mode="json"), "matched": matched, "observed": actual}
         )

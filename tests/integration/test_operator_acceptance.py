@@ -1,7 +1,13 @@
 from __future__ import annotations
 
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
 import uuid
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import timedelta
 from pathlib import Path
 
@@ -18,10 +24,12 @@ from domains.tabletop.world_time import read_clock
 from kernel.database import transaction
 from tests.integration.test_campaign_corrections import spawn, state_at
 from tests.integration.test_campaign_protection import bolt
+from tests.integration.test_clean_boot import _runtime_output, _stop_runtime
 from tests.integration.test_operator_planning import OperatorFixture, natural
 from tests.integration.test_operator_tasks import submit_task, task_path, world_grant
 from tests.integration.test_relationship_snapshot_repairs import fresh_client
 from tests.integration.test_world_time import prepare
+from tests.unit.cognition.test_deliberation_transport import model_server
 from tests.unit.kernel.test_campaign_checkpoint_holds import hold_path
 from tests.unit.kernel.test_campaign_operator_principal import grant_path
 from tests.unit.kernel.test_population_runtime_api import seed_routine
@@ -31,14 +39,15 @@ from tests.unit.tabletop.test_campaign_protection import parameters as protectio
 from tests.unit.tabletop.test_campaign_story import adventure
 
 pytestmark = pytest.mark.integration
+operator_model_server = model_server
 
 
 def tool(name, **parameters):
     return {"tool": name, "parameters": parameters}
 
 
-def instruct(client, scope, instruction, key):
-    task = submit_task(client, scope, natural(scope, instruction, key))
+def instruct(client, scope, instruction, key, *, outcome=None):
+    task = submit_task(client, scope, natural(scope, instruction, key, outcome=outcome))
     return f"{task_path(scope)}/{task['task_id']}"
 
 
@@ -55,6 +64,51 @@ def ready_to_poll(stack, url):
             "SET available_at=clock_timestamp() WHERE task_id=%s",
             (url.rsplit("/", 1)[-1],),
         )
+
+
+@contextmanager
+def operator_process(stack, artifact_root, *, endpoint=None):
+    env = {key: value for key, value in os.environ.items() if not key.startswith("TTDM_OPERATOR_")}
+    env.update(
+        DATABASE_URL=stack.database_url,
+        REDIS_URL=stack.redis_url,
+        TTDM_ARTIFACT_ROOT=str(artifact_root),
+        TTDM_OPERATOR_MODE="off",
+    )
+    if endpoint is not None:
+        env.update(
+            TTDM_OPERATOR_MODE="openai-compatible",
+            TTDM_OPERATOR_BASE_URL=endpoint,
+            TTDM_OPERATOR_MODEL="campaign-fixture",
+        )
+    with tempfile.TemporaryFile(mode="w+t", encoding="utf-8") as output:
+        process = subprocess.Popen(
+            [sys.executable, "main.py", "operator-runner"],
+            cwd=Path(__file__).resolve().parents[2],
+            env=env,
+            stdout=output,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
+        process.runtime_output = output
+        try:
+            yield process
+        finally:
+            _stop_runtime(process)
+
+
+def wait_for_task(process, client, url, predicate):
+    until = time.monotonic() + 45
+    while time.monotonic() < until:
+        if process.poll() is not None:
+            pytest.fail(f"operator worker exited early: {_runtime_output(process)}")
+        task = client.get(url).get_json()
+        if predicate(task):
+            return task
+        if task["status"] in {"FAILED", "BLOCKED", "CANCELLED"}:
+            pytest.fail(f"operator task stopped: {task}")
+        time.sleep(0.2)
+    pytest.fail(f"operator task timed out: {task}\n{_runtime_output(process)}")
 
 
 def test_natural_world_setup_and_run_until_actual_capital_arrival(
@@ -75,9 +129,14 @@ def test_natural_world_setup_and_run_until_actual_capital_arrival(
         "world.verify", conditions=[{"kind": "FACTION_RIVALRY", "faction_ids": factions}]
     )
     destination = {"entity_id": courier, "zone_id": capital, "point": {"x": 23, "y": 20}}
+    arrival = {
+        "conditions": [{"kind": "CLOCK_ARRIVAL", "target": destination}],
+        "wait_until_seconds": 30,
+    }
     initial = read_clock(state_at(app, scope))
     assert initial is not None
     provider = OperatorFixture(
+        {"steps": [{"tool": "world.inspect"}]},
         {"steps": [{"tool": "world.inspect"}, rivalry]},
         {"steps": [tool(SETUP, definition=world), rivalry]},
         {
@@ -91,17 +150,25 @@ def test_natural_world_setup_and_run_until_actual_capital_arrival(
                     seconds_per_tick=30,
                     until_arrival=destination,
                 ),
-                tool(
-                    "world.verify",
-                    conditions=[{"kind": "CLOCK_ARRIVAL", "target": destination}],
-                    wait_until_seconds=30,
-                ),
             ]
         },
     )
     runner = app.extensions["operator_task_runner"]
     runner.provider = provider
-    premature = instruct(admin, scope, "Check that three rival factions exist", "before-factions")
+    inspection = instruct(admin, scope, "Create three rival factions", "inspect-instead-of-create")
+    before = state_at(app, scope).state_hash
+    assert runner.run_once() == 1
+    rejection = task_read(admin, inspection, "BLOCKED")["progress"]
+    assert rejection["failure"] == "invalid_operator_plan" and rejection["receipts"] == []
+    assert state_at(app, scope).state_hash == before
+
+    premature = instruct(
+        admin,
+        scope,
+        "Check that three rival factions exist",
+        "before-factions",
+        outcome=rivalry["parameters"],
+    )
     for _ in range(3):
         assert runner.run_once() == 1
     blocked = task_read(admin, premature, "BLOCKED")["progress"]
@@ -121,6 +188,7 @@ def test_natural_world_setup_and_run_until_actual_capital_arrival(
     assert faction_result["state_hash"] == state_at(app, scope).state_hash
     assert faction_result["output"]["checks"][0]["observed"] == {
         "factions": factions,
+        "new_factions": factions,
         "rivalries": [["boats", "guild"], ["boats", "wardens"], ["guild", "wardens"]],
     }
     assert admin.post(premature + "/retry").status_code == 200
@@ -151,7 +219,13 @@ def test_natural_world_setup_and_run_until_actual_capital_arrival(
         },
         "capital-route",
     )
-    travel = instruct(admin, scope, "Run until the courier reaches the capital gate", "capital")
+    travel = instruct(
+        admin,
+        scope,
+        "Run until the courier reaches the capital gate",
+        "capital",
+        outcome=arrival,
+    )
     for _ in range(3):
         assert runner.run_once() == 1
     waiting = task_read(admin, travel, "QUEUED")["progress"]
@@ -174,7 +248,7 @@ def test_natural_world_setup_and_run_until_actual_capital_arrival(
     observed = task_read(manager, travel, "COMPLETED")["progress"]["receipts"][1]["receipt"]
     assert observed["state_hash"] == reached.state_hash
     assert observed["output"]["checks"][0]["observed"] == {"arrived_at": 6}
-    assert len(provider.requests) == 3
+    assert len(provider.requests) == 4
     assert player.get(travel).status_code == 403
     assert "Run until the courier" not in player.get(path + "/scene").get_data(as_text=True)
     replay = manager.get(f"/api/v2/branches/{scope['branch_id']}/replay").get_json()
@@ -182,7 +256,7 @@ def test_natural_world_setup_and_run_until_actual_capital_arrival(
 
 
 def test_natural_rewind_protect_and_continue_survives_worker_restart(
-    isolated_integration_stack, monkeypatch, tmp_path
+    isolated_integration_stack, monkeypatch, tmp_path, operator_model_server
 ):
     monkeypatch.setenv("TTDM_OPERATOR_MODE", "off")
     stack = isolated_integration_stack
@@ -246,49 +320,68 @@ def test_natural_rewind_protect_and_continue_survives_worker_restart(
 
     revision_id = str(uuid.uuid4())
     private_instruction = "Return before the raid, keep the Ferryman alive, continue"
-    provider = OperatorFixture(
-        {
-            "steps": [
-                tool(
-                    "revision.prepare",
-                    request_id=revision_id,
-                    expected_epoch=0,
-                    source_checkpoint_id=checkpoint,
-                    source_live_run_id=base["run_id"],
-                    reason=private_instruction,
+    endpoint, requests, replies = operator_model_server
+    outcome = {
+        "conditions": [
+            {"kind": "RESTORED_CHECKPOINT", "checkpoint_id": checkpoint},
+            {"kind": "BODY_ALIVE", "entity_id": giver},
+            {"kind": "CLOCK_RUNNING"},
+            {"kind": "STORY_STAGE", "scene_id": "first_raid", "stage": "COMPLETED"},
+        ],
+        "wait_until_seconds": 19,
+    }
+    plan = {
+        "steps": [
+            tool(
+                "revision.prepare",
+                request_id=revision_id,
+                expected_epoch=0,
+                source_checkpoint_id=checkpoint,
+                source_live_run_id=base["run_id"],
+                reason=private_instruction,
+            ),
+            tool("revision.activate", request_id=revision_id),
+            tool("tabletop.protection.configure", **protection(giver)),
+            {
+                **tool(
+                    "revision.resume",
+                    revision_request_id=revision_id,
+                    request_id=str(uuid.uuid4()),
+                    expected_epoch=1,
                 ),
-                tool("revision.activate", request_id=revision_id),
-                tool("tabletop.protection.configure", **protection(giver)),
-                {
-                    **tool(
-                        "revision.resume",
-                        revision_request_id=revision_id,
-                        request_id=str(uuid.uuid4()),
-                        expected_epoch=1,
-                    ),
-                    "branch": "ORIGINAL",
-                },
-                tool(
-                    "world.verify",
-                    conditions=[
-                        {"kind": "BODY_ALIVE", "entity_id": giver},
-                        {"kind": "CLOCK_RUNNING"},
-                        {"kind": "STORY_STAGE", "scene_id": "first_raid", "stage": "COMPLETED"},
-                    ],
-                    wait_until_seconds=19,
-                ),
-            ]
-        }
+                "branch": "ORIGINAL",
+            },
+        ]
+    }
+    replies.append(
+        (200, {"choices": [{"finish_reason": "stop", "message": {"content": json.dumps(plan)}}]})
     )
-    runner = app.extensions["operator_task_runner"]
-    runner.provider = provider
-    url = instruct(manager, base, private_instruction, "return-protect-continue")
-    for _ in range(3):
-        assert runner.run_once() == 1
-    pending = task_read(manager, url, "QUEUED")["progress"]
-    assert len(pending["receipts"]) == 2
-    assert provider.requests[0].facts["checkpoints"] == [
+    url = instruct(manager, base, private_instruction, "return-protect-continue", outcome=outcome)
+    with operator_process(stack, tmp_path, endpoint=endpoint) as first:
+        waiting = wait_for_task(
+            first,
+            manager,
+            url,
+            lambda row: (
+                (row["progress"]["last_receipt"] or {}).get("status") == "PENDING"
+                and len(row["progress"]["receipts"]) == 4
+            ),
+        )
+    assert first.poll() is not None
+    assert len(requests) == 1
+    endpoint_path, payload = requests[0]
+    assert endpoint_path == "/v1/chat/completions"
+    context = json.loads(payload["messages"][1]["content"])
+    assert context["facts"]["checkpoints"] == [
         {"label": "Before the raid", "checkpoint_id": checkpoint, "seconds": 0}
+    ]
+    pending = waiting["progress"]
+    assert pending["plan"]["outcome"] == outcome
+    assert [check["matched"] for check in pending["last_receipt"]["output"]["checks"]] == [
+        True,
+        True,
+        True,
+        False,
     ]
     successor = {
         "world_id": base["world_id"],
@@ -299,27 +392,28 @@ def test_natural_rewind_protect_and_continue_survives_worker_restart(
     assert not state_at(app, successor).projections["tabletop.entities"][giver].get("dead")
 
     restarted, operator = fresh_client(tmp_path)
-    resumed = restarted.extensions["operator_task_runner"]
-    assert resumed.provider is None and len(provider.requests) == 1
-    assert resumed.run_once() == 1 and resumed.run_once() == 1
     shielded = state_at(restarted, successor)
     assert giver in shielded.projections[PROTECTIONS]
     hit = bolt(operator, successor, raiders[0], giver, "replayed-raid-hit")
     assert hit.status_code == 200, hit.get_json()
     assert hit.get_json()["event"]["payload"]["power"] == 1
-    assert resumed.run_once() == 1
-    assert task_read(operator, url, "QUEUED")["progress"]["last_receipt"]["status"] == "PENDING"
     clock = read_clock(state_at(restarted, successor))
     assert clock is not None and not clock.paused and clock.seconds == 0
-    world_runner = restarted.extensions["world_runner"]
-    for second in range(5):
-        assert world_runner.run_once(clock.next_due + timedelta(seconds=second)) == 1
-    ready_to_poll(stack, url)
-    assert resumed.run_once() == 1 and resumed.run_once() == 0
-    completed = task_read(operator, url, "COMPLETED")["progress"]
+    with operator_process(stack, tmp_path) as second:
+        assert second.pid != first.pid
+        world_runner = restarted.extensions["world_runner"]
+        for shift in range(5):
+            assert world_runner.run_once(clock.next_due + timedelta(seconds=shift)) == 1
+        completed = wait_for_task(second, operator, url, lambda row: row["status"] == "COMPLETED")[
+            "progress"
+        ]
+    assert second.poll() is not None and len(requests) == 1
     assert len(completed["receipts"]) == 5
+    assert completed["receipts"][:4] == pending["receipts"]
+    assert completed["plan"] == pending["plan"]
     proof = completed["receipts"][-1]["receipt"]
     assert [check["observed"] for check in proof["output"]["checks"]] == [
+        {"checkpoint_id": checkpoint},
         {"alive": True, "hp": 1},
         {"running": True},
         {"stage": "COMPLETED"},

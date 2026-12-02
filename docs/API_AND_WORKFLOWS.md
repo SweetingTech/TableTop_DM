@@ -910,6 +910,8 @@ With PostgreSQL migrations through 035 applied and the world's operator principa
 an `idempotency_key`, the active canonical `branch_id` and `run_id`, and up to 32 typed
 `steps`. Each step names an inventory `tool` and supplies `parameters` and, where required,
 `body_id`. An optional `depends_on` list holds up to sixteen existing task IDs in the same world.
+An optional `outcome` uses the `world.verify` request shape. The worker checks it on the active
+timeline as the final step.
 Use the same request body and key to recover the existing task.
 
 The worker advances the active branch and run after a revision activation. Steps default to
@@ -934,14 +936,20 @@ and child through their normal task endpoints.
 
 Submit the same durable task request with `steps` omitted to have the configured operator
 model propose a plan. The runner validates its tools against the current grant and persists the
-plan before execution. A task with a valid plan continues after a worker restart. Use normal
-task status to inspect progress and receipts.
+plan and required outcome before execution. Set `outcome` to the conditions you want the worker
+to verify. For a standalone instruction such as “Create three rival factions,” the worker can derive
+the required count and record the starting factions itself. It requires the planned new factions to
+be distinct, mutually rival, and the only additions to the starting roster. A task with a saved plan
+and outcome continues after a worker restart. Task status shows progress and both step and outcome
+receipts.
 
 A materially ambiguous request returns `progress.question` with status `BLOCKED`. The world
 manager sends `POST /{task_id}/clarification` under the same operator task path with
 `expected_revision` from the task and an `answer`. That answer becomes part of the durable
-instruction record. Instructions originate with the authenticated manager. Character speech
-continues through the ordinary game and perception APIs.
+instruction record. When the worker reports `outcome_required`, include the typed `outcome` in
+the clarification. Unfinished plans saved before the outcome requirement also ask for conditions
+before continuing and retain their earlier verified receipts. Instructions originate with the
+authenticated manager. Character speech continues through the ordinary game and perception APIs.
 
 Set `TTDM_OPERATOR_MODE=openai-compatible` on the operator worker and supply the endpoint and
 model described in [Operations](OPERATIONS.md#campaign-dm-model). Typed tasks can run with the
@@ -952,10 +960,11 @@ task with a stable cause in its private status.
 
 Use `world.verify` in a task or call it through the operator tool API. Send one or more
 `conditions` with kinds `FACTION_RIVALRY`, `CLOCK_ARRIVAL`, `BODY_ALIVE`, `CLOCK_RUNNING`,
-or `STORY_STAGE`. The receipt includes the snapshot hash, simulated seconds and each observed
-value. `wait_until_seconds` keeps an unmet check pending while the active clock runs before
-that boundary. A stopped clock or elapsed deadline reports the unmet conditions. Tasks preserve
-the failed step number and last receipt for inspection and retry.
+`STORY_STAGE`, or `RESTORED_CHECKPOINT`. A restoration check takes `checkpoint_id` and uses the
+active branch's activation event under timeline authority. The receipt includes the snapshot hash,
+simulated seconds and each observed value. `wait_until_seconds` keeps an unmet check pending
+while the active clock runs before that boundary. A stopped clock or elapsed deadline reports the
+unmet conditions. Tasks preserve the failed step number and last receipt for inspection and retry.
 
 To run until a destination, use `tabletop.clock.configure` with `paused: false`,
 `seconds_per_tick` of at most 60, and `until_arrival` with `entity_id`, `zone_id`, and optional

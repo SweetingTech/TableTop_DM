@@ -55,11 +55,14 @@ parent and step ordinal, so replaying dispatch finds the original work.
 
 The model planner receives the authenticated instruction, its clarification answers, and scoped
 operator facts and tool contracts. It produces typed steps or one material question. The worker
-validates and persists a plan before invoking its first tool. Character speech and subjective
-context follow separate paths and never enter the instruction queue.
+validates and persists a plan and its required outcome before invoking the first tool. An outcome
+comes from the authenticated manager or a supported instruction the worker can ground in the current
+world. After the planned steps, the worker evaluates that outcome on the active timeline. Character
+speech and subjective context follow separate paths and never enter the instruction queue.
 
 Explicit outcome checks read a single authoritative active-branch snapshot and record the state
-hash and observed values in the task receipt. An arrival condition lives on the world clock and
+hash and observed values in the task receipt. A checkpoint condition also reads the activation event
+on that branch under timeline authority. An arrival condition lives on the world clock and
 is evaluated inside its normal typed tick. It stops the world at the first matching position
 while existing character and offscreen travel policies choose their own movement.
 

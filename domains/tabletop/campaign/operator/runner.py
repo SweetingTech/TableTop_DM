@@ -8,7 +8,10 @@ import uuid
 from domains.tabletop.campaign.operator.planning import (
     OPERATOR_PROMPT_VERSION,
     OperatorPlanningProvider,
+    declared_outcome,
+    plan_outcome,
     prepare_planning,
+    required_rivals,
     task_inventory,
     validate_task_steps,
     validated_plan,
@@ -34,11 +37,13 @@ from domains.tabletop.campaign.operator.tools import (
     ToolReceipt,
     ToolScope,
 )
+from domains.tabletop.campaign.operator.verification import WorldVerificationRequest
 from kernel.errors import AuthorizationDenied, KernelError
 from kernel.event_factory import stable_event_id
 from kernel.state import stable_hash
 
 MAX_PENDING_POLLS = 120
+OUTCOME_QUESTION = "Which authoritative world conditions should confirm this instruction is done?"
 
 
 def invocation(task: OperatorTask, step: TaskStep, number: int) -> tuple[ToolScope, ToolInvocation]:
@@ -51,6 +56,24 @@ def invocation(task: OperatorTask, step: TaskStep, number: int) -> tuple[ToolSco
         run_id=run_id if step.tool in COMMAND_TOOLS else None,
         body_id=step.body_id,
         parameters=step.parameters,
+    )
+
+
+def completion_steps(
+    steps: tuple[TaskStep, ...], outcome: WorldVerificationRequest | None
+) -> tuple[TaskStep, ...]:
+    if outcome is None:
+        return steps
+    terminal = steps[-1]
+    if (
+        terminal.tool == "world.verify"
+        and terminal.branch == "ACTIVE"
+        and WorldVerificationRequest.model_validate(terminal.parameters) == outcome
+    ):
+        return steps
+    return (
+        *steps,
+        TaskStep(tool="world.verify", parameters=outcome.model_dump(mode="json")),
     )
 
 
@@ -89,9 +112,21 @@ class OperatorTaskRunner:
         if task.cancel_requested:
             return self.queue.finish(lease, progress, "CANCELLED")
         self.queue.require_lease(lease)
-        steps = progress.plan.steps if progress.plan is not None else task.request.steps
+        plan = progress.plan
+        if plan is not None and plan.outcome is None:
+            outcome = declared_outcome(task)
+            if outcome is None:
+                return self.ask_for_outcome(lease)
+            # A persisted plan may already contain steps from before the completion gate.
+            # Preserve their ordinals and receipts and perform a fresh final read.
+            plan = plan.model_copy(update={"outcome": outcome})
+            return self.queue.finish(lease, progress.model_copy(update={"plan": plan}), "QUEUED")
+        steps = plan.steps if plan is not None else task.request.steps
         if steps is None:
             return self.plan(lease)
+        steps = completion_steps(
+            steps, plan.outcome if plan is not None else declared_outcome(task)
+        )
         completed = len(progress.receipts)
         if completed >= len(steps):
             return self.queue.finish(lease, progress, "COMPLETED")
@@ -209,6 +244,7 @@ class OperatorTaskRunner:
             )
         try:
             planned = validated_plan(raw, request, self.tools)
+            outcome = plan_outcome(request, planned.steps) if planned.steps is not None else None
         except (KeyError, ValueError, KernelError):
             return self.queue.finish(
                 lease,
@@ -221,15 +257,31 @@ class OperatorTaskRunner:
             )
             return self.queue.finish(lease, waiting, "BLOCKED")
         assert planned.steps is not None
+        if outcome is None:
+            return self.ask_for_outcome(lease)
+        steps = planned.steps
+        if request.outcome is None and required_rivals(request.instruction) is not None:
+            # Replace the model's proposed final check with the grounded version.
+            steps = (
+                *steps[:-1],
+                TaskStep(tool="world.verify", parameters=outcome.model_dump(mode="json")),
+            )
         recorded = PlannedTask(
-            steps=planned.steps,
+            steps=steps,
             provider_version=provider.model_version,
             prompt_version=OPERATOR_PROMPT_VERSION,
             source_state_hash=source_state_hash,
             seed=request.seed,
+            outcome=outcome,
         )
         ready = progress.model_copy(update={"plan": recorded, "failure": None, "question": None})
         return self.queue.finish(lease, ready, "QUEUED")
+
+    def ask_for_outcome(self, lease: TaskLease) -> OperatorTask:
+        waiting = lease.task.progress.model_copy(
+            update={"question": OUTCOME_QUESTION, "failure": "outcome_required"}
+        )
+        return self.queue.finish(lease, waiting, "BLOCKED")
 
     def wait_for_result(
         self, lease: TaskLease, progress: TaskProgress, receipt: ToolReceipt

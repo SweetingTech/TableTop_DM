@@ -14,6 +14,7 @@ from domains.tabletop.campaign.divine_interventions import DEITIES
 from domains.tabletop.campaign.faction_plans import STOCKS, faction_rows, read_factions
 from domains.tabletop.campaign.operator.principal import REVISE, require_service_principal
 from domains.tabletop.campaign.operator.verification import (
+    RestoredCheckpoint,
     WorldVerificationRequest,
     verify_conditions,
 )
@@ -23,6 +24,7 @@ from domains.tabletop.campaign.story import DIRECTOR
 from domains.tabletop.parties import PARTIES
 from domains.tabletop.world_time import read_clock
 from kernel.application import SimulationApplication
+from kernel.campaign_activation import ACTIVATE_CAMPAIGN_REVISION
 from kernel.campaign_revisions import PostgresCampaignRevisions, PrepareCampaignRevision
 from kernel.checkpoint_holds import CHECKPOINT_AUTHORITY, CheckpointHolds
 from kernel.contracts import Actor, ActorKind, BranchKind, CommandProposal
@@ -359,7 +361,21 @@ class CampaignOperatorTools:
         if source.worlds[scope.world_id].canonical_branch_id != scope.branch_id:
             raise AuthorizationDenied("world goals require the active campaign branch")
         state = source.states.get(scope.branch_id)
-        status, facts = verify_conditions(state, request)
+        restored_checkpoint_id = None
+        if any(isinstance(condition, RestoredCheckpoint) for condition in request.conditions):
+            actor = source.authority(scope.world_id, scope.actor_id)
+            if not can_use_tool(actor, "checkpoint.inspect", CHECKPOINT_AUTHORITY):
+                raise AuthorizationDenied("checkpoint verification requires timeline authority")
+            restored_checkpoint_id = next(
+                (
+                    event.payload["source_checkpoint_id"]
+                    for event in source.events.values()
+                    if (event.world_id, event.branch_id) == (scope.world_id, scope.branch_id)
+                    and event.event_type == ACTIVATE_CAMPAIGN_REVISION
+                ),
+                None,
+            )
+        status, facts = verify_conditions(state, request, restored_checkpoint_id)
         return ToolReceipt(
             tool="world.verify",
             world_id=scope.world_id,
