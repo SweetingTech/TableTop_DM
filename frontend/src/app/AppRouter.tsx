@@ -14,6 +14,7 @@ const CalibrationPage = lazy(() => import("../features/calibration/CalibrationPa
 const SettingsPage = lazy(() => import("../features/settings/SettingsPage"));
 const AdminDashboardPage = lazy(() => import("../features/admin/AdminDashboardPage"));
 const DungeonMasterPage = lazy(() => import("../features/dm/DungeonMasterPage"));
+const CampaignOperatorPage = lazy(() => import("../features/campaign/CampaignOperatorPage"));
 const PlayerDashboardPage = lazy(() => import("../features/player/PlayerDashboardPage"));
 
 function RoleRoute({ access, children }: { access: "admin" | "dm" | "player"; children: ReactNode }) {
@@ -31,6 +32,7 @@ export function AppRouter() {
           <Route path="/game" element={<GameConsolePage />} />
           <Route path="/player" element={<RoleRoute access="player"><PlayerDashboardPage /></RoleRoute>} />
           <Route path="/dm" element={<RoleRoute access="dm"><DungeonMasterPage /></RoleRoute>} />
+          <Route path="/dm/campaign" element={<RoleRoute access="dm"><CampaignOperatorPage /></RoleRoute>} />
           <Route path="/admin" element={<RoleRoute access="admin"><AdminDashboardPage /></RoleRoute>} />
           <Route path="/control" element={<RoleRoute access="admin"><ControlPlanePage /></RoleRoute>} />
           <Route path="/personas" element={<RoleRoute access="admin"><PersonaStudioPage /></RoleRoute>} />

@@ -108,6 +108,16 @@ def test_revision_rolls_back_then_restores_witness_and_population_after_restart(
     assert restarted.get(f"/api/v2/worlds/{base['world_id']}").get_json()[
         "canonical_branch_id"
     ] == (branch)
+    # The original API client's timeline must refresh even when another app activates it.
+    viewpoints = player.get(f"/api/v2/worlds/{base['world_id']}/viewpoints")
+    assert viewpoints.status_code == 200
+    assert viewpoints.headers["Cache-Control"] == "no-store"
+    assert viewpoints.get_json()["timeline"] == {
+        "branch_id": branch,
+        "continuation_epoch": receipt["epoch"],
+        "run": {"run_id": receipt["run_id"], "status": "PAUSED"},
+    }
+    assert {row["entity_id"] for row in viewpoints.get_json()["items"]} == {card["entity_id"]}
     retry = command(player, controlled, card, "tabletop.dialogue.speak", lines, "before-rewind")
     assert retry.get_json()["event"] == prior.get_json()["event"]
     assert player_speech(player, controlled, card, "new-on-abandoned-branch").status_code == 409

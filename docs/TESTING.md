@@ -52,6 +52,10 @@ resumed story activity. The rewind test starts the CLI worker with a scripted lo
 exits that process with four persisted receipts and a pending check, and starts a new CLI worker
 with the provider disabled. The new worker verifies the same requested outcome over PostgreSQL.
 
+The player scene regressions verify that a successor can start with a lower projection version
+and that a pending action cursor is scoped to its original timeline. The PostgreSQL activation
+case checks that an existing API client sees the new timeline after a different app commits it.
+
 Party API tests cover redacted receipts, intended-recipient and body authority, decline, voluntary
 membership, ordinary and hostile exits, and causal reunion. The PostgreSQL test restarts the API
 around consent, verifies an exact retry, and rebuilds the recorded outcome through replay.
@@ -466,6 +470,13 @@ bounded autonomous movement → budget pause → Take control → human movement
 on mobile. It verifies page identity, meaningful content, no page errors, no horizontal overflow,
 and desktop/mobile captures. No Browser plugin is available in this environment; the existing
 pytest/Chromium Playwright workflow is used. Generated screenshots stay outside the repository.
+
+`tests/e2e/test_campaign_console_isolated.py` serves the generated bundle in an isolated app.
+It exercises keyboard run/pause and focus recovery as a per-world DM, confirms the committed
+clock and visible resident work, checks narrow-screen layout, and verifies player denial of
+the management route and audit. Frontend tests cover installed faction edits, private AI DM
+instructions and decision reads, typed correction preview and resume, and stand-in confidence
+and recap after confirmed takeover.
 
 Verification is split into deterministic function/contract checks, real durable-boundary tests,
 and user-level browser journeys. The default model mode is `mock`; hosted model credentials are

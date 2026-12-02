@@ -13,9 +13,10 @@ function scene(ready: boolean, version = 2, observed = ready): PerceivedScene {
 function ok(payload: unknown, status = 200) { return new Response(JSON.stringify(payload), { status, headers: { "Content-Type": "application/json" } }); }
 function metadata(input: RequestInfo | URL): Response | null {
   const url = String(input);
-  if (url.includes("/viewpoints")) return ok({ items: [{ entity_id: "hero", name: "Nyra", entity_type: "PLAYER_CHARACTER", can_act: true }] });
-  if (url.includes("/runs?")) return ok([]);
-  if (url.includes("/branches?")) return ok([{ branch_id: "branch", world_id: "world", kind: "CANONICAL", name: "canonical", status: "ACTIVE" }]);
+  if (url.includes("/viewpoints")) return ok({
+    items: [{ entity_id: "hero", name: "Nyra", entity_type: "PLAYER_CHARACTER", can_act: true }],
+    timeline: { branch_id: "branch", continuation_epoch: 0, run: null },
+  });
   return null;
 }
 afterEach(() => vi.useRealTimers());
@@ -93,6 +94,22 @@ describe("live scene API", () => {
     const result = await loadGameState("world", "hero", cursor);
     expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toContain("/api/v2/worlds/world/branches/branch/entities/hero/scene?after_event_id=event");
     expect(result.data.events[0]).toMatchObject({ event_id: "observation", source_event_id: "event" });
+  });
+
+  it("drops an old action cursor and loads the authorized successor after rewind", async () => {
+    vi.mocked(fetch).mockImplementation(async input => {
+      const url = String(input);
+      if (url.endsWith("/viewpoints")) return ok({
+        items: [{ entity_id: "hero", name: "Nyra", entity_type: "PLAYER_CHARACTER", can_act: true }],
+        timeline: { branch_id: "restored", continuation_epoch: 1, run: { run_id: "successor", status: "PAUSED" } },
+      });
+      return ok({ ...scene(true, 1), branch_id: "restored" });
+    });
+    const result = await loadGameState("world", "hero", cursor);
+    expect(result.data).toMatchObject({ continuation_epoch: 1, run: { run_id: "successor" }, projection_version: 1 });
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual([
+      "/api/v2/worlds/world/viewpoints", "/api/v2/worlds/world/branches/restored/entities/hero/scene",
+    ]);
   });
 
   it("does not fabricate demo success for a failed live write or post-acceptance read", async () => {

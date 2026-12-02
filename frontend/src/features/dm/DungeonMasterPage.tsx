@@ -11,6 +11,7 @@ import {
   Users,
 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { useAppContext } from "../../app/AppContext";
 import { EmptyState, LoadingState } from "../../components/ui/States";
 import { PageHeader, Status } from "../../components/ui/Primitives";
@@ -87,7 +88,8 @@ export default function DungeonMasterPage() {
       <PageHeader
         title="Dungeon Master"
         description="Prepare campaigns, host live games, manage players, and run sessions from behind the screen."
-        actions={
+        actions={<>
+          <Link className="button" to="/dm/campaign"><BookOpen size={15} />Campaign console</Link>
           <button
             className="button primary"
             type="button"
@@ -96,7 +98,7 @@ export default function DungeonMasterPage() {
             <Plus size={15} />
             Host a game
           </button>
-        }
+        </>}
       />
       {error || message ? (
         <div

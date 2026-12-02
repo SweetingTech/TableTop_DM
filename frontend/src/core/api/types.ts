@@ -158,6 +158,7 @@ export type EventRecord = {
 };
 
 export type GameState = {
+  continuation_epoch?: number;
   experience_ready?: boolean;
   map_presentations?: MapPresentation[];
   run: RunSummary | null;

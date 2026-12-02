@@ -22,6 +22,7 @@ from cognition.behavior_store import PostgresBehaviorEvidence
 from cognition.character_decisions import (
     CharacterContextPending,
     CharacterProposalRepository,
+    CharacterProposalScope,
     InMemoryCharacterProposals,
 )
 from cognition.choice_state import choice_frame, speech_cadence
@@ -2292,6 +2293,18 @@ def create_app(
         require_world_access(world_id, source)
         world = source.worlds[world_id]
         actor = source.authority(world_id, current_actor_id())
+        live_run = max(
+            (
+                run
+                for run in source.runs.values()
+                if run.world_id == world_id
+                and run.branch_id == world.canonical_branch_id
+                and run.kind is RunKind.LIVE
+                and run.status in {"ACTIVE", "RUNNING", "PAUSED", "QUEUED"}
+            ),
+            key=lambda run: (run.started_at, run.run_id),
+            default=None,
+        )
         candidates = tuple(
             entity
             for (branch_id, _), entity in source.entities.items()
@@ -2301,8 +2314,15 @@ def create_app(
                 or entity.entity_id in actor.controlled_entity_ids
             )
         )
-        return jsonify(
+        response = jsonify(
             {
+                "timeline": {
+                    "branch_id": str(world.canonical_branch_id),
+                    "continuation_epoch": world.continuation_epoch,
+                    "run": {"run_id": str(live_run.run_id), "status": live_run.status}
+                    if live_run is not None
+                    else None,
+                },
                 "items": [
                     {
                         "entity_id": str(entity.entity_id),
@@ -2323,9 +2343,11 @@ def create_app(
                             str(item.entity_id),
                         ),
                     )
-                ]
+                ],
             }
         )
+        response.headers["Cache-Control"] = "no-store"
+        return response
 
     @app.after_request
     def private_narration_cache(response):
@@ -3366,6 +3388,135 @@ def create_app(
         committed = minds.apply_relationship_change(record)
         return _json(committed, 201)
 
+    audit_path = "/api/v2/worlds/<uuid:world_id>/branches/<uuid:branch_id>/operator/audit"
+
+    def audit_scope(world_id: uuid.UUID, branch_id: uuid.UUID):
+        source = controller_snapshot()
+        require_world_access(world_id, source)
+        actor_id = current_actor_id()
+        authority = source.authority(world_id, actor_id)
+        if (
+            not authority.has_capabilities(INSPECT_AUTHORITY)
+            or "mind.read.all" not in authority.capabilities
+        ):
+            raise PermissionError("campaign audit requires world management and mind inspection")
+        if source.states.get(branch_id).world_id != world_id:
+            raise PermissionError("audit branch belongs to another world")
+        return source, actor_id
+
+    @app.get(audit_path)
+    def campaign_audit(world_id: uuid.UUID, branch_id: uuid.UUID):
+        from itertools import islice
+
+        from domains.tabletop.campaign.protection import INTERVENTIONS
+
+        source, _ = audit_scope(world_id, branch_id)
+
+        def read():
+            interventions = list(
+                islice(
+                    (
+                        {
+                            "entity_id": delta.entity_id,
+                            **{
+                                key: delta.values[key]
+                                for key in (
+                                    "event_id",
+                                    "seconds",
+                                    "source",
+                                    "behavior",
+                                    "proposed_damage",
+                                    "applied_damage",
+                                )
+                            },
+                        }
+                        for record in reversed(source.command_history.get(branch_id, ()))
+                        for delta in record.result.deltas
+                        if delta.projection == INTERVENTIONS
+                    ),
+                    25,
+                )
+            )
+            events = sorted(
+                (
+                    event
+                    for event in source.events.values()
+                    if (event.world_id, event.branch_id) == (world_id, branch_id)
+                    and event.decision_trace_id
+                    and event.embodied_entity_id
+                ),
+                key=lambda event: (event.created_at, event.event_id),
+                reverse=True,
+            )[:25]
+            return {
+                "interventions": interventions,
+                "decisions": [
+                    {
+                        "event_id": event.event_id,
+                        "event_type": event.event_type,
+                        "entity_id": event.embodied_entity_id,
+                        "created_at": event.created_at.isoformat(),
+                    }
+                    for event in events
+                ],
+            }
+
+        response = jsonify(source.read_reference(read))
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.get(audit_path + "/events/<uuid:event_id>")
+    def campaign_decision_explanation(
+        world_id: uuid.UUID, branch_id: uuid.UUID, event_id: uuid.UUID
+    ):
+        source, actor_id = audit_scope(world_id, branch_id)
+        event = source.read_reference(lambda: source.events.get(event_id))
+        if event is None or (event.world_id, event.branch_id) != (world_id, branch_id):
+            raise KeyError(event_id)
+        entity_id, trace_id = event.embodied_entity_id, event.decision_trace_id
+        if entity_id is None or trace_id is None:
+            raise KeyError(event_id)
+        if mind_repository is not None:
+            decisions = mind_repository.inspect(
+                world_id=world_id, branch_id=branch_id, entity_id=entity_id, actor_id=actor_id
+            )["decisions"]
+            trace = next(
+                (
+                    row
+                    for row in decisions
+                    if str(row["id"]) == str(trace_id) and str(row["run_id"]) == str(event.run_id)
+                ),
+                None,
+            )
+            details = trace["explanation"] if trace is not None else {}
+        else:
+            receipt = character_proposals.find_decision(
+                CharacterProposalScope(
+                    world_id=world_id, branch_id=branch_id, run_id=event.run_id, entity_id=entity_id
+                ),
+                event.actor_id,
+                trace_id,
+            )
+            if receipt is not None:
+                trace = receipt.outcome.trace.model_dump(mode="json")
+            else:
+                decisions = minds.inspect(entity_id, branch_id=branch_id)["decisions"]
+                trace = next((row for row in decisions if row["trace_id"] == str(trace_id)), None)
+            details = trace if trace is not None else {}
+        response = jsonify(
+            {
+                "event_id": str(event_id),
+                "available": trace is not None,
+                "chosen_action": trace["chosen_action"] if trace is not None else None,
+                **{
+                    key: details.get(key)
+                    for key in ("rationale", "decision_tier", "fallback_reason")
+                },
+            }
+        )
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
     @app.get("/api/v2/entities/<uuid:entity_id>/mind")
     def cognition_inspect(entity_id: uuid.UUID):
         source = controller_snapshot()
@@ -4309,7 +4460,11 @@ def create_app(
 
     from domains.tabletop.campaign.operator.principal import configure_reference
     from domains.tabletop.campaign.operator.runner import OperatorTaskRunner
-    from domains.tabletop.campaign.operator.tools import CampaignOperatorTools, DurableTools
+    from domains.tabletop.campaign.operator.tools import (
+        INSPECT_AUTHORITY,
+        CampaignOperatorTools,
+        DurableTools,
+    )
     from kernel.api.campaign_operator import register_campaign_operator
     from kernel.api.npc_goals import make_goal_reader, register_npc_card_binding
     from kernel.api.operator_tasks import register_operator_tasks

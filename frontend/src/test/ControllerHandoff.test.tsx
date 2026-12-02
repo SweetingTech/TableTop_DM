@@ -6,6 +6,7 @@ import * as api from "../features/game-console/api";
 
 vi.mock("../features/game-console/api", () => ({
   loadController: vi.fn(), handoffController: vi.fn(), renewControllerPresence: vi.fn(), loadCharacterRecap: vi.fn(),
+  loadStandInProfile: vi.fn(),
 }));
 const scope = { world: "world", branch: "branch", run: "run", entity: "body" };
 beforeEach(() => {
@@ -13,9 +14,31 @@ beforeEach(() => {
   vi.mocked(api.handoffController).mockReset();
   vi.mocked(api.renewControllerPresence).mockReset();
   vi.mocked(api.loadCharacterRecap).mockReset();
+  vi.mocked(api.loadStandInProfile).mockReset().mockResolvedValue({ comparable_count: 0, confidence: 0, conflicts: [] });
 });
 
 describe("explicit character control", () => {
+  it("opens a scoped recap after confirmed takeover and describes uncertainty in the stand-in profile", async () => {
+    const control = { epoch: 2, mode: "AUTONOMOUS" as const, step: 2, max_steps: 20, next_due: "", last_error: null };
+    const returned = { ...control, epoch: 3, mode: "HUMAN" as const };
+    vi.mocked(api.loadController).mockResolvedValue({ control, disconnect_policy: "EXPLICIT_HANDOFF" });
+    vi.mocked(api.loadStandInProfile).mockResolvedValue({ comparable_count: 3, confidence: 0.42, conflicts: ["direction"] });
+    vi.mocked(api.handoffController).mockImplementation(async () => {
+      vi.mocked(api.loadController).mockResolvedValue({ control: returned, disconnect_policy: "EXPLICIT_HANDOFF" });
+      return { state: returned };
+    });
+    vi.mocked(api.loadCharacterRecap).mockResolvedValue({ available: true, entries: [{ narration_id: "line", text: "You hear the bell." }] });
+    const user = userEvent.setup();
+    render(<ControlPanel scope={scope} onModeChange={vi.fn()} onProgress={vi.fn()} />);
+    expect(await screen.findByText(/42% movement confidence/)).toHaveTextContent("Your recent choices vary");
+    expect(api.loadStandInProfile).toHaveBeenCalledWith(scope, expect.any(AbortSignal));
+    expect(api.loadCharacterRecap).not.toHaveBeenCalled();
+    await user.click(await screen.findByRole("button", { name: "Take control" }));
+    await screen.findByText("You are playing");
+    expect(await screen.findByRole("region", { name: "Character recap" })).toHaveTextContent("You hear the bell.");
+    expect(api.loadCharacterRecap).toHaveBeenCalledWith(scope, expect.any(AbortSignal));
+  });
+
   it("keeps human control on failure and retries the same uncertain handoff key", async () => {
     vi.mocked(api.handoffController).mockRejectedValue(new Error("Network unavailable"));
     const user = userEvent.setup(); const mode = vi.fn();

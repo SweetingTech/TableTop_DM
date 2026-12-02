@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Crosshair, Map, MessageSquare, RefreshCw, Send, Swords } from "lucide-react";
 import { useAppContext } from "../../app/AppContext";
 import { DefinitionList, PageHeader, Panel, Status } from "../../components/ui/Primitives";
@@ -49,16 +49,32 @@ function QuestObjectives({ quest, showProgress }: { quest: QuestSummary; showPro
 function SceneConsole({ activeWorldId, selectedEntityId, onViewpointChange }: {
   activeWorldId: string; selectedEntityId: string; onViewpointChange: (entityId: string) => void;
 }) {
-  const [accepted, setAccepted] = useState<CommandAcknowledgement | null>(null);
+  const [lastAction, setLastAction] = useState<{ timeline: string; receipt: CommandAcknowledgement } | null>(null);
+  const resource = useConsoleScene(activeWorldId, selectedEntityId, lastAction?.receipt ?? null);
+  const { timeline } = resource;
+  if (resource.data && lastAction && lastAction.timeline !== timeline) setLastAction(null);
+  return <TimelineConsole key={timeline} activeWorldId={activeWorldId} selectedEntityId={selectedEntityId}
+    onViewpointChange={onViewpointChange} resource={resource}
+    accepted={lastAction?.timeline === timeline ? lastAction.receipt : null}
+    onAccepted={receipt => setLastAction({ timeline, receipt })} />;
+}
+
+function TimelineConsole({ activeWorldId, selectedEntityId, onViewpointChange, resource, accepted, onAccepted }: {
+  activeWorldId: string;
+  selectedEntityId: string;
+  onViewpointChange: (entityId: string) => void;
+  resource: ReturnType<typeof useConsoleScene>;
+  accepted: CommandAcknowledgement | null;
+  onAccepted: (receipt: CommandAcknowledgement) => void;
+}) {
   const scopeEpoch = useRef(0);
   const commandInput = useRef<HTMLTextAreaElement | null>(null);
   const refreshButton = useRef<HTMLButtonElement | null>(null);
   const restoreFocus = useRef<"command" | "refresh" | null>(null);
-  const resource = useConsoleScene(activeWorldId, selectedEntityId, accepted);
-  useEffect(() => () => {
+  useLayoutEffect(() => () => {
     scopeEpoch.current += 1;
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (resource.loading || resource.error || !restoreFocus.current) return;
     const target = restoreFocus.current === "command" ? commandInput.current : refreshButton.current;
     target?.focus();
@@ -110,7 +126,7 @@ function SceneConsole({ activeWorldId, selectedEntityId, onViewpointChange }: {
     try {
       const result = await proposeCommand(activeWorldId, text, game, selectedViewpointId || undefined, controlEpoch);
       if (submittedScope !== scopeEpoch.current) return;
-      setAccepted(result.data);
+      onAccepted(result.data);
       setCommand("");
       restoreFocus.current = "command";
       resource.reload();

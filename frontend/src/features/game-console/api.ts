@@ -1,4 +1,4 @@
-import { ApiError, apiRequest, unpackItems } from "../../core/api/client";
+import { ApiError, apiRequest } from "../../core/api/client";
 import type { BranchSummary, EntitySummary, EventRecord, GameState, PerceivedScene, RunSummary, Sourced, ViewpointSummary } from "../../core/api/types";
 import { DEMO_BRANCH_ID, DEMO_RUN_ID, demoGameState } from "../../core/demo/fixtures";
 import { waitForScene, type SceneRefreshCursor } from "./sceneRefresh";
@@ -12,12 +12,38 @@ export type ControllerState = {
   handoff_reason?: "DISCONNECT_TIMEOUT";
 };
 export type ControllerScope = { world: string; branch: string; run: string; entity: string };
+export type ViewpointTimeline = {
+  branch_id: string;
+  continuation_epoch: number;
+  run: { run_id: string; status: string } | null;
+};
+
+export async function loadViewpoints(worldId: string, signal?: AbortSignal) {
+  const response = await apiRequest<{ items: ViewpointSummary[]; timeline: ViewpointTimeline }>(
+    `/worlds/${encodeURIComponent(worldId)}/viewpoints`, { signal, cache: "no-store" },
+  );
+  if (!response?.timeline?.branch_id || !Number.isInteger(response.timeline.continuation_epoch)
+      || !Array.isArray(response.items)) {
+    throw new Error("The server did not provide the active timeline.");
+  }
+  return response;
+}
+
 export type CharacterRecap = {
   available: boolean;
   entries: { narration_id: string; text: string }[];
 };
-function controlPath(scope: ControllerScope): string {
-  return `/worlds/${encodeURIComponent(scope.world)}/branches/${encodeURIComponent(scope.branch)}/entities/${encodeURIComponent(scope.entity)}/control`;
+export type StandInProfile = { comparable_count: number; confidence: number; conflicts: string[] };
+
+function characterPath(scope: ControllerScope): string {
+  return `/worlds/${encodeURIComponent(scope.world)}/branches/${encodeURIComponent(scope.branch)}/entities/${encodeURIComponent(scope.entity)}`;
+}
+const controlPath = (scope: ControllerScope) => characterPath(scope) + "/control";
+
+export function loadStandInProfile(scope: ControllerScope, signal?: AbortSignal) {
+  return apiRequest<StandInProfile>(
+    characterPath(scope) + `/behavior-profile?run_id=${encodeURIComponent(scope.run)}`, { signal, cache: "no-store" },
+  );
 }
 export async function loadController(scope: ControllerScope, signal?: AbortSignal) {
   return apiRequest<{ control: ControllerState | null; disconnect_policy: string }>(
@@ -68,26 +94,23 @@ function normalizeEvent(raw: Record<string, unknown>): EventRecord {
 export async function loadGameState(worldId: string, requestedViewpoint = "", cursor?: SceneRefreshCursor, signal?: AbortSignal): Promise<Sourced<GameState>> {
   if (!worldId) return { data: demoGameState, source: "demo", reason: "No live world is selected; deterministic demo data is shown." };
   const load = async (): Promise<GameState> => {
-      const [viewpointsPayload, runsPayload, branchesPayload] = await Promise.all([
-        apiRequest<{ items?: ViewpointSummary[] }>(`/worlds/${worldId}/viewpoints`, { signal, cache: "no-store" }),
-        apiRequest<RunSummary[] | { items?: RunSummary[] }>(`/runs?world_id=${encodeURIComponent(worldId)}`, { signal, cache: "no-store" }),
-        apiRequest<BranchSummary[] | { items?: BranchSummary[] }>(`/branches?world_id=${encodeURIComponent(worldId)}`, { signal, cache: "no-store" }),
-      ]);
-      const runs = unpackItems(runsPayload);
-      const branches = unpackItems(branchesPayload);
-      const viewpoints = unpackItems(viewpointsPayload);
-      const branch = branches.find((item) => item.kind === "CANONICAL") ?? null;
-      const run = runs.find((item) => item.kind === "LIVE" && item.branch_id === branch?.branch_id
-        && ["RUNNING", "ACTIVE", "PAUSED", "QUEUED"].includes(item.status)) ?? null;
+      const { items: viewpoints, timeline } = await loadViewpoints(worldId, signal);
+      const branch: BranchSummary = {
+        branch_id: timeline.branch_id, world_id: worldId, kind: "CANONICAL", name: "Canonical", status: "ACTIVE",
+      };
+      const run: RunSummary | null = timeline.run ? {
+        ...timeline.run, world_id: worldId, branch_id: branch.branch_id, kind: "LIVE", name: "Live run",
+      } : null;
       if (requestedViewpoint && !viewpoints.some((item) => item.entity_id === requestedViewpoint)) {
         throw new Error("This character is no longer available. Refresh or ask your DM to restore its assignment.");
       }
       const observer = viewpoints.find((item) => item.entity_id === requestedViewpoint) ?? viewpoints[0];
-      if (!branch || !observer) {
-        if (cursor) throw new Error("The assigned character or branch is no longer available.");
+      if (!observer) {
+        if (cursor) throw new Error("The assigned character is no longer available.");
         return {
           run,
           branch,
+          continuation_epoch: timeline.continuation_epoch,
           entities: [],
           events: [],
           viewpoints,
@@ -95,15 +118,19 @@ export async function loadGameState(worldId: string, requestedViewpoint = "", cu
           interaction_status: "ACTIVE",
         };
       }
-      if (cursor && (cursor.world_id !== worldId || cursor.branch_id !== branch.branch_id
-        || cursor.observer_entity_id !== observer.entity_id)) {
-        throw new Error("The assigned character or branch changed while refreshing.");
+      if (cursor && (cursor.world_id !== worldId || cursor.observer_entity_id !== observer.entity_id)) {
+        throw new Error("The assigned world or character changed while refreshing.");
       }
+      const activeCursor = cursor?.branch_id === branch.branch_id && (!cursor.run_id || cursor.run_id === run?.run_id)
+        ? cursor : undefined;
       const path = `/worlds/${encodeURIComponent(worldId)}/branches/${encodeURIComponent(branch.branch_id)}/entities/${encodeURIComponent(observer.entity_id)}/scene`;
       const read = (readSignal?: AbortSignal) => apiRequest<PerceivedScene>(
-        path + (cursor ? `?after_event_id=${encodeURIComponent(cursor.event_id)}` : ""), { signal: readSignal, cache: "no-store" },
+        path + (activeCursor ? `?after_event_id=${encodeURIComponent(activeCursor.event_id)}` : ""), { signal: readSignal, cache: "no-store" },
       );
-      const scene = cursor ? await waitForScene(read, cursor, signal) : await read(signal);
+      const scene = activeCursor ? await waitForScene(read, activeCursor, signal) : await read(signal);
+      if (scene.world_id !== worldId || scene.branch_id !== branch.branch_id || scene.observer_entity_id !== observer.entity_id) {
+        throw new Error("The server returned a scene for a different timeline or character.");
+      }
       const entities: EntitySummary[] = scene.perceived_entities.map((entity) => ({
         entity_id: entity.entity_id,
         world_id: worldId,
@@ -126,6 +153,7 @@ export async function loadGameState(worldId: string, requestedViewpoint = "", cu
       return {
         run,
         branch,
+        continuation_epoch: timeline.continuation_epoch,
         entities,
         events: scene.recent_observations.map((observation) => normalizeEvent({
           event_id: observation.observation_id,
@@ -191,7 +219,8 @@ export async function proposeCommand(
         throw error;
       });
   if (!result.result.accepted) throw new Error("The action was not accepted.");
-  return { data: { event_id: result.event.event_id, scene_refresh: result.scene_refresh ?? null }, source: "live" };
+  const sceneRefresh = result.scene_refresh ? { ...result.scene_refresh, run_id: state.run.run_id } : null;
+  return { data: { event_id: result.event.event_id, scene_refresh: sceneRefresh }, source: "live" };
 }
 
 type ParsedCommand = {

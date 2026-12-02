@@ -3,6 +3,7 @@ import type { EventRecord, PerceivedScene } from "../../core/api/types";
 export type SceneRefreshCursor = {
   world_id: string;
   branch_id: string;
+  run_id?: string;
   observer_entity_id: string;
   event_id: string;
   projection_version: number;
