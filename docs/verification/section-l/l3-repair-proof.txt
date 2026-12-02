@@ -1,0 +1,199 @@
+Tested revision 736d28ae79b5a3bc3097b6f3985a3a72144ec544
+Identical merged tree at 2331b6963a8a0b8e5a96c83641b2430fe6d1923f
+L3 durable authenticated instructions, leases and recovery
+
+The PostgreSQL queue stores the authenticated instruction and private progress with ordered steps, idempotency key, requester and service actor. Progress includes the plan and verified tool receipts. Scope and the lease token fence each update. The API exposes list/detail progress, dependency withholding, cancellation and retry. The worker recovers after a commit before task progress and finds one original event instead of duplicating it.
+
+Measured local result on JazzyGo Windows with isolated PostgreSQL 16 and Redis 7
+uv run --no-sync python -m pytest -m integration tests/integration/test_operator_acceptance.py tests/integration/test_operator_planning.py tests/integration/test_operator_tasks.py tests/integration/test_operator_delegation.py tests/integration/test_campaign_operator_tools.py tests/integration/test_campaign_operator_principal.py -x -v
+15 passed in 115.71 seconds. Raw JUnit evidence is l6-l8-repair-operator-junit.xml.
+uv run --no-sync python scripts/test.py fast passed 789 Python tests and 72 frontend tests, Ruff, eslint and Vite.
+
+Local JUnit PASS (6.317 s): test_restart_recovers_a_committed_step_without_duplicate_world_effect
+https://github.com/SweetingTech/TableTop_DM/blob/736d28ae79b5a3bc3097b6f3985a3a72144ec544/tests/integration/test_operator_tasks.py#L53
+  L73  assert player.post(task_path(scope), json=body).status_code == 403
+  L76  assert repeated.status_code == 200 and repeated.get_json() == first
+  L77  assert ( admin.post( task_path(scope), json={**body, "instruction": "Different instruction"} ).status_code == 409 )
+  L84  assert player.get(task_url).status_code == 403
+  L87  assert lease and lease.task.status == "RUNNING"
+  L88  assert runner.queue.claim(world, actor) is None
+  L91  assert committed.event_id
+  L103  assert durable.run_once() == 1
+  L105  assert partial["status"] == "QUEUED"
+  L106  assert partial["progress"]["receipts"][0]["receipt"]["event_id"] == str(committed.event_id)
+  L107  assert durable.run_once() == 1
+  L109  assert finished.status_code == 200 and finished.headers["Cache-Control"] == "no-store"
+  L111  assert report["status"] == "COMPLETED"
+  L113  assert [record["verification"] for record in receipts] == [ "COMMITTED_EVENT", "AUTHORITATIVE_READ", ]
+  L117  assert any(row["entity_id"] == captain for row in receipts[1]["receipt"]["output"]["entities"])
+  L118  assert durable.run_once() == 0
+
+Local JUnit PASS (6.634 s): test_dependencies_retry_and_cancel_fence_following_steps
+https://github.com/SweetingTech/TableTop_DM/blob/736d28ae79b5a3bc3097b6f3985a3a72144ec544/tests/integration/test_operator_tasks.py#L130
+  L149  assert runner.run_once() == 1
+  L151  assert admin.get(parent_url).get_json()["status"] == "FAILED"
+  L152  assert runner.run_once() == 0
+  L153  assert admin.get(child_url).get_json()["status"] == "QUEUED"
+  L165  assert admin.post(parent_url + "/retry").get_json()["status"] == "QUEUED"
+  L166  assert runner.run_once() == 1 and runner.run_once() == 1
+  L167  assert admin.get(parent_url).get_json()["status"] == "COMPLETED"
+  L168  assert ( admin.get(child_url).get_json()["progress"]["receipts"][0]["receipt"]["output"]["clock"][ "seconds" ] == 5 )
+  L181  assert lease and str(lease.task.task_id) == incomplete["task_id"]
+  L184  assert requested["cancel_requested"] and requested["status"] == "RUNNING"
+  L186  assert stopped.status == "CANCELLED" and len(stopped.progress.receipts) == 1
+  L187  assert runner.run_once() == 0
+  L191  assert admin.post(task_path(scope), json=missing).status_code == 400
+  L192  assert all( task["request"]["idempotency_key"] != "missing-prerequisite" for task in admin.get(task_path(scope)).get_json()["tasks"] )
+
+https://github.com/SweetingTech/TableTop_DM/blob/736d28ae79b5a3bc3097b6f3985a3a72144ec544/kernel/operator_task_repository.py#L57
+  57     def create(self, world: uuid.UUID, requester: uuid.UUID, request: TaskRequest) -> OperatorTask:
+  58         task_id = uuid.uuid5(world, f"operator-task:{requester}:{request.idempotency_key}")
+  59         progress = TaskProgress(active_branch_id=request.branch_id, active_run_id=request.run_id)
+  60         digest = stable_hash(request.model_dump(mode="json"))
+  61         scope = (str(world), str(task_id))
+  62         with transaction(actor_id=requester, dsn=self.dsn) as connection:
+  63             with connection.cursor(cursor_factory=RealDictCursor) as cursor:
+  64                 cursor.execute(
+  65                     f"""
+  66                     INSERT INTO sim.campaign_operator_tasks
+  67                       (world_id,task_id,branch_id,run_id,requester_actor_id,operator_actor_id,
+  68                        idempotency_key,request_hash,request,progress,status)
+  69                     VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb,'QUEUED')
+  70                     ON CONFLICT (world_id,requester_actor_id,idempotency_key) DO NOTHING
+  71                     RETURNING {TASK_COLUMNS}
+  72                     """,
+  73                     (
+  74                         *scope,
+  75                         str(request.branch_id),
+  76                         str(request.run_id),
+  77                         str(requester),
+  78                         str(principal_id(world)),
+  79                         request.idempotency_key,
+  80                         digest,
+  81                         request.model_dump_json(),
+  82                         progress.model_dump_json(),
+  83                     ),
+  84                 )
+  85                 created = cursor.fetchone()
+  86                 if created is None:
+  87                     cursor.execute(
+  88                         f"SELECT {TASK_COLUMNS},request_hash FROM sim.campaign_operator_tasks "
+  89                         "WHERE (world_id,task_id)=(%s,%s)",
+  90                         scope,
+  91                     )
+  92                     existing = cursor.fetchone()
+  93                     if existing is None or existing.pop("request_hash") != digest:
+  94                         raise OperatorTaskConflict("task key already has a different instruction")
+  95                     return OperatorTask.model_validate(existing)
+
+https://github.com/SweetingTech/TableTop_DM/blob/736d28ae79b5a3bc3097b6f3985a3a72144ec544/kernel/operator_task_repository.py#L214
+ 214     def claim(self, world: uuid.UUID, actor: uuid.UUID) -> TaskLease | None:
+ 215         token = uuid.uuid4()
+ 216         with transaction(actor_id=actor, dsn=self.dsn) as connection:
+ 217             with connection.cursor(cursor_factory=RealDictCursor) as cursor:
+ 218                 cursor.execute(
+ 219                     """
+ 220                     SELECT work.task_id
+ 221                     FROM sim.campaign_operator_tasks work
+ 222                     WHERE (work.world_id,work.operator_actor_id)=(%s,%s)
+ 223                       AND work.available_at <= clock_timestamp()
+ 224                       AND (work.status='QUEUED'
+ 225                            OR (work.status='RUNNING' AND work.lease_until<=clock_timestamp()))
+ 226                       AND NOT EXISTS (
+ 227                         SELECT 1 FROM sim.campaign_operator_task_dependencies dependency
+ 228                         JOIN sim.campaign_operator_tasks prerequisite
+ 229                           ON (prerequisite.world_id,prerequisite.task_id)=
+ 230                              (dependency.world_id,dependency.prerequisite_id)
+ 231                         WHERE (dependency.world_id,dependency.task_id)=(work.world_id,work.task_id)
+ 232                           AND prerequisite.status<>'COMPLETED'
+ 233                       )
+ 234                       AND (work.parent_task_id IS NULL OR work.cancel_requested OR EXISTS (
+ 235                         SELECT 1 FROM sim.campaign_operator_tasks parent
+ 236                         WHERE (parent.world_id,parent.task_id)=(work.world_id,work.parent_task_id)
+ 237                           AND NOT parent.cancel_requested AND parent.status IN ('QUEUED','RUNNING')
+ 238                       ))
+ 239                     ORDER BY work.available_at,work.created_at,work.task_id
+ 240                     LIMIT 1
+ 241                     FOR UPDATE OF work SKIP LOCKED
+ 242                     """,
+ 243                     (str(world), str(actor)),
+ 244                 )
+ 245                 candidate = cursor.fetchone()
+ 246                 if candidate is None:
+ 247                     return None
+ 248                 cursor.execute(
+ 249                     f"""
+ 250                     UPDATE sim.campaign_operator_tasks
+ 251                     SET status='RUNNING',lease_token=%s,
+ 252                         lease_until=clock_timestamp()+interval '60 seconds',
+ 253                         revision=revision+1,updated_at=clock_timestamp()
+ 254                     WHERE (world_id,task_id)=(%s,%s)
+ 255                     RETURNING {TASK_COLUMNS}
+ 256                     """,
+ 257                     (str(token), str(world), candidate["task_id"]),
+ 258                 )
+ 259                 return TaskLease(task=OperatorTask.model_validate(cursor.fetchone()), token=token)
+ 260
+ 261     def finish(
+ 262         self,
+ 263         lease: TaskLease,
+ 264         progress: TaskProgress,
+ 265         status: TaskStatus,
+ 266         *,
+ 267         delay_seconds: int = 0,
+ 268     ) -> OperatorTask:
+ 269         task = lease.task
+ 270         with transaction(actor_id=task.operator_actor_id, dsn=self.dsn) as connection:
+ 271             with connection.cursor(cursor_factory=RealDictCursor) as cursor:
+ 272                 cursor.execute(
+ 273                     f"""
+ 274                     UPDATE sim.campaign_operator_tasks
+ 275                     SET status=CASE WHEN cancel_requested THEN 'CANCELLED' ELSE %s END,
+ 276                         progress=%s::jsonb,lease_token=NULL,lease_until=NULL,
+ 277                         available_at=clock_timestamp()+make_interval(secs=>%s),
+ 278                         revision=revision+1,updated_at=clock_timestamp()
+ 279                     WHERE (world_id,task_id,lease_token)=(%s,%s,%s)
+ 280                       AND status='RUNNING' AND lease_until>clock_timestamp()
+ 281                     RETURNING {TASK_COLUMNS}
+ 282                     """,
+ 283                     (
+ 284                         status,
+ 285                         progress.model_dump_json(),
+ 286                         delay_seconds,
+ 287                         str(task.world_id),
+ 288                         str(task.task_id),
+ 289                         str(lease.token),
+ 290                     ),
+ 291                 )
+ 292                 row = cursor.fetchone()
+ 293                 if row is None:
+ 294                     raise TaskLeaseLost("operator task lease expired or grant changed")
+ 295                 return OperatorTask.model_validate(row)
+ 296
+
+https://github.com/SweetingTech/TableTop_DM/blob/736d28ae79b5a3bc3097b6f3985a3a72144ec544/kernel/api/operator_tasks.py#L69
+  69     def list_operator_tasks(world_id: uuid.UUID):
+  70         actor = manager(world_id)
+  71         result = jsonify(
+  72             {"tasks": [task.model_dump(mode="json") for task in tasks.list(world_id, actor)]}
+  73         )
+  74         result.headers["Cache-Control"] = "no-store"
+  75         return result
+  76
+  77     @app.get(root + "/<uuid:task_id>")
+  78     def read_operator_task(world_id: uuid.UUID, task_id: uuid.UUID):
+  79         return response(tasks.read(world_id, manager(world_id), task_id))
+  80
+  81     @app.post(root + "/<uuid:task_id>/cancel")
+  82     def cancel_operator_task(world_id: uuid.UUID, task_id: uuid.UUID):
+  83         return response(tasks.cancel(world_id, manager(world_id), task_id))
+  84
+  85     @app.post(root + "/<uuid:task_id>/retry")
+  86     def retry_operator_task(world_id: uuid.UUID, task_id: uuid.UUID):
+  87         return response(tasks.retry(world_id, manager(world_id), task_id))
+  88
+  89     @app.post(root + "/<uuid:task_id>/clarification")
+  90     def clarify_operator_task(world_id: uuid.UUID, task_id: uuid.UUID):
+  91         actor = manager(world_id)
+  92         body = ClarificationRequest.model_validate(request.get_json(silent=True) or {})
+  93         return response(tasks.clarify(world_id, actor, task_id, body))

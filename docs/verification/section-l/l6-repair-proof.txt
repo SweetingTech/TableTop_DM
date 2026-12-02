@@ -1,0 +1,209 @@
+Tested revision 736d28ae79b5a3bc3097b6f3985a3a72144ec544
+Identical merged tree at 2331b6963a8a0b8e5a96c83641b2430fe6d1923f
+L6 requested outcome, failure causes and retained step receipts
+
+The final requested conditions come from the authenticated manager or deterministic grounding in authoritative state. The model cannot replace them. Unmet final conditions block completion and persist the exact failed ordinal, postcondition_unmet, and the last REJECTED world.verify receipt with each observed value and snapshot hash. A bad typed tool request fails at its original ordinal with tool_failed. Earlier verified step receipts remain available. Retry recovers the first unfinished step and verifies against actual state. The invalid check does not interrupt other tasks.
+
+Measured local result on JazzyGo Windows with isolated PostgreSQL 16 and Redis 7
+uv run --no-sync python -m pytest -m integration tests/integration/test_operator_acceptance.py tests/integration/test_operator_planning.py tests/integration/test_operator_tasks.py tests/integration/test_operator_delegation.py tests/integration/test_campaign_operator_tools.py tests/integration/test_campaign_operator_principal.py -x -v
+15 passed in 115.71 seconds. Raw JUnit evidence is l6-l8-repair-operator-junit.xml.
+uv run --no-sync python scripts/test.py fast passed 789 Python tests and 72 frontend tests, Ruff, eslint and Vite.
+
+Local JUnit PASS (5.255 s): test_planner_cannot_replace_an_authenticated_outcome
+https://github.com/SweetingTech/TableTop_DM/blob/736d28ae79b5a3bc3097b6f3985a3a72144ec544/tests/integration/test_operator_planning.py#L149
+  L163  assert runner.run_once() == 1
+  L165  assert blocked["status"] == "BLOCKED" and blocked["progress"]["failure"] == "outcome_required"
+  L166  assert blocked["progress"]["receipts"] == []
+  L168  assert admin.post(url + "/clarification", json=answer).status_code == 409
+  L171  assert admin.post(url + "/clarification", json=answer).status_code == 200
+  L173  assert runner.run_once() == 1
+  L176  assert final["status"] == "BLOCKED" and progress["failure"] == "postcondition_unmet"
+  L177  assert progress["receipts"][0]["receipt"]["output"]["checks"][0]["matched"]
+  L179  assert check["expected"] == right_check and not check["matched"]
+
+Local JUnit PASS (4.753 s): test_invalid_typed_terminal_check_fails_only_its_own_task
+https://github.com/SweetingTech/TableTop_DM/blob/736d28ae79b5a3bc3097b6f3985a3a72144ec544/tests/integration/test_operator_planning.py#L182
+  L204  assert runner.run_once() == 1
+  L206  assert invalid["status"] == "FAILED" and invalid["progress"]["failure"] == "tool_failed"
+  L207  assert admin.get(good).get_json()["status"] == "COMPLETED"
+
+Local JUnit PASS (11.444 s): test_natural_world_setup_and_run_until_actual_capital_arrival
+https://github.com/SweetingTech/TableTop_DM/blob/736d28ae79b5a3bc3097b6f3985a3a72144ec544/tests/integration/test_operator_acceptance.py#L114
+  L145  assert initial is not None
+  L168  assert runner.run_once() == 1
+  L170  assert rejection["failure"] == "invalid_operator_plan" and rejection["receipts"] == []
+  L171  assert state_at(app, scope).state_hash == before
+  L181  assert runner.run_once() == 1
+  L183  assert blocked["failed_step"] == 2 and blocked["failure"] == "postcondition_unmet"
+  L184  assert not blocked["last_receipt"]["output"]["checks"][0]["matched"]
+  L185  assert len(blocked["receipts"]) == 1
+  L189  assert runner.run_once() == 1
+  L191  assert [row["verification"] for row in established] == [ "COMMITTED_EVENT", "AUTHORITATIVE_READ", ]
+  L196  assert faction_result["state_hash"] == state_at(app, scope).state_hash
+  L197  assert faction_result["output"]["checks"][0]["observed"] == { "factions": factions, "new_factions": factions, "rivalries": [["boats", "guild"], ["boats", "wardens"], ["guild", "wardens"]], }
+  L202  assert admin.post(premature + "/retry").status_code == 200
+  L203  assert runner.run_once() == 1
+  L205  assert recovered["receipts"][0] == blocked["receipts"][0]
+  L206  assert recovered["failed_step"] is None and recovered["failure"] is None
+
+https://github.com/SweetingTech/TableTop_DM/blob/736d28ae79b5a3bc3097b6f3985a3a72144ec544/domains/tabletop/campaign/operator/runner.py#L112
+ 112     def process(self, lease: TaskLease) -> OperatorTask:
+ 113         task = lease.task
+ 114         progress = task.progress
+ 115         if task.cancel_requested:
+ 116             return self.queue.finish(lease, progress, "CANCELLED")
+ 117         self.queue.require_lease(lease)
+ 118         plan = progress.plan
+ 119         if plan is not None and plan.outcome is None:
+ 120             outcome = declared_outcome(task)
+ 121             if outcome is None:
+ 122                 return self.ask_for_outcome(lease)
+ 123             # A persisted plan may already contain steps from before the completion gate.
+ 124             # Preserve their ordinals and receipts and perform a fresh final read.
+ 125             plan = plan.model_copy(update={"outcome": outcome})
+ 126             return self.queue.finish(lease, progress.model_copy(update={"plan": plan}), "QUEUED")
+ 127         steps = plan.steps if plan is not None else task.request.steps
+ 128         if steps is None:
+ 129             return self.plan(lease)
+ 130         steps = completion_steps(
+ 131             steps, plan.outcome if plan is not None else declared_outcome(task)
+ 132         )
+ 133         completed = len(progress.receipts)
+ 134         if completed >= len(steps):
+ 135             return self.queue.finish(lease, progress, "COMPLETED")
+ 136         step = steps[completed]
+ 137         number = completed + 1
+ 138         scope, call = invocation(task, step, number)
+ 139         receipt = None
+ 140         try:
+ 141             receipt = (
+ 142                 self.delegate(lease, scope, step, number)
+ 143                 if step.tool == DELEGATE_TOOL
+ 144                 else self.tools.execute(scope, step.tool, call)
+ 145             )
+ 146             if receipt.status == "DONE":
+ 147                 verified = self.verify(scope, receipt, number)
+ 148                 progress = self.advance(progress, receipt, verified)
+ 149         except TaskLeaseLost:
+ 150             raise
+ 151         except (AuthorizationDenied, PermissionError):
+ 152             return self.queue.finish(
+ 153                 lease,
+ 154                 progress.model_copy(
+ 155                     update={"failure": "authority_unavailable", "failed_step": number}
+ 156                 ),
+ 157                 "BLOCKED",
+ 158             )
+ 159         except (KeyError, ValueError, KernelError):
+ 160             return self.queue.finish(
+ 161                 lease,
+ 162                 progress.model_copy(
+ 163                     update={
+ 164                         "failure": "verification_failed" if receipt else "tool_failed",
+ 165                         "failed_step": number,
+ 166                         "last_receipt": receipt,
+ 167                     }
+ 168                 ),
+ 169                 "FAILED",
+ 170             )
+ 171         if receipt.status == "PENDING":
+ 172             return self.wait_for_result(lease, progress, receipt)
+ 173         if receipt.status == "REJECTED":
+ 174             blocked = progress.model_copy(
+ 175                 update={
+ 176                     "failure": "postcondition_unmet"
+ 177                     if step.tool == "world.verify"
+ 178                     else "tool_rejected",
+ 179                     "failed_step": number,
+ 180                     "last_receipt": receipt,
+ 181                 }
+ 182             )
+ 183             return self.queue.finish(lease, blocked, "BLOCKED")
+ 184         status: TaskStatus = "COMPLETED" if len(progress.receipts) == len(steps) else "QUEUED"
+ 185         return self.queue.finish(lease, progress, status)
+
+https://github.com/SweetingTech/TableTop_DM/blob/736d28ae79b5a3bc3097b6f3985a3a72144ec544/domains/tabletop/campaign/operator/runner.py#L306
+ 306     def verify(self, scope: ToolScope, receipt: ToolReceipt, number: int) -> VerifiedStep:
+ 307         if receipt.world_id != scope.world_id or receipt.branch_id != scope.branch_id:
+ 308             raise ValueError("operator receipt is outside its requested scope")
+ 309         if receipt.tool == DELEGATE_TOOL:
+ 310             return VerifiedStep(number=number, receipt=receipt, verification="DELEGATED_TASK")
+ 311         if receipt.tool not in COMMAND_TOOLS:
+ 312             return VerifiedStep(
+ 313                 number=number,
+ 314                 receipt=receipt,
+ 315                 verification="AUTHORITATIVE_READ"
+ 316                 if receipt.tool
+ 317                 in {"world.inspect", "world.verify", "event.inspect", "checkpoint.list"}
+ 318                 else "SERVICE_RECEIPT",
+ 319             )
+ 320         if receipt.event_id is None or receipt.state_hash is None:
+ 321             raise ValueError("command did not return committed evidence")
+ 322         source = self.tools.snapshot()
+ 323         event = source.events.get(receipt.event_id)
+ 324         command = next(
+ 325             (
+ 326                 record
+ 327                 for record in reversed(source.command_history.get(scope.branch_id, ()))
+ 328                 if stable_event_id(record.proposal) == receipt.event_id
+ 329             ),
+ 330             None,
+ 331         )
+ 332         if (
+ 333             event is None
+ 334             or event.world_id != scope.world_id
+ 335             or event.branch_id != scope.branch_id
+ 336             or event.run_id != receipt.run_id
+ 337             or event.actor_id != scope.actor_id
+ 338             or event.event_type != receipt.tool
+ 339             or stable_hash(event.payload) != stable_hash(receipt.output)
+ 340             or command is None
+ 341             or not command.result.accepted
+ 342             or command.expected_state_hash != receipt.state_hash
+ 343         ):
+ 344             raise ValueError("operator command event could not be verified")
+ 345         return VerifiedStep(number=number, receipt=receipt, verification="COMMITTED_EVENT")
+ 346
+ 347     @staticmethod
+ 348     def advance(
+ 349         progress: TaskProgress, receipt: ToolReceipt, verified: VerifiedStep
+ 350     ) -> TaskProgress:
+ 351         updates = {
+ 352             "receipts": (*progress.receipts, verified),
+ 353             "attempts": 0,
+ 354             "failure": None,
+ 355             "failed_step": None,
+ 356             "last_receipt": None,
+ 357         }
+ 358         if receipt.tool == "revision.activate":
+ 359             continuation = receipt.output["receipt"]
+ 360             updates["active_branch_id"] = uuid.UUID(continuation["branch_id"])
+ 361             updates["active_run_id"] = uuid.UUID(continuation["run_id"])
+
+https://github.com/SweetingTech/TableTop_DM/blob/736d28ae79b5a3bc3097b6f3985a3a72144ec544/domains/tabletop/campaign/operator/verification.py#L154
+ 154 ) -> tuple[Literal["DONE", "PENDING", "REJECTED"], dict[str, Any]]:
+ 155     clock = read_clock(state)
+ 156     checks = []
+ 157     for condition in request.conditions:
+ 158         matched, actual = check_condition(state, clock, condition, restoration)
+ 159         checks.append(
+ 160             {"expected": condition.model_dump(mode="json"), "matched": matched, "observed": actual}
+ 161         )
+ 162     if all(check["matched"] for check in checks):
+ 163         status: Literal["DONE", "PENDING", "REJECTED"] = "DONE"
+ 164     elif (
+ 165         clock is not None
+ 166         and not clock.paused
+ 167         and (
+ 168             clock.seconds < request.wait_until_seconds
+ 169             if request.wait_until_seconds is not None
+ 170             else any(
+ 171                 isinstance(condition, ArrivalCondition) and condition.target == clock.until_arrival
+ 172                 for condition in request.conditions
+ 173             )
+ 174         )
+ 175     ):
+ 176         status = "PENDING"
+ 177     else:
+ 178         status = "REJECTED"
+ 179     return status, {"checks": checks, "simulated_seconds": clock.seconds if clock else None}

@@ -1,0 +1,173 @@
+Tested revision 736d28ae79b5a3bc3097b6f3985a3a72144ec544
+Identical merged tree at 2331b6963a8a0b8e5a96c83641b2430fe6d1923f
+L5 bounded delegated work with durable ownership
+
+A parent lease can dispatch up to eight scoped steps from one parent step. The database validates the parent task and active lease, derives a stable child ID, and enforces same world, actor, branch and run. A child has its own queue lease. A restarted parent can recover the existing child and verified result without repeating its world action. Nested and timeline delegation are disallowed. Cancellation fences unstarted children.
+
+Measured local result on JazzyGo Windows with isolated PostgreSQL 16 and Redis 7
+uv run --no-sync python -m pytest -m integration tests/integration/test_operator_acceptance.py tests/integration/test_operator_planning.py tests/integration/test_operator_tasks.py tests/integration/test_operator_delegation.py tests/integration/test_campaign_operator_tools.py tests/integration/test_campaign_operator_principal.py -x -v
+15 passed in 115.71 seconds. Raw JUnit evidence is l6-l8-repair-operator-junit.xml.
+uv run --no-sync python scripts/test.py fast passed 789 Python tests and 72 frontend tests, Ruff, eslint and Vite.
+
+Local JUnit PASS (6.680 s): test_delegated_child_outlives_parent_worker_and_is_verified_once
+https://github.com/SweetingTech/TableTop_DM/blob/736d28ae79b5a3bc3097b6f3985a3a72144ec544/tests/integration/test_operator_delegation.py#L32
+  L52  assert lease is not None
+  L55  assert created.parent_task_id == lease.task.task_id and created.delegated_step == 1
+  L56  assert created.branch_id == uuid.UUID(scope["branch_id"]) and created.operator_actor_id == actor
+  L57  assert runner.queue.delegate(lease, 1, request) == created
+  L59  assert player.get(child_url).status_code == 403
+  L85  assert durable.run_once() == 1
+  L88  assert waiting["progress"]["last_receipt"]["output"]["task_id"] == str(created.task_id)
+  L89  assert durable.run_once() == 1
+  L91  assert child["status"] == "COMPLETED"
+  L92  assert child["progress"]["receipts"][0]["verification"] == "COMMITTED_EVENT"
+  L99  assert durable.run_once() == 1 and durable.run_once() == 0
+  L102  assert parent["status"] == "COMPLETED" and verified["verification"] == "DELEGATED_TASK"
+  L103  assert verified["receipt"]["output"] == { "task_id": str(created.task_id), "status": "COMPLETED", "verified_steps": 1, "failure": None, }
+  L110  assert [row["task_id"] for row in all_tasks if row["parent_task_id"]] == [str(created.task_id)]
+  L116  assert cursor.fetchone() == (1,)
+
+Local JUnit PASS (7.381 s): test_delegation_stays_bounded_and_cancelling_parent_cancels_unstarted_child
+https://github.com/SweetingTech/TableTop_DM/blob/736d28ae79b5a3bc3097b6f3985a3a72144ec544/tests/integration/test_operator_delegation.py#L119
+  L133  assert admin.post(task_path(scope), json=request).status_code == 400
+  L136  assert runner.run_once() == 1
+  L139  assert waiting["progress"]["last_receipt"]["status"] == "PENDING"
+  L141  assert admin.post(parent_url + "/cancel").get_json()["status"] == "CANCELLED"
+  L142  assert admin.get(f"{task_path(scope)}/{child}").get_json()["status"] == "CANCELLED"
+  L143  assert runner.run_once() == 0
+
+https://github.com/SweetingTech/TableTop_DM/blob/736d28ae79b5a3bc3097b6f3985a3a72144ec544/domains/tabletop/campaign/operator/tasks.py#L26
+  26
+  27
+  28 class DelegationRequest(EmptyRequest):
+  29     instruction: Annotated[
+  30         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)
+  31     ]
+  32     steps: tuple[TaskStep, ...] = Field(min_length=1, max_length=8)
+  33
+  34     @model_validator(mode="after")
+  35     def fixed_scope(self) -> Self:
+  36         if any(
+  37             step.branch != "ACTIVE"
+  38             or step.tool == DELEGATE_TOOL
+  39             or step.tool.startswith(("checkpoint.", "revision."))
+  40             for step in self.steps
+  41         ):
+  42             raise ValueError("delegated steps must stay within their assigned branch")
+  43         return self
+  44
+  45
+  46 class TaskRequest(EmptyRequest):
+  47     instruction: Annotated[
+
+https://github.com/SweetingTech/TableTop_DM/blob/736d28ae79b5a3bc3097b6f3985a3a72144ec544/kernel/operator_task_repository.py#L128
+ 128     def delegate(self, lease: TaskLease, step: int, request: DelegationRequest) -> OperatorTask:
+ 129         parent = lease.task
+ 130         plan = parent.progress.plan
+ 131         steps = plan.steps if plan is not None else parent.request.steps
+ 132         if (
+ 133             step != len(parent.progress.receipts) + 1
+ 134             or not steps
+ 135             or step > len(steps)
+ 136             or steps[step - 1].tool != DELEGATE_TOOL
+ 137             or DelegationRequest.model_validate(steps[step - 1].parameters) != request
+ 138         ):
+ 139             raise OperatorTaskConflict("delegation must match the current recorded task step")
+ 140         scope = (str(parent.world_id), str(parent.task_id))
+ 141         child_id = uuid.uuid5(parent.task_id, f"delegate:{step}")
+ 142         body = TaskRequest(
+ 143             instruction=request.instruction,
+ 144             idempotency_key=f"operator-delegation:{child_id}",
+ 145             branch_id=parent.progress.active_branch_id,
+ 146             run_id=parent.progress.active_run_id,
+ 147             steps=request.steps,
+ 148         )
+ 149         progress = TaskProgress(active_branch_id=body.branch_id, active_run_id=body.run_id)
+ 150         digest = stable_hash(body.model_dump(mode="json"))
+ 151         with transaction(actor_id=parent.operator_actor_id, dsn=self.dsn) as connection:
+ 152             with connection.cursor(cursor_factory=RealDictCursor) as cursor:
+ 153                 cursor.execute(
+ 154                     """
+ 155                     SELECT 1 FROM sim.campaign_operator_tasks
+ 156                     WHERE (world_id,task_id,lease_token)=(%s,%s,%s)
+ 157                       AND status='RUNNING' AND lease_until>clock_timestamp()
+ 158                       AND parent_task_id IS NULL AND NOT cancel_requested
+ 159                     FOR UPDATE
+ 160                     """,
+ 161                     (*scope, str(lease.token)),
+ 162                 )
+ 163                 if cursor.fetchone() is None:
+ 164                     raise TaskLeaseLost("the delegation has no current parent lease")
+ 165                 cursor.execute(
+ 166                     f"""
+ 167                     INSERT INTO sim.campaign_operator_tasks
+ 168                       (task_id,world_id,branch_id,run_id,requester_actor_id,operator_actor_id,
+ 169                        idempotency_key,request_hash,request,progress,status,parent_task_id,
+ 170                        delegated_step)
+ 171                     VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb,'QUEUED',%s,%s)
+ 172                     ON CONFLICT (world_id,parent_task_id,delegated_step) DO NOTHING
+ 173                     RETURNING {TASK_COLUMNS}
+ 174                     """,
+ 175                     (
+ 176                         str(child_id),
+ 177                         scope[0],
+ 178                         str(body.branch_id),
+ 179                         str(body.run_id),
+ 180                         str(parent.requester_actor_id),
+ 181                         str(parent.operator_actor_id),
+ 182                         body.idempotency_key,
+ 183                         digest,
+ 184                         body.model_dump_json(),
+ 185                         progress.model_dump_json(),
+ 186                         scope[1],
+ 187                         step,
+ 188                     ),
+ 189                 )
+ 190                 row = cursor.fetchone()
+ 191                 if row is None:
+ 192                     cursor.execute(
+ 193                         f"SELECT {TASK_COLUMNS}, request_hash FROM sim.campaign_operator_tasks "
+ 194                         "WHERE (world_id,parent_task_id,delegated_step)=(%s,%s,%s)",
+ 195                         (*scope, step),
+ 196                     )
+ 197                     row = cursor.fetchone()
+ 198                     if row is None or row.pop("request_hash") != digest:
+ 199                         raise OperatorTaskConflict("delegated step already has a different task")
+ 200                 return OperatorTask.model_validate(row)
+ 201
+
+https://github.com/SweetingTech/TableTop_DM/blob/736d28ae79b5a3bc3097b6f3985a3a72144ec544/domains/tabletop/campaign/operator/runner.py#L187
+ 187     def delegate(
+ 188         self, lease: TaskLease, scope: ToolScope, step: TaskStep, number: int
+ 189     ) -> ToolReceipt:
+ 190         source, _ = self.tools.scoped_source(scope)
+ 191         if (
+ 192             lease.task.parent_task_id is not None
+ 193             or step.body_id is not None
+ 194             or step.branch != "ACTIVE"
+ 195             or source.worlds[scope.world_id].canonical_branch_id != scope.branch_id
+ 196         ):
+ 197             raise AuthorizationDenied("task delegation must stay in the active world and branch")
+ 198         request = DelegationRequest.model_validate(step.parameters)
+ 199         validate_task_steps(self.tools, request.steps, task_inventory(self.tools, scope))
+ 200         child = self.queue.delegate(lease, number, request)
+ 201         status = (
+ 202             "DONE"
+ 203             if child.status == "COMPLETED"
+ 204             else "PENDING"
+ 205             if child.status in {"QUEUED", "RUNNING"}
+ 206             else "REJECTED"
+ 207         )
+ 208         return ToolReceipt(
+ 209             tool=DELEGATE_TOOL,
+ 210             world_id=scope.world_id,
+ 211             branch_id=scope.branch_id,
+ 212             run_id=child.run_id,
+ 213             status=status,
+ 214             output={
+ 215                 "task_id": str(child.task_id),
+ 216                 "status": child.status,
+ 217                 "verified_steps": len(child.progress.receipts),
+ 218                 "failure": child.progress.failure,
+ 219             },
+ 220         )

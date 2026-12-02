@@ -1,0 +1,213 @@
+Tested revision 736d28ae79b5a3bc3097b6f3985a3a72144ec544
+Identical merged tree at 2331b6963a8a0b8e5a96c83641b2430fe6d1923f
+L1 shared typed human and AI DM tools
+
+Human DMs can use the authenticated inventory and run routes. Inventory and execution share the same CampaignOperatorTools registry and capability tests with the service runner. The allowlist covers world inspection, setup, spawn and placement, factions, gods, party management, authored story, clock control, checkpoint and timeline revision, protection, event inspection and concrete outcome checks. Kernel-registered command request models validate mutation parameters. The branch service tools call the existing checkpoint and revision methods.
+
+Measured local result on JazzyGo Windows with isolated PostgreSQL 16 and Redis 7
+uv run --no-sync python -m pytest -m integration tests/integration/test_operator_acceptance.py tests/integration/test_operator_planning.py tests/integration/test_operator_tasks.py tests/integration/test_operator_delegation.py tests/integration/test_campaign_operator_tools.py tests/integration/test_campaign_operator_principal.py -x -v
+15 passed in 115.71 seconds. Raw JUnit evidence is l6-l8-repair-operator-junit.xml.
+uv run --no-sync python scripts/test.py fast passed 789 Python tests and 72 frontend tests, Ruff, eslint and Vite.
+
+Local JUnit PASS (6.125 s): test_checkpoint_and_revision_tools_use_existing_durable_receipts_across_restart
+https://github.com/SweetingTech/TableTop_DM/blob/736d28ae79b5a3bc3097b6f3985a3a72144ec544/tests/integration/test_campaign_operator_tools.py#L15
+  L21  assert player.get(operator_path(scope)).status_code == 403
+  L23  assert ( accepted_tool(admin, scope, "checkpoint.begin", request, "hold")["output"]["status"] == "READY" )
+  L42  assert accepted_tool( operator, scope, "checkpoint.list", {"label": "Before the raid"}, "find-cut" )["output"]["checkpoints"] == [captured]
+  L45  assert ( accepted_tool(operator, scope, "checkpoint.list", {"label": "Wrong checkpoint"}, "no-cut")[ "output" ]["checkpoints"] == [] )
+  L51  assert ( accepted_tool( operator, scope, "checkpoint.inspect", {"checkpoint_id": checkpoint}, "verify-capture" )["output"] == captured )
+  L60  assert ( accepted_tool(operator, scope, "revision.inspect", ref, "verify-plan")["output"] == projected )
+  L65  assert activated["phase"] == "COMMITTED"
+  L74  assert accepted_tool(operator, scope, "revision.resume", resume, "resume") == receipt
+  L76  assert current["canonical_branch_id"] == latest["branch_id"] != scope["branch_id"]
+  L77  assert current["clock"]["seconds"] == 0 and current["clock"]["paused"] is False
+  L79  assert archived["clock"]["seconds"] == 15
+
+Fast gate test source: test_human_operator_tool_inventory_does_not_grant_player_or_cross_world_access
+https://github.com/SweetingTech/TableTop_DM/blob/736d28ae79b5a3bc3097b6f3985a3a72144ec544/tests/unit/kernel/test_campaign_operator_tools.py#L41
+  L48  assert human.get(root).status_code == 403
+  L49  assert invoke(human, scope, "world.inspect", {}, "deny").status_code == 403
+  L54  assert granted.status_code == 200, granted.get_json()
+  L56  assert listed.status_code == 200 and listed.headers["Cache-Control"] == "no-store"
+  L58  assert set(rows) == set(COMMAND_TOOLS) | set(SERVICE_TOOLS)
+  L59  assert rows["tabletop.spatial.move"]["requires_body"]
+
+Fast gate test source: test_tool_commands_return_authoritative_receipts_without_secrets
+https://github.com/SweetingTech/TableTop_DM/blob/736d28ae79b5a3bc3097b6f3985a3a72144ec544/tests/unit/kernel/test_campaign_operator_tools.py#L91
+  L103  assert ( accepted_tool( admin, scope, "tabletop.campaign.setup", {"definition": starting_world(card["entity_id"])}, "setup", command=True, ) == created )
+  L130  assert inspected["state_hash"] == spawn["state_hash"]
+  L132  assert inspection["campaign_configured"]
+  L133  assert any( row["entity_id"] == chest and row["location"]["x"] == 3 for row in inspection["entities"] )
+  L139  assert evidence["output"]["payload"]["entity_id"] == chest
+  L140  assert "PRIVATE_MAP" not in str([spawn, inspection, evidence])
+
+Fast gate test source: test_world_inspection_keeps_hash_and_facts_in_one_read_lock
+https://github.com/SweetingTech/TableTop_DM/blob/736d28ae79b5a3bc3097b6f3985a3a72144ec544/tests/unit/kernel/test_campaign_operator_tools.py#L156
+  L169  assert continue_inspection.wait(3)
+  L176  assert captured.wait(3)
+  L180  assert not acquired
+  L184  assert inspection["state_hash"] == before.state_hash
+  L185  assert inspection["output"]["projection_version"] == before.version
+
+https://github.com/SweetingTech/TableTop_DM/blob/736d28ae79b5a3bc3097b6f3985a3a72144ec544/domains/tabletop/campaign/operator/tools.py#L38
+  38
+  39 # A newly registered command stays unavailable here until its operator use is reviewed.
+  40 COMMAND_TOOLS = (
+  41     "tabletop.campaign.setup",
+  42     "tabletop.entity.spawn",
+  43     "tabletop.spatial.move",
+  44     "tabletop.map.configure",
+  45     "tabletop.faction.configure",
+  46     "tabletop.faction.adjust_reputation",
+  47     "tabletop.faction.schedule",
+  48     "tabletop.divine.configure",
+  49     "tabletop.divine.bless",
+  50     "tabletop.party.create",
+  51     "tabletop.party.invite",
+  52     "tabletop.party.respond",
+  53     "tabletop.party.leave",
+  54     "tabletop.party.plan",
+  55     "tabletop.party.follow",
+  56     "tabletop.party.transfer_leadership",
+  57     "tabletop.party.supplies",
+  58     "tabletop.campaign.configure_story",
+  59     "tabletop.clock.configure",
+  60     "tabletop.clock.advance",
+  61     "tabletop.protection.configure",
+  62     "tabletop.protection.cancel",
+  63     "tabletop.timeline.correct",
+  64     "tabletop.recovery.resurrect",
+  65 )
+  66
+  67
+  68 class EmptyRequest(BaseModel):
+  69     model_config = ConfigDict(extra="forbid")
+  70
+  71
+  72 class EventRequest(EmptyRequest):
+  73     event_id: uuid.UUID
+  74
+  75
+  76 class HoldRequest(EmptyRequest):
+  77     request_id: uuid.UUID
+  78
+  79
+  80 class CaptureRequest(HoldRequest):
+  81     label: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
+  82
+  83
+  84 class CheckpointRequest(EmptyRequest):
+  85     checkpoint_id: uuid.UUID
+  86
+  87
+  88 class CheckpointIndexRequest(EmptyRequest):
+  89     label: (
+  90         Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
+  91         | None
+  92     ) = None
+  93     limit: int = Field(default=20, ge=1, le=50)
+  94
+  95
+  96 class RevisionResumeRequest(ResumeCampaignRevision):
+  97     revision_request_id: uuid.UUID
+  98
+  99
+ 100 class ToolInvocation(EmptyRequest):
+ 101     idempotency_key: str = Field(min_length=1, max_length=200)
+ 102     run_id: uuid.UUID | None = None
+ 103     body_id: uuid.UUID | None = None
+ 104     parameters: dict[str, Any] = Field(default_factory=dict)
+ 105
+ 106
+ 107 class ToolReceipt(BaseModel):
+ 108     tool: str
+ 109     world_id: uuid.UUID
+ 110     branch_id: uuid.UUID
+ 111     run_id: uuid.UUID | None = None
+ 112     status: Literal["DONE", "PENDING", "REJECTED"] = "DONE"
+ 113     event_id: uuid.UUID | None = None
+ 114     state_hash: str | None = None
+ 115     output: dict[str, Any]
+ 116
+ 117
+ 118 @dataclass(frozen=True)
+ 119 class ToolScope:
+ 120     world_id: uuid.UUID
+ 121     branch_id: uuid.UUID
+ 122     actor_id: uuid.UUID
+ 123
+ 124
+ 125 @dataclass(frozen=True)
+ 126 class DurableTools:
+ 127     archives: PostgresCampaignCheckpoints
+ 128     revisions: PostgresCampaignRevisions
+ 129     activation: PostgresRevisionActivation
+ 130     resume: PostgresRevisionResume
+ 131     refresh: Callable[[], None]
+ 132
+ 133
+ 134 @dataclass(frozen=True)
+ 135 class ServiceTool:
+ 136     request_model: type[BaseModel]
+ 137     capabilities: frozenset[str]
+ 138     durable: bool = False
+ 139
+ 140
+ 141 SERVICE_TOOLS = {
+ 142     "world.inspect": ServiceTool(EmptyRequest, INSPECT_AUTHORITY),
+ 143     "world.verify": ServiceTool(WorldVerificationRequest, INSPECT_AUTHORITY),
+ 144     "event.inspect": ServiceTool(EventRequest, INSPECT_AUTHORITY),
+ 145     "checkpoint.begin": ServiceTool(HoldRequest, CHECKPOINT_AUTHORITY),
+ 146     "checkpoint.status": ServiceTool(HoldRequest, CHECKPOINT_AUTHORITY),
+ 147     "checkpoint.release": ServiceTool(HoldRequest, CHECKPOINT_AUTHORITY),
+ 148     "checkpoint.capture": ServiceTool(CaptureRequest, CHECKPOINT_AUTHORITY, True),
+ 149     "checkpoint.list": ServiceTool(CheckpointIndexRequest, CHECKPOINT_AUTHORITY, True),
+ 150     "checkpoint.inspect": ServiceTool(CheckpointRequest, CHECKPOINT_AUTHORITY, True),
+ 151     "revision.prepare": ServiceTool(PrepareCampaignRevision, CHECKPOINT_AUTHORITY, True),
+ 152     "revision.inspect": ServiceTool(HoldRequest, CHECKPOINT_AUTHORITY, True),
+ 153     "revision.cancel": ServiceTool(HoldRequest, CHECKPOINT_AUTHORITY, True),
+ 154     "revision.activate": ServiceTool(HoldRequest, CHECKPOINT_AUTHORITY, True),
+ 155     "revision.resume": ServiceTool(RevisionResumeRequest, CHECKPOINT_AUTHORITY, True),
+ 156 }
+ 157
+ 158 TIMELINE_TOOLS = frozenset(
+ 159     name for name in SERVICE_TOOLS if name.startswith(("checkpoint.", "revision."))
+ 160 ) | {"tabletop.timeline.correct", "tabletop.recovery.resurrect"}
+ 161
+ 162
+ 163 def can_use_tool(actor: Actor, name: str, required: frozenset[str]) -> bool:
+ 164     if actor.kind is ActorKind.AGENT and name in TIMELINE_TOOLS:
+
+https://github.com/SweetingTech/TableTop_DM/blob/736d28ae79b5a3bc3097b6f3985a3a72144ec544/kernel/api/campaign_operator.py#L25
+  25 def register_campaign_operator(
+  26     app: Flask,
+  27     tools: CampaignOperatorTools,
+  28     current_actor: Callable[[], uuid.UUID],
+  29     configure_grant: Callable[[uuid.UUID, uuid.UUID, OperatorGrant], OperatorGrantStatus],
+  30 ) -> None:
+  31     root = "/api/v2/worlds/<uuid:world_id>/branches/<uuid:branch_id>/operator/tools"
+  32
+  33     @app.get(root)
+  34     def operator_inventory(world_id: uuid.UUID, branch_id: uuid.UUID):
+  35         scope = ToolScope(world_id, branch_id, current_actor())
+  36         response = jsonify({"tools": tools.inventory(scope)})
+  37         response.headers["Cache-Control"] = "no-store"
+  38         return response
+  39
+  40     @app.post(root + "/<tool_name>")
+  41     def run_operator_tool(world_id: uuid.UUID, branch_id: uuid.UUID, tool_name: str):
+  42         scope = ToolScope(world_id, branch_id, current_actor())
+  43         body = ToolInvocation.model_validate(request.get_json(silent=True) or {})
+  44         result = tools.execute(scope, tool_name, body)
+  45         response = jsonify(result.model_dump(mode="json"))
+  46         response.headers["Cache-Control"] = "no-store"
+  47         return response, 202 if result.status == "PENDING" else 200
+  48
+  49     @app.route("/api/v2/worlds/<uuid:world_id>/operator/principal", methods=["GET", "PUT"])
+  50     def campaign_operator_principal(world_id: uuid.UUID):
+  51         actor_id = current_actor()
+  52         if request.method == "PUT":
+  53             grant = OperatorGrant.model_validate(request.get_json(silent=True) or {})
+  54             status = configure_grant(world_id, actor_id, grant)
+  55         else:
+  56             source = tools.snapshot()

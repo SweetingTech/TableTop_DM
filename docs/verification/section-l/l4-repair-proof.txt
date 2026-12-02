@@ -1,0 +1,194 @@
+Tested revision 736d28ae79b5a3bc3097b6f3985a3a72144ec544
+Identical merged tree at 2331b6963a8a0b8e5a96c83641b2430fe6d1923f
+L4 provider planning and authorized execution
+
+The campaign operator provider receives an authenticated instruction and available tool contracts. Its result is typed and validated against the normal scope-specific registry. A supported, granted instruction persists a plan and queues it without approval at each step. A material question blocks until the world manager answers at the expected task revision. A proposal outside the grant fails before any world action. The separate-process case reaches the loopback OpenAI-compatible HTTP endpoint using the production configured adapter.
+
+Measured local result on JazzyGo Windows with isolated PostgreSQL 16 and Redis 7
+uv run --no-sync python -m pytest -m integration tests/integration/test_operator_acceptance.py tests/integration/test_operator_planning.py tests/integration/test_operator_tasks.py tests/integration/test_operator_delegation.py tests/integration/test_campaign_operator_tools.py tests/integration/test_campaign_operator_principal.py -x -v
+15 passed in 115.71 seconds. Raw JUnit evidence is l6-l8-repair-operator-junit.xml.
+uv run --no-sync python scripts/test.py fast passed 789 Python tests and 72 frontend tests, Ruff, eslint and Vite.
+
+Local JUnit PASS (6.734 s): test_generated_plan_is_private_and_restarts_without_another_provider_call
+https://github.com/SweetingTech/TableTop_DM/blob/736d28ae79b5a3bc3097b6f3985a3a72144ec544/tests/integration/test_operator_planning.py#L39
+  L48  assert ( command( player, scope, card, "tabletop.dialogue.speak", {"text": world_speech}, "world-speech" ).status_code == 200 )
+  L54  assert admin.get(task_path(scope)).get_json()["tasks"] == []
+  L77  assert runner.run_once() == 1
+  L79  assert queued["status"] == "QUEUED" and queued["progress"]["receipts"] == []
+  L81  assert planned["provider_version"] == provider.model_version
+  L82  assert planned["source_state_hash"] and len(planned["steps"]) == 2
+  L83  assert len(provider.requests) == 1 and provider.requests[0].instruction == instruction
+  L84  assert world_speech not in provider.requests[0].model_dump_json()
+  L88  assert loop.provider is None
+  L90  assert loop.run_once() == 1
+  L92  assert complete["status"] == "COMPLETED" and complete["progress"]["plan"] == planned
+  L94  assert len(receipts) == 3 and len(provider.requests) == 1
+  L95  assert receipts[-1]["receipt"]["output"]["checks"][0]["observed"]["alive"]
+  L97  assert instruction not in visible and "PRIVATE_OPERATOR_NOTE" not in visible
+  L98  assert player.get(url).status_code == 403
+
+Local JUnit PASS (6.949 s): test_material_clarification_and_disallowed_tools_do_not_commit_world_changes
+https://github.com/SweetingTech/TableTop_DM/blob/736d28ae79b5a3bc3097b6f3985a3a72144ec544/tests/integration/test_operator_planning.py#L101
+  L117  assert runner.run_once() == 1
+  L119  assert blocked["status"] == "BLOCKED"
+  L120  assert blocked["progress"]["question"] == "Which guard should I check?"
+  L121  assert blocked["progress"]["receipts"] == []
+  L122  assert admin.post(url + "/retry").status_code == 409
+  L128  assert player.post(url + "/clarification", json=answer).status_code == 403
+  L129  assert ( admin.post(url + "/clarification", json={**answer, "expected_revision": 0}).status_code == 409 )
+  L134  assert addressed.status_code == 200 and addressed.get_json()["status"] == "QUEUED"
+  L135  assert admin.post(url + "/clarification", json=answer).get_json() == addressed.get_json()
+  L137  assert runner.run_once() == 1
+  L138  assert admin.get(url).get_json()["status"] == "COMPLETED"
+  L139  assert provider.requests[1].clarifications[0].answer == answer["answer"]
+  L142  assert runner.run_once() == 1
+  L144  assert denied_task["status"] == "BLOCKED"
+  L145  assert denied_task["progress"]["failure"] == "invalid_operator_plan"
+  L146  assert denied_task["progress"]["receipts"] == []
+
+Local JUnit PASS (24.066 s): test_natural_rewind_protect_and_continue_survives_worker_restart
+https://github.com/SweetingTech/TableTop_DM/blob/736d28ae79b5a3bc3097b6f3985a3a72144ec544/tests/integration/test_operator_acceptance.py#L264
+  L273  assert grant.status_code == 200, grant.get_json()
+  L306  assert manager.post(hold, json={"request_id": hold_id}).get_json()["status"] == "READY"
+  L308  assert capture.status_code == 200, capture.get_json()
+  L310  assert manager.post(hold + f"/{hold_id}/release").status_code == 200
+  L321  assert hit.status_code == 200, hit.get_json()
+  L324  assert archived.projections["tabletop.entities"][giver]["dead"]
+  L325  assert archived.projections[STOCKS][saltworks]["resources"]["salt"] == 6
+  L381  assert first.poll() is not None
+  L382  assert len(requests) == 1
+  L384  assert endpoint_path == "/v1/chat/completions"
+  L386  assert context["facts"]["checkpoints"] == [ {"label": "Before the raid", "checkpoint_id": checkpoint, "seconds": 0} ]
+  L390  assert pending["plan"]["outcome"] == outcome
+  L391  assert [check["matched"] for check in pending["last_receipt"]["output"]["checks"]] == [ True, True, True, True, False, ]
+  L403  assert successor["branch_id"] != base["branch_id"]
+  L404  assert not state_at(app, successor).projections["tabletop.entities"][giver].get("dead")
+  L408  assert giver in shielded.projections[PROTECTIONS]
+
+https://github.com/SweetingTech/TableTop_DM/blob/736d28ae79b5a3bc3097b6f3985a3a72144ec544/domains/tabletop/campaign/operator/planning.py#L317
+ 317 def validated_plan(
+ 318     raw: object, request: PlanningInput, tools: CampaignOperatorTools
+ 319 ) -> PlanningResponse:
+ 320     if isinstance(raw, str):
+ 321         raw = json.loads(raw)
+ 322     result = PlanningResponse.model_validate(raw)
+ 323     validate_task_steps(tools, result.steps or (), request.tools)
+ 324     return result
+ 325
+ 326
+ 327 def validate_task_steps(
+ 328     tools: CampaignOperatorTools,
+ 329     steps: tuple[TaskStep, ...],
+ 330     inventory: tuple[dict[str, Any], ...],
+ 331     *,
+ 332     validate_arguments: bool = True,
+ 333 ) -> None:
+ 334     permitted = {row["name"]: row for row in inventory}
+ 335     bus = tools.snapshot().bus
+ 336     for step in steps:
+ 337         tool = permitted.get(step.tool)
+ 338         if tool is None:
+ 339             raise AuthorizationDenied("operator provider selected a tool outside the world grant")
+ 340         if tool["requires_body"] != (step.body_id is not None):
+ 341             raise ValueError("operator provider selected an invalid tool body")
+ 342         if step.tool == DELEGATE_TOOL:
+ 343             if step.branch != "ACTIVE":
+ 344                 raise ValueError("delegation requires the current task branch")
+ 345             delegated = DelegationRequest.model_validate(step.parameters)
+ 346             validate_task_steps(tools, delegated.steps, inventory)
+ 347             continue
+ 348         if not validate_arguments:
+ 349             continue
+ 350         service = SERVICE_TOOLS.get(step.tool)
+ 351         model = (
+ 352             service.request_model
+ 353             if service is not None
+ 354             else bus.definition(step.tool).request_model
+ 355         )
+ 356         assert model is not None
+ 357         if step.parameters.keys() - model.model_fields.keys():
+ 358             raise ValueError("operator provider proposed unknown tool parameters")
+ 359         model.model_validate(step.parameters)
+
+https://github.com/SweetingTech/TableTop_DM/blob/736d28ae79b5a3bc3097b6f3985a3a72144ec544/domains/tabletop/campaign/operator/runner.py#L222
+ 222     def plan(self, lease: TaskLease) -> OperatorTask:
+ 223         task = lease.task
+ 224         progress = task.progress
+ 225         provider = self.provider
+ 226         if provider is None:
+ 227             return self.queue.finish(
+ 228                 lease,
+ 229                 progress.model_copy(update={"failure": "operator_provider_unconfigured"}),
+ 230                 "BLOCKED",
+ 231             )
+ 232         try:
+ 233             request, source_state_hash = prepare_planning(self.tools, task)
+ 234         except (KeyError, ValueError, KernelError):
+ 235             return self.queue.finish(
+ 236                 lease,
+ 237                 progress.model_copy(update={"failure": "operator_facts_unavailable"}),
+ 238                 "BLOCKED",
+ 239             )
+ 240         try:
+ 241             raw = provider.complete(request)
+ 242         except Exception:  # noqa: BLE001 - keep provider text and configuration private
+ 243             return self.queue.finish(
+ 244                 lease,
+ 245                 progress.model_copy(update={"failure": "operator_provider_unavailable"}),
+ 246                 "BLOCKED",
+ 247             )
+ 248         try:
+ 249             planned = validated_plan(raw, request, self.tools)
+ 250             outcome = plan_outcome(request, planned.steps) if planned.steps is not None else None
+ 251         except (KeyError, ValueError, KernelError):
+ 252             return self.queue.finish(
+ 253                 lease,
+ 254                 progress.model_copy(update={"failure": "invalid_operator_plan"}),
+ 255                 "BLOCKED",
+ 256             )
+ 257         if planned.question is not None:
+ 258             waiting = progress.model_copy(
+ 259                 update={"question": planned.question, "failure": "clarification_required"}
+ 260             )
+ 261             return self.queue.finish(lease, waiting, "BLOCKED")
+ 262         assert planned.steps is not None
+ 263         if outcome is None:
+ 264             return self.ask_for_outcome(lease)
+ 265         steps = planned.steps
+ 266         if request.outcome is None and required_rivals(request.instruction) is not None:
+ 267             # Replace the model's proposed final check with the grounded version.
+ 268             steps = (
+ 269                 *steps[:-1],
+ 270                 TaskStep(tool="world.verify", parameters=outcome.model_dump(mode="json")),
+ 271             )
+ 272         recorded = PlannedTask(
+ 273             steps=steps,
+ 274             provider_version=provider.model_version,
+ 275             prompt_version=OPERATOR_PROMPT_VERSION,
+ 276             source_state_hash=source_state_hash,
+ 277             seed=request.seed,
+ 278             outcome=outcome,
+ 279         )
+ 280         ready = progress.model_copy(update={"plan": recorded, "failure": None, "question": None})
+ 281         return self.queue.finish(lease, ready, "QUEUED")
+
+https://github.com/SweetingTech/TableTop_DM/blob/736d28ae79b5a3bc3097b6f3985a3a72144ec544/cognition/openai_compatible.py#L266
+ 266 class OpenAICompatibleOperator(OpenAICompatibleChat):
+ 267     def complete(self, request: PlanningInput) -> object:
+ 268         from domains.tabletop.campaign.operator.planning import OPERATOR_CONTEXT_BYTES
+ 269
+ 270         payload = self._payload(
+ 271             OPERATOR_INSTRUCTIONS, request.model_dump_json(exclude={"seed"}), request.seed
+ 272         )
+ 273         if len(payload) > OPERATOR_CONTEXT_BYTES:
+ 274             raise ProviderRequestError(
+ 275                 "provider_context_limit", "operator facts exceed the context limit"
+ 276             )
+ 277         raw, _ = _with_deadline(
+ 278             partial(self._chat, payload, self.timeout), self.timeout, "operator"
+ 279         )
+ 280         return json.loads(raw)
+ 281
+ 282
+ 283 _Chat = TypeVar("_Chat", bound=OpenAICompatibleChat)
+ 284
