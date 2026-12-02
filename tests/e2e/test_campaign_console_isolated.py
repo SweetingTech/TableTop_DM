@@ -87,10 +87,11 @@ def test_campaign_clock_keyboard_mobile_and_player_boundary(browser, monkeypatch
 
         page.set_viewport_size({"width": 390, "height": 844})
         navigation = page.get_by_role("navigation", name="Primary navigation")
+        menu = page.get_by_role("banner")
         expect(navigation).to_be_hidden()
-        page.get_by_role("button", name="Open navigation").press("Enter")
+        menu.get_by_role("button", name="Open navigation").press("Enter")
         expect(navigation).to_be_visible()
-        page.get_by_role("button", name="Close navigation").press("Enter")
+        menu.get_by_role("button", name="Close navigation").press("Enter")
         expect(navigation).to_be_hidden()
         page.get_by_role("button", name="AI DM", exact=True).click()
         expect(page.get_by_role("heading", name="Campaign audit")).to_be_visible()
