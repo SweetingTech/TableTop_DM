@@ -1,0 +1,459 @@
+Tested revision e6366b51ca96ad1fd893fa4c2a4da2b14c9e147f
+Source patch from 2331b6963a8a0b8e5a96c83641b2430fe6d1923f to e6366b51ca96ad1fd893fa4c2a4da2b14c9e147f
+
+diff --git a/kernel/api/app.py b/kernel/api/app.py
+index 223d1b9..05e0769 100644
+--- a/kernel/api/app.py
++++ b/kernel/api/app.py
+@@ -24,0 +25 @@ from cognition.character_decisions import (
++    CharacterProposalScope,
+@@ -2294,0 +2296,12 @@ def create_app(
++        live_run = max(
++            (
++                run
++                for run in source.runs.values()
++                if run.world_id == world_id
++                and run.branch_id == world.canonical_branch_id
++                and run.kind is RunKind.LIVE
++                and run.status in {"ACTIVE", "RUNNING", "PAUSED", "QUEUED"}
++            ),
++            key=lambda run: (run.started_at, run.run_id),
++            default=None,
++        )
+@@ -2304 +2317 @@ def create_app(
+-        return jsonify(
++        response = jsonify(
+@@ -2305,0 +2319,7 @@ def create_app(
++                "timeline": {
++                    "branch_id": str(world.canonical_branch_id),
++                    "continuation_epoch": world.continuation_epoch,
++                    "run": {"run_id": str(live_run.run_id), "status": live_run.status}
++                    if live_run is not None
++                    else None,
++                },
+@@ -2326 +2346 @@ def create_app(
+-                ]
++                ],
+@@ -2328,0 +2349,2 @@ def create_app(
++        response.headers["Cache-Control"] = "no-store"
++        return response
+@@ -3368,0 +3391,129 @@ def create_app(
++    audit_path = "/api/v2/worlds/<uuid:world_id>/branches/<uuid:branch_id>/operator/audit"
++
++    def audit_scope(world_id: uuid.UUID, branch_id: uuid.UUID):
++        source = controller_snapshot()
++        require_world_access(world_id, source)
++        actor_id = current_actor_id()
++        authority = source.authority(world_id, actor_id)
++        if (
++            not authority.has_capabilities(INSPECT_AUTHORITY)
++            or "mind.read.all" not in authority.capabilities
++        ):
++            raise PermissionError("campaign audit requires world management and mind inspection")
++        if source.states.get(branch_id).world_id != world_id:
++            raise PermissionError("audit branch belongs to another world")
++        return source, actor_id
++
++    @app.get(audit_path)
++    def campaign_audit(world_id: uuid.UUID, branch_id: uuid.UUID):
++        from itertools import islice
++
++        from domains.tabletop.campaign.protection import INTERVENTIONS
++
++        source, _ = audit_scope(world_id, branch_id)
++
++        def read():
++            interventions = list(
++                islice(
++                    (
++                        {
++                            "entity_id": delta.entity_id,
++                            **{
++                                key: delta.values[key]
++                                for key in (
++                                    "event_id",
++                                    "seconds",
++                                    "source",
++                                    "behavior",
++                                    "proposed_damage",
++                                    "applied_damage",
++                                )
++                            },
++                        }
++                        for record in reversed(source.command_history.get(branch_id, ()))
++                        for delta in record.result.deltas
++                        if delta.projection == INTERVENTIONS
++                    ),
++                    25,
++                )
++            )
++            events = sorted(
++                (
++                    event
++                    for event in source.events.values()
++                    if (event.world_id, event.branch_id) == (world_id, branch_id)
++                    and event.decision_trace_id
++                    and event.embodied_entity_id
++                ),
++                key=lambda event: (event.created_at, event.event_id),
++                reverse=True,
++            )[:25]
++            return {
++                "interventions": interventions,
++                "decisions": [
++                    {
++                        "event_id": event.event_id,
++                        "event_type": event.event_type,
++                        "entity_id": event.embodied_entity_id,
++                        "created_at": event.created_at.isoformat(),
++                    }
++                    for event in events
++                ],
++            }
++
++        response = jsonify(source.read_reference(read))
++        response.headers["Cache-Control"] = "no-store"
++        return response
++
++    @app.get(audit_path + "/events/<uuid:event_id>")
++    def campaign_decision_explanation(
++        world_id: uuid.UUID, branch_id: uuid.UUID, event_id: uuid.UUID
++    ):
++        source, actor_id = audit_scope(world_id, branch_id)
++        event = source.read_reference(lambda: source.events.get(event_id))
++        if event is None or (event.world_id, event.branch_id) != (world_id, branch_id):
++            raise KeyError(event_id)
++        entity_id, trace_id = event.embodied_entity_id, event.decision_trace_id
++        if entity_id is None or trace_id is None:
++            raise KeyError(event_id)
++        if mind_repository is not None:
++            decisions = mind_repository.inspect(
++                world_id=world_id, branch_id=branch_id, entity_id=entity_id, actor_id=actor_id
++            )["decisions"]
++            trace = next(
++                (
++                    row
++                    for row in decisions
++                    if str(row["id"]) == str(trace_id) and str(row["run_id"]) == str(event.run_id)
++                ),
++                None,
++            )
++            details = trace["explanation"] if trace is not None else {}
++        else:
++            receipt = character_proposals.find_decision(
++                CharacterProposalScope(
++                    world_id=world_id, branch_id=branch_id, run_id=event.run_id, entity_id=entity_id
++                ),
++                event.actor_id,
++                trace_id,
++            )
++            if receipt is not None:
++                trace = receipt.outcome.trace.model_dump(mode="json")
++            else:
++                decisions = minds.inspect(entity_id, branch_id=branch_id)["decisions"]
++                trace = next((row for row in decisions if row["trace_id"] == str(trace_id)), None)
++            details = trace if trace is not None else {}
++        response = jsonify(
++            {
++                "event_id": str(event_id),
++                "available": trace is not None,
++                "chosen_action": trace["chosen_action"] if trace is not None else None,
++                **{
++                    key: details.get(key)
++                    for key in ("rationale", "decision_tier", "fallback_reason")
++                },
++            }
++        )
++        response.headers["Cache-Control"] = "no-store"
++        return response
++
+@@ -4312 +4463,5 @@ def create_app(
+-    from domains.tabletop.campaign.operator.tools import CampaignOperatorTools, DurableTools
++    from domains.tabletop.campaign.operator.tools import (
++        INSPECT_AUTHORITY,
++        CampaignOperatorTools,
++        DurableTools,
++    )
+diff --git a/tests/integration/test_campaign_revision_activation.py b/tests/integration/test_campaign_revision_activation.py
+index 7ae1459..e316076 100644
+--- a/tests/integration/test_campaign_revision_activation.py
++++ b/tests/integration/test_campaign_revision_activation.py
+@@ -110,0 +111,10 @@ def test_revision_rolls_back_then_restores_witness_and_population_after_restart(
++    # The original API client's timeline must refresh even when another app activates it.
++    viewpoints = player.get(f"/api/v2/worlds/{base['world_id']}/viewpoints")
++    assert viewpoints.status_code == 200
++    assert viewpoints.headers["Cache-Control"] == "no-store"
++    assert viewpoints.get_json()["timeline"] == {
++        "branch_id": branch,
++        "continuation_epoch": receipt["epoch"],
++        "run": {"run_id": receipt["run_id"], "status": "PAUSED"},
++    }
++    assert {row["entity_id"] for row in viewpoints.get_json()["items"]} == {card["entity_id"]}
+diff --git a/tests/integration/test_player_behavior.py b/tests/integration/test_player_behavior.py
+index 1926e78..dfa5f8a 100644
+--- a/tests/integration/test_player_behavior.py
++++ b/tests/integration/test_player_behavior.py
+@@ -18,0 +19 @@ from tests.integration.test_controller_runner import setup
++from tests.integration.test_relationship_snapshot_repairs import fresh_client
+@@ -76,0 +78,13 @@ def test_durable_history_survives_restart_and_controls_actual_runner(
++    audit_path = path.split("/entities/")[0] + "/operator/audit"
++    _, fresh_admin = fresh_client(tmp_path)
++    history = fresh_admin.get(audit_path)
++    assert history.status_code == 200 and history.headers["Cache-Control"] == "no-store"
++    assert player.get(audit_path).status_code == 403
++    (decision,) = history.get_json()["decisions"]
++    assert decision["entity_id"] == card["entity_id"]
++    explanation_path = f"{audit_path}/events/{decision['event_id']}"
++    explanation = fresh_admin.get(explanation_path).get_json()
++    assert explanation["available"] and explanation["rationale"]
++    assert explanation["chosen_action"]
++    assert "SELF_PRIVATE_MAP" not in str(explanation)
++    assert player.get(explanation_path).status_code == 403
+diff --git a/tests/unit/kernel/test_campaign_operator_tools.py b/tests/unit/kernel/test_campaign_operator_tools.py
+index 2ccbea1..a501313 100644
+--- a/tests/unit/kernel/test_campaign_operator_tools.py
++++ b/tests/unit/kernel/test_campaign_operator_tools.py
+@@ -47,0 +48 @@ def test_human_operator_tool_inventory_does_not_grant_player_or_cross_world_acce
++    audit = root.removesuffix("/tools") + "/audit"
+@@ -48,0 +50,2 @@ def test_human_operator_tool_inventory_does_not_grant_player_or_cross_world_acce
++    assert human.get(audit).status_code == 403
++    assert human.get(f"{audit}/events/{uuid.uuid4()}").status_code == 403
+@@ -56,0 +60,4 @@ def test_human_operator_tool_inventory_does_not_grant_player_or_cross_world_acce
++    history = human.get(audit)
++    assert history.status_code == 200 and history.headers["Cache-Control"] == "no-store"
++    assert history.get_json() == {"interventions": [], "decisions": []}
++    assert human.get(f"{audit}/events/{uuid.uuid4()}").status_code == 404
+@@ -88,0 +96,39 @@ def test_human_operator_tool_inventory_does_not_grant_player_or_cross_world_acce
++    assert human.get(operator_path(outside).removesuffix("/tools") + "/audit").status_code == 403
++
++
++def test_campaign_audit_joins_a_committed_decision_to_its_explanation(monkeypatch, tmp_path):
++    app = _app(monkeypatch, tmp_path)
++    admin, player, card, _, path, run, _ = setup_bound_character(app)
++    scope = app.extensions["demo_ids"]
++    audit = operator_path(scope).removesuffix("/tools") + "/audit"
++    handoff = player.post(
++        path + "/control",
++        json={
++            "run_id": run,
++            "expected_epoch": 0,
++            "mode": "AUTONOMOUS",
++            "max_steps": 1,
++            "idempotency_key": "audit-stand-in",
++        },
++    )
++    assert handoff.status_code == 200, handoff.get_json()
++    assert app.extensions["character_runner"].run_once() == 1
++    history = admin.get(audit).get_json()
++    (decision,) = history["decisions"]
++    assert decision["entity_id"] == card["entity_id"]
++    event_path = f"{audit}/events/{decision['event_id']}"
++    response = admin.get(event_path)
++    assert response.status_code == 200 and response.headers["Cache-Control"] == "no-store"
++    explanation = response.get_json()
++    assert explanation["available"] is True
++    assert explanation["chosen_action"] and explanation["rationale"]
++    assert "SELF_PRIVATE_MAP" not in str(explanation)
++    assert set(explanation) == {
++        "event_id",
++        "available",
++        "chosen_action",
++        "rationale",
++        "decision_tier",
++        "fallback_reason",
++    }
++    assert player.get(event_path).status_code == 403
+
+Exact kernel/api/app.py bytes 94288:96765
+    @app.get("/api/v2/worlds/<uuid:world_id>/viewpoints")
+    def world_viewpoints(world_id: uuid.UUID):
+        source = controller_snapshot()
+        require_world_access(world_id, source)
+        world = source.worlds[world_id]
+        actor = source.authority(world_id, current_actor_id())
+        live_run = max(
+            (
+                run
+                for run in source.runs.values()
+                if run.world_id == world_id
+                and run.branch_id == world.canonical_branch_id
+                and run.kind is RunKind.LIVE
+                and run.status in {"ACTIVE", "RUNNING", "PAUSED", "QUEUED"}
+            ),
+            key=lambda run: (run.started_at, run.run_id),
+            default=None,
+        )
+        candidates = tuple(
+            entity
+            for (branch_id, _), entity in source.entities.items()
+            if branch_id == world.canonical_branch_id
+            and (
+                "world.read.all" in actor.capabilities
+                or entity.entity_id in actor.controlled_entity_ids
+            )
+        )
+        response = jsonify(
+            {
+                "timeline": {
+                    "branch_id": str(world.canonical_branch_id),
+                    "continuation_epoch": world.continuation_epoch,
+                    "run": {"run_id": str(live_run.run_id), "status": live_run.status}
+                    if live_run is not None
+                    else None,
+                },
+                "items": [
+                    {
+                        "entity_id": str(entity.entity_id),
+                        "name": entity.name,
+                        "entity_type": entity.entity_type,
+                        "controller_actor_id": (
+                            str(entity.controller_actor_id)
+                            if entity.controller_actor_id is not None
+                            else None
+                        ),
+                        "can_act": entity.entity_id in actor.controlled_entity_ids,
+                    }
+                    for entity in sorted(
+                        candidates,
+                        key=lambda item: (
+                            item.entity_id not in actor.controlled_entity_ids,
+                            item.name,
+                            str(item.entity_id),
+                        ),
+                    )
+                ],
+            }
+        )
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+
+Exact kernel/api/app.py bytes 142747:148087
+    audit_path = "/api/v2/worlds/<uuid:world_id>/branches/<uuid:branch_id>/operator/audit"
+
+    def audit_scope(world_id: uuid.UUID, branch_id: uuid.UUID):
+        source = controller_snapshot()
+        require_world_access(world_id, source)
+        actor_id = current_actor_id()
+        authority = source.authority(world_id, actor_id)
+        if (
+            not authority.has_capabilities(INSPECT_AUTHORITY)
+            or "mind.read.all" not in authority.capabilities
+        ):
+            raise PermissionError("campaign audit requires world management and mind inspection")
+        if source.states.get(branch_id).world_id != world_id:
+            raise PermissionError("audit branch belongs to another world")
+        return source, actor_id
+
+    @app.get(audit_path)
+    def campaign_audit(world_id: uuid.UUID, branch_id: uuid.UUID):
+        from itertools import islice
+
+        from domains.tabletop.campaign.protection import INTERVENTIONS
+
+        source, _ = audit_scope(world_id, branch_id)
+
+        def read():
+            interventions = list(
+                islice(
+                    (
+                        {
+                            "entity_id": delta.entity_id,
+                            **{
+                                key: delta.values[key]
+                                for key in (
+                                    "event_id",
+                                    "seconds",
+                                    "source",
+                                    "behavior",
+                                    "proposed_damage",
+                                    "applied_damage",
+                                )
+                            },
+                        }
+                        for record in reversed(source.command_history.get(branch_id, ()))
+                        for delta in record.result.deltas
+                        if delta.projection == INTERVENTIONS
+                    ),
+                    25,
+                )
+            )
+            events = sorted(
+                (
+                    event
+                    for event in source.events.values()
+                    if (event.world_id, event.branch_id) == (world_id, branch_id)
+                    and event.decision_trace_id
+                    and event.embodied_entity_id
+                ),
+                key=lambda event: (event.created_at, event.event_id),
+                reverse=True,
+            )[:25]
+            return {
+                "interventions": interventions,
+                "decisions": [
+                    {
+                        "event_id": event.event_id,
+                        "event_type": event.event_type,
+                        "entity_id": event.embodied_entity_id,
+                        "created_at": event.created_at.isoformat(),
+                    }
+                    for event in events
+                ],
+            }
+
+        response = jsonify(source.read_reference(read))
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.get(audit_path + "/events/<uuid:event_id>")
+    def campaign_decision_explanation(
+        world_id: uuid.UUID, branch_id: uuid.UUID, event_id: uuid.UUID
+    ):
+        source, actor_id = audit_scope(world_id, branch_id)
+        event = source.read_reference(lambda: source.events.get(event_id))
+        if event is None or (event.world_id, event.branch_id) != (world_id, branch_id):
+            raise KeyError(event_id)
+        entity_id, trace_id = event.embodied_entity_id, event.decision_trace_id
+        if entity_id is None or trace_id is None:
+            raise KeyError(event_id)
+        if mind_repository is not None:
+            decisions = mind_repository.inspect(
+                world_id=world_id, branch_id=branch_id, entity_id=entity_id, actor_id=actor_id
+            )["decisions"]
+            trace = next(
+                (
+                    row
+                    for row in decisions
+                    if str(row["id"]) == str(trace_id) and str(row["run_id"]) == str(event.run_id)
+                ),
+                None,
+            )
+            details = trace["explanation"] if trace is not None else {}
+        else:
+            receipt = character_proposals.find_decision(
+                CharacterProposalScope(
+                    world_id=world_id, branch_id=branch_id, run_id=event.run_id, entity_id=entity_id
+                ),
+                event.actor_id,
+                trace_id,
+            )
+            if receipt is not None:
+                trace = receipt.outcome.trace.model_dump(mode="json")
+            else:
+                decisions = minds.inspect(entity_id, branch_id=branch_id)["decisions"]
+                trace = next((row for row in decisions if row["trace_id"] == str(trace_id)), None)
+            details = trace if trace is not None else {}
+        response = jsonify(
+            {
+                "event_id": str(event_id),
+                "available": trace is not None,
+                "chosen_action": trace["chosen_action"] if trace is not None else None,
+                **{
+                    key: details.get(key)
+                    for key in ("rationale", "decision_tier", "fallback_reason")
+                },
+            }
+        )
+        response.headers["Cache-Control"] = "no-store"
+        return response
