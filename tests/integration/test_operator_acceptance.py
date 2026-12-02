@@ -97,8 +97,8 @@ def operator_process(stack, artifact_root, *, endpoint=None):
             _stop_runtime(process)
 
 
-def wait_for_task(process, client, url, predicate):
-    until = time.monotonic() + 45
+def wait_for_task(process, client, url, predicate, *, timeout=45):
+    until = time.monotonic() + timeout
     while time.monotonic() < until:
         if process.poll() is not None:
             pytest.fail(f"operator worker exited early: {_runtime_output(process)}")
@@ -116,12 +116,24 @@ def test_natural_world_setup_and_run_until_actual_capital_arrival(
 ):
     monkeypatch.setenv("TTDM_OPERATOR_MODE", "off")
     stack = isolated_integration_stack
-    app, (admin, player, card, path, _, courier, scope) = prepare(stack, monkeypatch, tmp_path)
+    app, (admin, player, card, path, _, _, scope) = prepare(stack, monkeypatch, tmp_path)
     world_grant(admin, scope)
     world, _ = adventure(card["entity_id"])
     capital = world["locations"][0]["zone_id"]
     world["locations"][0]["name"] = "Capital"
+    courier = spawn(
+        admin, scope, app.extensions["demo_ids"]["actor_id"], "Courier", hp=10, max_hp=10
+    )
+    gate = str(uuid.uuid4())
+    api_command(
+        admin,
+        scope,
+        "tabletop.entity.spawn",
+        {"entity_id": gate, "name": "Capital Gate", "entity_type": "LANDMARK"},
+        "capital-gate",
+    )
     world["placements"].append({"entity_id": courier, "zone_id": capital, "x": 20, "y": 20})
+    world["placements"].append({"entity_id": gate, "zone_id": capital, "x": 23, "y": 20})
     world["factions"].append({"faction_id": "wardens", "name": "Capital Wardens"})
     factions = ["boats", "guild", "wardens"]
     world["conflicts"][0]["factions"] = factions
@@ -129,10 +141,6 @@ def test_natural_world_setup_and_run_until_actual_capital_arrival(
         "world.verify", conditions=[{"kind": "FACTION_RIVALRY", "faction_ids": factions}]
     )
     destination = {"entity_id": courier, "zone_id": capital, "point": {"x": 23, "y": 20}}
-    arrival = {
-        "conditions": [{"kind": "CLOCK_ARRIVAL", "target": destination}],
-        "wait_until_seconds": 30,
-    }
     initial = read_clock(state_at(app, scope))
     assert initial is not None
     provider = OperatorFixture(
@@ -219,19 +227,17 @@ def test_natural_world_setup_and_run_until_actual_capital_arrival(
         },
         "capital-route",
     )
-    travel = instruct(
-        admin,
-        scope,
-        "Run until the courier reaches the capital gate",
-        "capital",
-        outcome=arrival,
-    )
+    travel = instruct(admin, scope, "Run until the courier reaches the capital gate", "capital")
     for _ in range(3):
         assert runner.run_once() == 1
     waiting = task_read(admin, travel, "QUEUED")["progress"]
     assert waiting["last_receipt"]["status"] == "PENDING"
     assert not waiting["last_receipt"]["output"]["checks"][0]["matched"]
-    assert provider.requests[-1].facts["zones"][capital]["name"] == "Capital"
+    context = provider.requests[-1]
+    assert context.facts["zones"][capital]["name"] == "Capital"
+    assert context.outcome.model_dump(mode="json", exclude_defaults=True) == {
+        "conditions": [{"kind": "CLOCK_ARRIVAL", "target": destination}]
+    }
 
     restarted, manager = fresh_client(tmp_path)
     assert restarted.extensions["operator_task_runner"].provider is None
@@ -323,12 +329,17 @@ def test_natural_rewind_protect_and_continue_survives_worker_restart(
     endpoint, requests, replies = operator_model_server
     outcome = {
         "conditions": [
-            {"kind": "RESTORED_CHECKPOINT", "checkpoint_id": checkpoint},
+            {
+                "kind": "RESTORED_CHECKPOINT",
+                "checkpoint_id": checkpoint,
+                "source_branch_id": base["branch_id"],
+            },
             {"kind": "BODY_ALIVE", "entity_id": giver},
+            {"kind": "BODY_PROTECTED", "entity_id": giver},
             {"kind": "CLOCK_RUNNING"},
             {"kind": "STORY_STAGE", "scene_id": "first_raid", "stage": "COMPLETED"},
         ],
-        "wait_until_seconds": 19,
+        "wait_until_seconds": story["set_pieces"][0]["deadline_seconds"],
     }
     plan = {
         "steps": [
@@ -356,7 +367,7 @@ def test_natural_rewind_protect_and_continue_survives_worker_restart(
     replies.append(
         (200, {"choices": [{"finish_reason": "stop", "message": {"content": json.dumps(plan)}}]})
     )
-    url = instruct(manager, base, private_instruction, "return-protect-continue", outcome=outcome)
+    url = instruct(manager, base, private_instruction, "return-protect-continue")
     with operator_process(stack, tmp_path, endpoint=endpoint) as first:
         waiting = wait_for_task(
             first,
@@ -378,6 +389,7 @@ def test_natural_rewind_protect_and_continue_survives_worker_restart(
     pending = waiting["progress"]
     assert pending["plan"]["outcome"] == outcome
     assert [check["matched"] for check in pending["last_receipt"]["output"]["checks"]] == [
+        True,
         True,
         True,
         True,
@@ -404,17 +416,18 @@ def test_natural_rewind_protect_and_continue_survives_worker_restart(
         world_runner = restarted.extensions["world_runner"]
         for shift in range(5):
             assert world_runner.run_once(clock.next_due + timedelta(seconds=shift)) == 1
-        completed = wait_for_task(second, operator, url, lambda row: row["status"] == "COMPLETED")[
-            "progress"
-        ]
+        completed = wait_for_task(
+            second, operator, url, lambda row: row["status"] == "COMPLETED", timeout=85
+        )["progress"]
     assert second.poll() is not None and len(requests) == 1
     assert len(completed["receipts"]) == 5
     assert completed["receipts"][:4] == pending["receipts"]
     assert completed["plan"] == pending["plan"]
     proof = completed["receipts"][-1]["receipt"]
     assert [check["observed"] for check in proof["output"]["checks"]] == [
-        {"checkpoint_id": checkpoint},
+        {"checkpoint_id": checkpoint, "source_branch_id": base["branch_id"]},
         {"alive": True, "hp": 1},
+        {"protected": True},
         {"running": True},
         {"stage": "COMPLETED"},
     ]

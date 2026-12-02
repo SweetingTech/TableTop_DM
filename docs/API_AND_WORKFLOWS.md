@@ -938,10 +938,13 @@ Submit the same durable task request with `steps` omitted to have the configured
 model propose a plan. The runner validates its tools against the current grant and persists the
 plan and required outcome before execution. Set `outcome` to the conditions you want the worker
 to verify. For a standalone instruction such as “Create three rival factions,” the worker can derive
-the required count and record the starting factions itself. It requires the planned new factions to
-be distinct, mutually rival, and the only additions to the starting roster. A task with a saved plan
-and outcome continues after a worker restart. Task status shows progress and both step and outcome
-receipts.
+the required count and record the starting factions itself. It requires the new factions to be
+distinct, mutually rival, and the only additions to the starting roster. “Run until the Courier
+reaches the Capital Gate” can resolve a unique named body and an authored zone or `LANDMARK` entity.
+“Return before the raid, keep the Ferryman alive, continue” can resolve a named body, a labelled
+checkpoint and a completed story scene. The worker checks the restored timeline, active protection,
+and continued story. A saved plan and outcome survive worker restart. Task status shows the step
+and outcome receipts.
 
 A materially ambiguous request returns `progress.question` with status `BLOCKED`. The world
 manager sends `POST /{task_id}/clarification` under the same operator task path with
@@ -959,12 +962,14 @@ task with a stable cause in its private status.
 ### Authoritative operator goals
 
 Use `world.verify` in a task or call it through the operator tool API. Send one or more
-`conditions` with kinds `FACTION_RIVALRY`, `CLOCK_ARRIVAL`, `BODY_ALIVE`, `CLOCK_RUNNING`,
-`STORY_STAGE`, or `RESTORED_CHECKPOINT`. A restoration check takes `checkpoint_id` and uses the
-active branch's activation event under timeline authority. The receipt includes the snapshot hash,
-simulated seconds and each observed value. `wait_until_seconds` keeps an unmet check pending
-while the active clock runs before that boundary. A stopped clock or elapsed deadline reports the
-unmet conditions. Tasks preserve the failed step number and last receipt for inspection and retry.
+`conditions` with kinds `FACTION_RIVALRY`, `CLOCK_ARRIVAL`, `BODY_ALIVE`, `BODY_PROTECTED`,
+`CLOCK_RUNNING`, `STORY_STAGE`, or `RESTORED_CHECKPOINT`. A restoration check takes `checkpoint_id`
+and an optional `source_branch_id`. It uses the active branch's activation event under timeline
+authority. A protection check requires a live rule covering all damage sources. The receipt
+includes the snapshot hash, simulated seconds and each observed value. `wait_until_seconds` keeps
+an unmet check pending while the active clock runs before that boundary. An arrival check with no
+deadline waits while the clock runs toward the exact target. A stopped clock or elapsed deadline
+reports the unmet conditions. Tasks preserve the failed step number and last receipt for retry.
 
 To run until a destination, use `tabletop.clock.configure` with `paused: false`,
 `seconds_per_tick` of at most 60, and `until_arrival` with `entity_id`, `zone_id`, and optional

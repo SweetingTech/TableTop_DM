@@ -20,7 +20,7 @@ from domains.tabletop.campaign.operator.verification import (
 )
 from domains.tabletop.campaign.protection import PROTECTIONS
 from domains.tabletop.campaign.setup import DEFINITION, ENTITIES, POSITIONS, ZONES
-from domains.tabletop.campaign.story import DIRECTOR
+from domains.tabletop.campaign.story import DIRECTOR, STORY
 from domains.tabletop.parties import PARTIES
 from domains.tabletop.world_time import read_clock
 from kernel.application import SimulationApplication
@@ -183,7 +183,7 @@ def world_facts(source: SimulationApplication, scope: ToolScope, state: BranchSt
                 "type": entity.entity_type,
                 **{key: body[key] for key in ("hp", "max_hp", "dead", "defeated") if key in body},
                 "location": {
-                    key: position[key] for key in ("zone_id", "x", "y") if key in position
+                    key: position[key] for key in ("zone_id", "x", "y", "z") if key in position
                 },
             }
         )
@@ -209,6 +209,10 @@ def world_facts(source: SimulationApplication, scope: ToolScope, state: BranchSt
             for key, row in sorted(state.projections.get(PARTIES, {}).items())
         },
         "story_progress": state.projections.get(DIRECTOR, {}).get("singleton", {}),
+        "story_outline": [
+            {key: scene[key] for key in ("scene_id", "title", "opens_seconds", "deadline_seconds")}
+            for scene in state.projections.get(STORY, {}).get("singleton", {}).get("set_pieces", ())
+        ],
         "protections": {
             key: {field: value for field, value in row.items() if field != "reason"}
             for key, row in sorted(state.projections.get(PROTECTIONS, {}).items())
@@ -361,21 +365,24 @@ class CampaignOperatorTools:
         if source.worlds[scope.world_id].canonical_branch_id != scope.branch_id:
             raise AuthorizationDenied("world goals require the active campaign branch")
         state = source.states.get(scope.branch_id)
-        restored_checkpoint_id = None
+        restoration = None
         if any(isinstance(condition, RestoredCheckpoint) for condition in request.conditions):
             actor = source.authority(scope.world_id, scope.actor_id)
             if not can_use_tool(actor, "checkpoint.inspect", CHECKPOINT_AUTHORITY):
                 raise AuthorizationDenied("checkpoint verification requires timeline authority")
-            restored_checkpoint_id = next(
+            restoration = next(
                 (
-                    event.payload["source_checkpoint_id"]
+                    {
+                        "checkpoint_id": event.payload["source_checkpoint_id"],
+                        "source_branch_id": event.payload["source_branch_id"],
+                    }
                     for event in source.events.values()
                     if (event.world_id, event.branch_id) == (scope.world_id, scope.branch_id)
                     and event.event_type == ACTIVATE_CAMPAIGN_REVISION
                 ),
                 None,
             )
-        status, facts = verify_conditions(state, request, restored_checkpoint_id)
+        status, facts = verify_conditions(state, request, restoration)
         return ToolReceipt(
             tool="world.verify",
             world_id=scope.world_id,

@@ -5,6 +5,8 @@ from __future__ import annotations
 import time
 import uuid
 
+from pydantic import ValidationError
+
 from domains.tabletop.campaign.operator.planning import (
     OPERATOR_PROMPT_VERSION,
     OperatorPlanningProvider,
@@ -65,12 +67,13 @@ def completion_steps(
     if outcome is None:
         return steps
     terminal = steps[-1]
-    if (
-        terminal.tool == "world.verify"
-        and terminal.branch == "ACTIVE"
-        and WorldVerificationRequest.model_validate(terminal.parameters) == outcome
-    ):
-        return steps
+    if terminal.tool == "world.verify" and terminal.branch == "ACTIVE":
+        try:
+            if WorldVerificationRequest.model_validate(terminal.parameters) == outcome:
+                return steps
+        except ValidationError:
+            # Let normal tool execution record the rejected arguments at their original ordinal.
+            pass
     return (
         *steps,
         TaskStep(tool="world.verify", parameters=outcome.model_dump(mode="json")),

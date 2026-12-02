@@ -177,3 +177,31 @@ def test_planner_cannot_replace_an_authenticated_outcome(
     assert progress["receipts"][0]["receipt"]["output"]["checks"][0]["matched"]
     check = progress["last_receipt"]["output"]["checks"][0]
     assert check["expected"] == right_check and not check["matched"]
+
+
+def test_invalid_typed_terminal_check_fails_only_its_own_task(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    app, (admin, _, card, _, _, _, scope) = prepare(
+        isolated_integration_stack, monkeypatch, tmp_path
+    )
+    world_grant(admin, scope)
+    outcome = {"conditions": [{"kind": "BODY_ALIVE", "entity_id": card["entity_id"]}]}
+    tasks = [
+        submit_task(
+            admin,
+            scope,
+            {
+                **natural(scope, "Check the body", name, outcome=outcome),
+                "steps": [{"tool": name}],
+            },
+        )
+        for name in ("world.verify", "world.inspect")
+    ]
+    bad, good = (f"{task_path(scope)}/{task['task_id']}" for task in tasks)
+    runner = app.extensions["operator_task_runner"]
+    for _ in range(3):
+        assert runner.run_once() == 1
+    invalid = admin.get(bad).get_json()
+    assert invalid["status"] == "FAILED" and invalid["progress"]["failure"] == "tool_failed"
+    assert admin.get(good).get_json()["status"] == "COMPLETED"

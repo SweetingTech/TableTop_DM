@@ -12,18 +12,19 @@ retries the failed condition and retains its earlier inspection receipt. An addi
 verifies that a model's successful check for the wrong character cannot replace the manager's
 requested check.
 
-An offscreen courier takes three existing routine travel steps to the capital gate. A configured
-30-second tick stops at the actual sixth second and leaves the player's position intact. The
-operator task restarts while the arrival check is pending and recovers the result and state
-hash without another provider call.
+The worker resolves the offscreen Courier and the authored Capital Gate landmark by name. The
+Courier takes three existing routine travel steps. A configured 30-second tick stops at the
+actual sixth second and leaves the player's position intact. A fresh app and worker recover the
+pending arrival check and state hash without another provider call.
 
 A raid commits, the Ferryman dies, and the operator requests a return to the checkpoint before
 the raid. The first `main.py operator-runner` process receives a plan over a loopback model
 endpoint, activates the restored branch, protects the Ferryman, and resumes the clock. The test
 stops that process with the final outcome pending and starts a second worker with the model off.
 A repeated attack leaves the Ferryman at 1 HP. The raid reaches its completed stage on the new
-branch. The second worker verifies checkpoint provenance, the Ferryman's survival, the running
-clock, and the completed raid against the active timeline. It retains the plan and all four
+branch. The worker resolves the checkpoint, the raid, and the Ferryman from the instruction.
+The second process verifies checkpoint provenance, the Ferryman's survival and active protection,
+the running clock, and the completed raid against the active timeline. It retains all four
 earlier receipts. The original branch retains the death, while the player scene on the successor
 omits the operator instruction and discarded attack events.
 
