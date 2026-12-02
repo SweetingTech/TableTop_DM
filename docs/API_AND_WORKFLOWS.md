@@ -15,6 +15,33 @@ cannot request privileged presentation or grant capabilities.
 
 ## Campaign world setup
 
+The Campaign Console at `/v2/dm/campaign` is linked from the Dungeon Master workspace. Its world
+selector lists worlds the account manages. Setup uses the typed commands below. Clock & activity
+uses the exact active run for clock changes and reports resident activity from that branch. The
+Story tab requests the `SPECTATOR` narration audience for a selected observer. The AI DM tab
+submits private natural-language instructions with optional typed completion conditions and
+shows status, receipts, clarifications, retry and cancellation. An administrator can configure
+the world grant and its separate timeline permission in the same tab.
+
+`GET /api/v2/worlds/{world}/branches/{branch}/operator/audit` lists up to 25 recent protection
+interventions and 25 events with recorded decision traces. `GET .../operator/audit/events/{event}`
+returns the action, rationale, tier and fallback reason for the exact scoped event. Both require
+management and mind-inspection capabilities in the event's world and send `Cache-Control:
+no-store`. They expose neither the event payload nor the rest of the embodied mind.
+
+Timeline uses available typed checkpoint and revision tools. A captured checkpoint records its
+simulation time, and the preview shows the proposed HP and position changes before activation.
+The active and archived timelines are labeled separately. After activation, Resume restored
+world sends the retained revision ID to its source branch with the active continuation epoch.
+The protection editor uses the rule's optimistic revision, expiration and optional earlier
+story milestone. The installed starting world and story are one-time definitions on a branch.
+Live edits are supported for faction names and goals and deity intervention rules.
+
+The Game Console's owned Character control reads the scoped `behavior-profile`, shows a history
+sample count and confidence for movement, and falls back to card and backstory when no comparable
+movement evidence exists. After the server confirms takeover, it requests the same character's
+recap. The Player Dashboard exposes the corresponding owner's authored backstory and history.
+
 Submit `tabletop.campaign.setup` to `POST /api/v2/commands` with the canonical world, branch,
 run and a stable idempotency key. Use a world manager account and omit `embodied_entity_id`.
 Set `parameters.definition` to a version 1 definition with `campaign_id` (UUID) and `title`.
@@ -980,6 +1007,11 @@ The clock records `arrived_at` and pauses at the first matching simulated second
 
 World records report `canonical_branch_id` and `continuation_epoch`. The current live run
 belongs to that canonical branch. Creating an evaluation trial leaves these fields unchanged.
+
+`GET /worlds/{world_id}/viewpoints` returns the authorized `items` and a fresh `timeline` with
+`branch_id`, `continuation_epoch` and the unfinished live `run` summary, if one exists. The console
+uses this scope for scene and controller calls. A new timeline invalidates old command cursors
+and starts its own projection version sequence.
 
 Every world-scoped route requires `ADMIN`, or a `DM` or `PLAYER` grant **for that world**. Roles
 are never unioned across worlds, so a Player in one world reads nothing of another. Collection

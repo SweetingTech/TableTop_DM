@@ -35,6 +35,10 @@ The campaign operator tool service binds every call to the authenticated actor, 
 An explicit inventory maps command tools to registered request contracts and passes branch tools
 to the existing checkpoint and revision services. Body tools still require control of the body.
 The operator's HTTP adapter and internal consumers can use the same typed adapters and receipts.
+The management console uses those adapters for campaign writes. A separate no-store audit read
+joins a recorded event to its exact decision trace and reads protection interventions from
+committed command records. Its scope is the authenticated manager's exact world and branch.
+Spectator narration and player recap use observer-scoped reads and separate presentation routes.
 
 Each enabled campaign DM has a separate service actor and capabilities in its world. Operators
 with administrator authority can provision or revoke that grant. Timeline tools check a separate
@@ -65,6 +69,10 @@ hash and observed values in the task receipt. A checkpoint condition also reads 
 on that branch under timeline authority. An arrival condition lives on the world clock and
 is evaluated inside its normal typed tick. It stops the world at the first matching position
 while existing character and offscreen travel policies choose their own movement.
+
+The console reads its permitted viewpoints and current timeline from one fresh durable source.
+The continuation epoch, branch and run scope scene versions, accepted-action cursors and
+controller state. A successor may begin with a lower projection version after a rewind.
 
 Party membership belongs to embodied entities. The party, invitations, and linked departure
 events are branch projections. Each member consents through the existing body authority.

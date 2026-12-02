@@ -272,6 +272,7 @@ and pinned CHARACTER persona inform those choices. The initial goal vocabulary r
 | Game Console | signed-in users | View a world, inspect visible events, and submit dialogue or typed tabletop actions |
 | Player Dashboard | Player | Create, generate, import, inspect, and manage saved characters |
 | Dungeon Master | DM | Create and host games, manage rosters, schedule sessions, and maintain public/private notes |
+| Campaign Console | DM for the selected world, or administrator | Set up the world and story, run the clock, direct the AI DM, and manage timeline recovery |
 | Admin Dashboard | Administrator | Create, edit, disable, or delete accounts; reset passwords; assign global and world roles; inspect audit history |
 | Control Plane | Administrator | Create worlds, actors, entities, runs, snapshots, and isolated branches |
 | Persona Studio | Administrator | Generate, validate, version, compile, and inspect persona blueprints |
@@ -284,6 +285,19 @@ and pinned CHARACTER persona inform those choices. The initial goal vocabulary r
 DM roster controls explicitly choose Player or Co-DM and can assign a player's saved character
 when inviting them or updating an existing membership. Assigned player characters receive an
 embodied viewpoint in the Game Console.
+
+From Dungeon Master, open **Campaign console**. Setup accepts the typed campaign and story
+definitions and lets you update live faction goals and divine rules. Clock & activity shows
+simulated time, resident work, and what continues when players leave. Set a speed and choose
+manual pause, a simulated time, or a body arriving in a zone. Story follows narration visible
+from the selected viewpoint. The AI DM queue and its decision audit are private to world managers.
+On a durable world with timeline authority, browse checkpoints, preview factual corrections,
+restore a continuation, set temporary character protection, and resume from Timeline.
+
+Open the Player Dashboard for your saved character's backstory and revision history. In the
+Game Console, Character control reports the stand-in's comparable movement evidence and
+uncertainty. Use **Let character act** when stepping away and **Take control** on return to see
+what your character experienced during the handoff.
 
 After an accepted action, the Game Console reloads that character's perceived scene and waits
 up to eight seconds for the corresponding observation. Its feed renders observations once per

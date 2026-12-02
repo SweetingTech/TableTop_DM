@@ -559,16 +559,19 @@ Verification: [Section K acceptance cases](verification/section-k/acceptance.md)
 
 ## M. Operator and player experience
 
-- [ ] M1 — Add campaign setup/editing, run/pause/speed/until controls, current activity, and a spectator
+- [x] M1 — Add campaign setup/editing, run/pause/speed/until controls, current activity, and a spectator
   story view. Show world time and whether the world continues when all humans leave.
-- [ ] M2 — Add DM instruction console, task status, intervention history, and explanations of why an
+- [x] M2 — Add DM instruction console, task status, intervention history, and explanations of why an
   actor acted. Maintain authorized operator vs character viewpoints on the server as well as in navigation.
-- [ ] M3 — Add checkpoint/timeline browser, correction preview, protection editor, and resume controls.
+- [x] M3 — Add checkpoint/timeline browser, correction preview, protection editor, and resume controls.
   Identify active history clearly and invalidate stale client caches when history changes.
-- [ ] M4 — Expose backstory, history-based stand-in status, takeover/leave, and return recap.
+- [x] M4 — Expose backstory, history-based stand-in status, takeover/leave, and return recap.
   Explain uncertain behavioral inference without exposing another character's hidden information.
-- [ ] M5 — Meet keyboard/focus/mobile/loading/error/empty-state requirements. Use feature `api.ts`
+- [x] M5 — Meet keyboard/focus/mobile/loading/error/empty-state requirements. Use feature `api.ts`
   adapters; rebuild current `static/v2` production assets after source changes.
+
+Verification: [Campaign and character console workflows](API_AND_WORKFLOWS.md#campaign-world-setup)
+and [local test lanes](TESTING.md#test-lanes).
 
 ## N. Persistence, operations, documentation, and gates
 

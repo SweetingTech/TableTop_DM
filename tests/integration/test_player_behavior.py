@@ -16,6 +16,7 @@ from kernel.api.app import create_app
 from kernel.contracts import CommandProposal
 from kernel.database import transaction
 from tests.integration.test_controller_runner import setup
+from tests.integration.test_relationship_snapshot_repairs import fresh_client
 from tests.unit.kernel.test_character_binding_api import setup_bound_character
 from tests.unit.kernel.test_player_behavior import movement
 
@@ -74,6 +75,19 @@ def test_durable_history_survives_restart_and_controls_actual_runner(
     # A new process/application has no player cookie and consumes persisted human evidence.
     worker = create_app(artifact_root=tmp_path)
     assert worker.extensions["character_runner"].run_once() == 1
+    audit_path = path.split("/entities/")[0] + "/operator/audit"
+    _, fresh_admin = fresh_client(tmp_path)
+    history = fresh_admin.get(audit_path)
+    assert history.status_code == 200 and history.headers["Cache-Control"] == "no-store"
+    assert player.get(audit_path).status_code == 403
+    (decision,) = history.get_json()["decisions"]
+    assert decision["entity_id"] == card["entity_id"]
+    explanation_path = f"{audit_path}/events/{decision['event_id']}"
+    explanation = fresh_admin.get(explanation_path).get_json()
+    assert explanation["available"] and explanation["rationale"]
+    assert explanation["chosen_action"]
+    assert "SELF_PRIVATE_MAP" not in str(explanation)
+    assert player.get(explanation_path).status_code == 403
     with psycopg2.connect(integration_stack.admin_url) as connection, connection.cursor() as cursor:
         cursor.execute(
             "SELECT count(*) FROM cognition.human_movement_evidence WHERE run_id=%s", (run,)

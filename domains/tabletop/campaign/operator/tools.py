@@ -192,6 +192,14 @@ def world_facts(source: SimulationApplication, scope: ToolScope, state: BranchSt
         "canonical_branch_id": str(world.canonical_branch_id),
         "continuation_epoch": world.continuation_epoch,
         "projection_version": state.version,
+        "continuations": [
+            {
+                "branch_id": str(branch.branch_id),
+                "active": branch.branch_id == world.canonical_branch_id,
+            }
+            for branch in sorted(source.states.all(), key=lambda item: item.branch_id)
+            if branch.world_id == scope.world_id and branch.kind is BranchKind.CANONICAL
+        ],
         "clock": clock.model_dump(mode="json") if clock is not None else None,
         "entities": entities,
         "campaign_configured": bool(state.projections.get(DEFINITION)),

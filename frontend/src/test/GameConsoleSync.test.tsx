@@ -46,6 +46,21 @@ describe("continuous perception-scoped scene synchronization", () => {
     expect(result.current.data?.data.projection_version).toBe(3);
   });
 
+  it("accepts lower versions on a successor and ignores a response from an earlier epoch", async () => {
+    const restored = scene(1, 1);
+    restored.data.continuation_epoch = 1;
+    restored.data.branch = { branch_id: "restored", name: "Canonical", kind: "CANONICAL", status: "ACTIVE" };
+    vi.mocked(loadGameState).mockResolvedValueOnce(scene(18)).mockResolvedValueOnce(restored).mockResolvedValue(scene(20));
+    const { result } = renderHook(() => useConsoleScene("world", "hero", null));
+    await act(async () => {});
+    await act(async () => { await vi.advanceTimersByTimeAsync(CONSOLE_POLL_MS); });
+    expect(result.current.data?.data).toMatchObject({ continuation_epoch: 1, projection_version: 1 });
+    expect(result.current.syncError).toBe("");
+    await act(async () => { await vi.advanceTimersByTimeAsync(CONSOLE_POLL_MS); });
+    expect(result.current.data?.data.branch?.branch_id).toBe("restored");
+    expect(result.current.syncError).toMatch(/older scene was ignored/);
+  });
+
   it("clears revoked access and stops automatic reads until an explicit retry", async () => {
     vi.mocked(loadGameState).mockResolvedValueOnce(scene(1)).mockRejectedValue(new ApiError("access denied", 403));
     const { result } = renderHook(() => useConsoleScene("world", "hero", null));

@@ -45,7 +45,10 @@ def test_human_operator_tool_inventory_does_not_grant_player_or_cross_world_acce
     admin, human, card, _, _, _, user = setup_bound_character(app)
     scope = app.extensions["demo_ids"]
     root = operator_path(scope)
+    audit = root.removesuffix("/tools") + "/audit"
     assert human.get(root).status_code == 403
+    assert human.get(audit).status_code == 403
+    assert human.get(f"{audit}/events/{uuid.uuid4()}").status_code == 403
     assert invoke(human, scope, "world.inspect", {}, "deny").status_code == 403
     granted = admin.put(
         f"/api/v2/admin/users/{user}/worlds/{scope['world_id']}/roles",
@@ -54,6 +57,10 @@ def test_human_operator_tool_inventory_does_not_grant_player_or_cross_world_acce
     assert granted.status_code == 200, granted.get_json()
     listed = human.get(root)
     assert listed.status_code == 200 and listed.headers["Cache-Control"] == "no-store"
+    history = human.get(audit)
+    assert history.status_code == 200 and history.headers["Cache-Control"] == "no-store"
+    assert history.get_json() == {"interventions": [], "decisions": []}
+    assert human.get(f"{audit}/events/{uuid.uuid4()}").status_code == 404
     rows = {item["name"]: item for item in listed.get_json()["tools"]}
     assert set(rows) == set(COMMAND_TOOLS) | set(SERVICE_TOOLS)
     assert rows["tabletop.spatial.move"]["requires_body"]
@@ -86,6 +93,45 @@ def test_human_operator_tool_inventory_does_not_grant_player_or_cross_world_acce
     )
     outside = {"world_id": foreign["world_id"], "branch_id": foreign["canonical_branch_id"]}
     assert human.get(operator_path(outside)).status_code == 403
+    assert human.get(operator_path(outside).removesuffix("/tools") + "/audit").status_code == 403
+
+
+def test_campaign_audit_joins_a_committed_decision_to_its_explanation(monkeypatch, tmp_path):
+    app = _app(monkeypatch, tmp_path)
+    admin, player, card, _, path, run, _ = setup_bound_character(app)
+    scope = app.extensions["demo_ids"]
+    audit = operator_path(scope).removesuffix("/tools") + "/audit"
+    handoff = player.post(
+        path + "/control",
+        json={
+            "run_id": run,
+            "expected_epoch": 0,
+            "mode": "AUTONOMOUS",
+            "max_steps": 1,
+            "idempotency_key": "audit-stand-in",
+        },
+    )
+    assert handoff.status_code == 200, handoff.get_json()
+    assert app.extensions["character_runner"].run_once() == 1
+    history = admin.get(audit).get_json()
+    (decision,) = history["decisions"]
+    assert decision["entity_id"] == card["entity_id"]
+    event_path = f"{audit}/events/{decision['event_id']}"
+    response = admin.get(event_path)
+    assert response.status_code == 200 and response.headers["Cache-Control"] == "no-store"
+    explanation = response.get_json()
+    assert explanation["available"] is True
+    assert explanation["chosen_action"] and explanation["rationale"]
+    assert "SELF_PRIVATE_MAP" not in str(explanation)
+    assert set(explanation) == {
+        "event_id",
+        "available",
+        "chosen_action",
+        "rationale",
+        "decision_tier",
+        "fallback_reason",
+    }
+    assert player.get(event_path).status_code == 403
 
 
 def test_tool_commands_return_authoritative_receipts_without_secrets(monkeypatch, tmp_path):

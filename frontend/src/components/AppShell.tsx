@@ -133,7 +133,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       (item.access === "player" && (user?.is_admin || user?.has_player_role)),
   );
   const activeItem =
-    visibleItems.find((item) => location.pathname.endsWith(item.path)) ??
+    visibleItems.find((item) => location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)) ??
     visibleItems[0] ??
     NAV_ITEMS.at(-1)!;
   const engineState = loading
