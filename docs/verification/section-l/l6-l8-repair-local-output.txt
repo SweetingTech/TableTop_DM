@@ -1,0 +1,29 @@
+TableTop DM Task 13 repair verification
+
+Tested commit 736d28ae79b5a3bc3097b6f3985a3a72144ec544
+Tested tree aa28b9f430ea7842075f625083874e86d57c8d67
+JazzyGo Windows checkout D:/github/TableTop_DM
+Python 3.12.10 with isolated PostgreSQL 16 and Redis 7 containers
+PR https://github.com/SweetingTech/TableTop_DM/pull/163
+Original claim 6abcf999-a72d-461d-9274-b4ff7697cf0c retains its prior reports.
+GitHub Actions was skipped. The exact commit received a completed Codex code review with zero findings.
+
+Fast gate
+uv run --no-sync python scripts/test.py fast
+789 Python tests and 72 frontend tests passed. Ruff, frontend lint and production build passed.
+uv run --no-sync mypy kernel persona cognition population experiments domains identity infra main.py
+No issues in 189 source files.
+
+Operator PostgreSQL integration gate
+uv run --no-sync python -m pytest -m integration tests/integration/test_operator_acceptance.py tests/integration/test_operator_planning.py tests/integration/test_operator_tasks.py tests/integration/test_operator_delegation.py tests/integration/test_campaign_operator_tools.py tests/integration/test_campaign_operator_principal.py -x -v
+15 passed in 115.71 seconds. The JUnit report recorded zero failures, errors and skips.
+
+L6 verifies the outcome independently of the model's steps. The inspection-only faction plan leaves the world hash unchanged and the task blocked. The successful plan commits exactly three new mutual rivals. A substituted successful check on a different body is retained as a step but the requested body's unmet condition blocks completion. Malformed typed verification fails just that task while the worker completes the next one.
+
+L8 resolves the three instructions using the authenticated text and canonical world facts in the test world. The offscreen Courier reaches the named Capital Gate on the sixth simulated second. The first CLI operator process receives a scripted plan over a loopback OpenAI-compatible endpoint and records four receipts while the final rewind verification is pending. The test stops that process, observes its exit, and starts a different PID with planning disabled. The successor retains those four receipts and records the final confirmed outcome without another provider call. The current timeline has the matching checkpoint origin, a protected living Ferryman, a running clock, and the completed raid. The archived death remains in the previous branch. The separate-process case passed in 24.066 seconds.
+
+Representative JUnit cases in the focused run
+11.444 s test_natural_world_setup_and_run_until_actual_capital_arrival
+24.066 s test_natural_rewind_protect_and_continue_survives_worker_restart
+5.255 s test_planner_cannot_replace_an_authenticated_outcome
+4.753 s test_invalid_typed_terminal_check_fails_only_its_own_task
