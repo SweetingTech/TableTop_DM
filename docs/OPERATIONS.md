@@ -372,6 +372,8 @@ Set `POSTGRES_PASSWORD`, `APP_DATABASE_PASSWORD`, and `REDIS_PASSWORD` to raw pa
 Compose environment. The migration job encodes its owner connection URL at startup. The API and
 workers encode their runtime PostgreSQL and Redis URLs at startup. Explicit connection URLs also
 work for standalone processes and Compose service overrides.
+For diagnostics launched with `docker compose exec app`, prefix the diagnostic command with
+`python -m infra.compose_entrypoint runtime` to load the same connection URLs as the service.
 
 ## Optional decision model
 
