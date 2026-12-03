@@ -33,12 +33,12 @@ def _with_database(
         raise RuntimeError("integration database URL must be a PostgreSQL URL")
     host = parsed.hostname or "127.0.0.1"
     netloc = ""
-    selected_user = username if username is not None else parsed.username
-    selected_password = password if password is not None else parsed.password
+    selected_user = quote(username, safe="") if username is not None else parsed.username
+    selected_password = quote(password, safe="") if password is not None else parsed.password
     if selected_user:
-        netloc = quote(selected_user, safe="")
+        netloc = selected_user
         if selected_password is not None:
-            netloc += ":" + quote(selected_password, safe="")
+            netloc += ":" + selected_password
         netloc += "@"
     netloc += host
     if parsed.port:

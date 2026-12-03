@@ -5,8 +5,10 @@ from __future__ import annotations
 import os
 import sys
 from collections.abc import Mapping
-from typing import Literal
+from typing import Literal, cast
 from urllib.parse import quote
+
+ComposeRole = Literal["migrate", "runtime"]
 
 
 def _postgres_url(user: str, password: str, database: str) -> str:
@@ -16,9 +18,7 @@ def _postgres_url(user: str, password: str, database: str) -> str:
     )
 
 
-def compose_environment(
-    role: Literal["migrate", "runtime"], source: Mapping[str, str]
-) -> dict[str, str]:
+def compose_environment(role: ComposeRole, source: Mapping[str, str]) -> dict[str, str]:
     environment = dict(source)
     if role == "migrate":
         if "DATABASE_ADMIN_URL" not in environment:
@@ -47,7 +47,7 @@ def main() -> None:
     role, *command = sys.argv[1:]
     if role != "migrate" and role != "runtime":
         raise SystemExit("Unsupported Compose service role")
-    os.execvpe(command[0], command, compose_environment(role, os.environ))
+    os.execvpe(command[0], command, compose_environment(cast(ComposeRole, role), os.environ))
 
 
 if __name__ == "__main__":
