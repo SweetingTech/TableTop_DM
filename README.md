@@ -392,6 +392,9 @@ host a game, select each account and its **Playable character**, and start the g
 can then open **Game Console** to speak, move, and hand off their character. The
 [role setup guide](docs/ROLE_SETUP_GUIDE.md) walks through these screens.
 
+Use the [campaign backup guide](docs/CAMPAIGN_BACKUP.md) to save a stopped durable stack and
+verify a restore in a separate Compose project.
+
 Stop without deleting data:
 
 ```powershell
