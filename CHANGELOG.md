@@ -13,6 +13,8 @@
 - Refresh the player console from the current timeline after a rewind and clear the previous
   timeline's scene, action cursor and control state.
 
+- Add offline backup of campaign storage with verified restore into a separate Compose project.
+
 - Require a verified campaign outcome before a generated AI DM task completes. Recover the saved
   plan, verified steps and outcome across an actual operator worker process restart.
 
