@@ -52,7 +52,7 @@ Choose unused loopback ports if one of these is occupied. The published ports in
 
 Choose one installed model. Run the inference server on the same Windows machine as Docker Desktop for local play.
 
-- **LM Studio.** Open the **Developer** tab, select a downloaded chat model, and turn on the local server. The default port is 1234. To use the CLI, use `lms ls`, `lms load <model-key>`, and `lms server start --port 1234 --bind 127.0.0.1`. [LM Studio local server](https://lmstudio.ai/docs/developer/core/server) · [OpenAI-compatible API](https://lmstudio.ai/docs/developer/openai-compat)
+- **LM Studio.** Open the **Developer** tab, select a downloaded chat model, and turn on the local server. The default port is 1234. To use the CLI, use `lms ls`, `lms load <model-key> --context-length 16384`, and `lms server start --port 1234 --bind 127.0.0.1`. The verified local AI DM smoke test used the installed Gemma 3 4B model with a 16,384-token context and JSON mode set to `0`. [LM Studio local server](https://lmstudio.ai/docs/developer/core/server) · [OpenAI-compatible API](https://lmstudio.ai/docs/developer/openai-compat)
 - **Ollama.** In a separate PowerShell window, set `$env:OLLAMA_HOST = '127.0.0.1:11434'` and `$env:OLLAMA_NO_CLOUD = '1'`, then run `ollama serve`. Keep the window open. Run `ollama list` with the same host setting in another terminal if you need the installed tags. [Ollama local settings](https://docs.ollama.com/faq) · [OpenAI-compatible API](https://docs.ollama.com/api/openai-compatibility)
 
 Use Windows loopback to check the model list and the Docker Desktop host address for requests from TableTop DM containers. [Docker Desktop networking](https://docs.docker.com/desktop/features/networking/)
