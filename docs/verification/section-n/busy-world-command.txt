@@ -1,0 +1,345 @@
+Tested revision d69174b15360c9d4661b1ce1c7953c151ca6f469
+Exact command
+$ErrorActionPreference = 'Stop'
+$ttDir = Join-Path ([IO.Path]::GetTempPath()) 'ttdm-task15-n3-boundaries'
+$ttRevision = 'd69174b15360c9d4661b1ce1c7953c151ca6f469'
+$ttExpectedWorktree = 'D:/github/TableTop_DM-CampaignLimitsGateFix'
+Push-Location -LiteralPath $ttExpectedWorktree
+try {
+    $ttHead = git rev-parse HEAD
+    if ($LASTEXITCODE -ne 0 -or $ttHead -ne $ttRevision -or (git status --porcelain)) {
+        throw 'Candidate must be at the exact clean benchmark revision'
+    }
+    Write-Output "Exact tested revision $ttHead"
+    Write-Output 'Disposable PostgreSQL and Redis on loopback ports 61742 and 61743'
+    docker exec ttdm-task15-n3-bench-pg pg_isready -U postgres
+    if ($LASTEXITCODE -ne 0) { throw 'Disposable PostgreSQL is unavailable' }
+    docker exec ttdm-task15-n3-bench-redis redis-cli ping
+    if ($LASTEXITCODE -ne 0) { throw 'Disposable Redis is unavailable' }
+    $env:UV_PROJECT_ENVIRONMENT = 'D:/github/TableTop_DM/.venv'
+    $env:PYTHONPATH = (Get-Location).Path
+    $env:TTDM_INTEGRATION = '1'
+    $env:TTDM_TEST_DATABASE_ADMIN_URL = 'postgresql://postgres@127.0.0.1:61742/postgres'
+    $env:TTDM_TEST_REDIS_URL = 'redis://127.0.0.1:61743/15'
+    $env:TTDM_N3_BENCHMARK_REPORT = Join-Path $ttDir 'candidate-d69174b.json'
+    uv run --no-sync python -m pytest -q -s -c pyproject.toml (Join-Path $ttDir 'test_n3_busy_world.py') "--junitxml=$ttDir/candidate-d69174b-junit.xml"
+    if ($LASTEXITCODE -ne 0) { throw 'Candidate benchmark failed' }
+}
+finally {
+    Pop-Location
+}
+
+Observed output
+Exact tested revision d69174b15360c9d4661b1ce1c7953c151ca6f469
+Disposable PostgreSQL and Redis on loopback ports 61742 and 61743
+/var/run/postgresql:5432 - accepting connections
+PONG
+applied 001_simulation_kernel.sql
+applied 002_identity_and_tabletop_workspaces.sql
+applied 003_spatial_epistemics.sql
+applied 004_persona_purpose.sql
+applied 005_character_history_and_bindings.sql
+applied 006_character_proposal_receipts.sql
+applied 007_controller_handoff_runner.sql
+applied 008_player_behavior_evidence.sql
+applied 009_speech_combat_evidence.sql
+applied 010_tactical_choice_evidence.sql
+applied 011_population_body_binding.sql
+applied 012_snapshot_entity_identity.sql
+applied 013_roster_controller_revocation.sql
+applied 014_world_due_work.sql
+applied 015_scoped_narration.sql
+applied 016_decision_origins.sql
+applied 017_speech_cadence_evidence.sql
+applied 018_controller_presence.sql
+applied 019_character_recap_boundaries.sql
+applied 020_contextual_support_evidence.sql
+applied 021_campaign_checkpoint_holds.sql
+applied 022_campaign_checkpoints.sql
+applied 023_campaign_checkpoint_schedules.sql
+applied 024_campaign_checkpoint_retention.sql
+applied 025_campaign_timeline_lineage.sql
+applied 026_campaign_revision_plans.sql
+applied 027_campaign_revision_activation.sql
+applied 028_campaign_revision_resume.sql
+applied 029_campaign_restore_mechanics.sql
+applied 030_campaign_corrections.sql
+applied 031_planned_campaign_corrections.sql
+applied 032_archive_narration_fence.sql
+applied 033_campaign_operator_tasks.sql
+applied 034_campaign_operator_delegations.sql
+applied 035_campaign_operator_timeline_grant.sql
+applied 036_campaign_planning_reservations.sql
+migration state current (36 migrations)
+{
+  "all_tick_latency": {
+    "max_ms": 400.56,
+    "mean_ms": 243.59,
+    "p50_ms": 231.154,
+    "p95_ms": 352.84,
+    "sample_count": 64
+  },
+  "benchmark_loop_wall_seconds": 18.7129,
+  "final_projector_drain_jobs": 44,
+  "final_projector_drain_wall_seconds": 1.6665,
+  "final_simulated_seconds": 960,
+  "first_16_tick_latency": {
+    "max_ms": 300.176,
+    "mean_ms": 203.137,
+    "p50_ms": 198.737,
+    "p95_ms": 300.176,
+    "sample_count": 16
+  },
+  "inclusive_rain_start_exclusive_rain_end": [
+    120,
+    210
+  ],
+  "last_16_tick_latency": {
+    "max_ms": 400.56,
+    "mean_ms": 282.397,
+    "p50_ms": 264.057,
+    "p95_ms": 400.56,
+    "sample_count": 16
+  },
+  "measured_tick_commands": 64,
+  "mode": "PostgreSQL-backed typed application; no provider; deterministic due instants",
+  "outbox_after_projector_drain": {
+    "committed_ticks": 64,
+    "unpublished_outbox": 0
+  },
+  "outbox_after_ticks": {
+    "committed_ticks": 64,
+    "unpublished_outbox": 44
+  },
+  "outbox_before": {
+    "committed_ticks": 0,
+    "unpublished_outbox": 0
+  },
+  "outbox_before_runner_recreation": {
+    "committed_ticks": 32,
+    "unpublished_outbox": 32
+  },
+  "resident_activities": 24,
+  "resident_updates_per_second_including_weather_waits": 98.526,
+  "restored_runner_at_tick": 32,
+  "runner_recreation_seconds": 2.9996,
+  "seconds_per_tick": 15,
+  "tested_revision": "d69174b15360c9d4661b1ce1c7953c151ca6f469",
+  "tick_commands_per_second": 4.105,
+  "tick_path_wall_seconds": 15.5898,
+  "verified_replay_hash": "2994a979d1ac92c98f8022f517a7ed1c5d72d4e98d8c5bae8b2202043f8e8295",
+  "verified_total_weeded_units": 20880,
+  "verified_weeded_units_per_resident": 870,
+  "world_paused_at_boundary": true
+}
+.
+
+Raw JUnit
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="1" time="36.697" timestamp="2026-12-03T01:10:17.735888-05:00" hostname="JazzyGo"><testcase classname="" name="test_n3_busy_world_64_ticks_survives_runner_restart" time="32.523" /></testsuite></testsuites>
+
+Benchmark source
+"""Opt-in Task 15 benchmark. Run this external file against a disposable SQL stack."""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+import statistics
+import subprocess
+import time
+import uuid
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import psycopg2
+
+from cognition.projector import WorldEventProjector
+from kernel.api.app import create_app
+from tests.integration.test_campaign_corrections import spawn
+from tests.integration.test_world_time import clock_path, prepare
+from tests.unit.kernel.test_world_time import api_command
+
+pytest_plugins = ("tests.integration.conftest",)
+RESIDENTS = 24
+TICKS = 64
+SECONDS_PER_TICK = 15
+RAIN_START = 120
+RAIN_END = 210
+
+
+def run_work_counts(stack, run):
+    with psycopg2.connect(stack.admin_url) as connection, connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT count(*) FILTER (WHERE command_type='tabletop.clock.tick')
+            FROM sim.command_log WHERE run_id=%s
+            """,
+            (run,),
+        )
+        (ticks,) = cursor.fetchone()
+        cursor.execute(
+            """
+            SELECT count(*) FILTER (WHERE work.published_at IS NULL)
+            FROM sim.outbox work JOIN sim.events event ON event.event_id=work.event_id
+            WHERE event.run_id=%s
+            """,
+            (run,),
+        )
+        (unpublished,) = cursor.fetchone()
+    return {"committed_ticks": ticks, "unpublished_outbox": unpublished}
+
+
+def latency(samples):
+    ordered = sorted(samples)
+    index = math.ceil(len(ordered) * 0.95) - 1
+    return {
+        "sample_count": len(ordered),
+        "mean_ms": round(1000 * statistics.fmean(ordered), 3),
+        "p50_ms": round(1000 * statistics.median(ordered), 3),
+        "p95_ms": round(1000 * ordered[index], 3),
+        "max_ms": round(1000 * ordered[-1], 3),
+    }
+
+
+def test_n3_busy_world_64_ticks_survives_runner_restart(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    stack = isolated_integration_stack
+    monkeypatch.setenv("REDIS_URL", stack.redis_url)
+    monkeypatch.delenv("QDRANT_URL", raising=False)
+    for prefix in ("DIALOGUE", "DELIBERATION", "OPERATOR"):
+        monkeypatch.setenv(f"TTDM_{prefix}_MODE", "off")
+    head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    app, (admin, _, _, _, run, _, scope) = prepare(stack, monkeypatch, tmp_path)
+    actor = app.extensions["demo_ids"]["actor_id"]
+    residents = [
+        spawn(
+            admin, scope, actor, f"Offscreen Gardener {index:02d}",
+            x=120 + index % 8, y=120 + index // 8, hp=10, max_hp=10,
+        )
+        for index in range(RESIDENTS)
+    ]
+    for index, resident in enumerate(residents):
+        api_command(
+            admin, scope, "tabletop.activity.start",
+            {"entity_id": resident, "kind": "WEED", "duration_seconds": 3600},
+            f"n3-resident-weeding-{index}",
+        )
+    for at, raining in ((RAIN_START, True), (RAIN_END, False)):
+        api_command(
+            admin, scope, "tabletop.weather.schedule",
+            {"due_seconds": at, "zone_id": "world", "raining": raining},
+            f"n3-rain-{at}",
+        )
+
+    start_clock = admin.get(clock_path(scope)).get_json()["clock"]
+    assert start_clock["paused"] and start_clock["seconds"] == 0
+    ends = TICKS * SECONDS_PER_TICK
+    expected = ends - (RAIN_END - RAIN_START)
+    due_origin = datetime.now(UTC)
+    api_command(
+        admin, scope, "tabletop.clock.configure",
+        {
+            "expected_epoch": start_clock["epoch"],
+            "executor_actor_id": start_clock["executor_actor_id"],
+            "wall_time": due_origin.isoformat(),
+            "paused": False,
+            "seconds_per_tick": SECONDS_PER_TICK,
+            "until_seconds": ends,
+        },
+        "n3-start-busy-world",
+    )
+    before = run_work_counts(stack, run)
+    assert before["committed_ticks"] == 0
+    worker = app.extensions["world_runner"]
+    samples = []
+    midpoint = None
+    restart_seconds = 0.0
+    restarted = None
+    measured_start = time.perf_counter()
+    for tick in range(1, TICKS + 1):
+        started = time.perf_counter()
+        assert worker.run_once(due_origin + timedelta(seconds=tick)) == 1
+        samples.append(time.perf_counter() - started)
+        if tick == TICKS // 2:
+            midpoint = run_work_counts(stack, run)
+            assert midpoint["committed_ticks"] == tick
+            mid_clock = admin.get(clock_path(scope)).get_json()
+            assert mid_clock["clock"]["seconds"] == tick * SECONDS_PER_TICK
+            assert all(
+                mid_clock["activities"][resident]["progress_seconds"]
+                == tick * SECONDS_PER_TICK - (RAIN_END - RAIN_START)
+                for resident in residents
+            )
+            restarted_at = time.perf_counter()
+            restarted = create_app(artifact_root=tmp_path)
+            replacement = restarted.extensions["world_runner"]
+            restart_seconds = time.perf_counter() - restarted_at
+            assert replacement is not worker
+            worker = replacement
+    measured_seconds = time.perf_counter() - measured_start
+    assert midpoint is not None and restarted is not None
+    assert worker.run_once(due_origin + timedelta(seconds=TICKS + 1)) == 0
+    state = worker.snapshot().states.get(uuid.UUID(scope["branch_id"]))
+    current = admin.get(clock_path(scope)).get_json()
+    assert current["clock"]["step"] == TICKS
+    assert current["clock"]["paused"] and current["clock"]["seconds"] == ends
+    assert len(residents) == RESIDENTS and all(
+        current["activities"][resident]["progress_seconds"] == expected
+        and current["activities"][resident]["status"] == "RUNNING"
+        for resident in residents
+    )
+    assert all(
+        state.projections["tabletop.entities"][resident]["weeded_units"] == expected
+        for resident in residents
+    )
+    after_ticks = run_work_counts(stack, run)
+    assert after_ticks["committed_ticks"] == TICKS
+    projection_started = time.perf_counter()
+    projection_jobs = WorldEventProjector(stack.database_url).run_once(limit=4000)
+    projection_seconds = time.perf_counter() - projection_started
+    settled = run_work_counts(stack, run)
+    assert settled["unpublished_outbox"] == 0
+
+    replay_admin = restarted.test_client()
+    replay_admin.environ_base["HTTP_X_TTDM_OPERATOR_TOKEN"] = os.environ["TTDM_OPERATOR_TOKEN"]
+    replay = replay_admin.get(f"/api/v2/branches/{scope['branch_id']}/replay").get_json()
+    assert replay["verified"] and replay["state_hash"] == state.state_hash
+
+    total_tick_seconds = sum(samples)
+    result = {
+        "tested_revision": head,
+        "mode": "PostgreSQL-backed typed application; no provider; deterministic due instants",
+        "resident_activities": RESIDENTS,
+        "measured_tick_commands": TICKS,
+        "seconds_per_tick": SECONDS_PER_TICK,
+        "final_simulated_seconds": ends,
+        "inclusive_rain_start_exclusive_rain_end": [RAIN_START, RAIN_END],
+        "verified_weeded_units_per_resident": expected,
+        "verified_total_weeded_units": expected * RESIDENTS,
+        "world_paused_at_boundary": current["clock"]["paused"],
+        "restored_runner_at_tick": TICKS // 2,
+        "runner_recreation_seconds": round(restart_seconds, 4),
+        "tick_path_wall_seconds": round(total_tick_seconds, 4),
+        "benchmark_loop_wall_seconds": round(measured_seconds, 4),
+        "tick_commands_per_second": round(TICKS / total_tick_seconds, 3),
+        "resident_updates_per_second_including_weather_waits": round(
+            RESIDENTS * TICKS / total_tick_seconds, 3
+        ),
+        "all_tick_latency": latency(samples),
+        "first_16_tick_latency": latency(samples[:16]),
+        "last_16_tick_latency": latency(samples[-16:]),
+        "outbox_before": before,
+        "outbox_before_runner_recreation": midpoint,
+        "outbox_after_ticks": after_ticks,
+        "outbox_after_projector_drain": settled,
+        "final_projector_drain_jobs": projection_jobs,
+        "final_projector_drain_wall_seconds": round(projection_seconds, 4),
+        "verified_replay_hash": replay["state_hash"],
+    }
+    payload = json.dumps(result, indent=2, sort_keys=True)
+    print(payload)
+    output = os.environ.get("TTDM_N3_BENCHMARK_REPORT")
+    if output:
+        Path(output).write_text(payload + "\n", encoding="utf-8")

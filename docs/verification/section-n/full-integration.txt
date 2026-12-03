@@ -1,0 +1,23 @@
+Tested revision d69174b15360c9d4661b1ce1c7953c151ca6f469
+All pytest integration-marked tests were collected on the exact source tree and split by module.
+The four disjoint batches ran concurrently in separate local Linux containers from the exact production image. Each used a separate PostgreSQL, Redis and Qdrant Compose project.
+Command per batch: /app/.venv/bin/python -m pytest -m integration -q --junitxml=<shard report> <its collected modules>
+
+Batch 1: 68 passed, 0 failures, 0 errors, 0 skipped. JUnit integration-shard-1-junit.xml.
+JUnit SHA-256 b20b03e57d24e2f446298c719fb7549dfa2cfd51623bddeb4e19a59d852cd80e
+....................................................................     [100%]
+
+Batch 2: 67 passed, 0 failures, 0 errors, 0 skipped. JUnit integration-shard-2-junit.xml.
+JUnit SHA-256 cd7e9875475f10613158f88711360e36de4f4226a287119ea3bb2fe731921236
+...................................................................      [100%]
+
+Batch 3: 67 passed, 0 failures, 0 errors, 0 skipped. JUnit integration-shard-3-junit.xml.
+JUnit SHA-256 cf15e7622c301357fa8a2b5b7a659f8760f05a200e8ec3a48d256ecaf25903d6
+...................................................................      [100%]
+
+Batch 4: 67 passed, 0 failures, 0 errors, 0 skipped. JUnit integration-shard-4-junit.xml.
+JUnit SHA-256 5661aeb7bddb978790b36bad1e2c39dc04a60fc0c52f364ff642b6c1ed52742f
+...................................................................      [100%]
+
+Verified union: 269 selected test IDs were run exactly once across these four passes. All passed.
+GitHub workflows were skipped.

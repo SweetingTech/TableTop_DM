@@ -1,0 +1,41 @@
+Tested revision 52fda2c47334df00234a8c8c4074189928d5fafa
+Historical workflow evidence and reproduced startup mechanism for N5/N6.
+Original August 21 job 96773037731 on commit 9d5a26a3a9ba8f74251e0a91669e091ea8105297: https://github.com/SweetingTech/TableTop_DM/actions/runs/32482927790/job/96773037731
+GitHub run metadata records the failed PostgreSQL, RLS, migration, and worker integration test step. Annotation records exit code 1. The GitHub job-log API returned 410. The retained artifact list was empty. The original exception is unknown.
+Cold local proof exported infra/docker-compose.yml from the exact historical commit, started a new isolated project using up -d postgres redis qdrant, checked the PostgreSQL dependency using the same psycopg2 fixture driver, then used up --wait --wait-timeout 120 and curled the Qdrant /readyz endpoint. Output below is from that run.
+Network ttdm-task15-ci-legacy-cold_default  Creating
+ Network ttdm-task15-ci-legacy-cold_default  Created
+ Volume ttdm-task15-ci-legacy-cold_redis_data  Creating
+ Volume ttdm-task15-ci-legacy-cold_redis_data  Created
+ Volume ttdm-task15-ci-legacy-cold_qdrant_data  Creating
+ Volume ttdm-task15-ci-legacy-cold_qdrant_data  Created
+ Volume ttdm-task15-ci-legacy-cold_postgres_data  Creating
+ Volume ttdm-task15-ci-legacy-cold_postgres_data  Created
+ Container ttdm-task15-ci-legacy-cold-postgres-1  Creating
+ Container ttdm-task15-ci-legacy-cold-qdrant-1  Creating
+ Container ttdm-task15-ci-legacy-cold-redis-1  Creating
+ Container ttdm-task15-ci-legacy-cold-qdrant-1  Created
+ Container ttdm-task15-ci-legacy-cold-redis-1  Created
+ Container ttdm-task15-ci-legacy-cold-postgres-1  Created
+ Container ttdm-task15-ci-legacy-cold-postgres-1  Starting
+ Container ttdm-task15-ci-legacy-cold-redis-1  Starting
+ Container ttdm-task15-ci-legacy-cold-qdrant-1  Starting
+ Container ttdm-task15-ci-legacy-cold-redis-1  Started
+ Container ttdm-task15-ci-legacy-cold-postgres-1  Started
+ Container ttdm-task15-ci-legacy-cold-qdrant-1  Started
+postgres running starting
+qdrant running
+redis running starting
+ Container ttdm-task15-ci-legacy-cold-qdrant-1  Running
+ Container ttdm-task15-ci-legacy-cold-redis-1  Running
+ Container ttdm-task15-ci-legacy-cold-postgres-1  Running
+ Container ttdm-task15-ci-legacy-cold-postgres-1  Waiting
+ Container ttdm-task15-ci-legacy-cold-redis-1  Waiting
+ Container ttdm-task15-ci-legacy-cold-qdrant-1  Waiting
+ Container ttdm-task15-ci-legacy-cold-qdrant-1  Healthy
+ Container ttdm-task15-ci-legacy-cold-redis-1  Healthy
+ Container ttdm-task15-ci-legacy-cold-postgres-1  Healthy
+all shards are readyImmediate legacy fixture probe: PostgreSQL was not yet accepting SQL.
+SQL probe after bounded dependency wait: SELECT 1 passed.
+The reviewed workflow patch adopts the locally verified dependency wait and includes identity and infra in the same mypy gate. The local YAML assertions checked ordering of dependency readiness before pytest. Mypy verified 189 files and the local wheel verifier passed. No GitHub Actions were rerun.
+Relevant PostgreSQL, Redis and Qdrant defaults in .env.example matched between the historical commit and the reviewed workflow patch. Only derived disposable test ports were different.

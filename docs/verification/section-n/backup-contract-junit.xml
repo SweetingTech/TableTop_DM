@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tested revision 9ec915371d102a64dabb4398f582f09c35f36228 -->
+<testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="3" time="0.130" timestamp="2026-12-03T00:32:14.377508-05:00" hostname="JazzyGo"><testcase classname="tests.contracts.test_campaign_backup" name="test_missing_or_corrupt_part_leaves_docker_untouched" time="0.076" /><testcase classname="tests.contracts.test_campaign_backup" name="test_restore_requires_fresh_distinct_project" time="0.011" /><testcase classname="tests.contracts.test_campaign_backup" name="test_partial_restore_removes_only_its_new_volumes" time="0.009" /></testsuite></testsuites>

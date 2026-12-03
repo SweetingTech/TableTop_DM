@@ -1,0 +1,32 @@
+Tested revision d69174b15360c9d4661b1ce1c7953c151ca6f469
+Orderly Task 15, Section N
+Use this map with the actual reports kept beside it. All workload, browser and packaging checks ran locally.
+
+N1 — Sequenced migration and protected storage
+PR #169 adds 036 after 035, with composite world/branch/run and world/task foreign keys, a per-lease unique reservation, transaction-local actor scope, forced RLS, SELECT/INSERT-only runtime access, and the existing append-only trigger.
+run-limit-integration-junit.xml records real PostgreSQL tests for clean use, 035-to-036 upgrade preserving the existing task, atomic reservation under competing leases, isolation, stale lease, authorization, removal denial, and restart. The final production image applied migration 036 on the isolated restored copy and kept its prior replay and checkpoint.
+Proof source at the endpoint revision is tests/integration/test_campaign_run_limits.py and infra/sql/migrations/036_campaign_planning_reservations.sql. The wheel verifier pins and reads all 36 SQL files.
+
+N2 — HTTP readiness and diagnosis
+PR #166 exact head c7574c01c8a4fbb6dda92c44497d2f3b15ac311b. campaign-status-junit.xml records both real durable worker processes. The clock test sees ready HTTP with a missing world runner, an overdue tick and a projector event waiting. The world subprocess writes a clock tick and Redis heartbeat, reaches the requested stop and emits a paused status. The player is denied this route.
+The separate operator subprocess initially performs no model probe. An actual loopback planning request returns a fixture error and then a success. The status distinguishes UNAVAILABLE and AVAILABLE and reports blocked task counts without its instruction, credentials or provider response. Authorized response is no-store. The latest operational status also carries active branch, continuation epoch, clock executor, due-work retry and lease timing and failed or expired task counts.
+
+N3 — Bounded workload and measured durable behavior
+PR #169. The automated work loops visit at most 32 worlds or due branches in a pass while rotating across eligible scopes. Character, projector, offscreen activity and population bounds are documented in the operations guide. Timeline and transaction leases keep overlapping workers from applying the same tick. Checkpoint retention honors pins, and canonical ledgers remain append-only.
+The default per-run planning budget is 1,000 logical dispatches and final verification is capped at 3,600 pending polls. Both are configurable. The five passing PostgreSQL limits tests include fencing two leases at the last slot, process-independent budget and retry, a completed-step receipt preserved across a verification retry, and an actual timeline restore that blocks the old planning task before any model call.
+busy-world-command.txt contains the exact command, source, original process output and raw JUnit. busy-world-benchmark.json records 24 residents, 64 genuine commits, a runner recreation after tick 32, 960 simulated seconds, 20,880 total weeding units, auto-pause, verified replay and a drained outbox. It reports 4.105 ticks/s, 352.840 ms p95, and an early/late mean of 203.137/282.397 ms on this one host.
+
+N4 — Consistent isolated recovery
+PR #168 exact head 9ec915371d102a64dabb4398f582f09c35f36228. backup-contract-junit.xml verifies corrupt or missing input protection, fresh destination requirement, and rollback of this invocation's new volumes. restore-and-ci-readback.txt contains the actual offline four-volume backup and restore proof. Source and target used separate Compose projects, with source credentials held in a private file. The restored API verifies the checkpoint artifact and replay hash, denies anonymous access, and preserves the Redis list and Qdrant record. The same checks passed under the final image and migration. Raw archives, credentials and private campaign material are outside the proof.
+
+N5 — Original integration failure and reproduced startup mechanism
+PR #167 exact head 52fda2c47334df00234a8c8c4074189928d5fafa. ci-startup-result.txt records the exact August job, remaining GitHub metadata, the 410 response for expired logs, and the missing original exception. Running the historical commit's Compose file on an empty isolated project reproduced immediate PostgreSQL unavailability with the same driver used by the test fixture. A bounded dependency wait resolved it. The reviewed pipeline now waits for database, queue and vector readiness before starting pytest.
+
+N6 — Local gates
+The CI and local mypy targets include identity and infra. local-gate.txt records Ruff, 191-file mypy, 790 Python unit/contract passes, 82 frontend passes, the reproducible 33-file bundle and the exact wheel/image verification. chromium-junit.xml records two real local Chromium journeys. full-integration.txt verifies all 269 selected PostgreSQL cases across four disjoint isolated runs, with exact raw JUnit alongside it. The earlier full run exposed a shared party fixture. The final change separated its database, and both existing party cases passed in the complete selection. No GitHub Actions reruns.
+
+N7 — Current operator and product documentation
+PRs #166 through #169 add and link the campaign status and private restore workflows, set the deployment and schema baseline, explain work and planning limits, and update the README, architecture, simulation kernel, API/workflows, operations, network and testing documentation and changelog. The wheel verifier and infrastructure contracts both pin the new SQL migration.
+
+N8 — Conditional remote play
+The default Docker services remain loopback-bound. The network guide describes an authenticated HTTPS proxy or private gateway, application account roles, secure cookies, trusted origins, isolated storage, and a remote validation checklist. This task did not request publishing an external endpoint or enabling the optional 3D scope.

@@ -1,0 +1,124 @@
+Tested revision 9ec915371d102a64dabb4398f582f09c35f36228
+N4 physical Compose round-trip. The exact head's backup script and contract tests are byte-identical to their execution against the stopped source and fresh destination.
+Source runtime d3959f4 with migration 035. Stopped app/projector and then stores. Ran python scripts/campaign_backup.py backup --project ttdm-task15-backup-source <private bundle>, and python scripts/campaign_backup.py restore --project ttdm-task15-backup-restore <private bundle>. Started the fresh destination app and projector on separate loopback ports using matching private store config. Verified source replay, checkpoint archive, anonymous denial, Redis ordered list, and Qdrant vector and payload.
+...                                                                      [100%]
+The exact PR #168 head has byte-identical tested case and backup script blobs.
+Retained bundle file hashes and sizes:
+{
+  "artifacts_data": {
+    "bytes": 2629,
+    "sha256": "50b9e8acbd7b1a14883c34243288c202a3db4a5effead7ded35fa2ac5afd68d0"
+  },
+  "postgres_data": {
+    "bytes": 8597189,
+    "sha256": "bccc0e3d07ecc6caca336ed372d8ae535f45e48209e15189d0e5c2d8749aba14"
+  },
+  "qdrant_data": {
+    "bytes": 152189,
+    "sha256": "1c0f6df3a1e4cf07b226ea7f4a13f1564a80a9ccf9c3a3ce3bfb13c0828421e9"
+  },
+  "redis_data": {
+    "bytes": 576,
+    "sha256": "104e585e5fd7842fcbb3909415cd9c0a23c0f85c934df0fefbb2f2710faca472"
+  }
+}
+ttdm-task15-backup-restore-app-1 Up About a minute (healthy)
+ttdm-task15-backup-restore-projector-1 Up About a minute
+ttdm-task15-backup-restore-postgres-1 Up About a minute (healthy)
+ttdm-task15-backup-restore-redis-1 Up About a minute (healthy)
+ttdm-task15-backup-restore-qdrant-1 Up About a minute
+{"checks":{"postgres":{"migration":"035_campaign_operator_timeline_grant.sql","ok":true},"qdrant":{"ok":true},"redis":{"ok":true}},"command_contracts":67,"ready":true,"status":"ready","storage_mode":"postgres","worlds":2}
+{"verified_replay": true, "verified_campaign_checkpoint": true, "anonymous_checkpoint_denied": true, "redis_ordered_list_preserved": true, "qdrant_vector_and_payload_preserved": true}
+After upgrading only the disposable restored copy to runtime revision 8905f34ed13272dc748bfc1c4587f8a2cb76926d, these same source checks passed again:
+Container ttdm-task15-backup-restore-postgres-1  Running
+ Container ttdm-task15-backup-restore-qdrant-1  Running
+ Container ttdm-task15-backup-restore-redis-1  Running
+ Container ttdm-task15-backup-restore-migrate-1  Recreate
+ Container ttdm-task15-backup-restore-migrate-1  Recreated
+ Container ttdm-task15-backup-restore-app-1  Recreate
+ Container ttdm-task15-backup-restore-projector-1  Recreate
+ Container ttdm-task15-backup-restore-projector-1  Recreated
+ Container ttdm-task15-backup-restore-app-1  Recreated
+ Container ttdm-task15-backup-restore-postgres-1  Waiting
+ Container ttdm-task15-backup-restore-postgres-1  Healthy
+ Container ttdm-task15-backup-restore-migrate-1  Starting
+ Container ttdm-task15-backup-restore-migrate-1  Started
+ Container ttdm-task15-backup-restore-postgres-1  Waiting
+ Container ttdm-task15-backup-restore-migrate-1  Waiting
+ Container ttdm-task15-backup-restore-migrate-1  Waiting
+ Container ttdm-task15-backup-restore-redis-1  Waiting
+ Container ttdm-task15-backup-restore-migrate-1  Exited
+ Container ttdm-task15-backup-restore-migrate-1  Exited
+ Container ttdm-task15-backup-restore-redis-1  Healthy
+ Container ttdm-task15-backup-restore-app-1  Starting
+ Container ttdm-task15-backup-restore-postgres-1  Healthy
+ Container ttdm-task15-backup-restore-projector-1  Starting
+ Container ttdm-task15-backup-restore-projector-1  Started
+ Container ttdm-task15-backup-restore-app-1  Started
+{
+  "checks": {
+    "postgres": {
+      "migration": "036_campaign_planning_reservations.sql",
+      "ok": true
+    },
+    "qdrant": {
+      "ok": true
+    },
+    "redis": {
+      "ok": true
+    }
+  },
+  "command_contracts": 67,
+  "ready": true,
+  "status": "ready",
+  "storage_mode": "postgres",
+  "worlds": 2
+}
+{"verified_replay": true, "verified_campaign_checkpoint": true, "anonymous_checkpoint_denied": true, "redis_ordered_list_preserved": true, "qdrant_vector_and_payload_preserved": true}
+Recheck under final independently reviewed runtime 7a0b5b03ca0fdff1e7d569b3100fc9f09bacd026
+sha256:eed026523fbbe893ac284b58a41963d5c2f3d871514e40b341659c4547d06a4f tabletop
+Container ttdm-task15-backup-restore-postgres-1  Running
+ Container ttdm-task15-backup-restore-qdrant-1  Running
+ Container ttdm-task15-backup-restore-redis-1  Running
+ Container ttdm-task15-backup-restore-migrate-1  Recreate
+ Container ttdm-task15-backup-restore-migrate-1  Recreated
+ Container ttdm-task15-backup-restore-projector-1  Recreate
+ Container ttdm-task15-backup-restore-app-1  Recreate
+ Container ttdm-task15-backup-restore-projector-1  Recreated
+ Container ttdm-task15-backup-restore-app-1  Recreated
+ Container ttdm-task15-backup-restore-postgres-1  Waiting
+ Container ttdm-task15-backup-restore-postgres-1  Healthy
+ Container ttdm-task15-backup-restore-migrate-1  Starting
+ Container ttdm-task15-backup-restore-migrate-1  Started
+ Container ttdm-task15-backup-restore-redis-1  Waiting
+ Container ttdm-task15-backup-restore-migrate-1  Waiting
+ Container ttdm-task15-backup-restore-postgres-1  Waiting
+ Container ttdm-task15-backup-restore-migrate-1  Waiting
+ Container ttdm-task15-backup-restore-migrate-1  Exited
+ Container ttdm-task15-backup-restore-migrate-1  Exited
+ Container ttdm-task15-backup-restore-postgres-1  Healthy
+ Container ttdm-task15-backup-restore-projector-1  Starting
+ Container ttdm-task15-backup-restore-redis-1  Healthy
+ Container ttdm-task15-backup-restore-app-1  Starting
+ Container ttdm-task15-backup-restore-app-1  Started
+ Container ttdm-task15-backup-restore-projector-1  Started
+{
+  "checks": {
+    "postgres": {
+      "migration": "036_campaign_planning_reservations.sql",
+      "ok": true
+    },
+    "qdrant": {
+      "ok": true
+    },
+    "redis": {
+      "ok": true
+    }
+  },
+  "command_contracts": 67,
+  "ready": true,
+  "status": "ready",
+  "storage_mode": "postgres",
+  "worlds": 2
+}
+{"verified_replay": true, "verified_campaign_checkpoint": true, "anonymous_checkpoint_denied": true, "redis_ordered_list_preserved": true, "qdrant_vector_and_payload_preserved": true}

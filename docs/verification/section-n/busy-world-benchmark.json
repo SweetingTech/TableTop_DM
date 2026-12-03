@@ -1,0 +1,61 @@
+{
+  "all_tick_latency": {
+    "max_ms": 400.56,
+    "mean_ms": 243.59,
+    "p50_ms": 231.154,
+    "p95_ms": 352.84,
+    "sample_count": 64
+  },
+  "benchmark_loop_wall_seconds": 18.7129,
+  "final_projector_drain_jobs": 44,
+  "final_projector_drain_wall_seconds": 1.6665,
+  "final_simulated_seconds": 960,
+  "first_16_tick_latency": {
+    "max_ms": 300.176,
+    "mean_ms": 203.137,
+    "p50_ms": 198.737,
+    "p95_ms": 300.176,
+    "sample_count": 16
+  },
+  "inclusive_rain_start_exclusive_rain_end": [
+    120,
+    210
+  ],
+  "last_16_tick_latency": {
+    "max_ms": 400.56,
+    "mean_ms": 282.397,
+    "p50_ms": 264.057,
+    "p95_ms": 400.56,
+    "sample_count": 16
+  },
+  "measured_tick_commands": 64,
+  "mode": "PostgreSQL-backed typed application; no provider; deterministic due instants",
+  "outbox_after_projector_drain": {
+    "committed_ticks": 64,
+    "unpublished_outbox": 0
+  },
+  "outbox_after_ticks": {
+    "committed_ticks": 64,
+    "unpublished_outbox": 44
+  },
+  "outbox_before": {
+    "committed_ticks": 0,
+    "unpublished_outbox": 0
+  },
+  "outbox_before_runner_recreation": {
+    "committed_ticks": 32,
+    "unpublished_outbox": 32
+  },
+  "resident_activities": 24,
+  "resident_updates_per_second_including_weather_waits": 98.526,
+  "restored_runner_at_tick": 32,
+  "runner_recreation_seconds": 2.9996,
+  "seconds_per_tick": 15,
+  "tested_revision": "d69174b15360c9d4661b1ce1c7953c151ca6f469",
+  "tick_commands_per_second": 4.105,
+  "tick_path_wall_seconds": 15.5898,
+  "verified_replay_hash": "2994a979d1ac92c98f8022f517a7ed1c5d72d4e98d8c5bae8b2202043f8e8295",
+  "verified_total_weeded_units": 20880,
+  "verified_weeded_units_per_resident": 870,
+  "world_paused_at_boundary": true
+}

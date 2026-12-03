@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tested revision c7574c01c8a4fbb6dda92c44497d2f3b15ac311b -->
+<testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="2" time="24.347" timestamp="2026-12-03T00:32:14.359524-05:00" hostname="JazzyGo"><testcase classname="tests.integration.test_campaign_status" name="test_http_readiness_and_world_progress_have_separate_evidence" time="6.500"><system-out>--------------------------------- Captured Out ---------------------------------
+applied 001_simulation_kernel.sql
+applied 002_identity_and_tabletop_workspaces.sql
+applied 003_spatial_epistemics.sql
+applied 004_persona_purpose.sql
+applied 005_character_history_and_bindings.sql
+applied 006_character_proposal_receipts.sql
+applied 007_controller_handoff_runner.sql
+applied 008_player_behavior_evidence.sql
+applied 009_speech_combat_evidence.sql
+applied 010_tactical_choice_evidence.sql
+applied 011_population_body_binding.sql
+applied 012_snapshot_entity_identity.sql
+applied 013_roster_controller_revocation.sql
+applied 014_world_due_work.sql
+applied 015_scoped_narration.sql
+applied 016_decision_origins.sql
+applied 017_speech_cadence_evidence.sql
+applied 018_controller_presence.sql
+applied 019_character_recap_boundaries.sql
+applied 020_contextual_support_evidence.sql
+applied 021_campaign_checkpoint_holds.sql
+applied 022_campaign_checkpoints.sql
+applied 023_campaign_checkpoint_schedules.sql
+applied 024_campaign_checkpoint_retention.sql
+applied 025_campaign_timeline_lineage.sql
+applied 026_campaign_revision_plans.sql
+applied 027_campaign_revision_activation.sql
+applied 028_campaign_revision_resume.sql
+applied 029_campaign_restore_mechanics.sql
+applied 030_campaign_corrections.sql
+applied 031_planned_campaign_corrections.sql
+applied 032_archive_narration_fence.sql
+applied 033_campaign_operator_tasks.sql
+applied 034_campaign_operator_delegations.sql
+applied 035_campaign_operator_timeline_grant.sql
+migration state current (35 migrations)
+
+</system-out></testcase><testcase classname="tests.integration.test_campaign_status" name="test_operator_status_uses_the_real_worker_provider_outcome" time="17.018"><system-out>--------------------------------- Captured Out ---------------------------------
+applied 001_simulation_kernel.sql
+applied 002_identity_and_tabletop_workspaces.sql
+applied 003_spatial_epistemics.sql
+applied 004_persona_purpose.sql
+applied 005_character_history_and_bindings.sql
+applied 006_character_proposal_receipts.sql
+applied 007_controller_handoff_runner.sql
+applied 008_player_behavior_evidence.sql
+applied 009_speech_combat_evidence.sql
+applied 010_tactical_choice_evidence.sql
+applied 011_population_body_binding.sql
+applied 012_snapshot_entity_identity.sql
+applied 013_roster_controller_revocation.sql
+applied 014_world_due_work.sql
+applied 015_scoped_narration.sql
+applied 016_decision_origins.sql
+applied 017_speech_cadence_evidence.sql
+applied 018_controller_presence.sql
+applied 019_character_recap_boundaries.sql
+applied 020_contextual_support_evidence.sql
+applied 021_campaign_checkpoint_holds.sql
+applied 022_campaign_checkpoints.sql
+applied 023_campaign_checkpoint_schedules.sql
+applied 024_campaign_checkpoint_retention.sql
+applied 025_campaign_timeline_lineage.sql
+applied 026_campaign_revision_plans.sql
+applied 027_campaign_revision_activation.sql
+applied 028_campaign_revision_resume.sql
+applied 029_campaign_restore_mechanics.sql
+applied 030_campaign_corrections.sql
+applied 031_planned_campaign_corrections.sql
+applied 032_archive_narration_fence.sql
+applied 033_campaign_operator_tasks.sql
+applied 034_campaign_operator_delegations.sql
+applied 035_campaign_operator_timeline_grant.sql
+migration state current (35 migrations)
+
+</system-out></testcase></testsuite></testsuites>

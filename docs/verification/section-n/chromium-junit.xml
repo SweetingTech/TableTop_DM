@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tested revision d69174b15360c9d4661b1ce1c7953c151ca6f469 -->
+<testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="2" time="15.425" timestamp="2026-12-03T01:12:32.867968-05:00" hostname="JazzyGo"><testcase classname="tests.e2e.test_campaign_console_isolated" name="test_campaign_clock_keyboard_mobile_and_player_boundary[chromium]" time="7.829" /><testcase classname="tests.e2e.test_player_behavior_isolated" name="test_player_sees_history_confidence_and_automatic_private_recap[chromium]" time="6.634" /></testsuite></testsuites>
