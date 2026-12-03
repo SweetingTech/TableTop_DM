@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import os
 import time
 import uuid
 
-from pydantic import ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 from domains.tabletop.campaign.operator.planning import (
     OPERATOR_PROMPT_VERSION,
@@ -42,11 +43,30 @@ from domains.tabletop.campaign.operator.tools import (
 from domains.tabletop.campaign.operator.verification import WorldVerificationRequest
 from kernel.errors import AuthorizationDenied, KernelError
 from kernel.event_factory import stable_event_id
+from kernel.scheduling import next_world_visits
 from kernel.state import stable_hash
 from kernel.worker_status import WorkerHeartbeat
 
 MAX_PENDING_POLLS = 120
 OUTCOME_QUESTION = "Which authoritative world conditions should confirm this instruction is done?"
+
+
+class OperatorRunLimits(BaseModel):
+    planning_calls_per_run: int = Field(default=1000, ge=1, le=10000)
+    verification_polls: int = Field(default=3600, ge=1, le=86400)
+
+    @classmethod
+    def from_environment(cls) -> OperatorRunLimits:
+        return cls.model_validate(
+            {
+                "planning_calls_per_run": os.environ.get(
+                    "TTDM_OPERATOR_MAX_PLANNING_CALLS_PER_RUN", "1000"
+                ),
+                "verification_polls": os.environ.get(
+                    "TTDM_OPERATOR_MAX_VERIFICATION_POLLS", "3600"
+                ),
+            }
+        )
 
 
 def invocation(task: OperatorTask, step: TaskStep, number: int) -> tuple[ToolScope, ToolInvocation]:
@@ -87,20 +107,28 @@ class OperatorTaskRunner:
         tools: CampaignOperatorTools,
         queue: TaskQueue,
         provider: OperatorPlanningProvider | None = None,
+        *,
+        limits: OperatorRunLimits | None = None,
     ) -> None:
         self.tools = tools
         self.queue = queue
         self.provider = provider
+        self.limits = limits or OperatorRunLimits.from_environment()
+        self.last_world: uuid.UUID | None = None
         self.heartbeat: WorkerHeartbeat | None = None
 
     def run_once(self) -> int:
         source = self.tools.snapshot()
         processed = 0
-        for world in sorted(source.worlds):
+        managed = (
+            world
+            for world in source.worlds
+            if (authority := source.world_authorities.get((world, principal_id(world)))) is not None
+            and OPERATE in authority.capabilities
+        )
+        for world in next_world_visits(managed, self.last_world):
+            self.last_world = world
             actor = principal_id(world)
-            authority = source.world_authorities.get((world, actor))
-            if authority is None or OPERATE not in authority.capabilities:
-                continue
             lease = self.queue.claim(world, actor)
             if lease is None:
                 continue
@@ -239,6 +267,16 @@ class OperatorTaskRunner:
                 progress.model_copy(update={"failure": "operator_facts_unavailable"}),
                 "BLOCKED",
             )
+        reservation = self.queue.reserve_planning_call(lease, self.limits.planning_calls_per_run)
+        if reservation != "RESERVED":
+            failure = (
+                "operator_model_budget_exhausted"
+                if reservation == "EXHAUSTED"
+                else "operator_model_call_already_reserved"
+            )
+            return self.queue.finish(
+                lease, progress.model_copy(update={"failure": failure}), "BLOCKED"
+            )
         try:
             raw = provider.complete(request)
         except Exception:  # noqa: BLE001 - keep provider text and configuration private
@@ -296,11 +334,15 @@ class OperatorTaskRunner:
         self, lease: TaskLease, progress: TaskProgress, receipt: ToolReceipt
     ) -> OperatorTask:
         attempts = progress.attempts + 1
-        if attempts >= MAX_PENDING_POLLS and receipt.tool != "world.verify":
+        is_verification = receipt.tool == "world.verify"
+        limit = self.limits.verification_polls if is_verification else MAX_PENDING_POLLS
+        if attempts >= limit:
             timed_out = progress.model_copy(
                 update={
                     "attempts": attempts,
-                    "failure": "tool_still_pending",
+                    "failure": "verification_wait_limit"
+                    if is_verification
+                    else "tool_still_pending",
                     "failed_step": len(progress.receipts) + 1,
                     "last_receipt": receipt,
                 }

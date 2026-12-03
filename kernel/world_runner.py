@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
 
@@ -11,6 +12,7 @@ from kernel.application import SimulationApplication
 from kernel.contracts import BranchKind, CommandProposal, RunKind
 from kernel.due_work import ClockLeaseLost, PostgresDueWork
 from kernel.errors import KernelError
+from kernel.scheduling import next_world_visits
 from kernel.worker_status import WorkerHeartbeat
 
 
@@ -25,6 +27,7 @@ class WorldRunner:
         self.snapshot = snapshot
         self.queue = queue
         self.finish_checkpoints = finish_checkpoints
+        self.last_branch: uuid.UUID | None = None
 
     def run_once(self, now: datetime | None = None) -> int:
         boundary = now or datetime.now(UTC)
@@ -34,8 +37,8 @@ class WorldRunner:
             self.finish_checkpoints()
         source = self.snapshot()
         submitted = 0
-        due = [
-            (clock.next_due, str(state.branch_id), state, clock)
+        due = {
+            state.branch_id: (state, clock)
             for state in source.states.all()
             if state.kind is BranchKind.CANONICAL
             and (world := source.worlds.get(state.world_id)) is not None
@@ -43,8 +46,10 @@ class WorldRunner:
             and (clock := read_clock(state)) is not None
             and not clock.paused
             and clock.next_due <= boundary
-        ]
-        for _, _, state, clock in sorted(due, key=lambda entry: entry[:2]):
+        }
+        for branch in next_world_visits(due, self.last_branch):
+            self.last_branch = branch
+            state, clock = due[branch]
             run = source.runs.get(clock.run_id)
             if run is None or run.kind != RunKind.LIVE or run.status not in {"ACTIVE", "RUNNING"}:
                 continue

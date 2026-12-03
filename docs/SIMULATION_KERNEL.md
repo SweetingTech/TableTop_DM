@@ -61,6 +61,12 @@ derived from a supported instruction and authoritative starting state. The final
 read must match the pinned outcome before completion. The kernel applies the normal world, branch,
 actor and tool checks to every step. Recovered tasks resume the stored plan and verified receipts.
 
+The campaign operator may reserve model planning work only while holding its current task lease.
+The append-only reservation includes the world, active branch, live run, task, and lease revision.
+It grants no authority to write campaign state. A retry cannot reuse a previously reserved lease
+revision to call a provider twice. The final read returns `BLOCKED` when its poll budget is spent
+and keeps the existing receipts. It records completion only after the requested conditions match.
+
 The clock can store an arrival target for an existing body and zone, with optional coordinates.
 A conditioned tick advances at most 60 simulated seconds and tests the position at each second.
 It records the first matching second and pauses in the same commit as that movement. A body

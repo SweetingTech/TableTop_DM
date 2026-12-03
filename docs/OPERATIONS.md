@@ -5,7 +5,7 @@ for each world. The grant uses the existing world capability tables. The applica
 after restart. Revoking it removes the service actor's ability to run further operator tools.
 Grant timeline operations explicitly for worlds where the service may restore or correct history.
 
-Apply migrations through `035_campaign_operator_timeline_grant.sql` before starting `python main.py operator-runner`
+Apply migrations through `036_campaign_planning_reservations.sql` before starting `python main.py operator-runner`
 with the same PostgreSQL runtime configuration as the API. The runner processes the current
 world grant and recovers expired leases. Inspect the world's operator task endpoint for receipts,
 prerequisites, delegated child IDs, failures and cancellation status.
@@ -28,6 +28,30 @@ An operator provider changes to `AVAILABLE` or `UNAVAILABLE` only after an actua
 A live worker with no configured provider reports `UNCONFIGURED`. An observation older than five
 minutes, or the absence of a worker pulse, reports `UNKNOWN`. The status endpoint makes no model
 requests and returns no model URL, token, private task text or hidden campaign state.
+
+## Campaign workload limits
+
+The world and AI DM workers visit at most 32 eligible worlds or due branches per pass and rotate
+through them to give later queues a turn. The character queue already batches up to 32 due bodies;
+the projector takes up to 20 records per pass. These are scheduling bounds on each process.
+Durable world and task leases still fence overlapping workers. Population files stream in bounded
+row batches, and the world clock advances resident activities at one committed branch boundary.
+
+`TTDM_OPERATOR_MAX_PLANNING_CALLS_PER_RUN` defaults to 1,000 and accepts 1–10,000. Configure the
+same value on every operator worker. Migration 036 records append-only reservations under the
+campaign operator's world grant before a provider call. Restarting, losing a lease, or losing the
+response does not refund a reservation. The count covers logical planning dispatches in a live run;
+request time and output tokens still have separate provider limits. A task that exhausts the run's
+planning allowance becomes `BLOCKED` with `operator_model_budget_exhausted`.
+
+`TTDM_OPERATOR_MAX_VERIFICATION_POLLS` defaults to 3,600 and accepts 1–86,400. A pending final
+verification uses the existing one-second minimum delay and persists its poll count. On exhaustion
+the task becomes `BLOCKED` with `verification_wait_limit`. An authorized retry starts the poll
+counter again and preserves every earlier verified step and committed receipt.
+
+Automatic checkpoint retention remains set by each campaign's checkpoint schedule. Its pins and
+manual checkpoints keep their existing protections. Canonical command, event, and planning evidence
+remain append-only. Benchmark numbers apply to the demonstrated world size and test host.
 
 ## Campaign DM model
 
@@ -497,8 +521,8 @@ and serialized successor checks. Runtime can read permitted revisions but cannot
 them directly. The migration does not auto-create personas for old characters; retry their roster
 assignment to create a missing initial binding. Existing bindings are never silently replaced.
 
-Apply migrations through 012 before starting this application version. Back up PostgreSQL and artifacts and verify
-the upgrade in an isolated restore first, using the normal schema-change procedure below.
+Apply all migrations through 036 before starting this application version. Verify schema upgrades
+with an isolated restore using the procedure below.
 Unbound card deletion explicitly erases its private authored history. Bound revisions and bindings
 are retained; retire the saved card instead of deleting evidence beneath a running identity.
 Account/persona/body/mind/runtime identities remain separate. No model credentials are required.

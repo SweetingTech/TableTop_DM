@@ -6,6 +6,9 @@
 - Add world-manager campaign status with the active timeline, clock and queue diagnostics,
   worker heartbeats, and observed operator model availability.
 
+- Bound world and AI DM worker scheduling, reserve AI planning calls against a durable run budget,
+  and stop exhausted final-verification polls with a retryable blocked task.
+
 - Keep the private recap visible when taking control resets the stand-in's action counter.
 
 - Add the Campaign Console for setup, world-clock and resident activity controls, private AI DM

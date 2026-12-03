@@ -1,5 +1,12 @@
 # Testing
 
+`tests/integration/test_campaign_status.py` starts actual world and operator worker processes
+with PostgreSQL and Redis. The cases distinguish ready HTTP from an overdue clock and confirm
+that the operator reports an observed provider error and recovery without returning private data.
+`tests/integration/test_campaign_run_limits.py` verifies the upgrade from migration 035, run-scoped
+planning reservations, concurrent budget use, append-only enforcement, and final verification
+retry after a worker restart. The wheel verifier includes migration 036.
+
 Campaign setup tests exercise manager authority, invalid cross-references with no partial writes,
 resident creation, existing-character placement and operator-only facts. The PostgreSQL journey
 restarts the API and verifies an exact retry, one setup event, no sensory grants and replay of the

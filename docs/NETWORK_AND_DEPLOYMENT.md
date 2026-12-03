@@ -1,6 +1,6 @@
 # Network and deployment
 
-The managed stack starts `operator-runner` after applying migrations through 035. The worker connects to the
+The managed stack starts `operator-runner` after applying migrations through 036. The worker connects to the
 existing PostgreSQL service and its configured, optional model endpoint. Operator task status
 uses the authenticated API on its existing port.
 
@@ -33,7 +33,7 @@ Configured dialogue providers receive only scoped fiction and anonymous groundin
 Global Qdrant lore search defaults to PUBLIC and validates returned world/visibility; it is not a
 character learning channel. This change adds no port, service, migration or provider configuration.
 
-This API version requires migrations through 012, including frozen snapshot artifact identity,
+This API version requires migrations through 036, including frozen snapshot artifact identity,
 character history/bindings,
 private proposal receipts, controller ownership and human choice evidence. Revision, binding, and proposal
 records stay in PostgreSQL under actor-scoped forced RLS; no new port or external service is added.
@@ -277,6 +277,12 @@ rebuilt from durable job records.
 
 ## Remote deployment requirements
 
+The default localhost URLs are for play on the machine running the stack. To allow offsite
+players, terminate HTTPS on an authenticated reverse proxy or private access gateway. Keep the
+application and stores on its private network. Players still sign in to TableTop DM with their
+own accounts and per-world roles. Verify forced password change, browser cookies, access to the
+intended game, and denial for another world through the final HTTPS origin before inviting players.
+
 The repository does not claim that changing `APP_BIND_ADDRESS` to `0.0.0.0` creates a secure
 internet deployment. A remote deployment needs, at minimum:
 
@@ -306,6 +312,7 @@ flowchart LR
 - App liveness does not imply dependencies are safe for traffic.
 - The migration job must complete before app or worker starts.
 - `/readyz` fails with details when PostgreSQL, migration state, Redis, or Qdrant is unavailable.
+- Authenticated campaign status reports worker pulses and overdue work separately from `/readyz`.
 - An interrupted experiment is restored as retryable failure, not silently replayed.
 - A failed command transaction writes no projection, ledger, or outbox partial.
 - Missing actor context fails closed under RLS.
