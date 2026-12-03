@@ -1,6 +1,10 @@
 <?xml version='1.0' encoding='utf-8'?>
 <testsuites name="Task 27 focused local tests">
   <testsuite name="local-provider" errors="0" failures="0" skipped="0" tests="28" time="26.599" timestamp="2026-12-03T09:26:58.290566-05:00">
+    <properties>
+      <property name="tested_revision" value="4473fcdc1de5fd16b99cf361b69f5239c7b255c3" />
+      <property name="verification_scope" value="Guide-only source correction and same tested Python, frontend and migration tree." />
+    </properties>
     <testcase classname="tests.unit.cognition.test_deliberation_transport" name="test_retry_uses_same_bounded_payload_and_records_real_usage" time="0.614" />
     <testcase classname="tests.unit.cognition.test_deliberation_transport" name="test_prompt_only_provider_accepts_one_json_fence_without_weakening_action_validation[False--east-True]" time="0.524" />
     <testcase classname="tests.unit.cognition.test_deliberation_transport" name="test_prompt_only_provider_accepts_one_json_fence_without_weakening_action_validation[False-The result follows:\n-east-False]" time="0.526" />
@@ -31,6 +35,10 @@
     <testcase classname="tests.unit.kernel.test_operator_planning" name="test_named_arrival_requires_an_unambiguous_subject_and_destination" time="0.001" />
   </testsuite>
   <testsuite name="exact-scenarios" errors="0" failures="0" skipped="0" tests="7" time="123.624" timestamp="2026-12-03T09:29:32.804985-05:00">
+    <properties>
+      <property name="tested_revision" value="4473fcdc1de5fd16b99cf361b69f5239c7b255c3" />
+      <property name="verification_scope" value="Guide-only source correction and same tested Python, frontend and migration tree." />
+    </properties>
     <testcase classname="tests.integration.test_campaign_story" name="test_story_raid_and_faction_work_continue_without_a_player_and_choices_keep_consequences" time="11.279" />
     <testcase classname="tests.integration.test_party" name="test_party_invitation_and_consent_survive_restart_and_replay" time="12.187" />
     <testcase classname="tests.integration.test_scene_refresh" name="test_scene_refresh_reads_external_projector_without_replacing_shared_cache" time="7.459" />
@@ -40,6 +48,10 @@
     <testcase classname="tests.e2e.test_controller_runner_isolated" name="test_player_leaves_autonomy_acts_and_player_returns[chromium]" time="23.864" />
   </testsuite>
   <testsuite name="guide-operator-http" errors="0" failures="0" skipped="0" tests="2" time="23.928" timestamp="2026-12-03T09:40:38.509019-05:00">
+    <properties>
+      <property name="tested_revision" value="4473fcdc1de5fd16b99cf361b69f5239c7b255c3" />
+      <property name="verification_scope" value="Guide-only source correction and same tested Python, frontend and migration tree." />
+    </properties>
     <testcase classname="tests.integration.test_campaign_operator_tools" name="test_checkpoint_and_revision_tools_use_existing_durable_receipts_across_restart" time="13.555" />
     <testcase classname="" name="test_playtest_guide_operator_read_uses_live_branch_and_typed_request" time="8.433" />
   </testsuite>
