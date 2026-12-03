@@ -1,5 +1,8 @@
 # Autonomous campaign playtest
 
+For a walkthrough using the desktop launcher and browser screens, open the
+[GUI playtest guide](GUI_PLAYTEST_GUIDE.md).
+
 This test uses a separate Docker Compose project and a short Salt Road adventure. You can repeat it with the same setup and compare the results. Use the results sheet to record what passed, failed, or needs more evidence.
 
 ## 1. Start a clean test project

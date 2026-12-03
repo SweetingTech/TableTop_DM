@@ -1,0 +1,297 @@
+# TableTop DM playtest through the GUI
+
+Use the desktop launcher, your browser, and Docker Desktop. You'll make a new Salt Road test
+world in the installed game, play two characters in separate browser profiles, and see what the
+world does after everyone leaves. The two starter forms use copy-and-paste data. You can complete
+the main walkthrough with the software already installed.
+
+## 1. Open the game and make a test world
+
+1. Open **Docker Desktop** and wait for it to finish starting.
+2. Double-click **Launch TableTop DM.cmd** if it is already on your desktop. If the game
+   is already running, you can go straight to [TableTop DM](http://127.0.0.1:8000/v2).
+   On a Windows checkout without the shortcut, open its **scripts** folder in File Explorer,
+   right-click [start.ps1](../scripts/start.ps1), and choose **Run with PowerShell**. On
+   Windows 11 you may need **Show more options** first. This startup option expects Python
+   on your PATH. Once it finishes, open the game link in your browser.
+3. Sign in with your existing administrator account. A brand-new installation starts with
+   `admin` and `admin123` and asks you to change the password. On an existing installation,
+   use the password you set for `admin` or the temporary password you were given.
+4. Open **Control Plane**. Under **Worlds**, enter **Salt Road GUI test** as **World name**
+   and select **Create world**. Select that world as **Active world**. Under **Runs**, use
+   **Run kind** `LIVE`, enter **Seed** `101`, and select **Start run** if this world has no
+   live run. Keep the test world selected when installing the adventure or using Timeline.
+
+## 2. Seat two characters
+
+1. Open **Admin Dashboard** and select **Add account**. Create two disposable accounts with
+   distinct usernames and temporary passwords. Select each new account and, under
+   **World roles**, choose **Salt Road GUI test** and **Player**. Select **Save world roles**
+   for each account.
+2. Open a separate browser profile for each player. One regular window, one private window,
+   and a different browser also work for the three independent sign-ins. Sign in with each
+   temporary password and set the requested replacement.
+3. In each player's **Player Dashboard**, select **Build character**. Create **Aster**, who
+   grew up at the harbor and wants to keep passage open, and **Rowan**, who wants to safeguard
+   the village's supplies. Use **Backstory** and **Motives** for those details. Complete the
+   other builder fields and select **Save character**.
+4. In the administrator's browser, open **Dungeon Master**. In **Host a game**, select the
+   test world, enter a **Game name**, and select **Create game**. In the game's roster, select
+   an **Eligible user**, set **Membership role** to **Player**, and choose that account's
+   exact **Playable character**. Select **Invite**. Repeat for the other account, then select
+   **Start game**.
+5. In each player's browser, open **Game Console**. Check **Embodied viewpoint** offers their
+   own playable character. With **You are playing** displayed under **Character control**,
+   put a line of dialogue in **Command or dialogue** and select **Send proposal**. Try
+   `/move east` in that same game field and look at the map and **Observation feed**. Keep
+   both characters close and check whether a visible or audible action appears once in the
+   other player's view. Get several similar movement actions in before starting the clock if
+   you want to compare the stand-in with your choices later.
+
+[Account and role setup](ROLE_SETUP_GUIDE.md)
+
+## 3. Install the starter adventure
+
+In the administrator's browser, go to **Dungeon Master → Campaign console**. Set
+**Campaign world** to **Salt Road GUI test** and open **Setup**. Copy the contents of each
+block into its matching form. The test keeps the player bodies near Mira and puts the
+Saltworks encounter in its own area.
+
+**Campaign definition (JSON)**. Paste this and select **Install starting world**.
+
+```json
+{
+  "campaign_id": "6cf0bb33-aa19-4f7f-89c0-2ff4c48ac933",
+  "title": "Salt Road GUI test",
+  "locations": [
+    {
+      "zone_id": "ca20be05-6b14-470e-a1c0-6b1e0882db5c",
+      "name": "Saltworks",
+      "resources": {"salt": 8}
+    }
+  ],
+  "residents": [
+    {
+      "entity_id": "4e9be586-a40e-4479-a28a-dfa6504a8901",
+      "name": "Mira",
+      "zone_id": "world",
+      "x": 1,
+      "y": 1
+    },
+    {
+      "entity_id": "ac2bf353-1b42-4461-8ef6-fd546652cf91",
+      "name": "Brigg",
+      "zone_id": "ca20be05-6b14-470e-a1c0-6b1e0882db5c",
+      "x": 2,
+      "y": 2
+    }
+  ],
+  "factions": [
+    {
+      "faction_id": "guild",
+      "name": "Salt Guild",
+      "members": ["ac2bf353-1b42-4461-8ef6-fd546652cf91"],
+      "goals": ["Take control of Saltworks supplies"]
+    },
+    {
+      "faction_id": "boats",
+      "name": "Free Boats",
+      "members": ["4e9be586-a40e-4479-a28a-dfa6504a8901"],
+      "territory": ["ca20be05-6b14-470e-a1c0-6b1e0882db5c"],
+      "goals": ["Protect the village supply route"]
+    }
+  ]
+}
+```
+
+**Story definition (JSON)**. Paste this and select **Install story milestones**.
+
+```json
+{
+  "set_pieces": [
+    {
+      "scene_id": "first_raid",
+      "title": "Raid at the Saltworks",
+      "strength": "REQUIRED_EVENT",
+      "location_id": "ca20be05-6b14-470e-a1c0-6b1e0882db5c",
+      "opens_seconds": 15,
+      "deadline_seconds": 160,
+      "effect": {"kind": "RAID", "attacker": "guild", "defender": "boats", "item": "salt", "units": 2}
+    },
+    {
+      "scene_id": "crossroads",
+      "title": "Brigg's Warning",
+      "strength": "OPPORTUNITY",
+      "location_id": "ca20be05-6b14-470e-a1c0-6b1e0882db5c",
+      "opens_seconds": 20,
+      "deadline_seconds": 240,
+      "prerequisites": [{"scene_id": "first_raid"}],
+      "participants": [{"entity_id": "ac2bf353-1b42-4461-8ef6-fd546652cf91", "role": "INFORMANT"}],
+      "effect": {
+        "kind": "CLUE",
+        "text": "Brigg saw sacks carried away from the Saltworks.",
+        "choices": [
+          {"choice_id": "bargain", "text": "Offer terms", "ending": "Uneasy truce"},
+          {"choice_id": "leave", "text": "Leave by boat", "ending": "Harbor abandoned"}
+        ]
+      }
+    },
+    {
+      "scene_id": "second_raid",
+      "title": "Follow-up Raid",
+      "strength": "REQUIRED_EVENT",
+      "location_id": "ca20be05-6b14-470e-a1c0-6b1e0882db5c",
+      "opens_seconds": 60,
+      "deadline_seconds": 360,
+      "prerequisites": [{"scene_id": "crossroads", "choice_id": "leave"}],
+      "effect": {"kind": "RAID", "attacker": "guild", "defender": "boats", "item": "salt", "units": 2}
+    }
+  ]
+}
+```
+
+Open **Story** and check the three names appear under **Story milestones**. At the start,
+the raid is **Pending**. Test world setup and story installation once on the starting timeline.
+
+## 4. Save a checkpoint and let the game run
+
+1. Open **AI DM**. Under **AI DM permissions**, check **Enable the AI DM in this world** and
+   select **Save permissions**. This makes the world's clock executor available even without
+   a language model configured.
+2. Open **Clock & activity**. Set **Simulated seconds per tick** to `1`,
+   **When the worker is offline** to **Freeze time**, **Run until** to **A simulated time**,
+   and **Stop at simulated second** to `1`. Select **Run world**. Use the campaign toolbar's
+   **Refresh** until **World time** shows **Day 1, 00:00:01** and the clock shows **Paused**.
+3. In **Timeline**, expand **Capture a checkpoint** and select **Hold world for capture**.
+   Use **Check checkpoint hold** if it is still waiting. Enter **Before the Saltworks raid**
+   as **Checkpoint label** and select **Capture and release**. Record the active branch
+   shown below the campaign toolbar.
+4. In both player windows, find **Character control**. Record whether the stand-in describes
+   its card and backstory or shows comparable movement history. Set **Autonomous action limit**
+   to `3` and select **Let character act**. Look for **Character is acting**. To test a
+   timed disconnect instead, keep that player in human control and choose
+   **Let character act after 15 seconds** under **On disconnect**.
+5. Back in the administrator's **Clock & activity**, set **Stop at simulated second** to
+   `45` and select **Run world**. Close the three browser windows or profiles while the
+   clock is running. Leave Docker Desktop and the game services running.
+6. Reopen the administrator's browser after about a minute. Refresh **Clock & activity** and
+   check for **Day 1, 00:00:45** and **Paused**. In **Story**, check **Raid at the Saltworks**
+   reached **Completed**. **Brigg's Warning** can reach **Offered** and **Follow-up Raid**
+   stays **Pending** at this boundary. If you use a world with an existing NPC routine,
+   **World activity** lists its kind and status.
+
+## 5. Drop in and play again
+
+1. Reopen Aster's **Game Console**. Check the autonomous action count. Select **Take control**
+   and confirm **You are playing**. Select **Show character recap** if it did not open on
+   return. Check the recap against Aster's experience. An empty recap can mean nothing was
+   witnessed during the handoff.
+2. Reopen Rowan's **Game Console** and select **Take control** if Rowan is still acting
+   autonomously or paused. Wait for **You are playing** in both windows. Speak a distinctive
+   line as Aster, such as “Count the blue lanterns before dawn.” Check **Observation feed**
+   and, if close enough to hear it, Rowan's view. Submit a reply as Rowan.
+3. In the manager's **AI DM → Campaign audit**, under **Why a character acted**, select a
+   **Recorded action** for Aster if there is one. Record what the character actually did,
+   its decision tier, and any fallback reason. Comparable history and confidence are evidence
+   of profile inputs. Use the actual selected action to assess how it played.
+
+## 6. Restart and rewind
+
+1. Record the current world time, active branch, completed raid, and the distinctive line.
+   In Docker Desktop, open **Containers** and find the **tabletop-dm-v2** project. Select
+   its **Stop** action and wait for the group to stop. This pauses the services for all worlds
+   in this installation. Keep the project, containers, and volumes.
+2. Start the game the same way as in [step 1](#1-open-the-game-and-make-a-test-world). Reopen
+   the test world. Check the same active branch, world time, raid status, and player
+   observations. The clock was paused before shutdown, so this checks whether the saved state
+   survives a service restart.
+3. In the administrator's **Timeline**, choose **Before the Saltworks raid** from **Checkpoint**.
+   Enter a **Reason for restoring**, select **Preview restoration**, inspect the preview,
+   and select **Activate restored timeline**. If the game is still draining, wait and check
+   again in the same panel.
+4. Before selecting **Resume restored world**, compare the restored clock and the new branch.
+   **History branch** lets the manager inspect the archived branch. In **Story**, the first
+   raid should be back to **Pending**. Refresh the active player view and check that the
+   distinctive post-checkpoint line is gone from its active observations and recap.
+5. Return to **Timeline**, select **Resume restored world**, and use the clock controls to
+   run through simulated second 15 again. Observe whether the raid completes on this new
+   branch. A raid on the archived branch and one on the new branch are separate occurrences.
+
+[Docker Desktop container controls](https://docs.docker.com/desktop/use-desktop/container/)
+
+## 7. Optional local AI DM test
+
+If the game already has a model provider configured, go straight to the verification steps
+below. To set one up, use either local provider on the same PC as Docker Desktop.
+
+| Provider | Start from Windows | Model list in the browser | URL for TableTop DM |
+| --- | --- | --- | --- |
+| LM Studio | Load an installed model, then turn on **Start server** in **Developer** | [LM Studio model list](http://127.0.0.1:1234/v1/models) | `http://host.docker.internal:1234/v1` |
+| Ollama | Open **Ollama** from Start and leave it running in the system tray | [Ollama model list](http://127.0.0.1:11434/v1/models) | `http://host.docker.internal:11434/v1` |
+
+Copy the exact model `id` from the browser list. LM Studio with an installed Gemma 3 4B model,
+a 16,384-token context, and JSON mode `0` completed a previous verified AI DM test. In LM
+Studio, the per-model settings under **My Models** let you set that context size before loading
+the model. Use the actual server port if you changed it. [LM Studio server](https://lmstudio.ai/docs/developer/core/server) · [LM Studio model settings](https://lmstudio.ai/docs/app/advanced/per-model) · [Ollama on Windows](https://docs.ollama.com/windows)
+
+1. In File Explorer, open the TableTop DM checkout. On the PC with the desktop launcher it is
+   usually `D:\github\TableTop_DM`. Open its existing `.env` in Notepad. In Notepad's
+   **File → Open** dialog, choose **All files** if you cannot see it.
+2. Add or replace these settings and keep the rest of your file. Use the exact model ID and
+   choose the provider's URL from the table. For Ollama, start with JSON mode `1`. For LM
+   Studio, use `0`.
+
+   ```ini
+   TTDM_OPERATOR_MODE=openai-compatible
+   TTDM_OPERATOR_BASE_URL=http://host.docker.internal:1234/v1
+   TTDM_OPERATOR_MODEL=YOUR_MODEL_ID
+   TTDM_OPERATOR_RUNTIME_KIND=LOCAL_LLM
+   TTDM_OPERATOR_TIMEOUT=30
+   TTDM_OPERATOR_MAX_TOKENS=1024
+   TTDM_OPERATOR_TOKEN_PARAMETER=max_tokens
+   TTDM_OPERATOR_JSON_MODE=0
+   TTDM_OPERATOR_SEND_SEED=0
+   ```
+
+   For model-driven character choices or generated dialogue, use the same fields with
+   `TTDM_DELIBERATION_` or `TTDM_DIALOGUE_` in place of `TTDM_OPERATOR_`. Start with
+   `MAX_TOKENS=256` for those tiers. For a hosted endpoint use its API base, exact model,
+   supported token parameter, and `HOSTED_LLM` as **RUNTIME_KIND**. The corresponding
+   `API_KEY` belongs in the private `.env` when the provider asks for one.
+3. Save the file as `.env`. In **Docker Desktop → Containers**, **Stop** the exact
+   **tabletop-dm-v2** group, then start it as in [step 1](#1-open-the-game-and-make-a-test-world).
+   Startup applies the settings to the stopped project. In-game **Save permissions**
+   controls world authorization.
+
+### Verify a real task from the AI DM screen
+
+1. In **Story**, confirm **Raid at the Saltworks** is **Completed** on the current test timeline.
+2. Open **AI DM**. In **Instruction**, enter “Inspect the world and verify that Raid at the
+   Saltworks has reached Completed. Leave the world as it is.” Expand **Set a specific outcome**
+   and paste this into **Outcome conditions (JSON)**.
+
+   ```json
+   {"conditions":[{"kind":"STORY_STAGE","scene_id":"first_raid","stage":"COMPLETED"}]}
+   ```
+
+3. Select **Queue instruction**. Refresh the campaign view or reopen **AI DM** if it still
+   shows **Queued**. Open the task row and look for **Completed**, **Verified steps**, and
+   the outcome check. Use the provider's request log if you need to corroborate which model
+   actually ran. A responsive model list proves reachability. Completion with a verified
+   outcome tests the integration.
+
+## 8. Write down what happened
+
+Use **PASS**, **FAIL**, or **BLOCKED** for each check you tried.
+
+| Check | What to record |
+| --- | --- |
+| Two player seats | Correct playable character in each profile, and what the other character saw or heard |
+| Unattended world | Time before closing the browsers and after return, the raid's milestone, and any visible resident activity |
+| Player handoff | Action count, what the stand-in did, takeover and recap |
+| Restart and rewind | Branch and clock readings, raid status, and where the distinctive line appeared |
+| Real AI DM | Provider and model ID, task status, verified outcome, or the displayed failure |
+| Authored route, scheduled weeding, exact stock | The Game Console has no authored route-choice control. Use the [typed route test](PLAYTEST_GUIDE.md#optional-typed-choice-for-route-verification) for the ending and the [terminal/API readback](PLAYTEST_GUIDE.md#record-the-clock-and-stock-numbers) for stock and work seconds. The starter forms cannot schedule Mira's weeding. Existing resident activities show a kind and status under **World activity**. |
+
+To end the test, pause its world clock if it is still running. Keep the separate test world so
+you can compare later sessions.
