@@ -121,6 +121,10 @@ flowchart LR
 
 All published ports bind to `127.0.0.1` unless the operator explicitly changes a bind-address
 variable. Containers communicate on the private Compose network through service DNS names.
+The migration job builds its owner connection from `POSTGRES_USER` and `POSTGRES_PASSWORD`.
+The API and workers build a least-privilege connection from `APP_DATABASE_USER` and
+`APP_DATABASE_PASSWORD`. The startup code percent-encodes raw credentials before connecting to
+PostgreSQL or Redis.
 
 ## Port and exposure table
 

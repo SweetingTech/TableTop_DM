@@ -5,7 +5,10 @@ from pathlib import Path
 
 import pytest
 import yaml
+from psycopg2.extensions import parse_dsn
+from redis import ConnectionPool
 
+from infra.compose_entrypoint import compose_environment
 from infra.migrate import MigrationError, discover
 
 pytestmark = pytest.mark.contracts
@@ -121,19 +124,26 @@ def test_compose_separates_migration_and_runtime_credentials() -> None:
     compose = yaml.safe_load((ROOT / "infra" / "docker-compose.yml").read_text(encoding="utf-8"))
     services = compose["services"]
     assert {"postgres", "redis", "qdrant", "migrate", "app", "worker"} <= set(services)
-    assert "DATABASE_ADMIN_URL" in services["migrate"]["environment"]
-    assert "DATABASE_ADMIN_URL" not in services["app"]["environment"]
-    assert "DATABASE_ADMIN_URL" not in services["worker"]["environment"]
+    migration = services["migrate"]
+    assert migration["entrypoint"] == ["python", "-m", "infra.compose_entrypoint", "migrate"]
+    assert {"POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB"} <= migration["environment"].keys()
+    assert "REDIS_PASSWORD" not in migration["environment"]
+    for name in ("app", "worker", "runner", "world-runner", "operator-runner", "projector"):
+        service = services[name]
+        assert service["entrypoint"] == ["python", "-m", "infra.compose_entrypoint", "runtime"]
+        environment = service["environment"]
+        assert {"APP_DATABASE_USER", "APP_DATABASE_PASSWORD", "POSTGRES_DB", "REDIS_PASSWORD"} <= (
+            environment.keys()
+        )
+        assert {"POSTGRES_USER", "POSTGRES_PASSWORD", "DATABASE_ADMIN_URL"}.isdisjoint(environment)
     assert services["app"]["read_only"] is True
     assert services["worker"]["read_only"] is True
     assert services["worker"]["healthcheck"]["disable"] is True
     assert services["world-runner"]["command"] == ["python", "main.py", "world-runner"]
     assert services["world-runner"]["read_only"] is True
-    assert "DATABASE_ADMIN_URL" not in services["world-runner"]["environment"]
     operator = services["operator-runner"]
     assert operator["command"] == ["python", "main.py", "operator-runner"]
     assert operator["read_only"] is True and "ports" not in operator
-    assert "DATABASE_ADMIN_URL" not in operator["environment"]
     assert "TTDM_OPERATOR_API_KEY" in operator["environment"]
     assert all(
         "TTDM_OPERATOR_API_KEY" not in services[name]["environment"]
@@ -142,6 +152,54 @@ def test_compose_separates_migration_and_runtime_credentials() -> None:
     assert "build" in services["app"]
     assert "build" not in services["worker"]
     assert "build" not in services["migrate"]
+
+
+def test_compose_connection_urls_round_trip_raw_credentials() -> None:
+    database = "campaign / # %2F"
+    runtime = compose_environment(
+        "runtime",
+        {
+            "APP_DATABASE_USER": "reader @.é",
+            "APP_DATABASE_PASSWORD": "réad:/?#@%2F",
+            "POSTGRES_DB": database,
+            "REDIS_PASSWORD": "cache:/?#@%25é",
+        },
+    )
+    assert parse_dsn(runtime["DATABASE_URL"]) == {
+        "host": "postgres",
+        "port": "5432",
+        "user": "reader @.é",
+        "password": "réad:/?#@%2F",
+        "dbname": database,
+    }
+    redis = ConnectionPool.from_url(runtime["REDIS_URL"]).connection_kwargs
+    assert (redis["host"], redis["port"], redis["db"], redis["password"]) == (
+        "redis",
+        6379,
+        0,
+        "cache:/?#@%25é",
+    )
+    assert "DATABASE_ADMIN_URL" not in runtime
+
+    migrate = compose_environment(
+        "migrate",
+        {"POSTGRES_USER": "owner @.é", "POSTGRES_PASSWORD": "own:/?#@%25", "POSTGRES_DB": database},
+    )
+    assert parse_dsn(migrate["DATABASE_ADMIN_URL"]) == {
+        "host": "postgres",
+        "port": "5432",
+        "user": "owner @.é",
+        "password": "own:/?#@%25",
+        "dbname": database,
+    }
+    assert "DATABASE_URL" not in migrate and "REDIS_URL" not in migrate
+
+
+def test_compose_entrypoint_preserves_explicit_connection_urls() -> None:
+    runtime = {"DATABASE_URL": "postgresql://different/db", "REDIS_URL": "redis://different/1"}
+    owner = {"DATABASE_ADMIN_URL": "postgresql://different/migrations"}
+    assert compose_environment("runtime", runtime) == runtime
+    assert compose_environment("migrate", owner) == owner
 
 
 def test_compose_publishes_only_loopback_and_requires_service_passwords() -> None:
