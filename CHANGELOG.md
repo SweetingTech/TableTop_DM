@@ -1,5 +1,8 @@
 # Changelog
 
+- Support reserved characters in PostgreSQL and Redis credentials when starting the Docker
+  Compose stack.
+
 - Keep the player scene available when a prior observation is missing from the current event
   sequence, and preserve the order of the remaining observations.
 

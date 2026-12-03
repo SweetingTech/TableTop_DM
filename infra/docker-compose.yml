@@ -1,9 +1,11 @@
 name: tabletop-dm-v2
 
 x-runtime-environment: &runtime-environment
-  DATABASE_URL: postgresql://${APP_DATABASE_USER:-tabletop_runtime}:${APP_DATABASE_PASSWORD:?APP_DATABASE_PASSWORD is required}@postgres:5432/${POSTGRES_DB:-tabletop_dm}
+  APP_DATABASE_USER: ${APP_DATABASE_USER:-tabletop_runtime}
+  APP_DATABASE_PASSWORD: ${APP_DATABASE_PASSWORD:?APP_DATABASE_PASSWORD is required}
+  POSTGRES_DB: ${POSTGRES_DB:-tabletop_dm}
   DATABASE_CONNECT_TIMEOUT: ${DATABASE_CONNECT_TIMEOUT:-5}
-  REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379/0
+  REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
   REDIS_HOST: redis
   REDIS_PORT: 6379
   QDRANT_URL: http://qdrant:6333
@@ -37,6 +39,7 @@ x-runtime-environment: &runtime-environment
   CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
 
 x-app-image: &app-image tabletop-dm-v2:${TTDM_IMAGE_TAG:-local}
+x-runtime-entrypoint: &runtime-entrypoint ["python", "-m", "infra.compose_entrypoint", "runtime"]
 
 services:
   postgres:
@@ -51,7 +54,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 3s
       timeout: 3s
       retries: 30
@@ -85,9 +88,12 @@ services:
 
   migrate:
     image: *app-image
+    entrypoint: ["python", "-m", "infra.compose_entrypoint", "migrate"]
     restart: "no"
     environment:
-      DATABASE_ADMIN_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/${POSTGRES_DB:-tabletop_dm}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:-tabletop_dm}
       APP_DATABASE_USER: ${APP_DATABASE_USER:-tabletop_runtime}
       APP_DATABASE_PASSWORD: ${APP_DATABASE_PASSWORD:?APP_DATABASE_PASSWORD is required}
     depends_on:
@@ -97,6 +103,7 @@ services:
 
   app:
     image: *app-image
+    entrypoint: *runtime-entrypoint
     build:
       context: ..
       dockerfile: Dockerfile
@@ -122,6 +129,7 @@ services:
 
   worker:
     image: *app-image
+    entrypoint: *runtime-entrypoint
     restart: unless-stopped
     init: true
     healthcheck:
@@ -144,6 +152,7 @@ services:
 
   runner:
     image: *app-image
+    entrypoint: *runtime-entrypoint
     restart: unless-stopped
     init: true
     healthcheck:
@@ -164,6 +173,7 @@ services:
 
   world-runner:
     image: *app-image
+    entrypoint: *runtime-entrypoint
     restart: unless-stopped
     init: true
     healthcheck:
@@ -184,6 +194,7 @@ services:
 
   operator-runner:
     image: *app-image
+    entrypoint: *runtime-entrypoint
     restart: unless-stopped
     init: true
     healthcheck:
@@ -216,6 +227,7 @@ services:
 
   projector:
     image: *app-image
+    entrypoint: *runtime-entrypoint
     restart: unless-stopped
     init: true
     healthcheck:
