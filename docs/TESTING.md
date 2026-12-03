@@ -478,6 +478,12 @@ the management route and audit. Frontend tests cover installed faction edits, pr
 instructions and decision reads, typed correction preview and resume, and stand-in confidence
 and recap after confirmed takeover.
 
+`tests/e2e/test_task14_durable_console_isolated.py` also runs against disposable PostgreSQL
+with `TTDM_INTEGRATION=1`. It covers campaign and story installation, faction editing,
+unattended clock and resident progress, private DM task execution, and timeline restoration
+while a player's browser stays open. `tests/e2e/test_player_behavior_isolated.py` checks the
+rendered stand-in confidence, the automatic recap upon takeover, and denial for another player.
+
 Verification is split into deterministic function/contract checks, real durable-boundary tests,
 and user-level browser journeys. The default model mode is `mock`; hosted model credentials are
 not required.

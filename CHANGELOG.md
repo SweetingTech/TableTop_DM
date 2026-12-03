@@ -1,5 +1,7 @@
 # Changelog
 
+- Keep the private recap visible when taking control resets the stand-in's action counter.
+
 - Add the Campaign Console for setup, world-clock and resident activity controls, private AI DM
   instructions and audit, checkpoint restoration and temporary protection, and spectator story.
 - Show the player's stand-in movement confidence and open their private recap after confirmed
