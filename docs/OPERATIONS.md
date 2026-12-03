@@ -591,19 +591,10 @@ Existing commands stay UNSPECIFIED and are not training examples. Back up eviden
 events, bindings and proposal receipts; profile versions are content-addressed and frozen in those
 receipts. There is no new service, port or provider. Keep migration-owner and runtime roles separate.
 
-Back up PostgreSQL and the artifact volume at the same consistency boundary. A database row may
-refer to a snapshot, population pool, report, or calibration artifact by URI and content hash.
-Redis can normally be rebuilt from durable job state; Qdrant can be rebuilt only if source lore
-and embedding configuration are preserved.
-
-Before a schema or promotion change:
-
-1. stop application writes;
-2. dump PostgreSQL;
-3. archive the artifact volume;
-4. record the image tag and migration checksums;
-5. restore to an isolated project;
-6. verify `/readyz`, authentication, replay hashes, one report, and one character/game workflow.
+Before a schema or promotion change, use the [offline backup procedure](CAMPAIGN_BACKUP.md)
+to quiesce the app and workers, stop the durable stores, and retain all four Compose volumes.
+Restore into a fresh project with distinct loopback ports. Verify `/readyz`, role enforcement,
+the replay and saved checkpoint hashes, and any Redis and Qdrant records the campaign depends on.
 
 ## Network exposure
 

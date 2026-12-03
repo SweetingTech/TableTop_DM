@@ -271,9 +271,9 @@ qdrant_data    -> vector collections
 artifacts_data -> snapshots, Parquet pools, trials, reports, calibration evidence
 ```
 
-Back up `postgres_data` and `artifacts_data` together. A consistent recovery may also require
-source lore for Qdrant reconstruction. Redis is operational coordination and can usually be
-rebuilt from durable job records.
+Use the [offline campaign backup and restore](CAMPAIGN_BACKUP.md) to capture PostgreSQL,
+Redis, Qdrant, and artifacts at the same stopped boundary. Give the restored Compose project
+its own loopback ports and matching private store credentials.
 
 ## Remote deployment requirements
 
