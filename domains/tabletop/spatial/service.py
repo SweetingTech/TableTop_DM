@@ -191,8 +191,11 @@ def build_perceived_scene(
         grant_reader=lambda event_id, entity_id: simulation.perceptions.get((event_id, entity_id)),
     )
     event_order = {event: index for index, event in enumerate(simulation.events)}
-    observations = tuple(sorted(observations, key=lambda row: event_order[row.source_event_id]))
-    for observation_model in observations[-80:]:
+    ordered_observations = sorted(
+        (row for row in observations if row.source_event_id in event_order),
+        key=lambda row: event_order[row.source_event_id],
+    )
+    for observation_model in ordered_observations[-80:]:
         observation = observation_model.model_dump(mode="json")
         source_event = simulation.events.get(uuid.UUID(str(observation["source_event_id"])))
         if source_event is None:
