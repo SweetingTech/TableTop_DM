@@ -70,6 +70,16 @@ that survives the original giver's death.
 The Chromium quest journey checks the original route and an alternate route. It verifies item
 prerequisites in both console views, progress for the completed route, and the mobile reward flow.
 The GitHub PostgreSQL integration job allows 70 minutes for the full suite and dependency cleanup.
+It waits for PostgreSQL and Redis Compose health checks and the Qdrant HTTP readiness endpoint
+before starting pytest. The CI type gate checks the same modules as the local gate, including
+`identity` and `infra`.
+
+The [August 21 integration job](https://github.com/SweetingTech/TableTop_DM/actions/runs/32482927790/job/96773037731)
+at `9d5a26a3a9ba8f74251e0a91669e091ea8105297` failed after the dependency start step. GitHub retained
+the failed step and exit code. The job log and dependency artifact have expired, so the original
+exception is unknown. Using the Compose file from that exact revision on a fresh isolated project,
+the fixture's PostgreSQL probe failed immediately after `up -d`. The probe and Qdrant readiness
+check passed after the bounded dependency wait.
 
 Recap cases compare pre-handoff, in-window, and post-takeover actions. The PostgreSQL case
 checks the returning owner's access to a machine-recorded timeout handoff across restart and
