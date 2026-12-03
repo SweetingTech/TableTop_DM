@@ -12,9 +12,11 @@ pytestmark = pytest.mark.integration
 
 
 @pytest.mark.parametrize("flow", ["travel", "cache"])
-def test_party_coordination_survives_restart(integration_stack, monkeypatch, tmp_path, flow):
+def test_party_coordination_survives_restart(
+    isolated_integration_stack, monkeypatch, tmp_path, flow
+):
     monkeypatch.setenv("TTDM_LLM_MODE", "mock")
-    app, game = prepare(integration_stack, monkeypatch, tmp_path)
+    app, game = prepare(isolated_integration_stack, monkeypatch, tmp_path)
     _, player, _, path, _, _, base = game
     if flow == "travel":
         autonomous_waypoint(app, game)
