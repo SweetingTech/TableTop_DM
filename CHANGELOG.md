@@ -1,5 +1,8 @@
 # Changelog
 
+- Document a repeatable autonomous campaign playtest with local LM Studio or Ollama, and reconcile
+  the operator, player, and deployment guides with shipped behavior.
+
 - Support reserved characters in PostgreSQL and Redis credentials when starting the Docker
   Compose stack.
 

@@ -392,6 +392,10 @@ host a game, select each account and its **Playable character**, and start the g
 can then open **Game Console** to speak, move, and hand off their character. The
 [role setup guide](docs/ROLE_SETUP_GUIDE.md) walks through these screens.
 
+For a repeatable first adventure in a separate Docker project, follow the
+[autonomous campaign playtest](docs/PLAYTEST_GUIDE.md). It covers local LM Studio and Ollama,
+player handoff, unattended world activity, restart, and timeline recovery.
+
 Use the [campaign backup guide](docs/CAMPAIGN_BACKUP.md) to save a stopped durable stack and
 verify a restore in a separate Compose project.
 
@@ -504,6 +508,7 @@ See [Testing](docs/TESTING.md) for the complete matrix.
 - [API and user workflows](docs/API_AND_WORKFLOWS.md)
 - [Operations, storage, migrations, and security](docs/OPERATIONS.md)
 - [Testing](docs/TESTING.md)
+- [Step-by-step autonomous campaign playtest](docs/PLAYTEST_GUIDE.md)
 - [Repository guidance for coding agents](AGENTS.md)
 - [Changelog](CHANGELOG.md)
 - [Autonomous campaign implementation checklist](docs/AUTONOMOUS_CAMPAIGN_CHECKLIST.md)

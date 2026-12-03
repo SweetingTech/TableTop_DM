@@ -337,8 +337,8 @@ commit. Operational UTC/downtime policy stays separate from integer simulated se
 Scheduled weather splits elapsed activity work at deterministic boundaries. Initial WEED/REST
 rows own progress; canonical bodies alone own resulting work/fatigue. Viewer presence has no effect.
 Scenes expose inspected current activity only. Configuration/ticks/pending work are operational
-records with no sensory emission. Population lifecycle coupling and a generic leased queue remain
-separate; see [the workflow](API_AND_WORKFLOWS.md#world-time-and-offscreen-activities).
+records with no sensory emission. Bound population routines participate in that same clock
+transaction through the [offscreen workflow](API_AND_WORKFLOWS.md#world-time-and-offscreen-activities).
 
 Scoped narration is a read-side renderer for committed physical events. Operator narration
 uses selected facts from the event ledger. Spectator and character narration use the body's
@@ -392,7 +392,8 @@ POLICY_ADVICE, or OPERATOR; old/direct commands default to UNSPECIFIED. Only unt
 movement through the bound human owner's body trains this first policy. Profiles are deterministic,
 content-addressed, keyed by player actor/character/exact world-branch-run-body, and frozen inside
 private proposal receipts. They do not change the pinned persona or introduce account/control facts
-into character fiction. Broader language, risk, relationship and tactical inference remains planned.
+into character fiction. Later [speech and combat profiles](API_AND_WORKFLOWS.md#speech-and-combat-choice-profiles)
+add bounded evidence from accepted player actions.
 
 Authored character identity is private portal data, distinct from account identity, persona,
 embodied entity, and mind. Its typed backstory/values/knowledge claims persist in the existing
@@ -576,7 +577,8 @@ One projection readiness guard now fences context, retrieval and proposal genera
 non-sensory tags live in kernel perception contracts; event finalization never invokes a physical
 builder or resolver for operator/director records. Character context remains scoped even when its
 operator can inspect raw events or controls a deity body. Existing branch lineage excludes trial
-testimony from the same logical body's canonical mind; full campaign revision remains separate work.
+testimony from the same logical body's canonical mind. A [campaign revision](CAMPAIGN_CHECKPOINTS.md)
+rebuilds the continuation's knowledge from surviving timeline evidence.
 
 Scene and context reads hydrate durable observations into a request-local mind snapshot under
 the caller's RLS scope. They never replace the shared projector cache. Accepted embodied command
