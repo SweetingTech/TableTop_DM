@@ -120,6 +120,9 @@ visible informant within two grid steps. An eligible controller chooses with
 prerequisites. The write rechecks the same access when it commits. Dead informants,
 departed invitees, deadline failures and alternative routes update the director.
 Operators can inspect conflicts and the preserved world consequences in branch replay.
+The player-facing scene supplies the visible routes. The current Game Console and autonomous
+action catalog do not submit `tabletop.campaign.choose`. Use the [playtest's typed player choice](PLAYTEST_GUIDE.md#optional-typed-choice-for-route-verification)
+when checking authored endings through the public command API.
 
 ## In-world parties
 
@@ -762,8 +765,8 @@ Snapshot bodies stay in the private artifact store; public scenes never receive 
 
 Legacy 2.0 snapshots remain readable for replay. Creating a new trial from one returns
 `invalid_operation` with an instruction to capture a new snapshot, because historical entity
-metadata cannot be reconstructed safely. Existing persisted trials remain available. These are
-projection/entity snapshots; full campaign checkpoint and timeline revision remain unfinished.
+metadata cannot be reconstructed safely. Existing persisted trials remain available. For a durable
+campaign checkpoint and a revised continuation, use [the checkpoint workflow](CAMPAIGN_CHECKPOINTS.md).
 
 ### Checkpoint holds
 
@@ -1224,26 +1227,24 @@ world/viewpoint authorization as the perceived scene. It returns a versioned evi
 projection version, and a model-facing `situation`. Frozen event-time grants and source events
 must match the observer/world/branch; operator-tagged events, unbacked beliefs, and memory-summary
 overrides cannot add facts. The model-facing situation excludes controller, ledger, and timeline
-metadata. Context version `character-context-1.2.0` includes the pinned self-authored identity only
+metadata. Context version `character-context-1.8.1` includes the pinned self-authored identity only
 when the caller controls the body or holds `mind.read.all`; broad scene inspection alone does not
 grant private identity access. `binding` is operational response metadata outside `situation`.
 The situation's `identity` contains fiction and explicitly labeled `starting_knowledge_claims`;
 authored claims are not added to observations, beliefs, memories, or canonical truth. Other bodies'
 secrets, binding IDs, account/control settings, and persona/compiler IDs never enter that fiction.
 Specify `?run_id={run}` when reading a non-default run; multiple live runs require explicit selection.
-This endpoint is read-only. `action_candidates` currently contains four typed cardinal
-movement attempts when the caller controls this body, holds the command's world-scoped capabilities
-(including canonical commit authority), and the perceived self has a position and no known
-incapacity. Inspect-only viewpoints return no executable choices. `action_catalog_version` is
-`tabletop-character-actions-1.1.0`. Candidates carry typed command parameters outside `situation`;
-their action labels contain fiction only. There are no class/species/protagonist restrictions.
+This endpoint is read-only. `action_candidates` can include cardinal movement, dialogue, combat,
+guard, registered spells, and relevant party actions. Each candidate depends on the current body,
+visible situation and scoped authority. Inspect-only viewpoints return no executable choices.
+The current `action_catalog_version` is `tabletop-character-actions-1.7.1`. Candidates carry typed
+command parameters outside `situation`, and their action labels contain fiction only.
 
 These choices are attempts, not guaranteed outcomes. The provider never reads hidden obstacles
 or hidden entities to remove choices; otherwise the catalog itself would reveal unknown facts.
 The kernel must revalidate authority, lineage, and rules on submission. No model or read request
-commits an action. Contextual speech/basic melee are now included as described below; spells,
-broader activity catalogs and learned lore remain planned. Durable reads
-hydrate fresh canonical and subjective projections. The context read itself does not wait for
+commits an action. Durable reads hydrate fresh canonical and subjective projections. The context
+read itself does not wait for
 dependent observations; trusted proposal generation and the runner enforce that barrier before
 choosing an action.
 
@@ -1286,8 +1287,8 @@ Reference mode serializes proposal reads against command publication. A receipt 
 permission to execute later. Submit `outcome.proposal` through `POST /api/v2/commands` to request
 normal kernel revalidation and idempotent execution. The proposal endpoint never advances time,
 changes runtime assignments, or automatically submits a command. The separate controller/runner
-workflow below adds exclusive epochs and bounded scheduling. Broader actions, learned lore, and
-speech/combat imitation remain planned.
+workflow below adds exclusive epochs and bounded scheduling. See the current
+[speech and combat choice profiles](#speech-and-combat-choice-profiles) for evidence used by stand-ins.
 
 ## Controller handoff and runner
 
@@ -1373,10 +1374,9 @@ authenticated current player. The console renews it while playing that body.
 
 An expired deadline starts bounded autonomy using the same dedicated executor. Timeout changes
 the epoch, and the returning browser shows **Take control**. A reconnect before a timeout handoff
-can renew the current epoch. A paused campaign still stops autonomous action commits. Broader
-human-history inference, richer
-actions, narrative goals, and the canonical world clock remain separate work; due times here are
-operational wall-clock scheduling only.
+can renew the current epoch. A paused campaign stops autonomous action commits. Controller retry
+and due times use operational wall time. The [world clock](#world-time-and-offscreen-activities)
+advances simulated time and offscreen work independently of connected browsers.
 
 Runtime GET reads durable assignments fresh and adds controller metadata for managed bodies.
 Handoff atomically selects HUMAN or UTILITY while preserving runtime configuration. Legacy runtime
@@ -1733,14 +1733,12 @@ inside a large advance splits work at those exact boundaries. Returning players 
 inspected body's current kind/status/progress and visible work output through the existing scene;
 hidden bodies and pending schedules stay hidden. The console renders that activity on entity rows.
 Visible-tab polling, reconnect and post-action scene refresh load it across clients.
-Context is `character-context-1.3.0`; operator clock epochs, UTC, executor IDs,
-schedule/activity IDs and control metadata stay outside character fiction.
+Operator clock epochs, UTC, executor IDs, schedule and activity IDs, and control metadata stay
+outside character fiction.
 
-This is a bounded activity/time foundation. General leased arbitrary due-work queues, population
-activation/deactivation reconciliation, persistent hunger/routines, travel/sleep/consumption,
-unrestricted activity planning, weather narration and complete timeline restoration remain
-open checklist work. Existing `PopulationLifecycle` records do not create a second worker/resource
-balance and are not automatically attached to this first activity vocabulary.
+Offscreen work uses bounded registered jobs. The [population routines](#population-binding-and-npc-routines)
+below add lifecycle-aware resident activities, including travel, sleep, meals, and social attendance.
+The [campaign checkpoint workflow](CAMPAIGN_CHECKPOINTS.md) covers durable timeline restoration.
 
 ## Population binding and NPC routines
 
@@ -1769,7 +1767,8 @@ global-admin gate. Typed population and routine commands require world-scoped `e
    authored card and mind. Bodies and population identities each bind once in a branch. Binding
    is canonical-only; trial snapshots inherit their own branch-local live metadata.
    Consequence promotion can carry live lifecycle changes but cannot create, erase or rebind
-   a source identity. Rewinding to before embodiment requires a future timeline/import workflow.
+   a source identity. Restore a [campaign checkpoint](CAMPAIGN_CHECKPOINTS.md) to continue from
+   a recorded earlier embodiment boundary.
 5. Submit `tabletop.routine.configure` through `POST /api/v2/commands` with parameters:
 
    ```json
@@ -1821,9 +1820,10 @@ party leaves after a decision was prepared. Human actions retain their existing 
 Characters see inspected physical activity. Population IDs, lifecycle levels, schedules and private
 source cognition stay operator-side.
 
-The initial vocabulary now includes gardening, rest, meals, local travel, daily sleep and social
-attendance. Wages, tactical danger responses and a general activity planner remain incomplete.
-Health at or below zero stops work; hunger drives meals without applying starvation damage.
+The routine vocabulary includes gardening, rest, meals, local travel, daily sleep and social
+attendance. The daily planner below chooses bounded activities from authored goals, needs and
+interruptions. Health at or below zero stops work. Hunger drives meals without applying starvation
+damage.
 
 ## Travel, sleep and social obligations
 

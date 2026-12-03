@@ -126,6 +126,13 @@ The API and workers build a least-privilege connection from `APP_DATABASE_USER` 
 `APP_DATABASE_PASSWORD`. The startup code percent-encodes raw credentials before connecting to
 PostgreSQL or Redis.
 
+On Docker Desktop, the API and workers reach a local model server through `host.docker.internal`.
+Use the Ollama or LM Studio OpenAI-compatible `/v1` base URL and verify `/v1/models` from a
+container before running the campaign. The browser continues talking to the TableTop DM API.
+Keep provider keys in private server configuration. Provider connectivity and remote player
+access are configured separately. See the [local model playtest](PLAYTEST_GUIDE.md#2-start-a-model-provider)
+and [Docker Desktop networking reference](https://docs.docker.com/desktop/features/networking/).
+
 ## Port and exposure table
 
 | Service | Container port | Default host binding | Authentication | Normal caller |

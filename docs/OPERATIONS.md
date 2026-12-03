@@ -377,6 +377,20 @@ For diagnostics launched with `docker compose exec app`, prefix the diagnostic c
 
 ## Optional decision model
 
+Ollama and LM Studio can serve the OpenAI-compatible API on the same machine as Docker Desktop.
+In Compose, use `http://host.docker.internal:11434/v1` for Ollama or
+`http://host.docker.internal:1234/v1` for LM Studio. A Python process running directly on the
+host uses `127.0.0.1` instead. Select the ID reported by the provider's `/v1/models` endpoint
+and set the corresponding `TTDM_*_RUNTIME_KIND` to `LOCAL_LLM`. Configure `TTDM_OPERATOR_*`,
+`TTDM_DELIBERATION_*`, and `TTDM_DIALOGUE_*` separately for AI DM planning, character decisions,
+and generated speech. The [playtest guide](PLAYTEST_GUIDE.md#2-start-a-model-provider) shows how
+to verify the path from a container and check that the campaign actually used the model.
+For LM Studio, use `TTDM_*_JSON_MODE=0` for each enabled tier if the endpoint rejects
+`response_format: json_object`. In that mode, TableTop DM accepts plain JSON or a single complete
+Markdown JSON block and validates the contents against the same typed response contract.
+To apply the same configuration to your regular Compose project, set the values in its private
+`.env` and recreate the services with `uv run python scripts/manage.py start`.
+
 Set `TTDM_DELIBERATION_MODE=openai-compatible` to enable model-assisted action selection. Set
 `TTDM_DELIBERATION_BASE_URL` to the server's API base, usually ending in `/v1`, and select
 `TTDM_DELIBERATION_MODEL`. Configure `TTDM_DELIBERATION_API_KEY` on the server if the endpoint
@@ -427,7 +441,7 @@ losing the bootstrap authority fails closed without widening grants.
 Durable readiness includes:
 
 - PostgreSQL runtime connection;
-- migration history through `013_roster_controller_revocation.sql`;
+- migration history through the latest packaged migration, currently `036_campaign_planning_reservations.sql`;
 - Redis authentication and ping;
 - Qdrant HTTP readiness;
 - active durable storage mode.
@@ -465,10 +479,9 @@ uv run python infra/migrate.py --check
 uv run python scripts/manage.py migrate
 ```
 
-Compose runs `migrate` before `app`, experiment `worker`, world-event `projector`, and character
-`runner`. Managed startup includes all four runtime services.
-Readiness verifies the latest migration rather
-than assuming the one-shot container succeeded.
+Compose runs `migrate` before the API, experiment worker, world-event projector, character runner,
+world runner, and operator runner. Managed startup includes all six runtime services. Readiness
+verifies the latest migration and configured dependencies.
 
 ## PostgreSQL authorization
 
@@ -557,7 +570,8 @@ must deliver observations for successive decisions. Missing/stuck projection cau
 deferred attempts and an explicit controller pause. Default budget is 20 actions at one-second
 intervals; maximum budget is 1,000. A restart preserves mode, epoch, step, and remaining budget.
 Browser disconnection preserves the selected mode. Use Pause autonomy or Take control to stop
-character execution. Worker-health/throughput dashboards remain planned.
+character execution. Use [campaign runtime status](#campaign-runtime-status) for worker pulses,
+clock progress, and queue diagnostics.
 
 The world-runner uses the runtime database role and artifact volume, with no new port, credential
 or SQL migration. Managed startup includes it. Existing clocks stay absent/idle until an operator

@@ -663,6 +663,11 @@ docker compose --env-file .env.example -f infra/docker-compose.yml down --volume
 
 ## Browser journeys
 
+Use the [first autonomous campaign playtest](PLAYTEST_GUIDE.md) for the operator's manual
+acceptance run against a fresh durable stack. Record the selected provider, actual model use,
+unattended progress, player handoff, restart, and timeline behavior separately. The deterministic
+browser and integration fixtures below can run with controlled model responses.
+
 Start the full stack:
 
 ```powershell

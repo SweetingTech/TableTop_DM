@@ -166,17 +166,16 @@ as composition glue; reusable execution services must also work from workers and
 - [x] B7 — Acceptance: seed hidden plot facts and abandoned-timeline facts; verify they cannot enter
   character context, speech, memory, or retrieval. Test god knowledge limits and human-player/character separation.
   Causal relationship hardening derives controlled reactions from frozen physical evidence and
-  rejects arbitrary promise/rescue labels. Current branch-lineage knowledge acceptance is verified;
-  complete revised-canonical continuation and discarded-state restoration remain section I.
+  rejects arbitrary promise/rescue labels. Section I records the verified revised-canonical
+  continuation and discarded-state restoration.
   Knowledge regressions cover hidden masks/operator sources, deity versus operator knowledge,
   pinned card edits, other worlds, trial-only testimony after restart and provider inputs without
   source/controller metadata. Final Python439/type136/frontend44/browser4/wheel/link gates passed.
   The broad durable run passed117/118; its immediate-context assumption was updated to assert409,
   real projection, then200, and all13focusedcontroller/knowledge/dialoguecases passed afterward.
-  Current-head GitHub CI and independent Orderly acceptance remain separate pending requirements.
-  Native review subsequently accepted all original B1–B7 criteria (verdict4c0e329e,
-  events2129367/2129368); task3 is independently COMPLETED. Runtime90 and actual verification91
-  are merged. The reports pin their tested revisions; full campaign milestones remain unaccepted.
+  Native review accepted all original B1–B7 criteria (verdict 4c0e329e, events 2129367/2129368).
+  [Task 3](http://jarvis:8080/b/tabletop-dm-autonomous-campaign/t/3/w/1) is complete. PRs #90 and
+  #91 are merged, and the reports pin their tested revisions.
 
 ## C. Make action outcomes authoritative
 
@@ -187,13 +186,12 @@ as composition glue; reusable execution services must also work from workers and
   configure legacy scoreless bodies without card guesses; ordinary owned-weapon equip shares
   action/initiative costs and retry enforcement. Live sheets show canonical scores/bonuses.
   PR103 is merged after current-head gates. Exact source and actual results are retained in
-  [section C verification](verification/section-c/README.md); independent Task4 acceptance remains separate.
+  [section C verification](verification/section-c/README.md).
 - [x] C2 — Resolve learned spells, power, mana, range, targets, and eligibility from versioned definitions
   in [magic](../domains/tabletop/magic/__init__.py); remove player authority to choose arbitrary power/cost.
   Both cast/invoke use registered ARCANE_BOLT/MEND rules and body-owned known spells/mana;
   initial card validation precedes roster writes, and later card edits cannot refill/teach bodies.
-  Broader spells/loadouts remain future content. This implementation's CI, merge and independent
-  task acceptance are separate gates; section C and campaign milestones remain incomplete.
+  Broader spells and loadouts remain future content.
 - [x] C3 — Define action duration, movement budget, initiative/concurrent conflicts, resource consumption,
   condition/blessing expiry, incapacity, defeat, death, healing, rest, and recovery on the shared clock.
   Shared voluntary-action incapacity and transactional human wakeup are wired, sleeping
@@ -212,15 +210,13 @@ as composition glue; reusable execution services must also work from workers and
   now selects six-second participant windows over that same clock; ordinary costs, concurrent
   retries and offscreen readiness share enforcement. Missed windows do not freeze the world.
   These mechanics are merged through PR99–102 and pass actual unit, durable and browser gates.
-  See [retained verification](verification/section-c/README.md). Independent all-C acceptance
-  still precedes leaving section C.
+  See [retained verification](verification/section-c/README.md).
 - [x] C4 — Allocate seeds by distinct logical action from a recorded run seed/sequence. Retries reuse
   the original seed/receipt; two successive identical attacks must not reuse rolls merely because text matches.
   Both commit adapters derive physical seeds under the branch lock
   from run seed and next branch sequence, separate from policy seeds. Private typed proofs support
   replay; legacy null run seeds use zero. Reference concurrency, durable parity/restart/retry,
   actual concurrent transactions, privileged replay and pre-proof receipt upgrade regressions pass.
-  Current-head CI, independent review/integration and whole-section C acceptance remain separate.
 - [x] C5 — Reconcile portal sheet HP/status/equipment with kernel state; define one canonical owner for
   each value and projections for other views. Avoid stale character cards overwriting live outcomes.
   Backend read foundation: owner/world/body-authorized live-state endpoint projects only the
@@ -230,7 +226,7 @@ as composition glue; reusable execution services must also work from workers and
   mixed-request rejection. The Dashboard consumes live resources read-only, with serial visible-tab
   polling, cancellation, manual refresh and loading/error states without stale card fallback.
   Identity drafts survive polling; unbound cards retain starting-resource controls. Unit, durable
-  and real-browser verification cover this ownership boundary. Whole-section C acceptance remains open.
+  and real-browser verification cover this ownership boundary.
 - [x] C6 — Make quest progress/rewards derive from authorized evidence and objective definitions;
   replace legacy requests supplying their own amount and target. Extend economy/inventory/trade as needed for activities.
   Trade now has maker-authorized carried escrow, fixed-price reference-only acceptance, physical
@@ -575,25 +571,25 @@ and [local test lanes](TESTING.md#test-lanes).
 
 ## N. Persistence, operations, documentation, and gates
 
-- [ ] N1 — Add sequential migrations after the current highest migration; never edit applied SQL.
+- [x] N1 — Add sequential migrations after the current highest migration; never edit applied SQL.
   Include composite lineage keys, least privilege, actor-local context, appropriate forced RLS,
   immutable evidence, and integration tests for new constraints/policies/grants/restart paths.
-- [ ] N2 — Extend readiness/status with runner heartbeat, timeline owner, stuck work, projector lag,
+- [x] N2 — Extend readiness/status with runner heartbeat, timeline owner, stuck work, projector lag,
   task failures, and model availability. Distinguish an HTTP-ready service from a progressing campaign.
-- [ ] N3 — Set concurrency, population/activity batching, storage retention, model budgets, and run
+- [x] N3 — Set concurrency, population/activity batching, storage retention, model budgets, and run
   limits. Measure busy-world throughput and inspect long-running behavior rather than claiming scale from schema alone.
-- [ ] N4 — Extend consistent backup/restore for all campaign components and test an isolated restore.
+- [x] N4 — Extend consistent backup/restore for all campaign components and test an isolated restore.
   Keep secrets, private notes, model credentials, and character hidden state out of public diagnostics.
-- [ ] N5 — Investigate the reported GitHub integration setup failure against its exact commit/logs.
-  This review inspected workflow source, not the remote run. CI currently starts dependencies without
-  an explicit readiness step; establish the actual cause before selecting a fix.
-- [ ] N6 — Align CI mypy targets with repository guidance (currently omits `identity` and `infra`).
+- [x] N5 — Investigate the original integration startup failure. The historical job logs expired.
+  Three local cold starts reproduced the readiness race at the historical revision. CI now waits
+  for its Compose dependencies, then probes PostgreSQL, Redis, and Qdrant before tests.
+- [x] N6 — Align CI mypy targets with repository guidance, including `identity` and `infra`.
   Run fast/type gates, isolated integration tests, browser journeys, and wheel/image checks as applicable.
-- [ ] N7 — Document new behavior/routes/roles/stores/configuration/commands/test lanes in README,
+- [x] N7 — Document new behavior/routes/roles/stores/configuration/commands/test lanes in README,
   architecture/kernel/API/operations/network/testing docs and changelog alongside implementation.
   Update wheel verification and package inclusion for new migrations/runtime assets.
-- [ ] N8 — If remote play is desired, configure authenticated encrypted access deliberately;
-  current loopback binding does not provide remote access. 3D rendering remains a separate optional scope.
+- [x] N8 — Verify loopback defaults and document [authenticated HTTPS for remote play](NETWORK_AND_DEPLOYMENT.md#remote-deployment-requirements).
+  Remote deployment is an operator decision. The accepted scope excludes 3D rendering.
 
 ## Acceptance milestones
 
@@ -612,14 +608,15 @@ and [local test lanes](TESTING.md#test-lanes).
 
 ## Verification evidence for this document
 
-The initial checklist pass was static code inspection and documentation/link validation. Earlier session evidence:
-durable startup/readiness succeeded; 14 existing focused lifecycle/kernel/subjective/trial tests
-passed before this documentation change. Those tests do not establish the milestones above.
-For A1 implementation, the full fast gate passed (156 Python tests, 20 frontend tests, lint and
-production build); mypy passed; all 34 integration tests passed against an isolated database.
-Final current-world DM lookup enforcement was additionally checked with service tests and the
-isolated Chromium journey. A complete campaign/model-backed playthrough remains untested.
-The running Docker app was not redeployed; local source and current production assets changed.
+Sections A–N have independent acceptance in [Orderly](http://jarvis:8080/b/tabletop-dm-autonomous-campaign).
+[Section N's pinned verification](https://github.com/SweetingTech/TableTop_DM/blob/b72352fa43d2132a5c48432a926f680c39580d1e/docs/verification/section-n/acceptance-evidence.txt)
+includes the full local integration gate, a durable world benchmark, the isolated backup restore,
+readiness tests, and packaging checks. Its [supplemental evidence](https://github.com/SweetingTech/TableTop_DM/blob/063ad536e730a6bd9ee077a3cc321f636b998a86/docs/verification/section-n/targeted-oracle-readback.txt)
+records the historical cold-start reproduction and scope checks.
+
+The integrated milestones above track observed playthroughs. Use the [playtest guide](PLAYTEST_GUIDE.md)
+to record each milestone separately. Focused component coverage and a live model smoke test do not
+establish an unattended, model-backed adventure with a meaningful ending.
 
 For B1, the current fast gate passed (165 Python tests, 20 frontend tests, lint and production
 build); mypy passed for 99 source files; all 36 integration tests passed, including upgrade from

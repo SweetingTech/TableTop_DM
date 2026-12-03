@@ -171,8 +171,9 @@ Then:
 
 1. Open the hosted game.
 2. Under **Players in game**, choose an eligible account.
-3. Select **Invite**.
-4. Confirm the new roster entry and its status.
+3. Select that account's **Playable character** in this world for a playable seat.
+4. Select **Invite**.
+5. Confirm the new roster entry, playable character, and membership status.
 
 A player's saved character can be bound to their membership. Once bound, the player receives
 permission to act through that specific embodied character—not administrative control over other
