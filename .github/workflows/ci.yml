@@ -37,7 +37,7 @@ jobs:
           uv run ruff check .
           uv run ruff format --check .
       - name: Python types
-        run: uv run mypy kernel persona cognition population experiments domains main.py
+        run: uv run mypy kernel persona cognition population experiments domains identity infra main.py
       - name: Unit and contract tests
         run: uv run pytest -m "unit or contracts"
       - name: Build and smoke-test the installable wheel
@@ -61,8 +61,10 @@ jobs:
           enable-cache: true
       - name: Install Python dependencies
         run: uv sync --frozen
-      - name: Start isolated dependencies
-        run: docker compose --env-file .env.example -f infra/docker-compose.yml up -d postgres redis qdrant
+      - name: Start isolated dependencies and wait for readiness
+        run: |
+          docker compose --env-file .env.example -f infra/docker-compose.yml up --wait --wait-timeout 120 postgres redis qdrant
+          curl --fail --retry 20 --retry-delay 1 --retry-connrefused --max-time 3 --retry-max-time 60 --silent --show-error http://127.0.0.1:6333/readyz
       - name: Run PostgreSQL, RLS, migration, and worker integration tests
         env:
           TTDM_INTEGRATION: "1"
