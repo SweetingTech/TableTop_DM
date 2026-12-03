@@ -232,15 +232,18 @@ read adds the numeric progress and stock for the same active branch. [World time
   const saltworksId = "paste the Saltworks zone_id";
   const base = "/api/v2/worlds/" + worldId;
   const { timeline } = await (await fetch(base + "/viewpoints")).json();
+  const branch = base + "/branches/" + timeline.branch_id;
   const [clock, inspection] = await Promise.all([
-    fetch(base + "/branches/" + timeline.branch_id + "/clock"),
-    fetch(base + "/operator/tools/world.inspect", {
+    fetch(branch + "/clock"),
+    fetch(branch + "/operator/tools/world.inspect", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ parameters: {} })
+      body: JSON.stringify({ idempotency_key: "playtest-inspect-" + crypto.randomUUID(), parameters: {} })
     })
   ]);
-  if (!clock.ok || !inspection.ok) throw new Error("Check the manager's world permissions.");
+  if (!clock.ok || !inspection.ok) {
+    throw new Error(`Clock HTTP ${clock.status}, inspection HTTP ${inspection.status}`);
+  }
   const timing = await clock.json();
   const { output } = await inspection.json();
   console.log({
