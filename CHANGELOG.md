@@ -1,5 +1,8 @@
 # Changelog
 
+- Keep the player scene available when a prior observation is missing from the current event
+  sequence, and preserve the order of the remaining observations.
+
 - Wait for integration dependencies to report readiness and include `identity` and `infra` in the
   CI type gate.
 

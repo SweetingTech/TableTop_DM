@@ -77,6 +77,33 @@ def test_scene_refresh_waits_for_observation_without_reexecuting_command(monkeyp
     assert retry["scene_refresh"]["projection_version"] == cursor["projection_version"]
 
 
+def test_scene_skips_a_validated_observation_missing_from_event_order(monkeypatch, tmp_path):
+    app, ids, client, path = _setup(monkeypatch, tmp_path)
+    event_ids = [
+        _speak(client, ids, key)["event"]["event_id"] for key in ("first", "second", "third")
+    ]
+    initial = client.get(path).get_json()["recent_observations"]
+    initial_ids = [row["source_event_id"] for row in initial if row["source_event_id"] in event_ids]
+    assert initial_ids == event_ids
+
+    omitted = uuid.UUID(event_ids[1])
+
+    class PartialEventOrder(dict):
+        def __iter__(self):
+            # Source lookups can succeed even when the ordering view omits that event.
+            return (event_id for event_id in super().__iter__() if event_id != omitted)
+
+    simulation = app.extensions["simulation"]
+    monkeypatch.setattr(simulation, "events", PartialEventOrder(simulation.events))
+    response = client.get(path)
+    assert response.status_code == 200
+    visible = response.get_json()["recent_observations"]
+    assert [row["source_event_id"] for row in visible if row["source_event_id"] in event_ids] == [
+        event_ids[0],
+        event_ids[2],
+    ]
+
+
 def test_scene_refresh_rejects_foreign_viewpoint_and_unknown_receipts(monkeypatch, tmp_path):
     app, ids, client, path = _setup(monkeypatch, tmp_path)
     receipt = _speak(client, ids)
