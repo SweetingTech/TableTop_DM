@@ -1,0 +1,25 @@
+Task 26 — authoritative confirmation of exact PR #171 merge on main.
+Tested revision 97fb59a649bece262232a6f4bdcd6931f117dc45.
+This supplements the original report and raw JUnit on existing claim cc9b2dae-f7cc-491d-9ad4-91a2a8d1fb8d.
+The GitHub Git-ref API reports refs/heads/main at 650c9def75164be377e2b952593637b3205e2d6a.
+The GitHub PR API independently identifies that same object as PR #171's merge commit with base_ref main.
+The GitHub commit API identifies the expected prior main parent and its tree. Local comparison shows the tested head
+has the identical Git tree. Independent Codex source review passed for the exact tested head.
+https://github.com/SweetingTech/TableTop_DM/pull/171#issuecomment-7370635921
+https://github.com/SweetingTech/TableTop_DM/commit/650c9def75164be377e2b952593637b3205e2d6a
+
+Direct GitHub and Git command outputs, in order:
+gh api repos/SweetingTech/TableTop_DM/git/ref/heads/main (ref/object fields)
+gh api repos/SweetingTech/TableTop_DM/pulls/171 (merge/head/base fields)
+gh api repos/SweetingTech/TableTop_DM/git/commits/650c9def75164be377e2b952593637b3205e2d6a (commit/tree/parent fields)
+git ls-remote origin refs/heads/main
+git merge-base --is-ancestor 650c9def75164be377e2b952593637b3205e2d6a origin/main
+git rev-parse origin/main tree, followed by the exact tested PR head tree
+
+{"ref":"refs/heads/main","sha":"650c9def75164be377e2b952593637b3205e2d6a","type":"commit"}
+{"base_ref":"main","head_sha":"97fb59a649bece262232a6f4bdcd6931f117dc45","merge_commit_sha":"650c9def75164be377e2b952593637b3205e2d6a","merged":true,"merged_at":"2026-12-03T07:14:57Z","number":171,"state":"closed"}
+{"parents":["d05de7f8a2b2ab6ec1fc10ff1e29f430e880b428"],"sha":"650c9def75164be377e2b952593637b3205e2d6a","tree":"ba0424678a525168406542ef925a4c287001ca3f"}
+650c9def75164be377e2b952593637b3205e2d6a	refs/heads/main
+Exit code from merge-base ancestor check: 0
+ba0424678a525168406542ef925a4c287001ca3f
+ba0424678a525168406542ef925a4c287001ca3f
