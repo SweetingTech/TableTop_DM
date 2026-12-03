@@ -487,3 +487,12 @@ tests/integration/test_campaign_status.py
 tests/integration/test_party_coordination.py
 
 Zero frontend, static, render, battlefield, 3D/model asset paths.
+
+N5 additional raw reproducibility evidence, exact original Compose and original fixture with no init-delay override.
+Unmodified cold start at 9d5a26a3a9ba8f74251e0a91669e091ea8105297. No init-delay override. Same historical Compose services; only disposable loopback ports and credentials differ.
+Cold run 1: original Compose step returned after 1.063s; unchanged fixture immediately failed with initial maintenance connection OperationalError.
+Cold run 1: after authenticated readiness, exact fixture passed.
+Cold run 2: original Compose step returned after 1.047s; unchanged fixture immediately failed with initial maintenance connection OperationalError.
+Cold run 2: after authenticated readiness, exact fixture passed.
+Cold run 3: original Compose step returned after 0.937s; unchanged fixture immediately failed with initial maintenance connection OperationalError.
+Cold run 3: after authenticated readiness, exact fixture passed.
