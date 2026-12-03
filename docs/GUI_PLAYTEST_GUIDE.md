@@ -8,7 +8,12 @@ the main walkthrough with the software already installed.
 ## 1. Open the game and make a test world
 
 1. Open **Docker Desktop** and wait for it to finish starting.
-2. Double-click **Launch TableTop DM.cmd** on your desktop. It opens [TableTop DM](http://127.0.0.1:8000/v2).
+2. Double-click **Launch TableTop DM.cmd** if it is already on your desktop. If the game
+   is already running, you can go straight to [TableTop DM](http://127.0.0.1:8000/v2).
+   On a Windows checkout without the shortcut, open its **scripts** folder in File Explorer,
+   right-click [start.ps1](../scripts/start.ps1), and choose **Run with PowerShell**. On
+   Windows 11 you may need **Show more options** first. This startup option expects Python
+   on your PATH. Once it finishes, open the game link in your browser.
 3. Sign in with your existing administrator account. A brand-new installation starts with
    `admin` and `admin123` and asks you to change the password. On an existing installation,
    use the password you set for `admin` or the temporary password you were given.
@@ -181,9 +186,10 @@ the raid is **Pending**. Test world setup and story installation once on the sta
    and confirm **You are playing**. Select **Show character recap** if it did not open on
    return. Check the recap against Aster's experience. An empty recap can mean nothing was
    witnessed during the handoff.
-2. Speak a distinctive line such as “Count the blue lanterns before dawn.” Check **Observation
-   feed** and, if close enough to hear it, Rowan's view. Check that Rowan can act as Rowan and
-   that Aster's player can now submit an action again.
+2. Reopen Rowan's **Game Console** and select **Take control** if Rowan is still acting
+   autonomously or paused. Wait for **You are playing** in both windows. Speak a distinctive
+   line as Aster, such as “Count the blue lanterns before dawn.” Check **Observation feed**
+   and, if close enough to hear it, Rowan's view. Submit a reply as Rowan.
 3. In the manager's **AI DM → Campaign audit**, under **Why a character acted**, select a
    **Recorded action** for Aster if there is one. Record what the character actually did,
    its decision tier, and any fallback reason. Comparable history and confidence are evidence
@@ -195,9 +201,10 @@ the raid is **Pending**. Test world setup and story installation once on the sta
    In Docker Desktop, open **Containers** and find the **tabletop-dm-v2** project. Select
    its **Stop** action and wait for the group to stop. This pauses the services for all worlds
    in this installation. Keep the project, containers, and volumes.
-2. Double-click **Launch TableTop DM.cmd** again. Reopen the test world. Check the same active
-   branch, world time, raid status, and player observations. The clock was paused before
-   shutdown, so this checks whether the saved state survives a service restart.
+2. Start the game the same way as in [step 1](#1-open-the-game-and-make-a-test-world). Reopen
+   the test world. Check the same active branch, world time, raid status, and player
+   observations. The clock was paused before shutdown, so this checks whether the saved state
+   survives a service restart.
 3. In the administrator's **Timeline**, choose **Before the Saltworks raid** from **Checkpoint**.
    Enter a **Reason for restoring**, select **Preview restoration**, inspect the preview,
    and select **Activate restored timeline**. If the game is still draining, wait and check
@@ -252,9 +259,9 @@ the model. Use the actual server port if you changed it. [LM Studio server](http
    supported token parameter, and `HOSTED_LLM` as **RUNTIME_KIND**. The corresponding
    `API_KEY` belongs in the private `.env` when the provider asks for one.
 3. Save the file as `.env`. In **Docker Desktop → Containers**, **Stop** the exact
-   **tabletop-dm-v2** group, then double-click **Launch TableTop DM.cmd**. The launcher applies
-   the settings as it starts the stopped project. In-game **Save permissions** controls world
-   authorization.
+   **tabletop-dm-v2** group, then start it as in [step 1](#1-open-the-game-and-make-a-test-world).
+   Startup applies the settings to the stopped project. In-game **Save permissions**
+   controls world authorization.
 
 ### Verify a real task from the AI DM screen
 
