@@ -410,6 +410,13 @@ uv run python scripts/manage.py start --reset
 `--reset` permanently deletes this project's database, queues, vector collections, and artifact
 volume. It does not target unrelated Docker volumes.
 
+The [campaign status API](docs/API_AND_WORKFLOWS.md#discovery-and-health) gives the DM the active
+timeline, world clock, overdue work and worker availability. See the
+[campaign workload limits](docs/OPERATIONS.md#campaign-workload-limits) for AI DM planning budgets
+and task verification timeouts. The local stack binds to loopback. See the
+[remote deployment guide](docs/NETWORK_AND_DEPLOYMENT.md#remote-deployment-requirements) for
+authenticated HTTPS access when your players connect from another machine.
+
 ### Reference mode
 
 Reference mode is useful for deterministic development without external services:

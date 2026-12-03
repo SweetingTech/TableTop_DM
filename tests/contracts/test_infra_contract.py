@@ -58,6 +58,7 @@ def test_clean_break_has_one_numbered_baseline() -> None:
         "033_campaign_operator_tasks.sql",
         "034_campaign_operator_delegations.sql",
         "035_campaign_operator_timeline_grant.sql",
+        "036_campaign_planning_reservations.sql",
     ]
     assert not (ROOT / "infra" / "sql" / "init").exists()
     assert not (ROOT / "infra" / "sql" / "seed").exists()

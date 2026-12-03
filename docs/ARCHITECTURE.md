@@ -64,6 +64,12 @@ comes from the authenticated manager or a supported instruction the worker can g
 world. After the planned steps, the worker evaluates that outcome on the active timeline. Character
 speech and subjective context follow separate paths and never enter the instruction queue.
 
+Planning calls reserve a slot before external I/O under the active task lease and canonical
+world, branch, and live-run lineage. PostgreSQL serializes the final slot across workers and
+stores append-only reservations without prompt text. Once the slot is reserved, a failed request
+or lost response still consumes it. Final verification waits have a separate persisted poll limit.
+An operator can retry a blocked verification without redispatching its completed steps.
+
 Explicit outcome checks read a single authoritative active-branch snapshot and record the state
 hash and observed values in the task receipt. A checkpoint condition also reads the activation event
 on that branch under timeline authority. An arrival condition lives on the world clock and
@@ -73,6 +79,11 @@ while existing character and offscreen travel policies choose their own movement
 The console reads its permitted viewpoints and current timeline from one fresh durable source.
 The continuation epoch, branch and run scope scene versions, accepted-action cursors and
 controller state. A successor may begin with a lower projection version after a rewind.
+
+Campaign diagnostics join authorized queue and timeline facts with short-lived worker heartbeats.
+The endpoint exposes counts, timestamps and status to the exact world manager. The heartbeats
+and model observations affect diagnostics only. Replay and normal HTTP readiness do not depend on
+the diagnostic store.
 
 Party membership belongs to embodied entities. The party, invitations, and linked departure
 events are branch projections. Each member consents through the existing body authority.

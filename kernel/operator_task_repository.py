@@ -13,6 +13,7 @@ from domains.tabletop.campaign.operator.tasks import (
     ClarificationRequest,
     DelegationRequest,
     OperatorTask,
+    PlanningReservation,
     TaskLease,
     TaskLeaseLost,
     TaskProgress,
@@ -311,6 +312,77 @@ class PostgresOperatorTasks:
                 )
                 if cursor.fetchone() is None:
                     raise TaskLeaseLost("operator task lease expired or grant changed")
+
+    def reserve_planning_call(self, lease: TaskLease, limit: int) -> PlanningReservation:
+        task = lease.task
+        scope = tuple(
+            map(str, (task.world_id, task.progress.active_branch_id, task.progress.active_run_id))
+        )
+        lease_key = (scope[0], str(task.task_id), task.revision)
+        with transaction(actor_id=task.operator_actor_id, dsn=self.dsn) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT 1 FROM sim.campaign_operator_tasks
+                    WHERE (world_id,task_id,revision,lease_token)=(%s,%s,%s,%s)
+                      AND operator_actor_id=%s AND status='RUNNING'
+                      AND lease_until>clock_timestamp() AND NOT cancel_requested
+                      AND progress->>'active_branch_id'=%s AND progress->>'active_run_id'=%s
+                    FOR UPDATE
+                    """,
+                    (*lease_key, str(lease.token), str(task.operator_actor_id), *scope[1:]),
+                )
+                if cursor.fetchone() is None:
+                    raise TaskLeaseLost("operator task lease expired or grant changed")
+                cursor.execute(
+                    "SELECT pg_advisory_xact_lock(hashtextextended(%s,0))",
+                    ("ttdm:operator-planning:" + ":".join(scope),),
+                )
+                cursor.execute(
+                    "SELECT 1 FROM sim.campaign_planning_reservations "
+                    "WHERE (world_id,task_id,lease_revision)=(%s,%s,%s)",
+                    lease_key,
+                )
+                if cursor.fetchone() is not None:
+                    return "ALREADY_RESERVED"
+                cursor.execute(
+                    """
+                    WITH active_run AS (
+                        SELECT run.world_id,run.branch_id,run.id
+                        FROM sim.campaign_continuations timeline
+                        JOIN sim.runs run ON (run.world_id,run.branch_id)=
+                                             (timeline.world_id,timeline.branch_id)
+                        WHERE (run.world_id,run.branch_id,run.id)=(%s,%s,%s)
+                          AND run.run_kind='LIVE'
+                    ), candidate AS (
+                        SELECT coalesce(max(slot),0)+1 AS slot
+                        FROM sim.campaign_planning_reservations
+                        WHERE (world_id,branch_id,run_id)=(%s,%s,%s)
+                    ), reserved AS (
+                        INSERT INTO sim.campaign_planning_reservations
+                            (world_id,branch_id,run_id,operator_actor_id,task_id,lease_revision,slot)
+                        SELECT active_run.world_id,active_run.branch_id,active_run.id,
+                               %s,%s,%s,candidate.slot
+                        FROM active_run CROSS JOIN candidate WHERE candidate.slot <= %s
+                        RETURNING slot
+                    )
+                    SELECT EXISTS(SELECT 1 FROM active_run), EXISTS(SELECT 1 FROM reserved)
+                    """,
+                    (
+                        *scope,
+                        *scope,
+                        str(task.operator_actor_id),
+                        str(task.task_id),
+                        task.revision,
+                        limit,
+                    ),
+                )
+                result = cursor.fetchone()
+                assert result is not None
+                active_run, reserved = result
+                if not active_run:
+                    return "STALE_TIMELINE"
+                return "RESERVED" if reserved else "EXHAUSTED"
 
     def cancel(self, world: uuid.UUID, actor: uuid.UUID, task_id: uuid.UUID) -> OperatorTask:
         with transaction(actor_id=actor, dsn=self.dsn) as connection:

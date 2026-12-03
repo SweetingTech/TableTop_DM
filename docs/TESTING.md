@@ -1,5 +1,12 @@
 # Testing
 
+`tests/integration/test_campaign_status.py` starts actual world and operator worker processes
+with PostgreSQL and Redis. The cases distinguish ready HTTP from an overdue clock and confirm
+that the operator reports an observed provider error and recovery without returning private data.
+`tests/integration/test_campaign_run_limits.py` verifies the upgrade from migration 035, run-scoped
+planning reservations, concurrent budget use, append-only enforcement, and final verification
+retry after a worker restart. The wheel verifier includes migration 036.
+
 Campaign setup tests exercise manager authority, invalid cross-references with no partial writes,
 resident creation, existing-character placement and operator-only facts. The PostgreSQL journey
 restarts the API and verifies an exact retry, one setup event, no sensory grants and replay of the
@@ -64,6 +71,8 @@ The durable case restarts the worker after handoff and checks the committed `NPC
 Party coordination tests exercise separately authorized leadership, plan changes, travel agreement,
 normal movement, cache deposits and local withdrawals, and the effect of distance on testimony.
 PostgreSQL cases rebuild the party after cache use and autonomous travel.
+Those restart cases use separate PostgreSQL fixtures because the character worker reads all
+due controllers in its database. Each case verifies its own party and due work.
 The [Section H acceptance journey](verification/section-h/acceptance.md) covers the resident's
 autonomous party role, an explicit human takeover, voluntary departure, and a funded opportunity
 that survives the original giver's death.
