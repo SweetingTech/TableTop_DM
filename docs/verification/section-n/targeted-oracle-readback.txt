@@ -1,0 +1,489 @@
+Task 15 evidence response to Oracle post 99553
+Tested revision d69174b15360c9d4661b1ce1c7953c151ca6f469. Combined reviewed main 2b6f92ba292595369e930bdb959483e836df9660.
+This supplements the four exact PRs and all records in b72352fa43d2132a5c48432a926f680c39580d1e (same claim).
+Previously passed N1/N2/N4/N6 remain supported by acceptance-evidence.txt, local-gate.txt, campaign-status-junit.xml, backup-contract-junit.xml, chromium-junit.xml, restore-and-ci-readback.txt and the same four final integration reports.
+
+N3. Parquet batches default to 10,000 rows, enforce 1–100,000, and write explicit row groups. The exact fast suite unit test verifies 53 rows in groups of seven (eight physical groups). Branch population binds at most 256 distinct materialized actor/persona pairs; runtime also caps routine bodies at 32, manual activities at 256, weather at 128. These are source-enforced cardinality bounds. The targeted runtime tests below cover progression and preservation across real worker restarts at a sampled population, not all numerical ceilings. Checkpoint policy retains 1–1,000 automatic archives; the PostgreSQL regression sets keep_automatic=1 and verifies pinned/manual/newest are retained, an old eligible archive retires, and filesystem cleanup resumes on restart. A corrupt newest artifact prevents retirement. Population restart materializes a durable resident, reloads as COMPRESSED version 3/step 9, and reactivates. Real two-worker restart verifies activity progression 30/45/60/75 through rain and relevance with a single activity ID.
+Exact benchmark (retained busy-world-command.txt and busy-world-benchmark.json): 24 residents, 64 PostgreSQL ticks, restart at tick 32, 960 simulation seconds, 20,880 units, zero final backlog, 4.105 ticks/s, p95 352.840 ms, mean early/late 203.137/282.397 ms.
+
+d69174b:population/store.py:33-82
+33     def generate(
+34         self,
+35         size: int,
+36         seed: int,
+37         *,
+38         batch_size: int = 10_000,
+39     ) -> Path:
+40         return self.generate_definition(
+41             PopulationDefinition(
+42                 population_key=self.path.stem,
+43                 version="1.0.0",
+44                 size=size,
+45                 seed=seed,
+46             ),
+47             batch_size=batch_size,
+48         )
+49
+50     def generate_definition(
+51         self,
+52         definition: PopulationDefinition,
+53         *,
+54         batch_size: int = 10_000,
+55     ) -> Path:
+56         if batch_size < 1 or batch_size > 100_000:
+57             raise ValueError("batch_size must be between 1 and 100000")
+58         feasibility = self.generator.validate_stratum(definition.fixed, definition.distributions)
+59         if not feasibility.feasible:
+60             raise ValueError("; ".join(feasibility.errors))
+61
+62         schema = self._arrow_schema()
+63         self.path.parent.mkdir(parents=True, exist_ok=True)
+64         temporary = self.path.with_suffix(self.path.suffix + ".tmp")
+65         if temporary.exists():
+66             temporary.unlink()
+67         writer: pq.ParquetWriter | None = None
+68         try:
+69             writer = pq.ParquetWriter(
+70                 temporary,
+71                 schema,
+72                 compression="zstd",
+73                 version="2.6",
+74             )
+75             for start in range(0, definition.size, batch_size):
+76                 stop = min(start + batch_size, definition.size)
+77                 rows = [
+78                     self._persona_row(
+79                         self.generator.generate(
+80                             definition.seed * 10_000_000 + index,
+81                             definition.fixed,
+82                             definition.distributions,
+
+d69174b:population/runtime.py:139-157
+139 def bind(proposal: CommandProposal, state: BranchState) -> CommandResult:
+140     from domains.tabletop.activities import seconds
+141
+142     request = BindRequest.model_validate(proposal.parameters)
+143     member = request.source_member
+144     if (member.world_id, member.branch_id) != (state.world_id, state.branch_id):
+145         raise ValueError("population source belongs to another branch")
+146     if member.level == PopulationLevel.STATISTICAL or member.entity_id is not None:
+147         raise ValueError("materialize an unbound member before binding")
+148     if str(request.entity_id) not in state.projections.get("tabletop.entities", {}):
+149         raise ValueError("binding requires an existing canonical body")
+150     rows = state.projections.get(MEMBERS, {})
+151     if str(member.persona_id) in rows or any(
+152         row["entity_id"] == str(request.entity_id) for row in rows.values()
+153     ):
+154         raise ValueError("population identity and body must each be bound once")
+155     if len(rows) >= 256:
+156         raise ValueError("bound population limit reached")
+157     now = seconds(state)
+
+d69174b:population/routines.py:50-65
+50     entity_id: uuid.UUID
+51     version: int
+52
+53
+54 def configure(proposal: CommandProposal, state: BranchState) -> CommandResult:
+55     request = RoutineRequest.model_validate(proposal.parameters)
+56     key = str(request.entity_id)
+57     if not any(row["entity_id"] == key for row in state.projections.get(MEMBERS, {}).values()):
+58         raise ValueError("bind the population member to this body first")
+59     old = state.projections.get(ROUTINES, {}).get(key)
+60     if request.expected_version != (int(old["version"]) if old else 0):
+61         raise ValueError("routine version changed")
+62     if old is None and len(state.projections.get(ROUTINES, {})) >= 32:
+63         raise ValueError("routine body limit reached")
+64     if any(
+65         str(identity) not in state.projections.get("tabletop.entities", {})
+
+d69174b:domains/tabletop/activities/__init__.py:219-236
+219
+220
+221 def start(proposal: CommandProposal, state: BranchState) -> CommandResult:
+222     request = StartRequest.model_validate(proposal.parameters)
+223     now = seconds(state)
+224     key = str(request.entity_id)
+225     body = state.projections.get("tabletop.entities", {}).get(key)
+226     origin = position(state, key)
+227     if body is None or int(body.get("hp", 0)) <= 0 or incapacitated(body):
+228         raise ValueError("activity requires a capable body")
+229     rows = state.projections.get(ACTIVITIES, {})
+230     if state.projections.get("tabletop.routines", {}).get(key, {}).get("enabled"):
+231         raise ValueError("disable the body routine before starting a manual activity")
+232     if key in rows and rows[key]["status"] in {"RUNNING", "WAITING"}:
+233         raise ValueError("cancel the existing activity first")
+234     if key not in rows and len(rows) >= 256:
+235         raise ValueError("activity body limit reached")
+236     activity = Activity(
+
+d69174b:domains/tabletop/activities/__init__.py:288-301
+288
+289 def schedule_weather(proposal: CommandProposal, state: BranchState) -> CommandResult:
+290     request = WeatherRequest.model_validate(proposal.parameters)
+291     if request.due_seconds < seconds(state):
+292         raise ValueError("weather cannot be scheduled in the past")
+293     if request.zone_id != "world" and request.zone_id not in state.projections.get(
+294         "tabletop.spatial.zones", {}
+295     ):
+296         raise ValueError("unknown weather zone")
+297     pending = state.projections.get(SCHEDULE, {})
+298     if len(pending) >= 128:
+299         raise ValueError("pending weather limit reached")
+300     identity = uuid.uuid5(
+301         proposal.run_id, f"weather:{proposal.actor_id}:{proposal.idempotency_key}"
+
+d69174b:kernel/checkpoint_retention.py:21-27
+21 class RetentionSettings(BaseModel):
+22     model_config = ConfigDict(frozen=True, extra="forbid")
+23
+24     policy_id: uuid.UUID
+25     keep_automatic: int | None = Field(ge=1, le=1000)
+26
+27
+
+d69174b:tests/unit/population/test_store.py:14-31
+14 def test_population_generation_writes_bounded_parquet_row_groups(tmp_path):
+15     store = PopulationStore(tmp_path / "population.parquet")
+16     definition = PopulationDefinition(
+17         population_key="test-town",
+18         version="1.0.0",
+19         size=53,
+20         seed=11,
+21         fixed={"rules_familiarity": "LOW"},
+22     )
+23
+24     store.generate_definition(definition, batch_size=7)
+25     metadata = pq.ParquetFile(store.path).metadata
+26
+27     assert metadata.num_rows == 53
+28     assert metadata.num_row_groups == 8
+29     assert store.count() == 53
+30     assert store.count({"rules_familiarity": "LOW"}) == 53
+31
+
+integration-shard-1-junit.xml PASS tests.integration.test_campaign_checkpoint_retention::test_retention_preserves_pinned_manual_and_newest_archives_across_restart (5.936 seconds)
+
+integration-shard-1-junit.xml PASS tests.integration.test_campaign_checkpoint_retention::test_retention_rolls_back_when_newest_artifact_is_corrupt (5.085 seconds)
+
+integration-shard-2-junit.xml PASS tests.integration.test_world_time::test_failed_ledger_write_rolls_back_clock_work_and_weather_then_retries_once (2.778 seconds)
+
+integration-shard-2-junit.xml PASS tests.integration.test_population_repository::test_population_pool_and_activation_state_survive_repository_reload (0.334 seconds)
+
+integration-shard-4-junit.xml PASS tests.integration.test_population_runtime::test_work_rain_lifecycle_and_needs_survive_restart_and_atomic_failure (5.088 seconds)
+
+integration-shard-4-junit.xml PASS tests.integration.test_population_runtime::test_two_actual_world_workers_and_restart_do_not_reset_or_double_award_routines (16.374 seconds)
+
+integration-shard-4-junit.xml PASS tests.integration.test_clean_boot::test_population_target_and_full_lifecycle_survive_restarts (8.503 seconds)
+
+N5. Original failed job https://github.com/SweetingTech/TableTop_DM/actions/runs/32482927790/job/96773037731 was Integration (PostgreSQL) at 9d5a26a3a9ba8f74251e0a91669e091ea8105297, 2026-08-21T12:39:32Z–12:40:13Z. Job API steps are empty, log HTTP 410, run artifacts zero, check annotations only generic exit 1 and Node deprecation. The exact original exception and any additional cause are unavailable. Succeeding Aug 20 job 96425277701 had a nine-second dependency launch before integration, which establishes the historical lane could pass and adds no direct failed-job trace. No GitHub reruns.
+Historical workflow starts dependencies detached before integration. Original Compose alone locally produced a refused PostgreSQL connection before health and real SELECT 1/Qdrant HTTP after wait. A second controlled local test took the exact historical workflow, exact old Compose and original unchanged pytest fixture. With 20-second deterministic init delay, detached start returned in 1.000s and the original fixture’s very first psycopg2 maintenance connection failed. After authenticated SELECT 1 at 21.734s the unchanged fixture provisioned database/runtime role and applied three original migrations; both historical migration tests passed in 1.86s. The deliberate delay isolates a verifiable failure mechanism, it does not establish the unavailable remote exception. PR 167 replaces detached startup with a bounded Compose health wait, explicit SQL, Redis ping and Qdrant HTTP probes. Corrected full local integration outcome 269/269 on tested d69174b, four raw reports already attached.
+
+9d5a26a:.github/workflows/ci.yml:61-72
+61           enable-cache: true
+62       - name: Install Python dependencies
+63         run: uv sync --frozen
+64       - name: Start isolated dependencies
+65         run: docker compose --env-file .env.example -f infra/docker-compose.yml up -d postgres redis qdrant
+66       - name: Run PostgreSQL, RLS, migration, and worker integration tests
+67         env:
+68           TTDM_INTEGRATION: "1"
+69           TTDM_TEST_DATABASE_ADMIN_URL: postgresql://postgres:postgres_dev_only@127.0.0.1:5432/postgres
+70           TTDM_TEST_REDIS_URL: redis://:redis_dev_only@127.0.0.1:6379/15
+71           TTDM_TEST_QDRANT_URL: http://127.0.0.1:6333
+72         run: uv run pytest -m integration -v
+
+9d5a26a:tests/integration/conftest.py:57-68
+57     database_name = f"tabletop_dm_test_{suffix}"
+58     runtime_user = f"ttdm_test_{suffix}"
+59     runtime_password = secrets.token_urlsafe(24)
+60
+61     maintenance = psycopg2.connect(maintenance_url)
+62     maintenance.autocommit = True
+63     try:
+64         with maintenance.cursor() as cursor:
+65             cursor.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(database_name)))
+66     finally:
+67         maintenance.close()
+68
+
+9d5a26a:tests/integration/conftest.py:90-101
+90         runtime_password=runtime_password,
+91     )
+92     yield stack
+93
+94     maintenance = psycopg2.connect(maintenance_url)
+95     maintenance.autocommit = True
+96     try:
+97         with maintenance.cursor() as cursor:
+98             cursor.execute(
+99                 "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = %s",
+100                 (database_name,),
+101             )
+
+Exact local historical fixture transcript:
+Original GitHub job: https://github.com/SweetingTech/TableTop_DM/actions/runs/32482927790/job/96773037731
+Historical job API: conclusion=failure, step array empty; job log endpoint returned HTTP 410; run artifacts=0.
+Exact historical commit: 9d5a26a3a9ba8f74251e0a91669e091ea8105297
+Evidence working directory: C:\Users\dougl\AppData\Local\Temp\ttdm-task15-n5-fixture-9d5a26a-b6h6ns06
+Reproduction uses the committed Compose services and untouched historical integration_stack fixture. The only startup-control change is a 20-second disposable PostgreSQL init delay to ensure a reproducible cold startup interval; loopback ports and passwords are test-local.
+Original workflow and fixture SHA-256: 2983ef66b343697d14daa2ef6aaca37fd1631ba6dfcd0307031c1d2472f6c67d f077a9a653faf9b8b7f4950bf45c9e3ab24a9bd79d29f7a7c4d974754652c1d7
+Original start command returned success without a readiness gate after 1.000s.
+Initial exact fixture run began immediately after original start command, exit=23: actual historical fixture: OperationalError at its initial maintenance database connection; database not accepting TCP connections
+With readiness: authenticated host-loopback SELECT 1 passed 21.734s after the historical start step returned.
+Post-readiness exact fixture run passed: applied 001_simulation_kernel.sql | applied 002_identity_and_tabletop_workspaces.sql | applied 003_spatial_epistemics.sql | migration state current (3 migrations) | actual historical fixture: provisioned database and runtime role, applied historical migrations
+============================== 2 passed in 1.86s ==============================
+Fresh local historical pytest JUnit: C:\Users\dougl\AppData\Local\Temp\ttdm-task15-n5-fixture-9d5a26a-b6h6ns06\historical-migration-junit.xml
+Conclusion: the original maintenance DB fixture is timing-sensitive; the locally controlled cold-start failure disappears once the same DSN accepts authenticated SQL. The 410/empty archive prevents attribution of the exact original GitHub exception. No GitHub workflow rerun.
+Cleaned only disposable project ttdm-task15-n5-fixture-9d5a26a after verifying its empty initial scope.
+
+N7. Coverage from reviewed main: README product behavior, pacing and backup; architecture and kernel tables/transactions and durable planning; typed API route, world-role and capability requirements; operations storage, limits, config, commands; actual backup commands and credentials workflow; tests local verification lanes; changelog release summary. Wheel evidence below shows required installed assets, including migration 036 and compiled SPA, and asserts the installed app serves its hashed bundle. Retained local-gate.txt records successful exact-source build and wheel verifier, and the raw four integration lanes cover migrations and restart.
+
+2b6f92b:README.md:413-419
+413 The [campaign status API](docs/API_AND_WORKFLOWS.md#discovery-and-health) gives the DM the active
+414 timeline, world clock, overdue work and worker availability. See the
+415 [campaign workload limits](docs/OPERATIONS.md#campaign-workload-limits) for AI DM planning budgets
+416 and task verification timeouts. The local stack binds to loopback. See the
+417 [remote deployment guide](docs/NETWORK_AND_DEPLOYMENT.md#remote-deployment-requirements) for
+418 authenticated HTTPS access when your players connect from another machine.
+419
+
+2b6f92b:docs/ARCHITECTURE.md:83-88
+83 Campaign diagnostics join authorized queue and timeline facts with short-lived worker heartbeats.
+84 The endpoint exposes counts, timestamps and status to the exact world manager. The heartbeats
+85 and model observations affect diagnostics only. Replay and normal HTTP readiness do not depend on
+86 the diagnostic store.
+87
+88 Party membership belongs to embodied entities. The party, invitations, and linked departure
+
+2b6f92b:docs/SIMULATION_KERNEL.md:62-70
+62 actor and tool checks to every step. Recovered tasks resume the stored plan and verified receipts.
+63
+64 The campaign operator may reserve model planning work only while holding its current task lease.
+65 The append-only reservation includes the world, active branch, live run, task, and lease revision.
+66 It grants no authority to write campaign state. A retry cannot reuse a previously reserved lease
+67 revision to call a provider twice. The final read returns `BLOCKED` when its poll budget is spent
+68 and keeps the existing receipts. It records completion only after the requested conditions match.
+69
+70 The clock can store an arrival target for an existing body and zone, with optional coordinates.
+
+2b6f92b:docs/API_AND_WORKFLOWS.md:470-479
+470 Campaign status requires a signed-in world manager with `world.read.all` and `entity.control`.
+471 It returns the current branch, continuation epoch, clock executor, time, next due time, and
+472 clock phase. The durable response includes due work and retry or lease timing, projector backlog
+473 and age, and aggregate task failures or expired leases for that world. Responses use `no-store`.
+474 Worker pulses reflect successful passes through the separate processes. Operator model availability
+475 reflects a recent result from the operator worker, with `UNKNOWN` before any observation or after
+476 it expires. The response contains no task instructions, provider configuration, or event payloads.
+477
+478 ## Administrator workflow
+479
+
+2b6f92b:docs/OPERATIONS.md:32-57
+32 ## Campaign workload limits
+33
+34 The world and AI DM workers visit at most 32 eligible worlds or due branches per pass and rotate
+35 through them to give later queues a turn. The character queue already batches up to 32 due bodies;
+36 the projector takes up to 20 records per pass. These are scheduling bounds on each process.
+37 Durable world and task leases still fence overlapping workers. Population files stream in bounded
+38 row batches, and the world clock advances resident activities at one committed branch boundary.
+39
+40 `TTDM_OPERATOR_MAX_PLANNING_CALLS_PER_RUN` defaults to 1,000 and accepts 1–10,000. Configure the
+41 same value on every operator worker. Migration 036 records append-only reservations under the
+42 campaign operator's world grant before a provider call. Restarting, losing a lease, or losing the
+43 response does not refund a reservation. The count covers logical planning dispatches in a live run;
+44 request time and output tokens still have separate provider limits. A task that exhausts the run's
+45 planning allowance becomes `BLOCKED` with `operator_model_budget_exhausted`.
+46 A queued instruction whose timeline was archived becomes `BLOCKED` with
+47 `operator_timeline_changed` before making a model call. Submit a new instruction on the current
+48 timeline if the request still applies.
+49
+50 `TTDM_OPERATOR_MAX_VERIFICATION_POLLS` defaults to 3,600 and accepts 1–86,400. A pending final
+51 verification uses the existing one-second minimum delay and persists its poll count. On exhaustion
+52 the task becomes `BLOCKED` with `verification_wait_limit`. An authorized retry starts the poll
+53 counter again and preserves every earlier verified step and committed receipt.
+54
+55 Automatic checkpoint retention remains set by each campaign's checkpoint schedule. Its pins and
+56 manual checkpoints keep their existing protections. Canonical command, event, and planning evidence
+57 remain append-only. Benchmark numbers apply to the demonstrated world size and test host.
+
+2b6f92b:docs/TESTING.md:82-91
+82 It waits for PostgreSQL and Redis Compose health checks and the Qdrant HTTP readiness endpoint
+83 before starting pytest. The CI type gate checks the same modules as the local gate, including
+84 `identity` and `infra`.
+85
+86 The [August 21 integration job](https://github.com/SweetingTech/TableTop_DM/actions/runs/32482927790/job/96773037731)
+87 at `9d5a26a3a9ba8f74251e0a91669e091ea8105297` failed after the dependency start step. GitHub retained
+88 the failed step and exit code. The job log and dependency artifact have expired, so the original
+89 exception is unknown. Using the Compose file from that exact revision on a fresh isolated project,
+90 the fixture's PostgreSQL probe failed immediately after `up -d`. The probe and Qdrant readiness
+91 check passed after the bounded dependency wait.
+
+2b6f92b:docs/CAMPAIGN_BACKUP.md:20-42
+20
+21 Use a new destination directory under a private parent directory. The command checks that the
+22 expected labeled volumes belong to the named project and have no active mounts. It writes the
+23 manifest after all archives finish. Retain the private configuration and the recorded service
+24 images separately. Once the backup completes, restart the source Compose project as usual.
+25
+26 ## Restore a copy
+27
+28 Use a new Compose project and retain the images recorded in `manifest.json`. The original and
+29 restored PostgreSQL and Redis instances use the source configuration's matching database and
+30 store credentials. Copy those credentials into a private environment file for the restored stack,
+31 with distinct loopback ports. Keep the reserved destination project stopped until extraction
+32 finishes. Restore verifies all four hashes and checks the archive structure before creating any
+33 volume. It requires a fresh project and preserves numeric file ownership and permissions.
+34
+35 ```powershell
+36 python scripts/campaign_backup.py restore --project tabletop-dm-restore D:/private-backups/campaign-2026-12-03
+37 docker compose -p tabletop-dm-restore --env-file D:/private-backups/restore.env -f infra/docker-compose.yml up -d app projector
+38 ```
+39
+40 Run the restored copy in isolation first. Check `/readyz`, sign in with the expected role, replay
+41 the canonical branch, and open a retained checkpoint through its scoped API. The checkpoint
+42 read verifies the copied archive's integrity. Confirm a known Redis-backed queue and Qdrant lore
+
+2b6f92b:CHANGELOG.md:3-11
+3 - Wait for integration dependencies to report readiness and include `identity` and `infra` in the
+4   CI type gate.
+5
+6 - Add world-manager campaign status with the active timeline, clock and queue diagnostics,
+7   worker heartbeats, and observed operator model availability.
+8
+9 - Bound world and AI DM worker scheduling, reserve AI planning calls against a durable run budget,
+10   and stop exhausted final-verification polls with a retryable blocked task.
+11
+
+2b6f92b:scripts/verify_wheel.py:53-71
+53     "infra/sql/migrations/034_campaign_operator_delegations.sql",
+54     "infra/sql/migrations/035_campaign_operator_timeline_grant.sql",
+55     "infra/sql/migrations/036_campaign_planning_reservations.sql",
+56     "static/v2/index.html",
+57 )
+58
+59
+60 def verify_contents(wheel: Path) -> None:
+61     with zipfile.ZipFile(wheel) as archive:
+62         members = set(archive.namelist())
+63         missing = [member for member in REQUIRED_MEMBERS if member not in members]
+64         if missing:
+65             raise RuntimeError(f"wheel is missing runtime assets: {missing}")
+66         if not any(
+67             re.fullmatch(r"static/v2/assets/index-[A-Za-z0-9_-]+\.js", member) for member in members
+68         ):
+69             raise RuntimeError("wheel is missing the compiled SPA entry module")
+70
+71
+
+2b6f92b:scripts/verify_wheel.py:131-149
+131     "032_archive_narration_fence.sql",
+132     "033_campaign_operator_tasks.sql",
+133     "034_campaign_operator_delegations.sql",
+134     "035_campaign_operator_timeline_grant.sql",
+135     "036_campaign_planning_reservations.sql",
+136 ], "wheel migration discovery differs from the runtime contract")
+137 app = create_app(artifact_root=Path("artifacts"))
+138 client = app.test_client()
+139 index = client.get("/v2/game")
+140 require(index.status_code == 200, "wheel SPA route failed")
+141 entry = re.search(rb'src="(/static/v2/assets/index-[^"]+\\.js)"', index.data)
+142 require(entry is not None, "wheel SPA entry module was not referenced")
+143 asset = client.get(entry.group(1).decode())
+144 require(asset.status_code == 200, "wheel SPA entry module failed")
+145 require("javascript" in asset.content_type, "wheel SPA entry content type differs")
+146 """
+147         subprocess.run(
+148             [sys.executable, "-c", smoke],
+149             cwd=root,
+
+2b6f92b:pyproject.toml:45-51
+45     "schema/world/*.yaml",
+46     "schema/tabletop/*.yaml",
+47     "schema/accessibility/*.yaml",
+48 ]
+49 infra = ["sql/migrations/*.sql"]
+50 static = ["v2/index.html", "v2/assets/*"]
+51
+
+N8. Actual final checkout has Compose loopback defaults for all service ports and application plus CLI loopback. Remote exposure is conditional; current documentation requires authenticated HTTPS/private gateway, internal service ports, individual world-scoped accounts, first-login and cookie checks, and allowed/denied game probes through HTTPS. This local acceptance run did not expose a remote HTTPS service.
+
+2b6f92b:infra/docker-compose.yml:49-51
+49     ports:
+50       - "${POSTGRES_BIND_ADDRESS:-127.0.0.1}:${POSTGRES_PORT:-5432}:5432"
+51     volumes:
+
+2b6f92b:infra/docker-compose.yml:66-68
+66     ports:
+67       - "${REDIS_BIND_ADDRESS:-127.0.0.1}:${REDIS_PORT:-6379}:6379"
+68     volumes:
+
+2b6f92b:infra/docker-compose.yml:80-83
+80     ports:
+81       - "${QDRANT_BIND_ADDRESS:-127.0.0.1}:${QDRANT_HTTP_PORT:-6333}:6333"
+82       - "${QDRANT_BIND_ADDRESS:-127.0.0.1}:${QDRANT_GRPC_PORT:-6334}:6334"
+83     volumes:
+
+2b6f92b:infra/docker-compose.yml:109-113
+109       <<: *runtime-environment
+110     ports:
+111       - "${APP_BIND_ADDRESS:-127.0.0.1}:${PORT:-8000}:8000"
+112     volumes:
+113       - artifacts_data:/app/artifacts
+
+2b6f92b:main.py:20-26
+20     commands = root.add_subparsers(dest="command", required=True)
+21
+22     serve = commands.add_parser("serve", help="run the local simulation service")
+23     serve.add_argument("--host", default="127.0.0.1")
+24     serve.add_argument("--port", type=int, default=8000)
+25
+26     commands.add_parser("worker", help="run the Redis experiment worker")
+
+2b6f92b:docs/NETWORK_AND_DEPLOYMENT.md:274-285
+274 Use the [offline campaign backup and restore](CAMPAIGN_BACKUP.md) to capture PostgreSQL,
+275 Redis, Qdrant, and artifacts at the same stopped boundary. Give the restored Compose project
+276 its own loopback ports and matching private store credentials.
+277
+278 ## Remote deployment requirements
+279
+280 The default localhost URLs are for play on the machine running the stack. To allow offsite
+281 players, terminate HTTPS on an authenticated reverse proxy or private access gateway. Keep the
+282 application and stores on its private network. Players still sign in to TableTop DM with their
+283 own accounts and per-world roles. Verify forced password change, browser cookies, access to the
+284 intended game, and denial for another world through the final HTTPS origin before inviting players.
+285
+
+Complete git diff --name-only d3959f4b750ae518660efc44ddf6b8f5cc17deb3 2b6f92ba292595369e930bdb959483e836df9660 (30 paths)
+.env.example
+.github/workflows/ci.yml
+CHANGELOG.md
+README.md
+cognition/projector.py
+cognition/runner.py
+docs/API_AND_WORKFLOWS.md
+docs/ARCHITECTURE.md
+docs/CAMPAIGN_BACKUP.md
+docs/NETWORK_AND_DEPLOYMENT.md
+docs/OPERATIONS.md
+docs/SIMULATION_KERNEL.md
+docs/TESTING.md
+domains/tabletop/campaign/operator/runner.py
+domains/tabletop/campaign/operator/tasks.py
+infra/docker-compose.yml
+infra/sql/migrations/036_campaign_planning_reservations.sql
+kernel/api/app.py
+kernel/api/campaign_status.py
+kernel/operator_task_repository.py
+kernel/scheduling.py
+kernel/worker_status.py
+kernel/world_runner.py
+scripts/campaign_backup.py
+scripts/verify_wheel.py
+tests/contracts/test_campaign_backup.py
+tests/contracts/test_infra_contract.py
+tests/integration/test_campaign_run_limits.py
+tests/integration/test_campaign_status.py
+tests/integration/test_party_coordination.py
+
+Zero frontend, static, render, battlefield, 3D/model asset paths.
