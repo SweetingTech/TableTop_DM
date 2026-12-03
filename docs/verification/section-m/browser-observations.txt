@@ -1,0 +1,24 @@
+Tested revision 0332a9547aa7cfc28402b78fb821f3e2d086e059
+Real local Chromium against the compiled app and isolated PostgreSQL and Redis.
+Each testcase below links its observed browser result to the raw JUnit file beside this index.
+Only the private AI DM planner used a deterministic response fixture. The task queue, tool execution, storage, authorization, world worker, and browser were real.
+
+operator-browser-junit.xml: Chromium, 4 passed in 57.353 seconds
+
+tests.e2e.test_task14_durable_console_isolated.test_m1_install_edit_spectate_and_advance_resident_work_without_browsers[chromium]
+{"browser_contexts_during_ticks": 0, "faction": "Wharf Watch", "spectator_story": "Someone moves to (12, 11).", "timed_stop_paused": true, "unattended_label": "Continues while the world worker runs", "weeding_seconds": 6, "world_time_after_ticks": "Day 1, 00:00:06"}
+tests.e2e.test_task14_durable_console_isolated.test_m2_m5_private_instruction_through_durable_runner_and_recoverable_fetch_states[chromium]
+{"after_run": "COMPLETED", "before_run": "Verify that our scout is alive\nQUEUED", "empty_after_load_and_retry": "No AI DM tasks", "error_after_one_aborted_request": "Unable to load this instrument\nFailed to fetch\nRetry", "player_operator_navigation_visible": false, "player_tasks_http": 403, "real_browser_loading": "Loading private AI DM tasks", "verified_steps": "world.inspect authoritative read\nworld.verify authoritative read"}
+tests.e2e.test_task14_durable_console_isolated.test_m3_protect_capture_preview_restore_and_invalidate_open_player_scene[chromium]
+{"archived_draft_cleared": true, "clock_resumed": true, "discarded_event_excluded_from_successor": true, "new_timeline_hp": 6, "player_audit_http": 403, "preview": "Nyra History\nSet hit points to 6", "protection": {"audit_visible": true, "enabled": true, "hit_points_after_protected_hit": 1}, "retained_checkpoint": "Before the test raid", "successor_scene_request_without_old_cursor": true, "timeline_changed": true}
+tests.e2e.test_campaign_console_isolated.test_campaign_clock_keyboard_mobile_and_player_boundary[chromium]
+
+player-browser-junit.xml: Chromium, 4 passed in 36.884 seconds
+
+tests.e2e.test_player_behavior_isolated.test_player_sees_history_confidence_and_automatic_private_recap[chromium]
+{"fallback": "The stand-in starts from your character card and backstory. There is no comparable movement history yet.", "learned_profile": "4 comparable movement actions \u00b7 57% movement confidence. The stand-in can still make uncertain choices.", "other_players_profile_and_recap_http_status": [403, 403], "recap": "You see someone move to (0, -6).", "takeover": "You are playing"}
+tests.e2e.test_character_binding_isolated.test_card_edit_is_pinned_until_explicit_rebind_in_real_spa[chromium]
+{"checks": ["cookie-authenticated card edit", "immutable history", "pinned context", "explicit successor binding", "movement after binding", "no private fiction in feed", "reload dedup", "mobile overflow", "no page errors"], "result": "PASS"}
+tests.e2e.test_controller_runner_isolated.test_player_leaves_autonomy_acts_and_player_returns[chromium]
+tests.e2e.test_scene_refresh_isolated.test_scene_refresh_waits_and_never_duplicates_receipts[chromium]
+{"checks": ["cookie-authorized move", "delayed projection barrier", "automatic position/version refresh", "manual refresh dedup", "GET-only refresh", "dialogue/reload", "keyboard focus", "mobile overflow", "no page errors"], "result": "PASS"}

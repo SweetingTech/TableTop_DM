@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tested revision 0332a9547aa7cfc28402b78fb821f3e2d086e059 -->
+<testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="4" time="36.884" timestamp="2026-12-02T23:39:33.264785-05:00" hostname="JazzyGo"><testcase classname="tests.e2e.test_player_behavior_isolated" name="test_player_sees_history_confidence_and_automatic_private_recap[chromium]" time="6.147"><system-out>--------------------------------- Captured Out ---------------------------------
+{"fallback": "The stand-in starts from your character card and backstory. There is no comparable movement history yet.", "learned_profile": "4 comparable movement actions \u00b7 57% movement confidence. The stand-in can still make uncertain choices.", "takeover": "You are playing", "recap": "You see someone move to (0, -6).", "other_players_profile_and_recap_http_status": [403, 403]}
+
+</system-out></testcase><testcase classname="tests.e2e.test_character_binding_isolated" name="test_card_edit_is_pinned_until_explicit_rebind_in_real_spa[chromium]" time="4.717"><system-out>--------------------------------- Captured Out ---------------------------------
+{"result": "PASS", "checks": ["cookie-authenticated card edit", "immutable history", "pinned context", "explicit successor binding", "movement after binding", "no private fiction in feed", "reload dedup", "mobile overflow", "no page errors"], "screenshots": "C:\\Users\\dougl\\AppData\\Local\\Temp\\pytest-of-dougl\\pytest-986\\test_card_edit_is_pinned_until0"}
+
+</system-out></testcase><testcase classname="tests.e2e.test_controller_runner_isolated" name="test_player_leaves_autonomy_acts_and_player_returns[chromium]" time="21.130"><system-out>--------------------------------- Captured Out ---------------------------------
+
+</system-out></testcase><testcase classname="tests.e2e.test_scene_refresh_isolated" name="test_scene_refresh_waits_and_never_duplicates_receipts[chromium]" time="4.191"><system-out>--------------------------------- Captured Out ---------------------------------
+{"result": "PASS", "checks": ["cookie-authorized move", "delayed projection barrier", "automatic position/version refresh", "manual refresh dedup", "GET-only refresh", "dialogue/reload", "keyboard focus", "mobile overflow", "no page errors"], "screenshots": "C:\\Users\\dougl\\AppData\\Local\\Temp\\pytest-of-dougl\\pytest-986\\test_scene_refresh_waits_and_n0"}
+
+</system-out></testcase></testsuite></testsuites>

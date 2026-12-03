@@ -1,0 +1,168 @@
+Tested revision 0332a9547aa7cfc28402b78fb821f3e2d086e059
+uv run --no-sync ruff check .
+All checks passed!
+uv run --no-sync ruff format --check .
+449 files already formatted
+uv run --no-sync python -m pytest -m "unit or contracts" tests
+........................................................................ [  9%]
+........................................................................ [ 18%]
+........................................................................ [ 27%]
+........................................................................ [ 36%]
+........................................................................ [ 45%]
+........................................................................ [ 54%]
+........................................................................ [ 63%]
+........................................................................ [ 72%]
+........................................................................ [ 82%]
+........................................................................ [ 91%]
+......................................................................   [100%]
+790 passed, 316 deselected in 241.13s (0:04:01)
+uv run --no-sync mypy kernel persona cognition population experiments domains identity infra main.py
+Success: no issues found in 189 source files
+
+Tested revision 0332a9547aa7cfc28402b78fb821f3e2d086e059
+npm --prefix frontend run lint
+
+> tabletop-simulation-kernel-ui@2.0.0 lint
+> eslint .
+
+npm --prefix frontend run test -- --reporter=verbose
+
+> tabletop-simulation-kernel-ui@2.0.0 test
+> vitest run --reporter=verbose
+
+
+ RUN  v4.1.10 D:/github/TableTop_DM-OperatorBrowserFix/frontend
+
+ ✓ src/test/RunInspectorEvent.test.ts > run inspector event presentation > derives useful text from a raw EventEnvelopeV2 payload 3ms
+ ✓ src/test/RunInspectorEvent.test.ts > run inspector event presentation > prefers explicit presentation fields when available 0ms
+ ✓ src/test/CalibrationApi.test.ts > calibration lifecycle API > accepts bare and wrapped detail report responses 5ms
+ ✓ src/test/CalibrationApi.test.ts > calibration lifecycle API > reviews before calling the separate promotion endpoint 1ms
+ ✓ src/test/GameCommandParser.test.ts > typed game command parser > allows quest references but no self-reported completion or reward terms 4ms
+ ✓ src/test/GameCommandParser.test.ts > typed game command parser > accepts an offer reference without inventing its price or counterparty 1ms
+ ✓ src/test/GameCommandParser.test.ts > typed game command parser > only submits an equipment intent without supplying stats 0ms
+ ✓ src/test/GameCommandParser.test.ts > typed game command parser > only permits server-owned rest choices 1ms
+ ✓ src/test/GameCommandParser.test.ts > typed game command parser > uses server-owned guard and spell invocation contracts 1ms
+ ✓ src/test/GameCommandParser.test.ts > typed game command parser > maps movement and attacks to typed deterministic proposals 0ms
+ ✓ src/test/GameCommandParser.test.ts > typed game command parser > keeps natural dialogue typed and rejects malformed mechanics 0ms
+ ✓ src/test/GameCommandParser.test.ts > typed game command parser > rejects unsupported slash commands with the supported actions 0ms
+ ✓ src/test/GameCommandParser.test.ts > typed game command parser > maps tokens from canonical public grid coordinates 0ms
+ ✓ src/test/GameSceneRefreshApi.test.ts > scene projection barrier > waits for both the accepted canonical version and projected observation 4ms
+ ✓ src/test/GameSceneRefreshApi.test.ts > scene projection barrier > bounds observation lag and never returns a stale scene as success 3ms
+ ✓ src/test/GameSceneRefreshApi.test.ts > scene projection barrier > cancels old-scope polling without further reads 1ms
+ ✓ src/test/GameSceneRefreshApi.test.ts > scene projection barrier > finishes an unperceived action without adding an observation 1ms
+ ✓ src/test/GameSceneRefreshApi.test.ts > scene projection barrier > rejects mismatched world/body and receipt responses 0ms
+ ✓ src/test/GameSceneRefreshApi.test.ts > live scene API > never turns an initial live read failure into a demo scene 3ms
+ ✓ src/test/GameSceneRefreshApi.test.ts > live scene API > does not silently replace a removed viewpoint 1ms
+ ✓ src/test/GameSceneRefreshApi.test.ts > live scene API > rejects commands without a run/body before making a write 1ms
+ ✓ src/test/GameSceneRefreshApi.test.ts > live scene API > rejects unsupported commands before posting an uninterpreted proposal 1ms
+ ✓ src/test/GameSceneRefreshApi.test.ts > live scene API > gives actionable stale-control and busy-body errors 1ms
+ ✓ src/test/GameSceneRefreshApi.test.ts > live scene API > uses the command cursor and retains observation source identity 1ms
+ ✓ src/test/GameSceneRefreshApi.test.ts > live scene API > drops an old action cursor and loads the authorized successor after rewind 1ms
+ ✓ src/test/GameSceneRefreshApi.test.ts > live scene API > does not fabricate demo success for a failed live write or post-acceptance read 1ms
+ ✓ src/test/GameSceneRefreshApi.test.ts > live scene API > rejects a declined command rather than refreshing it as an accepted action 1ms
+ ✓ src/test/WorldScopingApi.test.ts > world-scoped frontend API contracts > loads Control Plane actors through the selected world's authority view 6ms
+ ✓ src/test/WorldScopingApi.test.ts > world-scoped frontend API contracts > carries the active world through population generation and lifecycle writes 2ms
+ ✓ src/test/WorldScopingApi.test.ts > world-scoped frontend API contracts > filters population definitions to the selected world 1ms
+ ✓ src/test/WorldScopingApi.test.ts > world-scoped frontend API contracts > scopes every Control Plane creation payload to the active world 2ms
+ ✓ src/test/GameConsoleSync.test.tsx > continuous perception-scoped scene synchronization > polls the pinned observer, accepts newly projected observations at the same version, and ignores older versions 15ms
+ ✓ src/test/GameConsoleSync.test.tsx > continuous perception-scoped scene synchronization > reconnects and prevents an obsolete response from replacing a newer scene 3ms
+ ✓ src/test/GameConsoleSync.test.tsx > continuous perception-scoped scene synchronization > accepts lower versions on a successor and ignores a response from an earlier epoch 3ms
+ ✓ src/test/GameConsoleSync.test.tsx > continuous perception-scoped scene synchronization > clears revoked access and stops automatic reads until an explicit retry 3ms
+ ✓ src/test/GameConsoleSync.test.tsx > continuous perception-scoped scene synchronization > labels interrupted reads and resynchronizes without replacing live data with demo data 2ms
+ ✓ src/test/GameConsoleSync.test.tsx > uses configured extents, and switches to an explicit grid for out-of-map known coordinates 1ms
+ ✓ src/test/CharacterLiveState.test.tsx > canonical character resources > uses canonical abilities and derived bonuses without another request 107ms
+ ✓ src/test/CharacterLiveState.test.tsx > canonical character resources > shows live effects/equipment and never presents bound card controls 30ms
+ ✓ src/test/ControllerHandoff.test.tsx > explicit character control > opens a scoped recap after confirmed takeover and describes uncertainty in the stand-in profile 178ms
+ ✓ src/test/CharacterLiveState.test.tsx > canonical character resources > clears live values on authorization loss and keeps refresh focus 76ms
+ ✓ src/test/CharacterLiveState.test.tsx > canonical character resources > cancels the old scope and ignores late responses after changing characters 15ms
+ ✓ src/test/CharacterLiveState.test.tsx > canonical character resources > allows authored starting values only after the server confirms an unbound card 75ms
+ ✓ src/test/CharacterLiveState.test.tsx > canonical character resources > does not start a second live request while a visibility-triggered read is in flight 5ms
+ ✓ src/test/ControllerHandoff.test.tsx > explicit character control > keeps human control on failure and retries the same uncertain handoff key 181ms
+ ✓ src/test/GameSceneRefresh.test.tsx > accepted action scene refresh > explains a missing unfinished run and prevents writes 328ms
+ ✓ src/test/GameSceneRefresh.test.tsx > accepted action scene refresh > keeps an inspect-only viewpoint read-only 21ms
+ ✓ src/test/CharacterLiveState.test.tsx > canonical character resources > resets unbound editors on changed server values and preserves drafts on unchanged polling 148ms
+ ✓ src/test/CharacterLiveState.test.tsx > canonical character resources > rejects a malformed bound response instead of falling back to authored health 1ms
+ ✓ src/test/DmRoster.test.tsx > DM roster character assignment > sends the selected character and lets a dual-role account play or co-DM explicitly 425ms
+ ✓ src/test/ControllerHandoff.test.tsx > explicit character control > reads confirmed state after handoff and preserves a valid action limit 158ms
+ ✓ src/test/CampaignOperator.test.tsx > campaign console > selects a world managed by this DM and runs its current clock to a set time 338ms
+ ✓ src/test/AppJourneys.test.tsx > simulation kernel application journeys > renders URL-addressable navigation and the settings safety defaults 453ms
+ ✓ src/test/GameSceneRefresh.test.tsx > accepted action scene refresh > waits for already committed experience before allowing a human action and preserves its draft 183ms
+ ✓ src/test/ControllerHandoff.test.tsx > explicit character control > starts presence renewal only after opting into a disconnect timeout 89ms
+ ✓ src/test/ControllerHandoff.test.tsx > explicit character control > ignores an obsolete controller read after changing characters 16ms
+ ✓ src/test/ControllerHandoff.test.tsx > explicit character control > shows the scoped recap and clears it when changing characters 114ms
+ ✓ src/test/DmRoster.test.tsx > DM roster character assignment > assigns an existing member without resetting their membership status 153ms
+ ✓ src/test/GameSceneRefresh.test.tsx > accepted action scene refresh > catches controller progress that occurs while a scene reload unmounts the control panel 121ms
+ ✓ src/test/DmRoster.test.tsx > DM roster character assignment > blocks writes on lookup errors and supports retry 138ms
+ ✓ src/test/DmRoster.test.tsx > DM roster character assignment > clears the previous player's choices and blocks save while a new lookup is pending 155ms
+ ✓ src/test/GameSceneRefresh.test.tsx > accepted action scene refresh > reloads the scene automatically and never duplicates the persisted observation 306ms
+ ✓ src/test/CampaignOperator.test.tsx > campaign console > submits and displays a private AI DM task on the active timeline 622ms
+ ✓ src/test/CharacterIdentity.test.tsx > authored character identity > keeps newlines editable and serializes separate trimmed claims 1233ms
+ ✓ src/test/CharacterIdentity.test.tsx > authored character identity > round-trips the complete authored identity without folding knowledge into backstory 0ms
+ ✓ src/test/DmRoster.test.tsx > DM roster character assignment > ignores an obsolete response after the selected player's response completes 260ms
+ ✓ src/test/CampaignOperator.test.tsx > campaign console > requests only the spectator projection for the chosen viewpoint 114ms
+ ✓ src/test/AppJourneys.test.tsx > simulation kernel application journeys > creates a clearly demo-labeled world when the live endpoint is unavailable 709ms
+ ✓ src/test/DmRoster.test.tsx > DM roster character assignment > disables save when returning from co-DM to a pending player lookup 199ms
+ ✓ src/test/CampaignOperator.test.tsx > campaign console > shows the intervention and reads the explanation for a selected branch event 160ms
+ ✓ src/test/CampaignOperator.test.tsx > campaign console > does not show campaign controls after an authorization denial 27ms
+ ✓ src/test/DmRoster.test.tsx > DM roster character assignment > clears a previous player's lookup error when a different player is selected 181ms
+ ✓ src/test/GameSceneRefresh.test.tsx > accepted action scene refresh > shows accepted/pending status during lag and retries only scene reads after failure 457ms
+ ✓ src/test/GameSceneRefresh.test.tsx > accepted action scene refresh > deduplicates multiple observation IDs for one source event 15ms
+ ✓ src/test/OperatorUnlock.test.tsx > account bootstrap > signs in with the first-start account and requires a private password 1583ms
+ ✓ src/test/AppJourneys.test.tsx > simulation kernel application journeys > generates and validates a seeded persona 568ms
+ ✓ src/test/CampaignOperator.test.tsx > campaign console > uses the installed faction revision and preserves its world assignments when editing goals 474ms
+ ✓ src/test/GameSceneRefresh.test.tsx > accepted action scene refresh > clears drafts and ignores old command completion after a world switch 565ms
+ ✓ src/test/AppJourneys.test.tsx > simulation kernel application journeys > launches the deterministic fallback scenario and exposes normalized results 473ms
+ ✓ src/test/GameSceneRefresh.test.tsx > accepted action scene refresh > clears a private draft when selecting another embodied viewpoint 421ms
+ ✓ src/test/CampaignOperator.test.tsx > campaign console > previews corrections and resumes an activated successor using the source revision 829ms
+ ✓ src/test/AppJourneys.test.tsx > simulation kernel application journeys > reviews a calibration proposal before promoting its policy 505ms
+
+ Test Files  14 passed (14)
+      Tests  82 passed (82)
+   Start at  23:40:16
+   Duration  4.90s (transform 1.08s, setup 3.92s, import 2.49s, tests 13.30s, environment 19.20s)
+
+npm --prefix frontend run build -- --outDir <disposable directory>
+
+> tabletop-simulation-kernel-ui@2.0.0 build
+> tsc -b && vite build --outDir C:\Users\dougl\AppData\Local\Temp\ttdm-m14-reproduce-bundle
+
+vite v8.2.1 building client environment for production...
+
+transforming...✓ 1857 modules transformed.
+rendering chunks...
+computing gzip size...
+C:/Users/dougl/AppData/Local/Temp/ttdm-m14-reproduce-bundle/index.html                                  0.58 kB │ gzip:  0.33 kB
+C:/Users/dougl/AppData/Local/Temp/ttdm-m14-reproduce-bundle/assets/CampaignOperatorPage-nFY1Pzoy.css    2.60 kB │ gzip:  0.86 kB
+C:/Users/dougl/AppData/Local/Temp/ttdm-m14-reproduce-bundle/assets/index-D2hgd2vW.css                  40.10 kB │ gzip:  8.84 kB
+C:/Users/dougl/AppData/Local/Temp/ttdm-m14-reproduce-bundle/assets/plus-Czs7z-ja.js                     0.14 kB │ gzip:  0.14 kB
+C:/Users/dougl/AppData/Local/Temp/ttdm-m14-reproduce-bundle/assets/circle-check-BVMx9NJZ.js             0.16 kB │ gzip:  0.16 kB
+C:/Users/dougl/AppData/Local/Temp/ttdm-m14-reproduce-bundle/assets/play-Dtz4lJfh.js                     0.18 kB │ gzip:  0.17 kB
+C:/Users/dougl/AppData/Local/Temp/ttdm-m14-reproduce-bundle/assets/pause-CUsVpCLv.js                    0.20 kB │ gzip:  0.15 kB
+C:/Users/dougl/AppData/Local/Temp/ttdm-m14-reproduce-bundle/assets/git-branch-zHVxZG_6.js               0.21 kB │ gzip:  0.18 kB
+C:/Users/dougl/AppData/Local/Temp/ttdm-m14-reproduce-bundle/assets/shield-DxVocnC9.js                   0.26 kB │ gzip:  0.21 kB
+C:/Users/dougl/AppData/Local/Temp/ttdm-m14-reproduce-bundle/assets/user-plus-DD1rv06i.js                0.30 kB │ gzip:  0.22 kB
+C:/Users/dougl/AppData/Local/Temp/ttdm-m14-reproduce-bundle/assets/save-BxXo_5a5.js                     0.31 kB │ gzip:  0.22 kB
+C:/Users/dougl/AppData/Local/Temp/ttdm-m14-reproduce-bundle/assets/trash-2-DhWL3bX2.js                  0.31 kB │ gzip:  0.21 kB
+C:/Users/dougl/AppData/Local/Temp/ttdm-m14-reproduce-bundle/assets/scale-CvVP_GWd.js                    0.32 kB │ gzip:  0.21 kB
+C:/Users/dougl/AppData/Local/Temp/ttdm-m14-reproduce-bundle/assets/shield-alert-DgdJIbFP.js             0.34 kB │ gzip:  0.25 kB
+C:/Users/dougl/AppData/Local/Temp/ttdm-m14-reproduce-bundle/assets/useAsyncResource-jDnpPquY.js         0.46 kB │ gzip:  0.29 kB
+C:/Users/dougl/AppData/Local/Temp/ttdm-m14-reproduce-bundle/assets/swords-Ds2pUxR7.js                   0.54 kB │ gzip:  0.28 kB
+C:/Users/dougl/AppData/Local/Temp/ttdm-m14-reproduce-bundle/assets/Primitives-y8-13U4Z.js               1.33 kB │ gzip:  0.57 kB
+C:/Users/dougl/AppData/Local/Temp/ttdm-m14-reproduce-bundle/assets/PopulationStudioPage-CXrwNqbX.js     7.77 kB │ gzip:  2.74 kB
+C:/Users/dougl/AppData/Local/Temp/ttdm-m14-reproduce-bundle/assets/CalibrationPage-DZo-ZlBH.js          8.48 kB │ gzip:  2.86 kB
+C:/Users/dougl/AppData/Local/Temp/ttdm-m14-reproduce-bundle/assets/SettingsPage-_aBqUmDd.js             8.87 kB │ gzip:  2.99 kB
+C:/Users/dougl/AppData/Local/Temp/ttdm-m14-reproduce-bundle/assets/PersonaStudioPage-Dqw4urZb.js        9.66 kB │ gzip:  3.51 kB
+C:/Users/dougl/AppData/Local/Temp/ttdm-m14-reproduce-bundle/assets/AdminDashboardPage-C8epD2ty.js       9.94 kB │ gzip:  2.80 kB
+C:/Users/dougl/AppData/Local/Temp/ttdm-m14-reproduce-bundle/assets/RunInspectorPage-C_x_39GM.js        11.04 kB │ gzip:  3.69 kB
+C:/Users/dougl/AppData/Local/Temp/ttdm-m14-reproduce-bundle/assets/api-BYazNer0.js                     11.31 kB │ gzip:  4.13 kB
+C:/Users/dougl/AppData/Local/Temp/ttdm-m14-reproduce-bundle/assets/ScenarioLabPage-DN6Brg1c.js         11.79 kB │ gzip:  3.97 kB
+C:/Users/dougl/AppData/Local/Temp/ttdm-m14-reproduce-bundle/assets/States-DVuYADxX.js                  12.63 kB │ gzip:  5.09 kB
+C:/Users/dougl/AppData/Local/Temp/ttdm-m14-reproduce-bundle/assets/DungeonMasterPage-BW0khBBZ.js       12.74 kB │ gzip:  3.87 kB
+C:/Users/dougl/AppData/Local/Temp/ttdm-m14-reproduce-bundle/assets/ControlPlanePage-DAHEIX7q.js        16.30 kB │ gzip:  4.37 kB
+C:/Users/dougl/AppData/Local/Temp/ttdm-m14-reproduce-bundle/assets/PlayerDashboardPage-DKTCSZqK.js     19.30 kB │ gzip:  5.90 kB
+C:/Users/dougl/AppData/Local/Temp/ttdm-m14-reproduce-bundle/assets/GameConsolePage-BzWIB5HA.js         22.29 kB │ gzip:  7.82 kB
+C:/Users/dougl/AppData/Local/Temp/ttdm-m14-reproduce-bundle/assets/CampaignOperatorPage-DPEMor6J.js    41.07 kB │ gzip: 11.15 kB
+C:/Users/dougl/AppData/Local/Temp/ttdm-m14-reproduce-bundle/assets/index-DWH5bCFu.js                  250.13 kB │ gzip: 80.81 kB
+
+✓ built in 348ms
+All 33 built static/v2 files match the committed bytes.
