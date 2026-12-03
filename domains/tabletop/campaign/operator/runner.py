@@ -43,6 +43,7 @@ from domains.tabletop.campaign.operator.verification import WorldVerificationReq
 from kernel.errors import AuthorizationDenied, KernelError
 from kernel.event_factory import stable_event_id
 from kernel.state import stable_hash
+from kernel.worker_status import WorkerHeartbeat
 
 MAX_PENDING_POLLS = 120
 OUTCOME_QUESTION = "Which authoritative world conditions should confirm this instruction is done?"
@@ -90,6 +91,7 @@ class OperatorTaskRunner:
         self.tools = tools
         self.queue = queue
         self.provider = provider
+        self.heartbeat: WorkerHeartbeat | None = None
 
     def run_once(self) -> int:
         source = self.tools.snapshot()
@@ -240,11 +242,15 @@ class OperatorTaskRunner:
         try:
             raw = provider.complete(request)
         except Exception:  # noqa: BLE001 - keep provider text and configuration private
+            if self.heartbeat is not None:
+                self.heartbeat.model_observed(False)
             return self.queue.finish(
                 lease,
                 progress.model_copy(update={"failure": "operator_provider_unavailable"}),
                 "BLOCKED",
             )
+        if self.heartbeat is not None:
+            self.heartbeat.model_observed(True)
         try:
             planned = validated_plan(raw, request, self.tools)
             outcome = plan_outcome(request, planned.steps) if planned.steps is not None else None
@@ -362,6 +368,10 @@ class OperatorTaskRunner:
         return progress.model_copy(update=updates)
 
     def run_forever(self) -> None:
+        self.heartbeat = WorkerHeartbeat(
+            "operator-runner", model_configured=self.provider is not None
+        )
         while True:
             self.run_once()
+            self.heartbeat.pulse()
             time.sleep(0.5)

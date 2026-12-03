@@ -16,6 +16,7 @@ from cognition.postgres import PostgresMindRepository
 from cognition.store import MindStore
 from kernel.contracts import EventEnvelopeV2
 from kernel.perception_contracts import PerceptionGrant
+from kernel.worker_status import WorkerHeartbeat
 
 
 @dataclass(frozen=True)
@@ -47,8 +48,10 @@ class WorldEventProjector:
         return count
 
     def run_forever(self, *, idle_seconds: float = 0.5) -> None:
+        heartbeat = WorkerHeartbeat("projector")
         while True:
             processed = self.run_once()
+            heartbeat.pulse()
             if processed == 0:
                 time.sleep(idle_seconds)
 

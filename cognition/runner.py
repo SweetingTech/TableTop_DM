@@ -46,6 +46,7 @@ from kernel.errors import (
     KernelError,
     WorldClockPaused,
 )
+from kernel.worker_status import WorkerHeartbeat
 from persona.models import CompiledPersona
 from population.routines import uses_offscreen_routine
 
@@ -322,6 +323,8 @@ class CharacterRunner:
         return committed
 
     def run_forever(self) -> None:
+        heartbeat = WorkerHeartbeat("runner")
         while True:
             self.run_once()
+            heartbeat.pulse()
             time.sleep(0.25)
