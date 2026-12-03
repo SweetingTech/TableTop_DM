@@ -1,0 +1,189 @@
+Tested revision 0332a9547aa7cfc28402b78fb821f3e2d086e059
+Focused verification for the pending native Task 14 review. Local pytest and Playwright ran the actual compiled app. Both displayed journeys used an isolated durable PostgreSQL and Redis stack.
+Command used for this evidence readback: git show of the exact test revision source and committed JUnit, then Python XML assertions for the passing browser cases. No rerun was needed.
+Raw JUnit: https://github.com/SweetingTech/TableTop_DM/blob/a4383d8e56f93b89d71524c5d0ba12b5a154e079/docs/verification/section-m/operator-browser-junit.xml
+Original operator browser result: Chromium, 4 passed, 0 errors, 0 failures, 0 skips.
+
+M1: Chromium sees the resident's current activity, fills speed at three simulated seconds per tick, and checks that the saved configuration and unattended world clock actually honor that speed.
+JUnit testcase: test_m1_install_edit_spectate_and_advance_resident_work_without_browsers[chromium] PASS (17.706s)
+{"faction": "Wharf Watch", "spectator_story": "Someone moves to (12, 11).", "unattended_label": "Continues while the world worker runs", "browser_contexts_during_ticks": 0, "world_time_after_ticks": "Day 1, 00:00:06", "timed_stop_paused": true, "weeding_seconds": 6}
+https://github.com/SweetingTech/TableTop_DM/blob/0332a9547aa7cfc28402b78fb821f3e2d086e059/tests/e2e/test_task14_durable_console_isolated.py#L83-L94
+  83  def test_m1_install_edit_spectate_and_advance_resident_work_without_browsers(browser, campaign):
+  84      app, admin, dm, player, card, _, _, gardener, scope, projector = campaign
+  85      definition, story = adventure(card["entity_id"])
+  86      unrelated_contexts = set(browser.contexts)
+  87      with serve_game(app, dm, browser) as page:
+  88          open_console(page)
+  89          expect(page.get_by_text("weed", exact=True)).to_be_visible()
+  90          expect(page.get_by_text("Day 1, 00:00:00")).to_be_visible()
+  91          page.get_by_role("button", name="Setup", exact=True).click()
+  92          page.get_by_label("Campaign definition (JSON)").fill(json.dumps(definition))
+  93          page.get_by_role("button", name="Install starting world").click()
+  94          expect(page.get_by_text("The starting world is installed.", exact=False)).to_be_visible()
+https://github.com/SweetingTech/TableTop_DM/blob/0332a9547aa7cfc28402b78fb821f3e2d086e059/tests/e2e/test_task14_durable_console_isolated.py#L118-L145
+ 118          page.get_by_role("button", name="Clock & activity", exact=True).click()
+ 119          page.get_by_label("Simulated seconds per tick").fill("3")
+ 120          page.get_by_role("combobox", name="Run until").select_option("time")
+ 121          page.get_by_label("Stop at simulated second").fill("6")
+ 122          page.get_by_role("button", name="Run world").click()
+ 123          unattended = page.get_by_text("Continues while the world worker runs")
+ 124          expect(unattended).to_be_visible()
+ 125          unattended_text = unattended.inner_text()
+ 126
+ 127      assert set(browser.contexts) == unrelated_contexts
+ 128      clock_before = admin.get(clock_path(scope)).get_json()
+ 129      assert clock_before["clock"]["seconds_per_tick"] == 3
+ 130      assert clock_before["clock"]["until_seconds"] == 6
+ 131      runner = app.extensions["world_runner"]
+ 132      now = datetime.now(UTC)
+ 133      assert [runner.run_once(now + timedelta(seconds=offset)) for offset in (10, 20, 30)] == [
+ 134          1,
+ 135          1,
+ 136          0,
+ 137      ]
+ 138      stopped = admin.get(clock_path(scope)).get_json()
+ 139      assert stopped["clock"]["seconds"] == 6 and stopped["clock"]["paused"]
+ 140      assert stopped["activities"][gardener]["progress_seconds"] == 6
+ 141      with serve_game(app, dm, browser) as page:
+ 142          open_console(page)
+ 143          time_view = page.get_by_text("Day 1, 00:00:06")
+ 144          expect(time_view).to_be_visible()
+ 145          print(
+https://github.com/SweetingTech/TableTop_DM/blob/0332a9547aa7cfc28402b78fb821f3e2d086e059/frontend/src/features/campaign/ClockPanel.tsx#L105-L113
+ 105
+ 106  export function ActivityPanel({ snapshot }: { snapshot: CampaignSnapshot }) {
+ 107    const names = new Map(snapshot.inspection.entities.map(entity => [entity.entity_id, entity.name]));
+ 108    const rows = Object.entries(snapshot.current.activities).filter(([id]) => names.has(id));
+ 109    rows.sort(([left], [right]) => (names.get(left) ?? "").localeCompare(names.get(right) ?? ""));
+ 110    return <Panel title="World activity">
+ 111      {rows.length ? <ul className="campaign-activity">{rows.map(([id, activity]) => <li key={id}><div><strong>{names.get(id)}</strong><span>{activity.kind.toLowerCase().replaceAll("_", " ")}</span></div><Status value={activity.status} /></li>)}</ul>
+ 112        : <EmptyState title="No recorded activity" detail="Resident work and routines appear once the world records them." />}
+ 113    </Panel>;
+
+M3: Chromium sees Restored timeline and confirms that the history dropdown selects Active timeline and lists the prior branch as Archived timeline.
+JUnit testcase: test_m3_protect_capture_preview_restore_and_invalidate_open_player_scene[chromium] PASS (18.484s)
+{"retained_checkpoint": "Before the test raid", "preview": "Nyra History\nSet hit points to 6", "protection": {"enabled": true, "hit_points_after_protected_hit": 1, "audit_visible": true}, "timeline_changed": true, "new_timeline_hp": 6, "clock_resumed": true, "archived_draft_cleared": true, "successor_scene_request_without_old_cursor": true, "discarded_event_excluded_from_successor": true, "player_audit_http": 403}
+https://github.com/SweetingTech/TableTop_DM/blob/0332a9547aa7cfc28402b78fb821f3e2d086e059/tests/e2e/test_task14_durable_console_isolated.py#L336-L348
+ 336              page.get_by_role("button", name="Activate restored timeline").click()
+ 337              resume = page.get_by_role("button", name="Resume restored world")
+ 338              expect(resume).to_be_visible(timeout=15000)
+ 339              expect(page.get_by_text("Restored timeline", exact=True)).to_be_visible()
+ 340              after = dm.get(viewpoints).get_json()["timeline"]["branch_id"]
+ 341              assert after != before
+ 342              history = page.get_by_label("History branch")
+ 343              expect(history.locator("option:checked")).to_contain_text("Active timeline")
+ 344              expect(history.locator(f"option[value='{before}']")).to_contain_text(
+ 345                  "Archived timeline"
+ 346              )
+ 347              player_page.bring_to_front()
+ 348              expect(draft).to_have_value("", timeout=15000)
+https://github.com/SweetingTech/TableTop_DM/blob/0332a9547aa7cfc28402b78fb821f3e2d086e059/frontend/src/features/campaign/CampaignTimelinePanel.tsx#L65-L69
+  65    return <>
+  66      <Panel title="Timeline history">
+  67        <div className="campaign-panel-body">
+  68          <label>History branch<select value={branch} onChange={event => setSelected(event.target.value)}>{history.map(row => <option key={row.branch_id} value={row.branch_id}>{row.active ? "Active timeline" : "Archived timeline"} · {row.branch_id.slice(0, 8)}</option>)}</select></label>
+  69          {available("checkpoint.list") ? <CheckpointHistory key={branch} snapshot={snapshot} branch={branch} prepare={available("revision.prepare") && !revision} keep={keep} />
+
+M5: Campaign UI components import and call typed adapters in their feature-local api.ts. The adapter supplies world and branch or run scope to the typed client. The existing frontend report records all 33 rebuilt files matching checked-in bytes.
+Raw frontend report: https://github.com/SweetingTech/TableTop_DM/blob/a4383d8e56f93b89d71524c5d0ba12b5a154e079/docs/verification/section-m/frontend-result.txt
+https://github.com/SweetingTech/TableTop_DM/blob/0332a9547aa7cfc28402b78fb821f3e2d086e059/frontend/src/features/campaign/CampaignOperatorPage.tsx#L1-L13
+   1  import { useCallback, useState, type FormEvent } from "react";
+   2  import { RefreshCw } from "lucide-react";
+   3  import { Link } from "react-router-dom";
+   4  import { useAppContext } from "../../app/AppContext";
+   5  import { PageHeader, Panel, Status } from "../../components/ui/Primitives";
+   6  import { EmptyState, ErrorState, LoadingState } from "../../components/ui/States";
+   7  import { useAuth } from "../auth/AuthContext";
+   8  import { loadCampaign, loadSpectatorStory, setOperatorGrant, type CampaignSnapshot } from "./api";
+   9  import { CampaignAuditPanel } from "./CampaignAuditPanel";
+  10  import { ActivityPanel, ClockPanel } from "./ClockPanel";
+  11  import { CampaignSetupPanel } from "./CampaignSetupPanel";
+  12  import { CampaignTimelinePanel } from "./CampaignTimelinePanel";
+  13  import { OperatorTasksPanel } from "./OperatorTasksPanel";
+https://github.com/SweetingTech/TableTop_DM/blob/0332a9547aa7cfc28402b78fb821f3e2d086e059/frontend/src/features/campaign/CampaignOperatorPage.tsx#L37-L44
+  37  }
+  38
+  39  function CampaignWorkspace({ worldId, viewerId, canGrant }: { worldId: string; viewerId: string; canGrant: boolean }) {
+  40    const [section, setSection] = useState<Section>(sections[0]);
+  41    const load = useCallback((signal: AbortSignal) => loadCampaign(worldId, signal), [worldId]);
+  42    const resource = useCampaignRead(load);
+  43    if (resource.loading) return <LoadingState label="Loading active campaign timeline" />;
+  44    if (resource.error) return <ErrorState message={resource.error} retry={resource.reload} />;
+https://github.com/SweetingTech/TableTop_DM/blob/0332a9547aa7cfc28402b78fb821f3e2d086e059/frontend/src/features/campaign/ClockPanel.tsx#L1-L8
+   1  import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
+   2  import { Pause, Play } from "lucide-react";
+   3  import { DefinitionList, Panel, Status } from "../../components/ui/Primitives";
+   4  import { EmptyState } from "../../components/ui/States";
+   5  import { configureClock, type CampaignSnapshot, type ClockConfiguration } from "./api";
+   6
+   7  function campaignTime(seconds: number) {
+   8    const withinDay = seconds % 86_400;
+https://github.com/SweetingTech/TableTop_DM/blob/0332a9547aa7cfc28402b78fb821f3e2d086e059/frontend/src/features/campaign/ClockPanel.tsx#L40-L65
+  40        const receipt = await configureClock(snapshot, settings);
+  41        if (receipt.status !== "DONE") throw new Error("The world clock change has not completed.");
+  42        setUpdated(settings.paused ? "World clock paused." : "World clock updated.");
+  43        reload();
+  44      } catch (reason) {
+  45        restoreFocus.current = false;
+  46        setError(reason instanceof Error ? reason.message : "Unable to update the world clock.");
+  47      } finally {
+  48        setBusy(false);
+  49      }
+  50    }
+  51
+  52    function run(event: FormEvent) {
+  53      event.preventDefault();
+  54      if (!canConfigure || busy) return;
+  55      const previousTarget = clock?.until_arrival;
+  56      void save({
+  57        paused: false,
+  58        seconds_per_tick: Number(speed),
+  59        offline_policy: policy,
+  60        max_catch_up_ticks: clock?.max_catch_up_ticks ?? 10,
+  61        until_seconds: stop === "time" ? Number(untilSeconds) : null,
+  62        until_arrival: stop === "arrival" ? {
+  63          entity_id: entity, zone_id: zone,
+  64          ...(previousTarget?.entity_id === entity && previousTarget.zone_id === zone
+  65            ? { point: previousTarget.point } : {}),
+https://github.com/SweetingTech/TableTop_DM/blob/0332a9547aa7cfc28402b78fb821f3e2d086e059/frontend/src/features/campaign/api.ts#L137-L177
+ 137  }
+ 138
+ 139  export async function loadCampaign(worldId: string, signal: AbortSignal): Promise<CampaignSnapshot> {
+ 140    const { items: viewpoints, timeline } = await loadViewpoints(worldId, signal);
+ 141    const scope = { worldId, branchId: timeline.branch_id, runId: timeline.run?.run_id ?? null };
+ 142    const [inspect, current, grant] = await Promise.all([
+ 143      callTool<CampaignInspection>(scope, "world.inspect", {}, { signal }),
+ 144      apiRequest<CampaignSnapshot["current"]>(`${branchPath(scope)}/clock`, { signal, cache: "no-store" }),
+ 145      apiRequest<OperatorGrant>(`${worldPath(worldId)}/operator/principal`, { signal, cache: "no-store" }),
+ 146    ]);
+ 147    if (inspect.output.canonical_branch_id !== scope.branchId
+ 148        || inspect.output.continuation_epoch !== timeline.continuation_epoch) {
+ 149      throw new Error("The timeline changed while the campaign was loading. Refresh to open the current timeline.");
+ 150    }
+ 151    return { scope, timeline, viewpoints, inspection: inspect.output, current, grant };
+ 152  }
+ 153
+ 154  export function setOperatorGrant(worldId: string, enabled: boolean, allowRevision: boolean) {
+ 155    return apiRequest<OperatorGrant>(`${worldPath(worldId)}/operator/principal`, {
+ 156      method: "PUT", body: JSON.stringify({ enabled, allow_revision: allowRevision }),
+ 157    });
+ 158  }
+ 159
+ 160  export async function configureClock(snapshot: CampaignSnapshot, configuration: ClockConfiguration) {
+ 161    const previous = snapshot.current.clock;
+ 162    const actor = previous?.executor_actor_id ?? (snapshot.grant.enabled ? snapshot.grant.actor_id : null);
+ 163    if (!actor || !snapshot.scope.runId) throw new Error("Start a live run and assign a world clock executor first.");
+ 164    return callTool(snapshot.scope, "tabletop.clock.configure", {
+ 165      ...configuration, expected_epoch: previous?.epoch ?? 0,
+ 166      executor_actor_id: actor, wall_time: new Date().toISOString(),
+ 167    }, { command: true });
+ 168  }
+ 169
+ 170  export async function listOperatorTasks(worldId: string, signal?: AbortSignal): Promise<OperatorTask[]> {
+ 171    try {
+ 172      return (await apiRequest<{ tasks: OperatorTask[] }>(tasksPath(worldId), { signal, cache: "no-store" })).tasks;
+ 173    } catch (error) {
+ 174      if (error instanceof ApiError && error.status === 404 && error.message === "not_found") {
+ 175        throw new Error("AI DM task history requires a durable campaign server.", { cause: error });
+ 176      }
+ 177      throw error;
