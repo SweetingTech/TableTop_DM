@@ -93,9 +93,9 @@ function TimelineConsole({ activeWorldId, selectedEntityId, onViewpointChange, r
   }, []);
   const reloadScene = resource.reload;
   const refreshProgress = useCallback((step: number) => {
-    const changed = previousStep.current !== null && previousStep.current !== step;
+    const advanced = previousStep.current !== null && step > previousStep.current;
     previousStep.current = step;
-    if (changed) reloadScene();
+    if (advanced) reloadScene();
   }, [reloadScene]);
   const game = resource.data?.data;
   const selectedViewpointId = selectedEntityId || game?.observer_entity_id || "";
