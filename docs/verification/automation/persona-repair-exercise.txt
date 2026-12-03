@@ -1,0 +1,57 @@
+Orderly Task 17 — existing controlled diagnostic persona repair exercise
+Tested revision d8430ad8bc5c674cfb12d6393c4809c92e77f8b4 (trusted final candidate publication).
+Diagnostic draft https://github.com/SweetingTech/TableTop_DM/pull/138.
+
+1. Original scope, controlled failure and isolation
+Exact baseline 66df949d9cc5bb723bbc307f782ebdc979e41dc7. Exact intentionally failing draft head 06eee7c5d48dc60f173a5d53da5b04eb8f7d4601.
+Git diff --numstat: 1	0	persona/generation/generator.py
+Only added source line before deterministic uuid5: generation_key = f"{generation_key}:{uuid.uuid4()}".
+Original task checkpoint and setup posts:
+http://jarvis:8080/b/tabletop-dm-autonomous-campaign/t/17/w/1#p-90806
+http://jarvis:8080/b/tabletop-dm-autonomous-campaign/t/17/w/1#p-90808
+The original pinned image sha256:2ae3ef192cec9e88bd705bf97d08b63e3037b0f5828428ab751c26bed860e73a
+reported orderly.check-result/v1 PASSED with three image-owned persona probes on the untouched baseline and FAILED
+('TableTop DM persona determinism probe failed') on the one-line candidate. Those are original worker-local checkpoint
+results published before the draft, with a separate checkpoint tying the exact same source to the pushed draft head.
+GitHub #138 is still OPEN DRAFT. Local git merge-base --is-ancestor for the failing commit against origin/main returns 1.
+The exercise stays isolated in its diagnostic draft.
+
+2. Exact same PR automatic repairs, trusted probe and GitHub CI
+Original exact-head findings by the Orderly GitHub App:
+https://github.com/SweetingTech/TableTop_DM/pull/138#issuecomment-7230291956
+First verified bot publication 1e88b83eb31ca36833f00b3bfe91a8ebee9dd220, repair 8b4f683a-a447-58a0-9d6b-58f4c3d9e51f,
+trusted receipt ffe4dc91-7a29-4032-bbc7-620223e9d855, snapshot SHA256 d8527451c87b06b5a21ca391d56bcb91156844ef4f72c71ca19f506a9fc7e99b.
+Verified snapshot and publication:
+http://jarvis:8080/b/tabletop-dm-autonomous-campaign/t/19/w/1#p-92384
+http://jarvis:8080/b/tabletop-dm-autonomous-campaign/t/19/w/1#p-92385
+Final verified bot publication d8430ad8bc5c674cfb12d6393c4809c92e77f8b4, repair 3e9fb37b-5f74-5293-9519-8c40957b5f51,
+trusted receipt d1cc1009-ce91-4939-b9f7-fca61bff368a, snapshot SHA256 c93e6e57f00235c4cede95952ddf04c50e48ed15b1843cb01e6010e556c88a18.
+Verified snapshot and publication:
+http://jarvis:8080/b/tabletop-dm-autonomous-campaign/t/25/w/1#p-93326
+http://jarvis:8080/b/tabletop-dm-autonomous-campaign/t/25/w/1#p-93328
+Oracle independent acceptance:
+http://jarvis:8080/b/tabletop-dm-autonomous-campaign/t/25/w/1#p-93353
+Task 25 native acceptance remains VALID, acceptance session ec7a0be1-8bf6-4557-98a9-81b93740e88b, verdict 8ba19bc7-5b9b-4e6c-8949-bd08de539972.
+
+3. Review and notification receipts
+The GitHub App notified @SweetingTech on the exact failing head via HELP_WORKER action 864f1288-3957-4eb6-9125-eab497dbcb8f (native SENT, comment 7233027643).
+https://github.com/SweetingTech/TableTop_DM/pull/138#issuecomment-7233027643
+The Orderly Codex CLI exact final review found no concrete issues. Native FALLBACK_REVIEW SENT records are 7235838597 and 7245615927, published by the App:
+https://github.com/SweetingTech/TableTop_DM/pull/138#issuecomment-7235838597
+https://github.com/SweetingTech/TableTop_DM/pull/138#issuecomment-7245615927
+Both independently verified probe results and the recorded CI predate this reconciliation. No GitHub checks were rerun.
+
+
+Existing GitHub check quality SUCCESS on d8430ad8bc5c674cfb12d6393c4809c92e77f8b4. https://github.com/SweetingTech/TableTop_DM/actions/runs/46120311705/job/140903162609
+
+Existing GitHub check playwright SUCCESS on d8430ad8bc5c674cfb12d6393c4809c92e77f8b4. https://github.com/SweetingTech/TableTop_DM/actions/runs/46120311627/job/140903162149
+
+Existing GitHub check integration SUCCESS on d8430ad8bc5c674cfb12d6393c4809c92e77f8b4. https://github.com/SweetingTech/TableTop_DM/actions/runs/46120311705/job/140903162697
+
+Existing GitHub check image SUCCESS on d8430ad8bc5c674cfb12d6393c4809c92e77f8b4. https://github.com/SweetingTech/TableTop_DM/actions/runs/46120311705/job/140903162424
+
+Native first published repair whole CHECK_STDOUT artifact 6fb6556b-84ac-53d1-8fd0-c2aea7982f34, run 74f79b7a-348b-437c-a1f0-b0dfa8a52db2. Wrapper SHA-256 98a007583a4fa054522c5eed120fd2f91c01813e24ed91f429f278316408b357. Stream SHA-256 405a56d670c81aa093c3096464eeb2cfecd932ff0ee3f0e286b25640fcddcac8.
+Decoded stdout: {"schema": "orderly.check-result/v1", "outcome": "PASSED", "summary": "Three image-owned TableTop DM persona probes passed on the measured snapshot."}
+
+Native final published repair whole CHECK_STDOUT artifact 07efe44a-66e6-51d6-a32c-5daa949ea183, run 3e6cb4e2-8262-49c7-adb9-77a80c75a307. Wrapper SHA-256 98a007583a4fa054522c5eed120fd2f91c01813e24ed91f429f278316408b357. Stream SHA-256 405a56d670c81aa093c3096464eeb2cfecd932ff0ee3f0e286b25640fcddcac8.
+Decoded stdout: {"schema": "orderly.check-result/v1", "outcome": "PASSED", "summary": "Three image-owned TableTop DM persona probes passed on the measured snapshot."}
