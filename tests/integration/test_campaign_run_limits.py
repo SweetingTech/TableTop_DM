@@ -19,6 +19,8 @@ from infra.migrate import discover, migrate
 from kernel.database import transaction
 from kernel.operator_task_repository import PostgresOperatorTasks
 from kernel.scheduling import WORLD_VISITS_PER_PASS, next_world_visits
+from tests.integration.test_campaign_checkpoint_retention import manual_capture
+from tests.integration.test_campaign_revision_plans import request_for, revision_path
 from tests.integration.test_operator_acceptance import ready_to_poll
 from tests.integration.test_operator_planning import OperatorFixture, natural
 from tests.integration.test_operator_tasks import submit_task, task_body, task_path, world_grant
@@ -176,6 +178,36 @@ def test_final_verification_wait_limit_preserves_the_prior_committed_step(
     assert finished["status"] == "COMPLETED"
     assert finished["progress"]["receipts"][0] == prior
     assert finished["progress"]["receipts"][-1]["receipt"]["status"] == "DONE"
+
+
+def test_archived_planning_scope_blocks_the_queued_task_without_calling_the_provider(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    stack = isolated_integration_stack
+    app, (admin, _, _, _, _, _, scope) = prepare(stack, monkeypatch, tmp_path)
+    world_grant(admin, scope)
+    queued = submit_task(admin, scope, natural(scope, "Check the guard", "archived-planning"))
+    checkpoint = manual_capture(admin, scope)
+    revision = request_for(checkpoint)
+    path = revision_path(scope)
+    assert admin.post(path, json=revision).status_code == 200
+    activated = admin.post(f"{path}/{revision['request_id']}/activate")
+    assert activated.status_code == 200, activated.get_json()
+    assert activated.get_json()["receipt"]["branch_id"] != scope["branch_id"]
+
+    provider = OperatorFixture()
+    runner = app.extensions["operator_task_runner"]
+    runner.provider = provider
+    assert runner.run_once() == 1
+    status = admin.get(f"{task_path(scope)}/{queued['task_id']}").get_json()
+    assert (
+        status["status"] == "BLOCKED"
+        and status["progress"]["failure"] == "operator_timeline_changed"
+    )
+    assert runner.run_once() == 0 and provider.requests == []
+    with transaction(dsn=stack.admin_url) as conn, conn.cursor() as cursor:
+        cursor.execute("SELECT count(*) FROM sim.campaign_planning_reservations")
+        assert cursor.fetchone() == (0,)
 
 
 def test_036_upgrades_existing_task_queue_without_rewriting_tasks(

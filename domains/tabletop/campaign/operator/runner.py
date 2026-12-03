@@ -269,11 +269,11 @@ class OperatorTaskRunner:
             )
         reservation = self.queue.reserve_planning_call(lease, self.limits.planning_calls_per_run)
         if reservation != "RESERVED":
-            failure = (
-                "operator_model_budget_exhausted"
-                if reservation == "EXHAUSTED"
-                else "operator_model_call_already_reserved"
-            )
+            failure = {
+                "EXHAUSTED": "operator_model_budget_exhausted",
+                "ALREADY_RESERVED": "operator_model_call_already_reserved",
+                "STALE_TIMELINE": "operator_timeline_changed",
+            }[reservation]
             return self.queue.finish(
                 lease, progress.model_copy(update={"failure": failure}), "BLOCKED"
             )

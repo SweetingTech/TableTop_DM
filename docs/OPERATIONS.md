@@ -43,6 +43,9 @@ campaign operator's world grant before a provider call. Restarting, losing a lea
 response does not refund a reservation. The count covers logical planning dispatches in a live run;
 request time and output tokens still have separate provider limits. A task that exhausts the run's
 planning allowance becomes `BLOCKED` with `operator_model_budget_exhausted`.
+A queued instruction whose timeline was archived becomes `BLOCKED` with
+`operator_timeline_changed` before making a model call. Submit a new instruction on the current
+timeline if the request still applies.
 
 `TTDM_OPERATOR_MAX_VERIFICATION_POLLS` defaults to 3,600 and accepts 1–86,400. A pending final
 verification uses the existing one-second minimum delay and persists its poll count. On exhaustion

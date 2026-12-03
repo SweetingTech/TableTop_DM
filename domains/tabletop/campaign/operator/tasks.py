@@ -11,7 +11,7 @@ from domains.tabletop.campaign.operator.tools import EmptyRequest, ToolReceipt
 from domains.tabletop.campaign.operator.verification import WorldVerificationRequest
 
 TaskStatus = Literal["QUEUED", "RUNNING", "COMPLETED", "FAILED", "BLOCKED", "CANCELLED"]
-PlanningReservation = Literal["RESERVED", "EXHAUSTED", "ALREADY_RESERVED"]
+PlanningReservation = Literal["RESERVED", "EXHAUSTED", "ALREADY_RESERVED", "STALE_TIMELINE"]
 DELEGATE_TOOL = "task.delegate"
 
 
