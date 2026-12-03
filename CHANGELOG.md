@@ -2,6 +2,8 @@
 
 - Document a repeatable autonomous campaign playtest with local LM Studio or Ollama, and reconcile
   the operator, player, and deployment guides with shipped behavior.
+- Accept a single Markdown JSON block from prompt-only model providers while preserving typed
+  validation of the reported actions and plans.
 
 - Support reserved characters in PostgreSQL and Redis credentials when starting the Docker
   Compose stack.

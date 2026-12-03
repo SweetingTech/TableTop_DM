@@ -213,6 +213,14 @@ class OpenAICompatibleChat:
             raise ProviderRequestError(
                 "provider_invalid_response", "provider response invalid", usage=measured
             ) from None
+        if not self.json_mode:
+            lines = content.strip().splitlines()
+            if (
+                len(lines) > 2
+                and lines[0].strip().lower() in {"```", "```json"}
+                and lines[-1].strip() == "```"
+            ):
+                content = "\n".join(lines[1:-1])
         return content, measured
 
 

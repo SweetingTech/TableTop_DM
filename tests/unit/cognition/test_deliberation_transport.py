@@ -96,6 +96,30 @@ def test_retry_uses_same_bounded_payload_and_records_real_usage(model_server):
     assert "seed" not in body and body["max_completion_tokens"] == 256
 
 
+@pytest.mark.parametrize(
+    ("json_mode", "prefix", "action", "used_model"),
+    [
+        (False, "", "east", True),
+        (False, "The result follows:\n", "east", False),
+        (False, "", "unknown", False),
+        (True, "", "east", False),
+    ],
+)
+def test_prompt_only_provider_accepts_one_json_fence_without_weakening_action_validation(
+    model_server, json_mode, prefix, action, used_model
+):
+    url, requests, replies = model_server
+    reply = chat_reply(action)
+    message = reply["choices"][0]["message"]
+    message["content"] = f"{prefix}```json\n{message['content']}\n```"
+    replies.append((200, reply))
+    provider = OpenAICompatibleDeliberation(url, "local-fixture", json_mode=json_mode)
+    result = TypedDeliberationGateway().decide(decision_request(), {"west": 2, "east": 1}, provider)
+    assert result.used_model is used_model
+    assert result.response.action == ("east" if used_model else "west")
+    assert ("response_format" in requests[0][1]) == json_mode
+
+
 def test_unknown_action_and_oversized_context_fall_back_using_stable_codes(model_server):
     url, requests, replies = model_server
     replies.append((200, chat_reply("PROVIDER_PRIVATE_OUTPUT")))

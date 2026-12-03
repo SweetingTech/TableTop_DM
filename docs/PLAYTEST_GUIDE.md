@@ -106,7 +106,8 @@ makes it easier to distinguish a cold-start timeout from a rejected plan. A mode
 confirms reachability. A successful AI DM run also needs a prompt response within the configured
 timeout and a plan that passes application validation. If the provider explicitly rejects
 `response_format: json_object`, set the affected tier's `TTDM_*_JSON_MODE=0` and retry after
-recreating the test services. TableTop DM still validates the returned plan or choice.
+recreating the test services. That mode accepts plain JSON or a single complete Markdown JSON
+block. TableTop DM validates the returned plan or choice before it can be used.
 
 ## 3. Start the stack and prepare two players
 

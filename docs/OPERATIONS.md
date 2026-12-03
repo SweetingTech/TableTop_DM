@@ -386,7 +386,8 @@ and set the corresponding `TTDM_*_RUNTIME_KIND` to `LOCAL_LLM`. Configure `TTDM_
 and generated speech. The [playtest guide](PLAYTEST_GUIDE.md#2-start-a-model-provider) shows how
 to verify the path from a container and check that the campaign actually used the model.
 For LM Studio, use `TTDM_*_JSON_MODE=0` for each enabled tier if the endpoint rejects
-`response_format: json_object`. The application still requires and validates JSON responses.
+`response_format: json_object`. In that mode, TableTop DM accepts plain JSON or a single complete
+Markdown JSON block and validates the contents against the same typed response contract.
 To apply the same configuration to your regular Compose project, set the values in its private
 `.env` and recreate the services with `uv run python scripts/manage.py start`.
 
