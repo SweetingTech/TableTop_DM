@@ -1,0 +1,46 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="Task 27 focused local tests">
+  <testsuite name="local-provider" errors="0" failures="0" skipped="0" tests="28" time="26.599" timestamp="2026-12-03T09:26:58.290566-05:00">
+    <testcase classname="tests.unit.cognition.test_deliberation_transport" name="test_retry_uses_same_bounded_payload_and_records_real_usage" time="0.614" />
+    <testcase classname="tests.unit.cognition.test_deliberation_transport" name="test_prompt_only_provider_accepts_one_json_fence_without_weakening_action_validation[False--east-True]" time="0.524" />
+    <testcase classname="tests.unit.cognition.test_deliberation_transport" name="test_prompt_only_provider_accepts_one_json_fence_without_weakening_action_validation[False-The result follows:\n-east-False]" time="0.526" />
+    <testcase classname="tests.unit.cognition.test_deliberation_transport" name="test_prompt_only_provider_accepts_one_json_fence_without_weakening_action_validation[False--unknown-False]" time="0.525" />
+    <testcase classname="tests.unit.cognition.test_deliberation_transport" name="test_prompt_only_provider_accepts_one_json_fence_without_weakening_action_validation[True--east-False]" time="0.527" />
+    <testcase classname="tests.unit.cognition.test_deliberation_transport" name="test_unknown_action_and_oversized_context_fall_back_using_stable_codes" time="0.536" />
+    <testcase classname="tests.unit.cognition.test_deliberation_transport" name="test_deadline_limits_failed_model_attempts_and_configuration_is_opt_in" time="0.045" />
+    <testcase classname="tests.unit.cognition.test_deliberation_transport" name="test_privileged_api_uses_only_a_provider_matching_the_runtime_kind" time="1.145" />
+    <testcase classname="tests.unit.cognition.test_deliberation_transport" name="test_live_advice_uses_configured_provider_and_reuses_scoped_receipt" time="2.336" />
+    <testcase classname="tests.unit.cognition.test_deliberation_transport" name="test_two_threats_bind_action_names_to_correct_fiction_references" time="0.525" />
+    <testcase classname="tests.unit.cognition.test_dialogue_generation" name="test_provider_can_ground_a_reply_in_old_learned_lore_without_hidden_sources" time="0.007" />
+    <testcase classname="tests.unit.cognition.test_dialogue_generation" name="test_generated_speech_reaches_runner_and_receipt_retry_does_not_call_again" time="2.136" />
+    <testcase classname="tests.unit.cognition.test_dialogue_generation" name="test_untrusted_speech_falls_back_without_executing_provider_fields[answer0]" time="2.093" />
+    <testcase classname="tests.unit.cognition.test_dialogue_generation" name="test_untrusted_speech_falls_back_without_executing_provider_fields[answer1]" time="2.175" />
+    <testcase classname="tests.unit.cognition.test_dialogue_generation" name="test_untrusted_speech_falls_back_without_executing_provider_fields[answer2]" time="2.294" />
+    <testcase classname="tests.unit.cognition.test_dialogue_generation" name="test_untrusted_speech_falls_back_without_executing_provider_fields[answer3]" time="2.243" />
+    <testcase classname="tests.unit.cognition.test_dialogue_generation" name="test_untrusted_speech_falls_back_without_executing_provider_fields[answer4]" time="2.255" />
+    <testcase classname="tests.unit.cognition.test_dialogue_generation" name="test_provider_http_error_is_bounded_and_not_exposed" time="2.070" />
+    <testcase classname="tests.unit.cognition.test_dialogue_generation" name="test_off_does_not_select_a_provider_and_invalid_configuration_fails_closed" time="0.002" />
+    <testcase classname="tests.unit.cognition.test_dialogue_generation" name="test_total_deadline_and_inflight_limit_contain_stalled_transports" time="0.058" />
+    <testcase classname="tests.unit.cognition.test_dialogue_generation" name="test_multiple_turns_include_own_previous_reply_and_current_experience" time="2.294" />
+    <testcase classname="tests.unit.kernel.test_operator_planning" name="test_operator_transport_is_opt_in_and_uses_distinct_planning_context" time="0.543" />
+    <testcase classname="tests.unit.kernel.test_operator_planning" name="test_operator_plan_has_one_outcome_and_keeps_schema_property_names" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_operator_planning" name="test_rival_faction_outcome_matches_requested_count_and_excludes_existing[ids0-True]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_operator_planning" name="test_rival_faction_outcome_matches_requested_count_and_excludes_existing[ids1-False]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_operator_planning" name="test_rival_faction_outcome_matches_requested_count_and_excludes_existing[ids2-False]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_operator_planning" name="test_rival_faction_outcome_matches_requested_count_and_excludes_existing[ids3-False]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_operator_planning" name="test_named_arrival_requires_an_unambiguous_subject_and_destination" time="0.001" />
+  </testsuite>
+  <testsuite name="exact-scenarios" errors="0" failures="0" skipped="0" tests="7" time="123.624" timestamp="2026-12-03T09:29:32.804985-05:00">
+    <testcase classname="tests.integration.test_campaign_story" name="test_story_raid_and_faction_work_continue_without_a_player_and_choices_keep_consequences" time="11.279" />
+    <testcase classname="tests.integration.test_party" name="test_party_invitation_and_consent_survive_restart_and_replay" time="12.187" />
+    <testcase classname="tests.integration.test_scene_refresh" name="test_scene_refresh_reads_external_projector_without_replacing_shared_cache" time="7.459" />
+    <testcase classname="tests.e2e.test_task14_durable_console_isolated" name="test_m1_install_edit_spectate_and_advance_resident_work_without_browsers[chromium]" time="24.108" />
+    <testcase classname="tests.e2e.test_task14_durable_console_isolated" name="test_m2_m5_private_instruction_through_durable_runner_and_recoverable_fetch_states[chromium]" time="19.041" />
+    <testcase classname="tests.e2e.test_task14_durable_console_isolated" name="test_m3_protect_capture_preview_restore_and_invalidate_open_player_scene[chromium]" time="24.587" />
+    <testcase classname="tests.e2e.test_controller_runner_isolated" name="test_player_leaves_autonomy_acts_and_player_returns[chromium]" time="23.864" />
+  </testsuite>
+  <testsuite name="guide-operator-http" errors="0" failures="0" skipped="0" tests="2" time="23.928" timestamp="2026-12-03T09:40:38.509019-05:00">
+    <testcase classname="tests.integration.test_campaign_operator_tools" name="test_checkpoint_and_revision_tools_use_existing_durable_receipts_across_restart" time="13.555" />
+    <testcase classname="" name="test_playtest_guide_operator_read_uses_live_branch_and_typed_request" time="8.433" />
+  </testsuite>
+</testsuites>

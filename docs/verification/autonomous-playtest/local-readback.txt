@@ -1,0 +1,109 @@
+Orderly Task 27 — TableTop DM playtest, local providers, and Docker verification
+Final source candidate 4473fcdc1de5fd16b99cf361b69f5239c7b255c3, first patched source b0570292e081d3b07c6ebc6a1964f4a644113c2f.
+Only docs/PLAYTEST_GUIDE.md differs between these revisions and the exact native image-test source 351ecef4f8553a3f3f1959965e445ef226e1180c. Runtime code, compiled UI and migrations are identical.
+Guide https://github.com/SweetingTech/TableTop_DM/blob/4473fcdc1de5fd16b99cf361b69f5239c7b255c3/docs/PLAYTEST_GUIDE.md
+PR https://github.com/SweetingTech/TableTop_DM/pull/172
+
+Guide checks and scope
+Corrected the accepted A–N repository checklist and stale roles, operations, API, and network notes.
+The guide isolates its own Compose project, provisions a two-player Saltworks fixture, checks an unattended dilemma and
+autonomous character activity, and shows how to check separate handoff, durable restart, and recovery outcomes. The
+clock is configured before starting resident work. Missing full unattended story-choice coverage remains explicitly open.
+The guide check parsed its three JavaScript snippets and generated actual validated WorldDefinition and StoryDefinition fixtures.
+
+34 Markdown files and 440 local links verified. Two schema-validated fixtures and 3 browser scripts passed checks.
+
+Docker cleanup and protected production upgrade
+Initial inventory contained 73 obsolete test containers, 47 associated named volumes, one attributable anonymous volume
+and 14 networks. Removed the identified superseded test groups, verified the old group labels are absent, and cleared
+obsolete TableTop DM image tags. The default project's four named volumes, detached unknown legacy PostgreSQL data
+and all three running memory-service containers were preserved. No global Docker prune.
+The inventory retained the previous image by tag for the private verified backup. The four private physical archives
+were written and checksum/structure verified before migrating production 032 to 036. All six existing worlds were
+read back, the same four volume identities were checked, and all six application and worker services were running.
+
+{"default_ready": true, "retained_image_tags": ["local", "t26-97fb59a", "i5-9f84c34"], "unrelated_memory_containers_running": 3, "verified_active_and_legacy_campaign_volumes": 5, "verified_disposable_projects_absent": 14, "verified_standalone_tests_absent": 4, "worlds": 6}
+
+{"default_ready": true, "new_migration": "036_campaign_planning_reservations.sql", "old_migration": "032_archive_narration_fence.sql", "private_backup_verified": true, "runtime_services_running": 6, "volumes_reused": 4, "worlds_after": 6, "worlds_before": 6}
+
+Local provider transport checks
+The app containers reached Ollama and LM Studio via host.docker.internal. The provider listeners were loopback only.
+LM Studio rejected json_object, and the prompt-only adapter reproduced a complete fenced JSON response from a
+32,226-byte native planning request. The compatibility patch unwraps a complete JSON fence in prompt-only mode.
+The red regression had one expected failure and three controls passing before the patch. After the patch the correct
+response was accepted and prose, unknown actions, and explicit JSON-mode fenced outputs remained rejected.
+The production planning and action authorization still validate the returned typed JSON before effects can execute.
+LM Studio generated both bare and schema-constrained valid JSON in short diagnostic controls. The application uses
+the prompt-only setting for the verified native task. No models were downloaded.
+
+{"provider": "LM Studio", "mode": "plain", "model_generated": true, "strict_json": true, "markdown_fenced": false, "seconds": 0.63}
+{"provider": "LM Studio", "mode": "schema", "model_generated": true, "strict_json": true, "markdown_fenced": false, "seconds": 0.42}
+
+{"payload_bytes": 32226, "strict_json": false, "markdown_fenced": true, "content_bytes": 147, "elapsed": 0.87}
+
+Isolated application transcript, followed by the later patched-image native pass
+The statement about no default changes inside the isolated run refers to that run only. The separately authorized
+ordinary Docker upgrade is recorded above. The IDs below belong to disposable test worlds and tasks.
+
+TableTop DM Task 27 - bounded live campaign and real-provider acceptance attempts
+
+The application was run in the disposable Compose project ttdm-task27-playtest. Its application port was bound to host loopback on 61924. The exact tested application image was sha256:dba680bc277432db2ebcb31213f441b8e4ae46d59803e02b949241d9d235a735, built from 97fb59a649bece262232a6f4bdcd6931f117dc45 and tree-matched to main merge 650c9def75164be377e2b952593637b3205e2d6a. No default stack or persistent campaign was changed. Setup and human actions used documented real HTTP APIs with separate application identities.
+
+Successful bounded story/lifecycle results
+Ready: {"postgres": true, "redis": true, "qdrant": true}, packaged migration 036_campaign_planning_reservations.sql.
+New durable scope: world bfd0b0ab-42f6-4056-936c-ad7f30ca8e91, branch b31b8e82-696f-4c92-8ff7-0604d731cec7, run 9c5e731a-3dbe-5090-ba3a-56d0105ca1eb. Separate authenticated player account and bound body created.
+No player requests during real worker ticks 0–10. Required raid completed, physical Saltworks stock fell 8→6, gardener advanced 10 seconds, and clock stopped at its boundary; no ending chosen.
+Player saw the clue and safe choice labels with no private plot marker or hidden endings. Controlled character context exposed tabletop.spatial.move but no tabletop.campaign.choose candidate while the clue was visible.
+Explicit human typed choice (not autonomous/model): chose leave; kernel recorded the authored ending Harbor abandoned.
+Separate human history profile read succeeded. Comparable count: 4.
+After the human choice, unattended real worker ticks advanced to 22. Conditional raid completed and stock fell 6→4. Stand-in completed 2 step(s) with state PAUSED.
+Player took control with a fresh epoch. Private recap available=True; entries=2.
+PostgreSQL replay verified canonical branch at state hash 0b1455d8906033d4243e0a4a0df407071b9f94c5865eb595a2781a7cb9463e55.
+
+Durable replay also showed the Free Boats treasury at 5 from its initial 6 after an authored SCOUT order resolved during background time. The first and conditional raids consumed two salt each. The stop and branch replay were read from durable endpoints. No credentials, private provider responses or player auth material are included.
+
+Real-provider results
+- Ollama qwen3.5:4b. Native task 8f5552cc-4fd2-58f5-a079-4a298e5a8175, no typed steps, explicit BODY_ALIVE. The application's worker returned BLOCKED/operator_provider_unavailable, with no plan or receipts. The exact disposable container got HTTP 200 from /v1/models and saw this model. A minimal real JSON chat to /v1/chat/completions with the configured token parameter timed out at 30.04s.
+- Ollama gemma3:4b. Native task 1037916f-1585-5cd3-aefc-750eef43ff77 with the same shape ended BLOCKED/operator_provider_unavailable, no plan or receipts. Replaying its exact 32,107-byte prepared request in the production adapter under the 65,536-byte cap produced ProviderRequestError/provider_deadline at 30.00s. A minimal raw warmup chat returned HTTP 200, stop and valid JSON steps in 25.84s.
+- Warm Ollama gemma3:4b. Native task 30d567f4-b639-5296-aa27-5af8615461b6. Warm native outcome {"state": "BLOCKED", "failure": "invalid_operator_plan", "provider_version": null, "steps": [], "receipts": 0, "BODY_ALIVE_observed": []}.
+- LM Studio alias ttdm-gemma-local-smoke, local endpoint port 1234, JSON mode disabled. Native task 7779ac13-3381-5357-9a6f-976d17a11a42. LM Studio native outcome {"status": "BLOCKED", "failure": "operator_provider_unavailable", "provider_version": null, "plan_tools": [], "durable_receipts": 0, "BODY_ALIVE_observed": [], "elapsed_seconds": 1.61}.
+
+Only the disposable operator-runner was recreated when switching already-installed providers; no model was downloaded. The current disposable operator configuration is LM Studio with JSON mode off. The earlier model attempts and raw sanitized terminal transcript are retained. None of the real-provider attempts above executed a persisted model-derived plan or verified BODY_ALIVE.
+
+Acceptance boundary
+The story passed after an explicit human typed decision. The active authored clue was visible while the stand-in context exposed movement and no tabletop.campaign.choose candidate. This is a direct observed gap for the fully unattended choice-driven ending. Two simultaneous browsers, a Docker restart/rewind sequence within this same story, and generated dialogue acceptance were outside the observed pass. Retain the integrated autonomous playthrough milestone as open.
+Native follow-up LM Studio task 74f89e93-189e-5639-bc2c-11e30247ec17; no typed steps and an explicit BODY_ALIVE outcome.
+Native follow-up result {"status": "BLOCKED", "failure": "operator_provider_unavailable", "provider_version": null, "plan_tools": [], "durable_receipts": 0, "BODY_ALIVE_observed": [], "elapsed_seconds": 3.38}.
+The final LM Studio follow-up used the same native task harness after the test model was reloaded at a 16,384-token context window. The disposable Compose project and source tree were retained for evidence readback.
+Patched-image native follow-up on tabletop-dm-v2:task27-b057029. The same disposable project retains this world and all prior results. LM Studio alias and 16,384 context are unchanged from the previous attempt.
+Native follow-up LM Studio task 9ea2aa2d-a258-51d4-893b-053501a440e8; no typed steps and an explicit BODY_ALIVE outcome.
+Native follow-up result {"status": "COMPLETED", "failure": null, "provider_version": "ttdm-gemma-local-smoke", "plan_tools": ["world.inspect"], "durable_receipts": 2, "BODY_ALIVE_observed": [true], "elapsed_seconds": 3.3}.
+Native follow-up LM Studio task 46476b40-0a62-5a4d-8997-59ce32f3f35a; no typed steps and an explicit BODY_ALIVE outcome.
+Native follow-up result {"status": "COMPLETED", "failure": null, "provider_version": "ttdm-gemma-local-smoke", "plan_tools": ["world.inspect"], "durable_receipts": 2, "BODY_ALIVE_observed": [true], "elapsed_seconds": 3.22}.
+
+Exact native model completion and final guide checks
+The final native test recorded a saved LM Studio plan with one world.inspect step and two durable receipts.
+Exact native test image: sha256:a39c5fe587c238f5f9cad2f7fb6934a98a97a7084298e34ce70c4c05c693a213 351ecef4f8553a3f3f1959965e445ef226e1180c
+Final source-candidate image: sha256:e5758634ff424c3f06ff47a0ba9b81022d4b4d8a4e90c6bb720461058948945e 4473fcdc1de5fd16b99cf361b69f5239c7b255c3
+The guide branch and typed inspection request were corrected in response to source review. The exact guide JavaScript
+generated both requests, real isolated PostgreSQL HTTP calls returned 200, and the clock and stock responses were validated.
+The existing operator/revision restart integration test also passed. All three guide JS snippets passed Node syntax checks.
+Nine PowerShell snippets parsed, and the documented container model-list probe returned installed models.
+
+Final local test lanes
+Unit and contract tests: 800 passed, 323 deselected in 499.88s (0:08:19)
+Raw full-suite JUnit SHA-256: f213c3bd7ec24ec719501b37004d1dae58e020a9a670948977ab5cc0a0972e47
+Focused JUnit contains 28 provider/operator tests, 7 real PostgreSQL and Chromium scenarios, and 2 durable guide/operator HTTP tests.
+Ruff lint and format checks passed for 458 files. Mypy passed for 192 source files.
+
+Final isolated cleanup
+The model playtest project was torn down after verification. Ten containers and four data volumes were removed and the default
+stack still had six worlds. The subsequent isolated guide test project setup added no default resources.
+Guide HTTP test project: 2 containers, 2 volumes, and 1 network removed; all scoped resources absent.
+
+Direct GitHub PR and main ref readback, including exact tree equality
+{"canonical_ref": {"ref": "refs/heads/main", "sha": "e1032f4c077d73c90236136bd4ebf8ec19c6c46a"}, "github_checks_on_merge": 0, "pull_request": {"base_ref": "main", "head_sha": "4473fcdc1de5fd16b99cf361b69f5239c7b255c3", "merge_commit_sha": "e1032f4c077d73c90236136bd4ebf8ec19c6c46a", "merged": true, "number": 172}, "source_review": {"commit_sha": "4473fcdc1de5fd16b99cf361b69f5239c7b255c3", "has_any_findings": false, "has_unresolved_findings": false, "status": "completed"}, "tested_and_merged_tree": "9dfe5c496fa95ca6e3c9bea0dac957d6c74fe801"}
+No GitHub workflow reruns were requested. The tested tree equals the squash merge tree.
+
+Final ordinary Docker activation and cleanup readback
+{"active_services": ["app", "worker", "projector", "runner", "world-runner", "operator-runner"], "browser_route_http": 200, "default_env_unchanged": true, "default_ready": true, "detached_legacy_data_retained": true, "image_id": "sha256:e5758634ff424c3f06ff47a0ba9b81022d4b4d8a4e90c6bb720461058948945e", "image_revision": "4473fcdc1de5fd16b99cf361b69f5239c7b255c3", "migration": "036_campaign_planning_reservations.sql", "preserved_volume_identities": 4, "retained_tags": ["i5-9f84c34", "local"], "retired_tags": ["tabletop-dm-v2:t26-97fb59a", "tabletop-dm-v2:task27-final-351ecef", "tabletop-dm-v2:task27-final-4473fcd"], "worlds": 6}
