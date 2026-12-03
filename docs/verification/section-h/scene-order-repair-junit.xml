@@ -1,0 +1,62 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="scene-order-repair-scene" errors="0" failures="0" skipped="0" tests="41" time="12.709" timestamp="2026-12-03T01:37:09.764393-05:00" hostname="JazzyGo">
+    <properties>
+      <property name="tested_revision" value="e4ae9495a0b59f8457fbe9792d8537a295283786" />
+    </properties>
+    <testcase classname="tests.unit.kernel.test_scene_refresh_api" name="test_scene_refresh_waits_for_observation_without_reexecuting_command" time="0.309" />
+    <testcase classname="tests.unit.kernel.test_scene_refresh_api" name="test_scene_skips_a_validated_observation_missing_from_event_order" time="0.298" />
+    <testcase classname="tests.unit.kernel.test_scene_refresh_api" name="test_scene_refresh_rejects_foreign_viewpoint_and_unknown_receipts" time="0.293" />
+    <testcase classname="tests.unit.kernel.test_scene_refresh_api" name="test_unperceived_action_refresh_completes_without_inventing_experience" time="0.495" />
+    <testcase classname="tests.unit.kernel.test_party_api" name="test_resident_can_decline_join_leave_and_rejoin_without_body_access[False]" time="1.434" />
+    <testcase classname="tests.unit.kernel.test_party_api" name="test_resident_can_decline_join_leave_and_rejoin_without_body_access[True]" time="1.171" />
+    <testcase classname="tests.unit.kernel.test_party_api" name="test_invitation_id_cannot_be_used_from_a_different_body" time="1.248" />
+    <testcase classname="tests.unit.kernel.test_party_coordination" name="test_leadership_and_travel_are_separate_from_body_authority" time="1.319" />
+    <testcase classname="tests.unit.kernel.test_party_coordination" name="test_party_can_only_exchange_contributed_inventory_at_the_cache" time="1.352" />
+    <testcase classname="tests.unit.kernel.test_party_coordination" name="test_hearing_does_not_follow_party_membership" time="1.232" />
+    <testcase classname="tests.unit.kernel.test_party_coordination" name="test_resident_chooses_to_follow_and_walks_their_own_step" time="1.974" />
+    <testcase classname="tests.unit.tabletop.test_spatial_epistemics" name="test_closed_room_freezes_entity_level_witnesses_and_keeps_raw_acl_narrow" time="0.002" />
+    <testcase classname="tests.unit.tabletop.test_spatial_epistemics" name="test_event_grants_require_positive_finite_adjusted_sensation[0-SIGHT-sight_acuity]" time="0.001" />
+    <testcase classname="tests.unit.tabletop.test_spatial_epistemics" name="test_event_grants_require_positive_finite_adjusted_sensation[0-SOUND-hearing_acuity]" time="0.001" />
+    <testcase classname="tests.unit.tabletop.test_spatial_epistemics" name="test_event_grants_require_positive_finite_adjusted_sensation[-1-SIGHT-sight_acuity]" time="0.001" />
+    <testcase classname="tests.unit.tabletop.test_spatial_epistemics" name="test_event_grants_require_positive_finite_adjusted_sensation[-1-SOUND-hearing_acuity]" time="0.001" />
+    <testcase classname="tests.unit.tabletop.test_spatial_epistemics" name="test_event_grants_require_positive_finite_adjusted_sensation[nan-SIGHT-sight_acuity]" time="0.001" />
+    <testcase classname="tests.unit.tabletop.test_spatial_epistemics" name="test_event_grants_require_positive_finite_adjusted_sensation[nan-SOUND-hearing_acuity]" time="0.001" />
+    <testcase classname="tests.unit.tabletop.test_spatial_epistemics" name="test_event_grants_require_positive_finite_adjusted_sensation[inf-SIGHT-sight_acuity]" time="0.001" />
+    <testcase classname="tests.unit.tabletop.test_spatial_epistemics" name="test_event_grants_require_positive_finite_adjusted_sensation[inf-SOUND-hearing_acuity]" time="0.001" />
+    <testcase classname="tests.unit.tabletop.test_spatial_epistemics" name="test_event_grants_require_positive_finite_adjusted_sensation[invalid-SIGHT-sight_acuity]" time="0.001" />
+    <testcase classname="tests.unit.tabletop.test_spatial_epistemics" name="test_event_grants_require_positive_finite_adjusted_sensation[invalid-SOUND-hearing_acuity]" time="0.001" />
+    <testcase classname="tests.unit.tabletop.test_spatial_epistemics" name="test_event_grants_require_positive_finite_adjusted_sensation[None-SIGHT-sight_acuity]" time="0.001" />
+    <testcase classname="tests.unit.tabletop.test_spatial_epistemics" name="test_event_grants_require_positive_finite_adjusted_sensation[None-SOUND-hearing_acuity]" time="0.001" />
+    <testcase classname="tests.unit.tabletop.test_spatial_epistemics" name="test_event_grants_require_positive_finite_adjusted_sensation[1e-12-SIGHT-sight_acuity]" time="0.001" />
+    <testcase classname="tests.unit.tabletop.test_spatial_epistemics" name="test_event_grants_require_positive_finite_adjusted_sensation[1e-12-SOUND-hearing_acuity]" time="0.002" />
+    <testcase classname="tests.unit.tabletop.test_spatial_epistemics" name="test_mixed_emission_grants_only_the_perceived_modality[sight_acuity-SOUND]" time="0.002" />
+    <testcase classname="tests.unit.tabletop.test_spatial_epistemics" name="test_mixed_emission_grants_only_the_perceived_modality[hearing_acuity-SIGHT]" time="0.001" />
+    <testcase classname="tests.unit.tabletop.test_spatial_epistemics" name="test_hearing_uses_strongest_portal_path_independent_of_order[False]" time="0.001" />
+    <testcase classname="tests.unit.tabletop.test_spatial_epistemics" name="test_hearing_uses_strongest_portal_path_independent_of_order[True]" time="0.001" />
+    <testcase classname="tests.unit.tabletop.test_spatial_epistemics" name="test_open_door_or_shout_changes_hearing_deterministically" time="0.002" />
+    <testcase classname="tests.unit.tabletop.test_spatial_epistemics" name="test_one_controller_with_multiple_bodies_does_not_share_physical_knowledge" time="0.001" />
+    <testcase classname="tests.unit.tabletop.test_spatial_epistemics" name="test_testimony_evidence_names_the_speaker_without_claiming_direct_witness" time="0.003" />
+    <testcase classname="tests.unit.tabletop.test_spatial_epistemics" name="test_current_scene_sight_does_not_reveal_entities_behind_a_zone_boundary" time="0.001" />
+    <testcase classname="tests.unit.tabletop.test_spatial_epistemics" name="test_current_scene_sight_respects_observer_visual_limits[profile0]" time="0.001" />
+    <testcase classname="tests.unit.tabletop.test_spatial_epistemics" name="test_current_scene_sight_respects_observer_visual_limits[profile1]" time="0.001" />
+    <testcase classname="tests.unit.tabletop.test_spatial_epistemics" name="test_current_scene_sight_respects_observer_visual_limits[profile2]" time="0.001" />
+    <testcase classname="tests.unit.tabletop.test_spatial_epistemics" name="test_current_scene_sight_acuity_reduces_detail_confidence" time="0.001" />
+    <testcase classname="tests.unit.tabletop.test_spatial_epistemics" name="test_player_role_can_act_only_through_an_explicitly_assigned_body" time="0.001" />
+    <testcase classname="tests.unit.tabletop.test_spatial_epistemics" name="test_sleeping_observer_receives_no_ambient_sight_or_sound_and_old_audience_stays_frozen" time="0.001" />
+    <testcase classname="tests.unit.tabletop.test_spatial_epistemics" name="test_waking_human_movement_preserves_own_event_time_perception" time="0.001" />
+  </testsuite>
+  <testsuite name="scene-order-repair-integration" errors="0" failures="0" skipped="0" tests="2" time="19.231" timestamp="2026-12-03T01:38:31.872028-05:00" hostname="JazzyGo">
+    <properties>
+      <property name="tested_revision" value="e4ae9495a0b59f8457fbe9792d8537a295283786" />
+    </properties>
+    <testcase classname="tests.integration.test_scene_refresh" name="test_scene_refresh_reads_external_projector_without_replacing_shared_cache" time="8.193" />
+    <testcase classname="tests.integration.test_party" name="test_party_invitation_and_consent_survive_restart_and_replay" time="9.876" />
+  </testsuite>
+  <testsuite name="scene-order-repair-browser" errors="0" failures="0" skipped="0" tests="1" time="9.182" timestamp="2026-12-03T01:40:01.045957-05:00" hostname="JazzyGo">
+    <properties>
+      <property name="tested_revision" value="e4ae9495a0b59f8457fbe9792d8537a295283786" />
+    </properties>
+    <testcase classname="tests.e2e.test_scene_refresh_isolated" name="test_scene_refresh_waits_and_never_duplicates_receipts[chromium]" time="8.077" />
+  </testsuite>
+</testsuites>

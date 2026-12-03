@@ -1,0 +1,47 @@
+TTDM Task 16, PR #132 observation-order repair
+Tested head e4ae9495a0b59f8457fbe9792d8537a295283786; original base 2b6f92ba292595369e930bdb959483e836df9660
+PR #170 exact tested head independently reviewed PASS; merged as d05de7f8a2b2ab6ec1fc10ff1e29f430e880b428.
+Original PR #132 merged as 68a20b209881830604764c58cc4bd6adf252b659.
+Original finding https://github.com/SweetingTech/TableTop_DM/pull/132#issuecomment-7226825225
+Corrective PR https://github.com/SweetingTech/TableTop_DM/pull/170
+Hosted exact-head review https://github.com/SweetingTech/TableTop_DM/pull/170#issuecomment-7370148828
+Orderly source review aab04b34-a151-448f-9fef-f853b418067b, generation 1, state REVIEWED and verdict PASS.
+
+Production route reproduces the lookup/order mismatch. Three committed dialogue events are
+visible in canonical order through the scene endpoint before changing the ordering view.
+The test's PartialEventOrder intentionally omits only the second source from iteration while
+leaving its .get lookup available. Original validated_observations succeeds with its frozen
+observer grant. The old unguarded index entry raised KeyError, which the API translated to 404.
+Raw failing test output at 2b6f92ba292595369e930bdb959483e836df9660 with the regression added:
+>       assert response.status_code == 200
+E       assert 404 == 200
+E        +  where 404 = <WrapperTestResponse streamed [404 NOT FOUND]>.status_code
+FAILED tests/unit/kernel/test_scene_refresh_api.py::test_scene_skips_a_validated_observation_missing_from_event_order
+1 failed, 3 deselected in 9.88s
+
+The fixed route returns 200 and the exact first and third source event IDs in canonical order.
+Only events present in the local order snapshot participate in sorting and the newest-80 slice.
+The same-world, same-branch frozen grant and payload mask validation still precede ordering.
+The existing presentation-time source lookup and skip remain. No visibility or role was widened.
+
+Local command and outcome readback, exact reviewed source:
+- uv run --no-sync python -m pytest -m 'unit or contracts' tests -q --junitxml=<temporary local path>
+  Raw JUnit aggregate 794 tests in 425.384 s, errors=0, failures=0, skipped=0.
+  Complete raw local result XML SHA-256 351c75b578a60ef10ff99e62b3a3088ea49214487c5699d9b3a9d96023fb1423.
+- uv run --no-sync ruff check .; uv run --no-sync ruff format --check .
+  All checks passed, 456 files already formatted.
+- uv run --no-sync mypy kernel persona cognition population experiments domains identity infra main.py
+  Success: no issues found in 191 source files.
+- npm --prefix frontend run lint and test; 82 tests across 14 suites passed.
+- npm --prefix frontend run build -- --outDir <temporary local path>
+  All 33 production assets match committed Git blobs, after normalizing Windows newlines in index.html.
+- Narrow API and spatial/party, disposable PostgreSQL and Redis (ready Compose), and authenticated Chromium reference app: see actual JUnit cases in scene-order-repair-junit.xml.
+  The PostgreSQL scene refresh test exercises external projector restart/readback. The party test exercises consent, API restart, exact retry and replay.
+No GitHub Actions runs were started or rerun for the corrective source.
+
+scene-order-repair-scene: 41 passed, 0 failed, 0 errors, 0 skipped
+scene-order-repair-integration: 2 passed, 0 failed, 0 errors, 0 skipped
+  PASS tests.integration.test_scene_refresh::test_scene_refresh_reads_external_projector_without_replacing_shared_cache (8.193 s)
+  PASS tests.integration.test_party::test_party_invitation_and_consent_survive_restart_and_replay (9.876 s)
+scene-order-repair-browser: 1 passed, 0 failed, 0 errors, 0 skipped
+  PASS tests.e2e.test_scene_refresh_isolated::test_scene_refresh_waits_and_never_duplicates_receipts[chromium] (8.077 s)
