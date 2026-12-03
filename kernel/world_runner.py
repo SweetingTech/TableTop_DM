@@ -11,6 +11,7 @@ from kernel.application import SimulationApplication
 from kernel.contracts import BranchKind, CommandProposal, RunKind
 from kernel.due_work import ClockLeaseLost, PostgresDueWork
 from kernel.errors import KernelError
+from kernel.worker_status import WorkerHeartbeat
 
 
 class WorldRunner:
@@ -80,6 +81,8 @@ class WorldRunner:
         return submitted
 
     def run_forever(self) -> None:
+        heartbeat = WorkerHeartbeat("world-runner")
         while True:
             self.run_once()
+            heartbeat.pulse()
             time.sleep(0.25)

@@ -12,6 +12,23 @@ prerequisites, delegated child IDs, failures and cancellation status.
 Migration 035 upgrades already enabled optional timeline grants so the service can use the
 durable checkpoint, restore and resume services in that world.
 
+## Campaign runtime status
+
+Use `/readyz` to check that the service and its configured dependencies can accept requests.
+Use the authenticated [`operator/status` endpoint](API_AND_WORKFLOWS.md#discovery-and-health) to
+check the world clock, task queue and projector together. A running clock more than five seconds
+past its scheduled tick is `OVERDUE`. A paused or checkpoint-held campaign has its own status.
+The world, character, projector and operator workers publish one Redis pulse per five seconds
+while their loops complete. Pulses expire after 45 seconds. A missing pulse can mean the worker
+has never started, exited or stalled. If Redis is unavailable, the endpoint reports that
+telemetry state while retaining the durable campaign diagnostics.
+
+Worker status is shared through the same PostgreSQL target and Redis configuration as the API.
+An operator provider changes to `AVAILABLE` or `UNAVAILABLE` only after an actual planning call.
+A live worker with no configured provider reports `UNCONFIGURED`. An observation older than five
+minutes, or the absence of a worker pulse, reports `UNKNOWN`. The status endpoint makes no model
+requests and returns no model URL, token, private task text or hidden campaign state.
+
 ## Campaign DM model
 
 The managed stack starts `operator-runner` automatically. It can execute a supplied typed plan

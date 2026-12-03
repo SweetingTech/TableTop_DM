@@ -4466,6 +4466,7 @@ def create_app(
         DurableTools,
     )
     from kernel.api.campaign_operator import register_campaign_operator
+    from kernel.api.campaign_status import register_campaign_status
     from kernel.api.npc_goals import make_goal_reader, register_npc_card_binding
     from kernel.api.operator_tasks import register_operator_tasks
     from kernel.api.world_time import register_world_time
@@ -4560,6 +4561,7 @@ def create_app(
         if database_dsn
         else configure_operator_reference,
     )
+    register_campaign_status(app, controller_snapshot, current_actor_id, database_dsn or None)
     if database_dsn:
         operator_tasks = PostgresOperatorTasks(database_dsn)
         app.extensions["operator_task_runner"] = OperatorTaskRunner(

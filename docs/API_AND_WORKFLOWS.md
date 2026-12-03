@@ -458,6 +458,7 @@ UI visibility is never treated as authorization.
 | --- | --- |
 | `GET /healthz` or `/api/v2/health/live` | process liveness |
 | `GET /readyz` or `/api/v2/health/ready` | dependency and migration readiness |
+| `GET /api/v2/worlds/{world_id}/operator/status` | authenticated campaign progress and worker diagnostics |
 | `GET /api/v2/meta` | runtime mode and contract metadata |
 | `GET /api/v2/bootstrap` | worlds, active context, authenticated actor, and client bootstrap data |
 | `GET /api/v2/commands/contracts` | registered typed command schemas |
@@ -465,6 +466,14 @@ UI visibility is never treated as authorization.
 
 Readiness returns `503` with per-dependency details if a configured PostgreSQL, Redis, Qdrant, or
 migration check is unavailable.
+
+Campaign status requires a signed-in world manager with `world.read.all` and `entity.control`.
+It returns the current branch, continuation epoch, clock executor, time, next due time, and
+clock phase. The durable response includes due work and retry or lease timing, projector backlog
+and age, and aggregate task failures or expired leases for that world. Responses use `no-store`.
+Worker pulses reflect successful passes through the separate processes. Operator model availability
+reflects a recent result from the operator worker, with `UNKNOWN` before any observation or after
+it expires. The response contains no task instructions, provider configuration, or event payloads.
 
 ## Administrator workflow
 
