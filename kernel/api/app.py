@@ -911,9 +911,9 @@ def create_app(
                 bindings=character_bindings,
                 cards=portal.repository,
                 profile_reader=pinned_character_profile,
-                # A route is perceived physically in this locked state. Preserve the
-                # human choice even when an unrelated observation is still projecting.
-                require_complete_experience=proposal.command_type != CHOOSE,
+                # Retain a physically perceived human route for audit during projection lag.
+                # Incomplete evidence is ineligible for contextual learning.
+                allow_pending_experience=proposal.command_type == CHOOSE,
             )
         except CharacterContextPending:
             # Movement uses the locked physical scene. Contextual training needs
@@ -955,6 +955,7 @@ def create_app(
                         options=options,
                         chosen_key=selected,
                         utterance_cadence=cadence,
+                        experience_complete=resolved.experience_complete,
                     ).model_dump(mode="json")
         if movement is None and choice is None:
             return None

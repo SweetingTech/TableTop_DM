@@ -182,6 +182,7 @@ class HumanChoiceEvidence(BaseModel):
     options: tuple[ChoiceOption, ...]
     chosen_key: str
     utterance_cadence: SpeechCadence | None = Field(default=None, exclude_if=lambda v: v is None)
+    experience_complete: bool = Field(default=True, exclude_if=lambda value: value)
 
     @model_validator(mode="after")
     def selected_option(self) -> HumanChoiceEvidence:
@@ -212,6 +213,10 @@ class HumanChoiceEvidence(BaseModel):
             for row in self.options
         ):
             raise ValueError("story evidence requires perceived route options")
+        if not self.experience_complete and (
+            self.version != ROUTE_EVIDENCE_VERSION or not self.chosen_key.startswith("route:")
+        ):
+            raise ValueError("only a physically perceived route can retain incomplete evidence")
         if self.chosen_key not in {row.key for row in self.options}:
             raise ValueError("human choice is absent from perceived options")
         return self
@@ -283,7 +288,8 @@ def choice_profile(
         (
             (event, row)
             for event, row in evidence
-            if (
+            if row.experience_complete
+            and (
                 row.world_id,
                 row.branch_id,
                 row.run_id,

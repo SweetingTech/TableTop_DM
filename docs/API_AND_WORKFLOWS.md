@@ -123,7 +123,8 @@ Operators can inspect conflicts and the preserved world consequences in branch r
 An autonomous character can take either offered route or move away without committing a
 choice. The policy weighs visible choice labels, the pinned card and comparable accepted human
 play. If decision deliberation is configured, the model sees the clue, labels, and allowed action
-names. The Game Console still uses the [typed player choice workflow](PLAYTEST_GUIDE.md#optional-typed-choice-for-route-verification)
+names. Human choices recorded while an observation is still projecting are retained for audit and
+excluded from contextual learning. The Game Console still uses the [typed player choice workflow](PLAYTEST_GUIDE.md#optional-typed-choice-for-route-verification)
 for manual route verification.
 
 ## In-world parties

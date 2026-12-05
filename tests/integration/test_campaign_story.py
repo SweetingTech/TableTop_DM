@@ -147,7 +147,7 @@ def test_unattended_route_uses_pinned_card_and_human_choices(
     salt,
 ):
     monkeypatch.setenv("TTDM_DELIBERATION_MODE", "off")
-    app, (admin, player, card, path, run, _, scope) = prepare(
+    app, (admin, player, card, path, run, npc, scope) = prepare(
         isolated_integration_stack, monkeypatch, tmp_path
     )
     hero = card["entity_id"]
@@ -174,9 +174,12 @@ def test_unattended_route_uses_pinned_card_and_human_choices(
     world, story = adventure(hero)
     clue = story["set_pieces"][1]
     if prior_choices:
-        clue["opens_seconds"] = 22
+        clue["opens_seconds"] = 34
         clue["deadline_seconds"] = 50
-        for opened in (1, 12):
+        world["placements"].append(
+            {"entity_id": npc, "zone_id": clue["location_id"], "x": 11, "y": 12}
+        )
+        for opened in (1, 12, 23):
             practice = deepcopy(clue)
             practice.update(scene_id=f"prior-{opened}", opens_seconds=opened, prerequisites=[])
             for choice in practice["effect"]["choices"]:
@@ -201,22 +204,42 @@ def test_unattended_route_uses_pinned_card_and_human_choices(
         projector.run_once(limit=1000)
 
     humans = set()
+    incomplete_event_id = None
     if prior_choices:
         advance(0, 1)
-        for opened, next_time in ((1, 12), (12, 22)):
+        for opened, next_time in ((1, 12), (12, 23), (23, 34)):
+            if opened == 23:
+                # Simulate an unavailable inline projector while the event and its
+                # physical witness grant still commit to the normal durable outbox.
+                with monkeypatch.context() as delayed:
+                    delayed.setattr(app.extensions["simulation"], "subjective_projector", None)
+                    pending = submit(
+                        admin,
+                        scope,
+                        "tabletop.dialogue.speak",
+                        {"text": "The tide is turning."},
+                        "awaiting-projection",
+                        body=npc,
+                    )
+                assert pending.status_code == 200, pending.get_json()
+                context_pending = player.get(path + "/context", query_string={"run_id": run})
+                assert context_pending.status_code == 409, context_pending.get_json()
             manual = submit(
                 player,
                 scope,
                 CHOOSE,
                 {
                     "scene_id": f"prior-{opened}",
-                    "choice_id": "leave",
+                    "choice_id": "bargain" if opened == 23 else "leave",
                 },
                 f"manual-{opened}",
                 body=hero,
             )
             assert manual.status_code == 200, manual.get_json()
-            humans.add(manual.get_json()["event"]["event_id"])
+            event_id = manual.get_json()["event"]["event_id"]
+            humans.add(event_id)
+            if opened == 23:
+                incomplete_event_id = event_id
             advance(opened, next_time)
     else:
         advance(0, 10)
@@ -239,6 +262,12 @@ def test_unattended_route_uses_pinned_card_and_human_choices(
         "run-clock",
     )
     state = ControllerState.model_validate(handoff(player, path, run))
+    evidence = PostgresChoiceEvidence(isolated_integration_stack.database_url)
+    captured = {str(event): row for event, row in evidence.read(state.scope, state.owner_actor_id)}
+    assert captured.keys() == humans
+    if incomplete_event_id is not None:
+        assert not captured[incomplete_event_id].experience_complete
+        assert all(captured[event].experience_complete for event in humans - {incomplete_event_id})
     received = []
 
     class Provider:
@@ -290,7 +319,6 @@ def test_unattended_route_uses_pinned_card_and_human_choices(
             word not in str(fiction) for word in ("crossroads", "bargain", "Harbor abandoned")
         )
 
-    evidence = PostgresChoiceEvidence(isolated_integration_stack.database_url)
     assert {str(event) for event, _ in evidence.read(state.scope, state.owner_actor_id)} == humans
     active_clock = read_clock(after)
     assert active_clock is not None

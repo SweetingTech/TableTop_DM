@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from cognition.context import (
     CharacterContext,
+    CharacterContextPending,
     build_character_context,
     require_projected_experience,
 )
@@ -30,6 +31,7 @@ class ResolvedCharacterContext:
     context: CharacterContext
     binding: CharacterBinding | None
     profile: CompiledPersona | None
+    experience_complete: bool
 
 
 def resolve_character_context(
@@ -42,7 +44,7 @@ def resolve_character_context(
     bindings: CharacterBindingRepository,
     cards: PortalRepository,
     profile_reader: ProfileReader,
-    require_complete_experience: bool = True,
+    allow_pending_experience: bool = False,
 ) -> ResolvedCharacterContext:
     world, branch, entity = scene.world_id, scene.branch_id, scene.observer_entity_id
     if run_id is not None:
@@ -64,21 +66,27 @@ def resolve_character_context(
     can_read = (
         entity in authority.controlled_entity_ids or "mind.read.all" in authority.capabilities
     )
-    if can_read and require_complete_experience:
-        require_projected_experience(
-            world_id=world,
-            branch_id=branch,
-            entity_id=entity,
-            actor_id=actor_id,
-            grants=simulation.perceptions.values(),
-            event_reader=simulation.events.get,
-            observation_exists=lambda item: minds.has_observation(item, branch_id=branch),
-            recorded_observations=(
-                Observation.model_validate(row)
-                for row in minds.inspect(entity, branch_id=branch)["observations"]
-            ),
-            stored_confidence_precision=simulation.durable_repository is not None,
-        )
+    experience_complete = True
+    if can_read:
+        try:
+            require_projected_experience(
+                world_id=world,
+                branch_id=branch,
+                entity_id=entity,
+                actor_id=actor_id,
+                grants=simulation.perceptions.values(),
+                event_reader=simulation.events.get,
+                observation_exists=lambda item: minds.has_observation(item, branch_id=branch),
+                recorded_observations=(
+                    Observation.model_validate(row)
+                    for row in minds.inspect(entity, branch_id=branch)["observations"]
+                ),
+                stored_confidence_precision=simulation.durable_repository is not None,
+            )
+        except CharacterContextPending:
+            if not allow_pending_experience:
+                raise
+            experience_complete = False
     binding = (
         bindings.latest((world, branch, run.run_id, entity), actor_id=actor_id)
         if run and can_read
@@ -141,4 +149,4 @@ def resolve_character_context(
             else (),
         }
     )
-    return ResolvedCharacterContext(context, binding, profile)
+    return ResolvedCharacterContext(context, binding, profile, experience_complete)
