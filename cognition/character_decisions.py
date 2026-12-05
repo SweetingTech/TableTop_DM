@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from cognition.behavior import BehaviorProfile, weighted_actions
 from cognition.character_plans import CharacterPlan, PlanSelection
 from cognition.choice_state import cadence_line
-from cognition.choices import ChoiceProfile, weighted_choices
+from cognition.choices import ChoiceProfile, weighted_choices, weighted_story_routes
 from cognition.context import CharacterContext, require_projected_experience
 from cognition.context import CharacterContextPending as CharacterContextPending
 from cognition.conversation import ReplySchedule
@@ -32,7 +32,7 @@ from kernel.control import ControllerState
 from kernel.state import stable_hash
 from persona.models import CompiledPersona, PersonaPurpose
 
-PROPOSAL_POLICY_VERSION = "character-proposal-policy-1.7.0"
+PROPOSAL_POLICY_VERSION = "character-proposal-policy-1.8.0"
 
 
 class CharacterProposalScope(BaseModel):
@@ -258,6 +258,7 @@ def propose_for_character(
         weighted_actions(context.actions, behavior) if behavior else context.actions,
         choices,
     )
+    actions = weighted_story_routes(actions, context, choices)
     if plan is not None and plan.allowed_actions:
         actions = tuple(action for action in actions if action.action in plan.allowed_actions)
     recovery = None
@@ -273,6 +274,12 @@ def propose_for_character(
             for action in actions
         )
     use_deliberation = deliberation_provider is not None and not (plan and plan.allowed_actions)
+    situation = context.situation()
+    story_opportunities = context.story_situation(actions)
+    if story_opportunities:
+        situation["story_opportunities"] = story_opportunities
+        if choices is not None and choices.route_preferences:
+            situation["past_approaches"] = choices.route_preferences
     request = DecisionRequest(
         persona=profile,
         world_id=scope.world_id,
@@ -282,9 +289,10 @@ def propose_for_character(
         embodied_entity_id=scope.entity_id,
         seed=seed,
         idempotency_key="character-proposal:" + str(decision_id),
-        situation=context.situation(),
+        situation=situation,
         actions=actions,
         allow_llm=use_deliberation,
+        novel_or_ambiguous=use_deliberation and bool(story_opportunities),
         utility_margin=0.15 if use_deliberation else 0,
         llm_runtime_kind=deliberation_kind,
         prompt_contract_version=DELIBERATION_PROMPT,

@@ -28,6 +28,7 @@ from cognition.character_decisions import (
 from cognition.choice_state import choice_frame, speech_cadence
 from cognition.choice_store import PostgresChoiceEvidence, persist_choice_bundle
 from cognition.choices import (
+    ROUTE_EVIDENCE_VERSION,
     SUPPORT_EVIDENCE_VERSION,
     HumanChoiceEvidence,
     choice_profile,
@@ -75,6 +76,7 @@ from cognition.relationships import (
 from cognition.runner import CharacterDecisionService, CharacterRunner
 from cognition.store import MindStore
 from domains.tabletop.campaign.operator.planning import OperatorPlanningProvider
+from domains.tabletop.campaign.story import CHOOSE
 from domains.tabletop.campaign.story import visible_offers as visible_story_offers
 from domains.tabletop.character_actions import ACTION_CATALOG_VERSION
 from domains.tabletop.character_bindings import (
@@ -832,6 +834,7 @@ def create_app(
                 "tabletop.combat.attack",
                 "tabletop.combat.guard",
                 "tabletop.magic.invoke",
+                CHOOSE,
             }
             or proposal.input_origin != "HUMAN_INPUT"
             or proposal.decision_authorship != "HUMAN"
@@ -908,6 +911,9 @@ def create_app(
                 bindings=character_bindings,
                 cards=portal.repository,
                 profile_reader=pinned_character_profile,
+                # Retain a physically perceived human route for audit during projection lag.
+                # Incomplete evidence is ineligible for contextual learning.
+                allow_pending_experience=proposal.command_type == CHOOSE,
             )
         except CharacterContextPending:
             # Movement uses the locked physical scene. Contextual training needs
@@ -916,7 +922,10 @@ def create_app(
         else:
             state = choice_frame(scene, resolved.context.observations)
             selected = option_key(proposal.command_type, proposal.parameters)
-            if state and (state.threats or state.speech_ready or state.support_targets):
+            has_routes = bool(resolved.context.story_offers)
+            if state and (
+                state.threats or state.speech_ready or state.support_targets or has_routes
+            ):
                 options = describe_options(resolved.context, state)
                 if selected in {option.key for option in options}:
                     cadence = (
@@ -926,7 +935,9 @@ def create_app(
                     )
                     choice = HumanChoiceEvidence(
                         version=(
-                            SUPPORT_EVIDENCE_VERSION
+                            ROUTE_EVIDENCE_VERSION
+                            if has_routes
+                            else SUPPORT_EVIDENCE_VERSION
                             if state.support_targets
                             else "speech-combat-behavior-1.2.0"
                             if cadence is not None
@@ -944,6 +955,7 @@ def create_app(
                         options=options,
                         chosen_key=selected,
                         utterance_cadence=cadence,
+                        experience_complete=resolved.experience_complete,
                     ).model_dump(mode="json")
         if movement is None and choice is None:
             return None

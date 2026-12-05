@@ -5,7 +5,7 @@ for each world. The grant uses the existing world capability tables. The applica
 after restart. Revoking it removes the service actor's ability to run further operator tools.
 Grant timeline operations explicitly for worlds where the service may restore or correct history.
 
-Apply migrations through `036_campaign_planning_reservations.sql` before starting `python main.py operator-runner`
+Apply migrations through `037_story_choice_evidence.sql` before starting `python main.py operator-runner`
 with the same PostgreSQL runtime configuration as the API. The runner processes the current
 world grant and recovers expired leases. Inspect the world's operator task endpoint for receipts,
 prerequisites, delegated child IDs, failures and cancellation status.
@@ -441,7 +441,7 @@ losing the bootstrap authority fails closed without widening grants.
 Durable readiness includes:
 
 - PostgreSQL runtime connection;
-- migration history through the latest packaged migration, currently `036_campaign_planning_reservations.sql`;
+- migration history through the latest packaged migration, currently `037_story_choice_evidence.sql`;
 - Redis authentication and ping;
 - Qdrant HTTP readiness;
 - active durable storage mode.
@@ -544,7 +544,7 @@ and serialized successor checks. Runtime can read permitted revisions but cannot
 them directly. The migration does not auto-create personas for old characters; retry their roster
 assignment to create a missing initial binding. Existing bindings are never silently replaced.
 
-Apply all migrations through 036 before starting this application version. Verify schema upgrades
+Apply all migrations through 037 before starting this application version. Verify schema upgrades
 with an isolated restore using the procedure below.
 Unbound card deletion explicitly erases its private authored history. Bound revisions and bindings
 are retained; retire the saved card instead of deleting evidence beneath a running identity.

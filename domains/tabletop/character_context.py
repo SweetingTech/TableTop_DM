@@ -8,11 +8,13 @@ from dataclasses import dataclass
 
 from cognition.context import (
     CharacterContext,
+    CharacterContextPending,
     build_character_context,
     require_projected_experience,
 )
 from cognition.models import MindState, Observation
 from cognition.store import MindStore
+from domains.tabletop.campaign.story import CHOOSE, visible_offers
 from domains.tabletop.character_actions import character_action_candidates
 from domains.tabletop.character_bindings import CharacterBinding, CharacterBindingRepository
 from domains.tabletop.portal import PortalRepository
@@ -29,6 +31,7 @@ class ResolvedCharacterContext:
     context: CharacterContext
     binding: CharacterBinding | None
     profile: CompiledPersona | None
+    experience_complete: bool
 
 
 def resolve_character_context(
@@ -41,6 +44,7 @@ def resolve_character_context(
     bindings: CharacterBindingRepository,
     cards: PortalRepository,
     profile_reader: ProfileReader,
+    allow_pending_experience: bool = False,
 ) -> ResolvedCharacterContext:
     world, branch, entity = scene.world_id, scene.branch_id, scene.observer_entity_id
     if run_id is not None:
@@ -62,21 +66,27 @@ def resolve_character_context(
     can_read = (
         entity in authority.controlled_entity_ids or "mind.read.all" in authority.capabilities
     )
+    experience_complete = True
     if can_read:
-        require_projected_experience(
-            world_id=world,
-            branch_id=branch,
-            entity_id=entity,
-            actor_id=actor_id,
-            grants=simulation.perceptions.values(),
-            event_reader=simulation.events.get,
-            observation_exists=lambda item: minds.has_observation(item, branch_id=branch),
-            recorded_observations=(
-                Observation.model_validate(row)
-                for row in minds.inspect(entity, branch_id=branch)["observations"]
-            ),
-            stored_confidence_precision=simulation.durable_repository is not None,
-        )
+        try:
+            require_projected_experience(
+                world_id=world,
+                branch_id=branch,
+                entity_id=entity,
+                actor_id=actor_id,
+                grants=simulation.perceptions.values(),
+                event_reader=simulation.events.get,
+                observation_exists=lambda item: minds.has_observation(item, branch_id=branch),
+                recorded_observations=(
+                    Observation.model_validate(row)
+                    for row in minds.inspect(entity, branch_id=branch)["observations"]
+                ),
+                stored_confidence_precision=simulation.durable_repository is not None,
+            )
+        except CharacterContextPending:
+            if not allow_pending_experience:
+                raise
+            experience_complete = False
     binding = (
         bindings.latest((world, branch, run.run_id, entity), actor_id=actor_id)
         if run and can_read
@@ -120,15 +130,23 @@ def resolve_character_context(
         grant_reader=lambda event, observer: simulation.perceptions.get((event, observer)),
         event_order={event: index for index, event in enumerate(simulation.events)},
     )
+    state = simulation.states.get(branch)
+    # Each offered clue contributes up to eight options. Bound the deliberation payload.
+    offers = visible_offers(state, entity)[:4]
+    actions = character_action_candidates(
+        scene,
+        actor=authority,
+        branch_kind=state.kind,
+        observations=context.observations,
+        persona=profile,
+        story_offers=offers,
+    )
     context = context.model_copy(
         update={
-            "actions": character_action_candidates(
-                scene,
-                actor=authority,
-                branch_kind=simulation.states.get(branch).kind,
-                observations=context.observations,
-                persona=profile,
-            )
+            "actions": actions,
+            "story_offers": offers
+            if any(action.command_type == CHOOSE for action in actions)
+            else (),
         }
     )
-    return ResolvedCharacterContext(context, binding, profile)
+    return ResolvedCharacterContext(context, binding, profile, experience_complete)

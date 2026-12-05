@@ -1,6 +1,6 @@
 # Network and deployment
 
-The managed stack starts `operator-runner` after applying migrations through 036. The worker connects to the
+The managed stack starts `operator-runner` after applying migrations through 037. The worker connects to the
 existing PostgreSQL service and its configured, optional model endpoint. Operator task status
 uses the authenticated API on its existing port.
 
@@ -33,7 +33,7 @@ Configured dialogue providers receive only scoped fiction and anonymous groundin
 Global Qdrant lore search defaults to PUBLIC and validates returned world/visibility; it is not a
 character learning channel. This change adds no port, service, migration or provider configuration.
 
-This API version requires migrations through 036, including frozen snapshot artifact identity,
+This API version requires migrations through 037, including frozen snapshot artifact identity,
 character history/bindings,
 private proposal receipts, controller ownership and human choice evidence. Revision, binding, and proposal
 records stay in PostgreSQL under actor-scoped forced RLS; no new port or external service is added.
