@@ -5,13 +5,15 @@ import uuid
 from collections.abc import Callable, Iterable
 from decimal import ROUND_HALF_UP, Decimal
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from cognition.beliefs import BeliefClaim
 from cognition.engine import DecisionAction
 from cognition.knowledge import KnownLore, knowledge_from_validated, search_known_lore
 from cognition.models import Belief, Memory, MindState, Observation
 from cognition.perception import PerceptionEngine, PerceptionProfile
+from cognition.story_choices import departure_name, route_action_name
+from domains.tabletop.campaign.story import StoryOffer
 from domains.tabletop.character_history import CharacterCardContent
 from domains.tabletop.spatial.scene import PerceivedScene, actionable_party_invitations
 from kernel.contracts import EventEnvelopeV2
@@ -140,7 +142,7 @@ def experience_summary(observation: Observation) -> str:
 class CharacterContext(BaseModel):
     model_config = ConfigDict(frozen=True)
 
-    context_version: str = "character-context-1.8.1"
+    context_version: str = "character-context-1.9.0"
     scene: PerceivedScene
     observations: tuple[Observation, ...]
     beliefs: tuple[Belief, ...]
@@ -148,6 +150,28 @@ class CharacterContext(BaseModel):
     actions: tuple[DecisionAction, ...] = ()
     identity: CharacterCardContent | None = None
     known_lore: tuple[KnownLore, ...] = ()
+    story_offers: tuple[StoryOffer, ...] = Field(default=(), exclude_if=lambda offers: not offers)
+
+    def story_situation(self, actions: tuple[DecisionAction, ...]) -> list[dict]:
+        allowed = {action.action for action in actions}
+        result = []
+        for index, offer in enumerate(self.story_offers, 1):
+            choices = [
+                {"action": name, "text": choice.text}
+                for choice_index, choice in enumerate(offer.choices, 1)
+                if (name := route_action_name(index, choice_index)) in allowed
+            ]
+            departure = departure_name(index)
+            if choices or departure in allowed:
+                result.append(
+                    {
+                        "title": offer.title,
+                        "clue": offer.clue,
+                        "choices": choices,
+                        **({"walk_away": departure} if departure in allowed else {}),
+                    }
+                )
+        return result
 
     @property
     def evidence_hash(self) -> str:

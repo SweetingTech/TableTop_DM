@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from collections import Counter
+from hashlib import sha256
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -11,19 +12,30 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from cognition.choice_state import ChoiceFrame, SpeechCadence, choice_frame, speech_intent
 from cognition.context import CharacterContext
 from cognition.engine import DecisionAction
+from cognition.story_choices import (
+    RouteApproach,
+    authored_weight,
+    departure_distance,
+    departure_name,
+    route_action_name,
+    route_approach,
+)
+from domains.tabletop.campaign.story import CHOOSE
 from kernel.state import stable_hash
 from persona.models import CompiledPersona
 
 CHOICE_VERSION = "speech-combat-behavior-1.4.0"
 SUPPORT_EVIDENCE_VERSION = "speech-combat-behavior-1.3.0"
+ROUTE_EVIDENCE_VERSION = "speech-combat-behavior-1.4.0"
 
 
 class ChoiceOption(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
     key: str
-    kind: Literal["MOVE", "SPEECH", "ATTACK", "GUARD", "SPELL"]
+    kind: Literal["MOVE", "SPEECH", "ATTACK", "GUARD", "SPELL", "STORY"]
     style: str
     volume: str = ""
+    steps_away_from_offer: bool = Field(default=False, exclude_if=lambda value: not value)
 
     @property
     def category(self) -> tuple[str, str, str]:
@@ -31,6 +43,11 @@ class ChoiceOption(BaseModel):
 
 
 def option_key(command_type: str, parameters: dict) -> str:
+    if command_type == CHOOSE:
+        scene, choice = parameters.get("scene_id"), parameters.get("choice_id")
+        if isinstance(scene, str) and isinstance(choice, str):
+            return "route:" + sha256(f"{len(scene)}:{scene}{choice}".encode()).hexdigest()
+        return ""
     if command_type == "tabletop.combat.guard":
         return "guard"
     if command_type == "tabletop.magic.invoke":
@@ -64,13 +81,23 @@ def describe_options(context: CharacterContext, frame: ChoiceFrame) -> tuple[Cho
         if row.position is not None
     }
     here = body.position
+    route_styles = {
+        route_action_name(index, choice_index): route_approach(choice.text)
+        for index, offer in enumerate(context.story_offers, 1)
+        for choice_index, choice in enumerate(offer.choices, 1)
+    }
     result = []
     nearest = min((row.distance for row in frame.threats), default=0)
     for action in context.actions:
         key = option_key(action.command_type, action.parameters)
         if not key:
             continue
-        if key.startswith("speech:"):
+        if action.command_type == CHOOSE:
+            if action.action in route_styles:
+                result.append(
+                    ChoiceOption(key=key, kind="STORY", style=route_styles[action.action])
+                )
+        elif key.startswith("speech:"):
             result.append(
                 ChoiceOption(
                     key=key,
@@ -109,7 +136,7 @@ def describe_options(context: CharacterContext, frame: ChoiceFrame) -> tuple[Cho
                         else "OTHER",
                     )
                 )
-        elif here is not None:
+        elif here is not None and not action.action.startswith("Walk away from opportunity "):
             dx, dy = action.parameters["dx"], action.parameters["dy"]
             distances = [
                 max(
@@ -120,7 +147,17 @@ def describe_options(context: CharacterContext, frame: ChoiceFrame) -> tuple[Cho
             ]
             after = min(distances, default=nearest)
             style = "RETREAT" if after > nearest else "ADVANCE" if after < nearest else "MANEUVER"
-            result.append(ChoiceOption(key=key, kind="MOVE", style=style))
+            steps_away = False
+            for offer in context.story_offers:
+                informants = frozenset(offer.informant_ids)
+                before = departure_distance(context.scene, informants, here, 0, 0)
+                after = departure_distance(context.scene, informants, here, dx, dy)
+                if before is not None and after is not None and after > max(1.0, before):
+                    steps_away = True
+                    break
+            result.append(
+                ChoiceOption(key=key, kind="MOVE", style=style, steps_away_from_offer=steps_away)
+            )
     return tuple(result)
 
 
@@ -131,6 +168,7 @@ class HumanChoiceEvidence(BaseModel):
         "speech-combat-behavior-1.1.0",
         "speech-combat-behavior-1.2.0",
         "speech-combat-behavior-1.3.0",
+        "speech-combat-behavior-1.4.0",
     ] = "speech-combat-behavior-1.1.0"
     world_id: uuid.UUID
     branch_id: uuid.UUID
@@ -147,8 +185,8 @@ class HumanChoiceEvidence(BaseModel):
 
     @model_validator(mode="after")
     def selected_option(self) -> HumanChoiceEvidence:
-        if self.version == SUPPORT_EVIDENCE_VERSION:
-            if not self.frame.support_targets or (
+        if self.version in {SUPPORT_EVIDENCE_VERSION, ROUTE_EVIDENCE_VERSION}:
+            if (self.version == SUPPORT_EVIDENCE_VERSION and not self.frame.support_targets) or (
                 self.chosen_key.startswith("speech:") != (self.utterance_cadence is not None)
             ):
                 raise ValueError(
@@ -168,6 +206,12 @@ class HumanChoiceEvidence(BaseModel):
             row.kind in {"GUARD", "SPELL"} for row in self.options
         ):
             raise ValueError("tactical options require the current evidence version")
+        has_routes = any(row.kind == "STORY" for row in self.options)
+        if has_routes != (self.version == ROUTE_EVIDENCE_VERSION) or any(
+            row.steps_away_from_offer and (not has_routes or row.kind != "MOVE")
+            for row in self.options
+        ):
+            raise ValueError("story evidence requires perceived route options")
         if self.chosen_key not in {row.key for row in self.options}:
             raise ValueError("human choice is absent from perceived options")
         return self
@@ -196,6 +240,12 @@ class ChoiceProfile(BaseModel):
     speech_cadence: SpeechCadence | None = Field(default=None, exclude_if=lambda v: v is None)
     cadence_evidence_event_ids: tuple[uuid.UUID, ...] = Field(
         default=(), exclude_if=lambda v: not v
+    )
+    route_preferences: dict[RouteApproach, float] = Field(
+        default_factory=dict, exclude_if=lambda value: not value
+    )
+    route_evidence_event_ids: tuple[uuid.UUID, ...] = Field(
+        default=(), exclude_if=lambda value: not value
     )
 
     @model_validator(mode="after")
@@ -229,19 +279,11 @@ def choice_profile(
         player_actor_id,
         character_id,
     )
-    matching = sorted(
+    owned = sorted(
         (
             (event, row)
             for event, row in evidence
-            if frame
-            and row.frame.signature == frame.signature
-            and bool(row.frame.support_targets) == bool(frame.support_targets)
-            and (
-                not frame.support_targets
-                or {option.style for option in row.options if option.style in healing}
-                == available_healing
-            )
-            and (
+            if (
                 row.world_id,
                 row.branch_id,
                 row.run_id,
@@ -253,6 +295,18 @@ def choice_profile(
         ),
         key=lambda row: str(row[0]),
     )
+    matching = [
+        (event, row)
+        for event, row in owned
+        if frame
+        and row.frame.signature == frame.signature
+        and bool(row.frame.support_targets) == bool(frame.support_targets)
+        and (
+            not frame.support_targets
+            or {option.style for option in row.options if option.style in healing}
+            == available_healing
+        )
+    ]
     choices = [
         next(option for option in row.options if option.key == row.chosen_key)
         for _, row in matching
@@ -298,6 +352,8 @@ def choice_profile(
     scores = {}
     sample_counts = {}
     for option in options:
+        if option.kind == "STORY":
+            continue
         if option.kind == "GUARD":
             base = 0.8 + (1 if frame and frame.spatial.injured else 0) + (0.6 if avoid else 0)
         elif option.kind == "SPELL" and option.style == "HEAL_SELF":
@@ -381,8 +437,95 @@ def choice_profile(
         conflicts=conflicts,
         **({"action_sample_counts": sample_counts} if sample_counts else {}),
         **cadence_fields,
+        **(
+            _route_history(frame, owned, matching)
+            if context.story_offers and frame is not None
+            else {}
+        ),
     )
     return ChoiceProfile(profile_id=stable_hash(payload), **payload)
+
+
+def _route_history(
+    frame: ChoiceFrame,
+    owned: list[tuple[uuid.UUID, HumanChoiceEvidence]],
+    matching: list[tuple[uuid.UUID, HumanChoiceEvidence]],
+) -> dict:
+    """Explicit story choices transfer across locations in similar danger and health."""
+    comparable = {event for event, _ in matching}
+    direct: Counter[str] = Counter()
+    indirect: Counter[str] = Counter()
+    sources = []
+    for event, row in owned:
+        chosen = next(option for option in row.options if option.key == row.chosen_key)
+        if (bool(row.frame.threats), row.frame.spatial.injured) != (
+            bool(frame.threats),
+            frame.spatial.injured,
+        ):
+            continue
+        if chosen.kind == "STORY" and chosen.style != "UNCLASSIFIED":
+            direct[chosen.style] += 1
+        elif chosen.steps_away_from_offer:
+            direct["WALK_AWAY"] += 1
+        elif event in comparable and chosen.kind == "SPEECH" and chosen.style == "DEESCALATE":
+            indirect["NEGOTIATE"] += 1
+        elif event in comparable and chosen.kind == "MOVE" and chosen.style == "RETREAT":
+            indirect["WITHDRAW"] += 1
+        else:
+            continue
+        sources.append(event)
+    if not sources:
+        return {}
+    scores = {
+        style: round(
+            3.2 * direct[style] / (sum(direct.values()) + 1)
+            + 0.8 * indirect[style] / (sum(indirect.values()) + 1),
+            6,
+        )
+        for style in sorted(direct.keys() | indirect.keys())
+    }
+    return {"route_preferences": scores, "route_evidence_event_ids": tuple(sources)}
+
+
+def weighted_story_routes(
+    actions: tuple[DecisionAction, ...],
+    context: CharacterContext,
+    profile: ChoiceProfile | None,
+) -> tuple[DecisionAction, ...]:
+    if not context.story_offers:
+        return actions
+    identity = context.identity.authored_identity if context.identity else None
+    identity_text = (
+        " ".join((identity.backstory, *identity.motives, *identity.values, *identity.bonds))
+        if identity
+        else ""
+    )
+    preferences = profile.route_preferences if profile else {}
+    choices: dict[str, tuple[str, RouteApproach]] = {}
+    for index, offer in enumerate(context.story_offers, 1):
+        choices[departure_name(index)] = ("", "WALK_AWAY")
+        choices.update(
+            {
+                route_action_name(index, choice_index): (choice.text, route_approach(choice.text))
+                for choice_index, choice in enumerate(offer.choices, 1)
+            }
+        )
+    result = []
+    for action in actions:
+        route = choices.get(action.action)
+        if route is not None:
+            label, approach = route
+            action = action.model_copy(
+                update={
+                    "utility_factors": {
+                        **action.utility_factors,
+                        "authored_motive": authored_weight(label, approach, identity_text),
+                        "prior_play": preferences.get(approach, 0.0),
+                    }
+                }
+            )
+        result.append(action)
+    return tuple(result)
 
 
 def weighted_choices(

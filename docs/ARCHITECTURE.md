@@ -23,6 +23,9 @@ The director owns progression, threat, consequences, and the chosen ending in a 
 projection. Required raids require a physically present faction and change regional stock.
 Character choices are available through a visible local informant. Fixed scenes can require
 presence, and an unsatisfied required scene is visible to the operator.
+The shared character context builds typed route attempts from those same perceived offers.
+Its decision policy compares the pinned card and scoped human evidence and can select movement
+away from the informant. Only the typed choice handler can resolve the shared offer.
 
 Temporary character protection belongs to the canonical branch projection. A versioned operator
 rule scopes the subject, the harm it covers, the deadline, and an optional earlier story

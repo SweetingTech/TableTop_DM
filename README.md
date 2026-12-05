@@ -234,7 +234,9 @@ the runner and perception projector continue without a browser connection. Contr
 prevent old human or autonomous actions committing after takeover. This is basic unattended
 movement, contextual speech and responses to perceived attacks. Comparable human choices guide
 direction, reply intent/volume, attack, withdrawal and visible-target priorities, with pinned
-persona/card tendencies as fallback. A one-attack guard and fixed-cost ARCANE_BOLT/MEND spells
+persona/card tendencies as fallback. At a visible story opportunity, a stand-in can choose an
+offered route or walk away. Its choice draws on the pinned backstory, motives and comparable human
+play. A one-attack guard and fixed-cost ARCANE_BOLT/MEND spells
 expand combat when resources allow. An optional OpenAI-compatible adapter turns speech intents
 into contextual generated utterances; you choose its endpoint, model and credentials. Generation
 is off by default. Full tactical planning, relationship strategy and narrative goals remain planned.

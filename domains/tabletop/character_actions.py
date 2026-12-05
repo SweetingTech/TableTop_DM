@@ -6,6 +6,8 @@ from cognition.choice_state import SPEECH, VOLUMES, ChoiceFrame, choice_frame
 from cognition.engine import DecisionAction
 from cognition.goal_motivation import LEVEL, MOTIVE_TRAITS
 from cognition.models import Observation
+from cognition.story_choices import departure_distance, departure_name, route_action_name
+from domains.tabletop.campaign.story import CHOOSE, ChooseRoute, StoryOffer
 from domains.tabletop.combat import AttackRequest
 from domains.tabletop.combat import command_definition as attack_definition
 from domains.tabletop.dialogue import SpeechRequest
@@ -22,7 +24,7 @@ from domains.tabletop.spatial.scene import (
 from kernel.contracts import Actor, BranchKind
 from persona.models import CompiledPersona
 
-ACTION_CATALOG_VERSION = "tabletop-character-actions-1.7.1"
+ACTION_CATALOG_VERSION = "tabletop-character-actions-1.8.0"
 _DIRECTIONS = (("north", 0, -1), ("east", 1, 0), ("south", 0, 1), ("west", -1, 0))
 
 
@@ -106,6 +108,7 @@ def character_action_candidates(
     branch_kind: BranchKind,
     observations: tuple[Observation, ...] = (),
     persona: CompiledPersona | None = None,
+    story_offers: tuple[StoryOffer, ...] = (),
 ) -> tuple[DecisionAction, ...]:
     """Caller supplies world-scoped authority, after authorizing this exact scene.
 
@@ -225,4 +228,43 @@ def character_action_candidates(
             )
             for index, target in enumerate(frame.support_targets)
         )
+    if branch_kind is BranchKind.CANONICAL and actor.has_capabilities(
+        frozenset({"action.propose", "entity.act"})
+    ):
+        actions += _story_actions(scene, body.position, story_offers, actions[: len(_DIRECTIONS)])
     return actions
+
+
+def _story_actions(
+    scene: PerceivedScene,
+    origin: SceneCoordinate,
+    offers: tuple[StoryOffer, ...],
+    moves: tuple[DecisionAction, ...],
+) -> tuple[DecisionAction, ...]:
+    actions: list[DecisionAction] = []
+    for index, offer in enumerate(offers, 1):
+        actions.extend(
+            DecisionAction(
+                action=route_action_name(index, choice_index),
+                command_type=CHOOSE,
+                parameters=ChooseRoute(
+                    scene_id=offer.scene_id, choice_id=choice.choice_id
+                ).model_dump(mode="json"),
+            )
+            for choice_index, choice in enumerate(offer.choices, 1)
+        )
+        informants = frozenset(offer.informant_ids)
+        before = departure_distance(scene, informants, origin, 0, 0)
+        if before is None:
+            continue
+        departure = None
+        for move in moves:
+            distance = departure_distance(
+                scene, informants, origin, move.parameters["dx"], move.parameters["dy"]
+            )
+            if distance is not None and distance > before:
+                departure = move.model_copy(update={"action": departure_name(index)})
+                before = distance
+        if departure is not None:
+            actions.append(departure)
+    return tuple(actions)

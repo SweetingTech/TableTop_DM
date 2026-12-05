@@ -165,6 +165,7 @@ class StoryOffer(SetupModel):
     title: str
     clue: str
     choices: tuple[ChoiceView, ...]
+    informant_ids: tuple[uuid.UUID, ...] = Field(default=(), exclude=True)
 
 
 def loaded_story(state: BranchState) -> tuple[StoryDefinition, Director] | None:
@@ -302,14 +303,16 @@ def visible_offers(state: BranchState, observer: uuid.UUID) -> tuple[StoryOffer,
             continue
         if visible is None:
             visible = GridSpatialPerceptionResolver().visible_entities(state, observer, max_range=2)
-        if any(
-            row.role == "INFORMANT"
+        informants = tuple(
+            row.entity_id
+            for row in scene.participants
+            if row.role == "INFORMANT"
             and row.entity_id != observer
             and visible.get(row.entity_id, 0) >= 0.5
             and participant_available(state, row)
             and in_location(state, row.entity_id, scene.location_id)
-            for row in scene.participants
-        ):
+        )
+        if informants:
             offers.append(
                 StoryOffer(
                     scene_id=scene.scene_id,
@@ -319,6 +322,7 @@ def visible_offers(state: BranchState, observer: uuid.UUID) -> tuple[StoryOffer,
                         ChoiceView(choice_id=choice.choice_id, text=choice.text)
                         for choice in scene.effect.choices
                     ),
+                    informant_ids=informants,
                 )
             )
     return tuple(offers)

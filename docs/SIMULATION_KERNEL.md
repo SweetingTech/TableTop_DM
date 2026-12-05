@@ -25,6 +25,9 @@ raises the threat count in the same transaction. An embodied route choice requir
 informant and any authored attendance or party scope. The director records missed or conflicting
 scenes and continues required world work. Clock outcomes and the private authoring projection
 remain in the operator view.
+Autonomous proposals use the same offer check and controller epoch as a human route choice.
+Walking away is an ordinary move. Accepted human route evidence commits with the matching event
+and can inform later choices in comparable circumstances.
 
 The damage guard evaluates the locked branch state using simulated seconds and the current story
 milestone. `NONLETHAL` caps an otherwise defeating hit at the damage that leaves 1 HP. The

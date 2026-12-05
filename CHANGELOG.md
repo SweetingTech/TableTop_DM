@@ -1,5 +1,9 @@
 # Changelog
 
+- Let autonomous characters take an offered story route or physically walk away. The character's
+  pinned card and comparable human play inform the choice. Migration 037 retains accepted human
+  route decisions as behavior evidence.
+
 - Document a repeatable autonomous campaign playtest with local LM Studio or Ollama, and reconcile
   the operator, player, and deployment guides with shipped behavior.
 - Accept a single Markdown JSON block from prompt-only model providers while preserving typed

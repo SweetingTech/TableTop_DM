@@ -220,7 +220,11 @@ Get-Content -Raw -LiteralPath (Join-Path $playtestDir 'world.json') | Set-Clipbo
 2. On Aster’s **Character control**, record existing movement evidence. Have Aster make a few ordinary movement and speech choices around the wharf, keeping within range of Mira. Record whether the profile starts from the card and backstory or reports comparable human actions. Have Rowan speak to Aster from nearby, then select **Let character act** on Aster so a reply can be selected. Use an **Autonomous action limit** high enough for the test without leaving it unlimited. Put Rowan on **Let character act** before the unattended window too.
 3. In **Clock & activity**, record the starting clock value and Mira's activity. Set **Simulated seconds per tick** to `1`, choose **Freeze time** when the worker is offline, set **Run until** to **A simulated time**, enter `45`, and select **Run world**. Close both player profiles and the DM browser. Reopen after the clock has had time to reach the boundary. Check that **Raid at the Saltworks** completed, Saltworks stock dropped from 8 to 6, and Mira's weeding progressed while the browsers were closed.
 4. In **AI DM → Campaign audit → Why a character acted**, check the model tier and any fallback reason. For a selected generated reply, retain the private proposal’s dialogue status `GENERATED` and the visible in-character exchange. The character chooser consults its model when eligible choices are close. A single deterministic action is inconclusive. [Character decisions and dialogue](API_AND_WORKFLOWS.md#generated-dialogue-and-tactical-choices)
-5. Record whether the party reached an authored ending during the unattended window. The clock can offer the clue and resolve raids. The route-choice command `tabletop.campaign.choose` is available through the typed API. The current Game Console and stand-in action catalog have no route-choice control. A manual choice can prove the two branches below. Record the fully unattended ending separately.
+5. Record whether a stand-in takes an offered route or moves away. Give the bound character a
+   backstory tied to its preferred approach and keep it near Mira when the clue opens.
+   Check **Story** for the actual ending and any later raid. A character who walks away can leave
+   the clue open for someone else. Let the clock pass the clue deadline to verify a missed
+   opportunity. The typed player command below can separately verify each authored ending.
 
 ### Record the clock and stock numbers
 

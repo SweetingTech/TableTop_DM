@@ -13,6 +13,7 @@ from cognition.context import (
 )
 from cognition.models import MindState, Observation
 from cognition.store import MindStore
+from domains.tabletop.campaign.story import CHOOSE, visible_offers
 from domains.tabletop.character_actions import character_action_candidates
 from domains.tabletop.character_bindings import CharacterBinding, CharacterBindingRepository
 from domains.tabletop.portal import PortalRepository
@@ -41,6 +42,7 @@ def resolve_character_context(
     bindings: CharacterBindingRepository,
     cards: PortalRepository,
     profile_reader: ProfileReader,
+    require_complete_experience: bool = True,
 ) -> ResolvedCharacterContext:
     world, branch, entity = scene.world_id, scene.branch_id, scene.observer_entity_id
     if run_id is not None:
@@ -62,7 +64,7 @@ def resolve_character_context(
     can_read = (
         entity in authority.controlled_entity_ids or "mind.read.all" in authority.capabilities
     )
-    if can_read:
+    if can_read and require_complete_experience:
         require_projected_experience(
             world_id=world,
             branch_id=branch,
@@ -120,15 +122,23 @@ def resolve_character_context(
         grant_reader=lambda event, observer: simulation.perceptions.get((event, observer)),
         event_order={event: index for index, event in enumerate(simulation.events)},
     )
+    state = simulation.states.get(branch)
+    # Each offered clue contributes up to eight options. Bound the deliberation payload.
+    offers = visible_offers(state, entity)[:4]
+    actions = character_action_candidates(
+        scene,
+        actor=authority,
+        branch_kind=state.kind,
+        observations=context.observations,
+        persona=profile,
+        story_offers=offers,
+    )
     context = context.model_copy(
         update={
-            "actions": character_action_candidates(
-                scene,
-                actor=authority,
-                branch_kind=simulation.states.get(branch).kind,
-                observations=context.observations,
-                persona=profile,
-            )
+            "actions": actions,
+            "story_offers": offers
+            if any(action.command_type == CHOOSE for action in actions)
+            else (),
         }
     )
     return ResolvedCharacterContext(context, binding, profile)

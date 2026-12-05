@@ -120,9 +120,11 @@ visible informant within two grid steps. An eligible controller chooses with
 prerequisites. The write rechecks the same access when it commits. Dead informants,
 departed invitees, deadline failures and alternative routes update the director.
 Operators can inspect conflicts and the preserved world consequences in branch replay.
-The player-facing scene supplies the visible routes. The current Game Console and autonomous
-action catalog do not submit `tabletop.campaign.choose`. Use the [playtest's typed player choice](PLAYTEST_GUIDE.md#optional-typed-choice-for-route-verification)
-when checking authored endings through the public command API.
+An autonomous character can take either offered route or move away without committing a
+choice. The policy weighs visible choice labels, the pinned card and comparable accepted human
+play. If decision deliberation is configured, the model sees the clue, labels, and allowed action
+names. The Game Console still uses the [typed player choice workflow](PLAYTEST_GUIDE.md#optional-typed-choice-for-route-verification)
+for manual route verification.
 
 ## In-world parties
 

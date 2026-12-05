@@ -180,6 +180,11 @@ the raid is **Pending**. Test world setup and story installation once on the sta
    stays **Pending** at this boundary. If you use a world with an existing NPC routine,
    **World activity** lists its kind and status.
 
+In a world where the character can perceive the informant nearby, **Let character act** also
+allows the character to take an offered route or move away. This JSON walkthrough starts the
+characters outside Brigg's authored zone. Use the [Salt Wharf fixture with character placements](PLAYTEST_GUIDE.md#4-install-the-starter-world-and-story)
+to test unattended route choices.
+
 ## 5. Drop in and play again
 
 1. Reopen Aster's **Game Console**. Check the autonomous action count. Select **Take control**
