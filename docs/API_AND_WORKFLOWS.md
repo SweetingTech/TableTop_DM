@@ -1028,7 +1028,7 @@ Start a natural-language instruction with `Read-only:` to limit both planning an
 to inspection and verification tools. This also applies to any automatic planning retries.
 
 Generated plans can replace their unfinished steps after an unavailable party contact or
-protection target, a failed intermediate check, or an unmet final quest-status check. The
+protection target, or a failed quest-status check. The
 operator task retains earlier receipts and the original outcome. Its private progress includes
 the superseded plan and the reason for replacing it. These retries use current world facts and
 the existing run budget. If the remaining steps cannot satisfy the original goal, the task can

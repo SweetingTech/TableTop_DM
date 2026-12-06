@@ -368,6 +368,20 @@ def prepare_planning(
         for scene, progress in current["story_progress"].get("scenes", {}).items()
     }
     facts["story_outline"] = current["story_outline"]
+    if any(item["name"] == "checkpoint.list" for item in inventory):
+        checkpoint_result = tools.execute(
+            scope,
+            "checkpoint.list",
+            ToolInvocation(idempotency_key="plan-checkpoints", parameters={"limit": 20}),
+        )
+        facts["checkpoints"] = [
+            {
+                "label": row["label"],
+                "checkpoint_id": row["manifest"]["checkpoint_id"],
+                "seconds": row["manifest"]["boundary"]["simulated_seconds"],
+            }
+            for row in checkpoint_result.output["checkpoints"]
+        ]
     outcome = (
         task.progress.superseded_plans[-1].plan.outcome
         if replacement
@@ -390,20 +404,6 @@ def prepare_planning(
             if row["party_id"] in party_ids
         }
     )
-    if any(item["name"] == "checkpoint.list" for item in inventory):
-        checkpoint_result = tools.execute(
-            scope,
-            "checkpoint.list",
-            ToolInvocation(idempotency_key="plan-checkpoints", parameters={"limit": 20}),
-        )
-        facts["checkpoints"] = [
-            {
-                "label": row["label"],
-                "checkpoint_id": row["manifest"]["checkpoint_id"],
-                "seconds": row["manifest"]["boundary"]["simulated_seconds"],
-            }
-            for row in checkpoint_result.output["checkpoints"]
-        ]
     seed = (task.task_id.int + len(task.progress.clarifications)) % (2**31)
     references = (
         library.search(

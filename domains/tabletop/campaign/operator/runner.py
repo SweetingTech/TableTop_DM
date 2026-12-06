@@ -252,12 +252,9 @@ class OperatorTaskRunner:
                 and step.tool == "world.verify"
                 and receipt.event_id is None
                 and receipt.state_hash is not None
-                and (
-                    number < len(steps)
-                    or any(
-                        not check["matched"] and check["expected"]["kind"] == "QUEST_STATUS"
-                        for check in receipt.output.get("checks", ())
-                    )
+                and any(
+                    not check["matched"] and check["expected"]["kind"] == "QUEST_STATUS"
+                    for check in receipt.output.get("checks", ())
                 )
             ):
                 return self.replace_plan(lease, plan, step, number, "condition_unmet", receipt)
