@@ -98,13 +98,18 @@ def test_operator_retry_abbreviates_the_wire_catalog_without_dropping_current_fa
             "properties": {"definition": {"enum": ["x" * 1000]}},
         },
     }
+    read = {
+        "name": "world.inspect",
+        "requires_body": False,
+        "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
+    }
     provider = configured_operator()
     assert provider is not None
     context = PlanningInput(
         instruction="Inspect my world",
         clarifications=(),
         facts={"clock": {"seconds": 7}},
-        tools=(tool,),
+        tools=(read, tool),
         observed_at=datetime.now(UTC),
         seed=7,
     )
@@ -118,13 +123,19 @@ def test_operator_retry_abbreviates_the_wire_catalog_without_dropping_current_fa
     assert wire["facts"] == repair.facts
     assert wire["tools"] == [
         {
+            "name": "world.inspect",
+            "requires_body": False,
+            "parameter_names": [],
+            "required_parameters": [],
+        },
+        {
             "name": tool["name"],
             "requires_body": False,
             "parameter_names": ["definition"],
             "required_parameters": ["definition"],
-        }
+        },
     ]
-    assert repair.tools[0] == tool
+    assert repair.tools == (read, tool)
 
 
 @pytest.mark.parametrize(
