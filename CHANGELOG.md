@@ -1,5 +1,8 @@
 # Changelog
 
+- Restore new-world creation after a campaign rewind. Metadata sync seeds newly created
+  branches and preserves existing projections under the current row-level rules.
+
 - Let autonomous characters take an offered story route or physically walk away. The character's
   pinned card and comparable human play inform the choice. Migration 037 retains accepted human
   route decisions as behavior evidence.

@@ -1,5 +1,9 @@
 # Testing
 
+`tests/integration/test_campaign_revision_resume.py` creates a new world after archiving
+a timeline through the normal rewind workflow. It restarts the API, verifies the new live
+run, and compares the preserved archived and successor state hashes.
+
 `tests/integration/test_campaign_status.py` starts actual world and operator worker processes
 with PostgreSQL and Redis. The cases distinguish ready HTTP from an overdue clock and confirm
 that the operator reports an observed provider error and recovery without returning private data.
