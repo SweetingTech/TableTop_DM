@@ -97,10 +97,15 @@ def test_quest_route_transport_excludes_tools_and_never_accepts_unlisted_effects
     monkeypatch.setenv("TTDM_OPERATOR_MODE", "openai-compatible")
     monkeypatch.setenv("TTDM_OPERATOR_BASE_URL", endpoint)
     monkeypatch.setenv("TTDM_OPERATOR_MODEL", "campaign-fixture")
+    monkeypatch.setenv("TTDM_OPERATOR_RUNTIME_KIND", "LOCAL_LLM")
     replies.append(
         (
             200,
-            {"choices": [{"finish_reason": "stop", "message": {"content": '{"choice":"route1"}'}}]},
+            {
+                "choices": [
+                    {"finish_reason": "stop", "message": {"content": '{"choice":" Route1 "}'}}
+                ]
+            },
         )
     )
     provider = configured_operator()
@@ -126,6 +131,7 @@ def test_quest_route_transport_excludes_tools_and_never_accepts_unlisted_effects
     tools = create_app().extensions["campaign_operator_tools"]
     assert validated_plan(provider.complete(context), context, tools).steps == (move,)
     wire = requests[0][1]["messages"][1]["content"]
+    assert requests[0][1]["temperature"] == 0
     assert json.loads(wire)["options"] == {"route1": "City gate"}
     assert str(move.body_id) not in wire
     assert "tools" not in wire and "private" not in wire

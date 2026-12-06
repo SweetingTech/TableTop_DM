@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import uuid
-from typing import Any
+from typing import Annotated, Any
+
+from pydantic import StringConstraints
 
 from domains.tabletop.activities import position
 from domains.tabletop.campaign.operator.tasks import TaskStep
@@ -37,7 +39,7 @@ class QuestRoutes(EmptyRequest):
 
 
 class RouteSelection(EmptyRequest):
-    choice: str
+    choice: Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, max_length=32)]
 
 
 class QuestOutcomeRequired(ValueError):

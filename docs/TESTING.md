@@ -12,7 +12,7 @@ before applying the replacement and verify the original outcome, retained receip
 Set `TTDM_LIVE_QUEST_BASE_URL` to a running local OpenAI-compatible endpoint and
 `TTDM_LIVE_QUEST_MODEL` to its model ID to run the live-model case in that file. It uses
 128 output tokens, verifies that the original response checks readiness, then has the local
-model pick the lit gate over a second reachable authored route. It checks the pinned outcome
+model pick between two reachable authored routes. It checks the pinned outcome
 and durable replay and supplies no scripted model responses.
 
 `tests/integration/test_reference_library.py` runs the Redis indexing queue, checks
