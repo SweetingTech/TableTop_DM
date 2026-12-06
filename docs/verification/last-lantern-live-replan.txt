@@ -1,0 +1,62 @@
+Last Lantern live AI DM replanning
+Implementation revision: 5e8ee03637050b8c530b05d56860f2ac94ea63ee
+Merged main revision: c9d7dd06f0314ebc138825bba925e89396175fa9
+Pull request: https://github.com/SweetingTech/TableTop_DM/pull/181
+
+Pub campaign
+The two regression cases seat four authenticated players in the Last Lantern
+campaign. They use the API, a durable PostgreSQL task queue and event ledger,
+Redis, and deterministic planning responses.
+
+Lost contact
+The operator first spawns Lantern Watch. Nera then moves out of contact range
+through her authenticated player session. The test expires the earlier worker
+lease and checks that the stale worker cannot commit the invitation. A fresh
+runner reads the saved failure and current positions, keeps the watch receipt,
+and invites Torren. The original eligible-contact outcome passes after the
+replacement. Replay records only Torren's invitation and a single watch spawn.
+
+Wrong quest condition
+The operator keeps the earlier watch spawn when the readiness check finds the
+sluice crew quest still active. A fresh runner reads the published alternate
+approach and sends the Warden by the city-side gate. The quest reaches READY
+with the existing seven-gold reward. Replay shows the alternate objective
+satisfied and the old waypoint untouched.
+
+Both cases retain the original goal and verified prefix across a recreated
+API and worker instance. The regression compares the command log and verifies
+that the replacement uses a new idempotency key. The separately exercised
+rewind and read verification workflows retain their existing behavior.
+
+Local live model
+The lost-contact fixture used a scripted original plan and sent the unmodified
+replacement prompt through the production OpenAI-compatible adapter to Qwen 3.5 4B
+on Ollama. With an 8192-token context, Ollama returned one accepted invitation step
+for Torren in 12.047 seconds. The durable assertions and replay passed again.
+The default 4096-token probe exhausted its context before returning an assistant
+response. The worker requeued and no replacement command committed. The larger
+context was set on an isolated test model name, which was removed afterwards.
+The quest route passed with a deterministic planning response. At 8192 context,
+the unmodified quest prompt to Qwen reached the application's 1024-token output
+limit before returning assistant text. The runner queued another planning
+attempt and applied no replacement. Gemma 3 4B at 8192 context returned a
+completed JSON response with an entity spawn instead of the required movement.
+That probe did not complete the quest, and it did not capture the final ledger.
+
+Verification at the implementation revision
+- 803 Python unit and contract tests passed. Ruff lint and format passed.
+- Mypy passed across 195 Python source files.
+- 23 of 24 focused PostgreSQL integration tests passed, including both pub
+  replans and the existing natural-language rewind and protection flow.
+- The remaining capital-arrival acceptance test failed at line 169 here and
+  on baseline 20b0989472580e476a601aae579e7a5571658ff5. It expects an effect-free
+  invalid first planning reply to block immediately, while the prior release
+  queues a bounded planning retry. This was recorded on Orderly Task 33.
+- The four-player simultaneous pub scenario passed in Chromium, including
+  isolated sessions, reference lookup, and the timed cast. The replanning
+  assertions are API integration tests.
+- Frontend lint, all 82 tests, and the production frontend build passed.
+- A clean Git archive produced Docker image
+  sha256:fc0c30c242a326343d71abaf07b8c728b8dfc68eaa5a72431cf27ff6f5c04299.
+- Independent GitHub code review finished without findings on the final head.
+- The merged main tree matches the tested head. GitHub Actions were not rerun.
