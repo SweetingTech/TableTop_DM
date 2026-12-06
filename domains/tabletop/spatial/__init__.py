@@ -4,8 +4,10 @@ import uuid
 
 from pydantic import BaseModel, Field
 
+from domains.tabletop.quests.contracts import QUESTS
 from kernel.command_bus import CommandDefinition
 from kernel.contracts import BranchKind, CommandProposal, CommandResult, StateDelta
+from kernel.errors import ActionTargetUnavailable
 from kernel.perception_contracts import EventEmission, SensoryModality, SpatialAnchor
 from kernel.state import BranchState
 
@@ -21,9 +23,20 @@ __all__ = [
 ]
 
 
+class MoveOrigin(BaseModel):
+    zone_id: str
+    x: int
+    y: int
+    z: int = 0
+
+
 class MoveRequest(BaseModel):
     dx: int = Field(ge=-1, le=1)
     dy: int = Field(ge=-1, le=1)
+    expected_origin: MoveOrigin | None = Field(default=None, exclude_if=lambda value: value is None)
+    expected_quest_id: uuid.UUID | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 class Coordinate(BaseModel):
@@ -43,6 +56,14 @@ def move(proposal: CommandProposal, state: BranchState) -> CommandResult:
     if entity_id is None:
         raise ValueError("movement requires an embodied entity")
     request = MoveRequest.model_validate(proposal.parameters)
+    if request.expected_quest_id is not None:
+        quest = state.projections.get(QUESTS, {}).get(str(request.expected_quest_id), {})
+        if (
+            quest.get("status") != "ACTIVE"
+            or quest.get("owner_id") != str(entity_id)
+            or quest.get("run_id") != str(proposal.run_id)
+        ):
+            raise ActionTargetUnavailable("the planned quest is no longer active for this body")
     return move_entity(state, entity_id, request)
 
 
@@ -54,21 +75,33 @@ def move_entity(state: BranchState, entity_id: uuid.UUID, request: MoveRequest) 
     explicit = state.projections.get("tabletop.spatial.positions", {})
     current = explicit.get(str(entity_id), entities.get(str(entity_id)))
     if current is None:
+        if request.expected_origin is not None:
+            raise ActionTargetUnavailable("the planned movement body is no longer present")
         raise ValueError("embodied entity does not exist")
+    origin = MoveOrigin(
+        zone_id=str(current.get("zone_id", "world")),
+        x=int(current.get("x", 0)),
+        y=int(current.get("y", 0)),
+        z=int(current.get("z", 0)),
+    )
+    if request.expected_origin is not None and request.expected_origin != origin:
+        raise ActionTargetUnavailable("the planned movement origin has changed")
     destination = {
-        "x": int(current.get("x", 0)) + request.dx,
-        "y": int(current.get("y", 0)) + request.dy,
+        "x": origin.x + request.dx,
+        "y": origin.y + request.dy,
     }
     blocked = {
         (int(value["x"]), int(value["y"]))
         for value in state.projections.get("tabletop.obstacles", {}).values()
     }
     if (destination["x"], destination["y"]) in blocked:
+        if request.expected_origin is not None:
+            raise ActionTargetUnavailable("the planned movement destination is blocked")
         raise ValueError("destination is blocked")
     return CommandResult(
         result={
             "entity_id": str(entity_id),
-            "origin": {"x": int(current.get("x", 0)), "y": int(current.get("y", 0))},
+            "origin": {"x": origin.x, "y": origin.y},
             "destination": destination,
             "zone_id": current.get("zone_id", "world"),
         },

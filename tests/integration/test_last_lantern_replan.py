@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import os
 import secrets
 import uuid
 from functools import partial
 
 import pytest
 
+from domains.tabletop.campaign.operator.planning import OPERATOR_QUEST_PROMPT_VERSION
 from domains.tabletop.campaign.operator.principal import principal_id
 from domains.tabletop.campaign.operator.runner import invocation
 from domains.tabletop.campaign.operator.tasks import TaskLeaseLost
@@ -144,13 +146,72 @@ def move_step(body, dx, dy):
     return {"tool": "tabletop.spatial.move", "body_id": body, "parameters": {"dx": dx, "dy": dy}}
 
 
+def crew_quest(admin, scope, ids, *, add_alley=False):
+    scout, mira, city, actor = (ids[key] for key in ("scout", "mira", "city", "operator"))
+    approaches = [
+        {
+            "title": "City-side gate",
+            "objectives": [
+                {
+                    "kind": "MOVE",
+                    "description": "Reach the lit city-side gate",
+                    "zone_id": city,
+                    "x": 1,
+                    "y": 0,
+                }
+            ],
+        }
+    ]
+    if add_alley:
+        approaches.insert(
+            0,
+            {
+                "title": "Dark alley",
+                "objectives": [
+                    {
+                        "kind": "MOVE",
+                        "description": "Reach the unlit sluice alley",
+                        "zone_id": city,
+                        "x": -1,
+                        "y": 0,
+                    }
+                ],
+            },
+        )
+    quest = api_command(
+        admin,
+        scope,
+        "tabletop.quest.configure",
+        {
+            "giver_id": mira,
+            "title": "Find the missing sluice crew",
+            "description": "Check the quay and the city side of the sluice.",
+            "objectives": [
+                {
+                    "kind": "MOVE",
+                    "description": "Search the old waypoint",
+                    "zone_id": "world",
+                    "x": 1,
+                    "y": 0,
+                }
+            ],
+            "alternate_approaches": approaches,
+            "reward_gold": 7,
+        },
+        "configure-crew-quest",
+    )["result"]["result"]["quest_id"]
+    controlled = {**scope, "actor_id": actor, "embodied_entity_id": scout}
+    api_command(admin, controlled, "tabletop.quest.accept", {"quest_id": quest}, "accept-quest")
+    return quest
+
+
 @pytest.mark.parametrize("case", ["lost_contact", "quest_condition"])
 def test_last_lantern_replaces_the_unfinished_plan_after_restart(
     isolated_integration_stack, monkeypatch, tmp_path, case
 ):
     stack = isolated_integration_stack
     app, admin, scope, cast, ids = start_pub(stack, monkeypatch, tmp_path)
-    scout, mira, city, actor = (ids[key] for key in ("scout", "mira", "city", "operator"))
+    scout, city, actor = (ids[key] for key in ("scout", "city", "operator"))
     controlled = {**scope, "actor_id": actor, "embodied_entity_id": scout}
     available = str(uuid.uuid4())
     prefix = {
@@ -190,42 +251,7 @@ def test_last_lantern_replaces_the_unfinished_plan_after_restart(
             "Continue the missing sluice crew quest with the Lantern Warden. "
             "If the old waypoint is wrong, take the city-side gate route in the existing quest."
         )
-        quest = api_command(
-            admin,
-            scope,
-            "tabletop.quest.configure",
-            {
-                "giver_id": mira,
-                "title": "Find the missing sluice crew",
-                "description": "Check the quay and the city side of the sluice.",
-                "objectives": [
-                    {
-                        "kind": "MOVE",
-                        "description": "Search the old waypoint",
-                        "zone_id": "world",
-                        "x": 1,
-                        "y": 0,
-                    }
-                ],
-                "alternate_approaches": [
-                    {
-                        "title": "Search the city side",
-                        "objectives": [
-                            {
-                                "kind": "MOVE",
-                                "description": "Reach the city-side gate",
-                                "zone_id": city,
-                                "x": 1,
-                                "y": 0,
-                            }
-                        ],
-                    }
-                ],
-                "reward_gold": 7,
-            },
-            "configure-crew-quest",
-        )["result"]["result"]["quest_id"]
-        api_command(admin, controlled, "tabletop.quest.accept", {"quest_id": quest}, "accept-quest")
+        quest = crew_quest(admin, scope, ids)
         outcome = {"conditions": [{"kind": "QUEST_STATUS", "quest_id": quest, "status": "READY"}]}
         initial = {"tool": "world.verify", "parameters": outcome}
         recovery = move_step(scout, 1, 0)
@@ -336,3 +362,79 @@ def test_last_lantern_replaces_the_unfinished_plan_after_restart(
             (f"operator-task:{task['task_id']}:1",),
             (f"operator-task:{task['task_id']}:2:replacement:1",),
         ]
+
+
+def test_live_local_model_chooses_reachable_alternate_in_the_last_lantern(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    endpoint = os.environ.get("TTDM_LIVE_QUEST_BASE_URL")
+    model = os.environ.get("TTDM_LIVE_QUEST_MODEL")
+    if not endpoint or not model:
+        pytest.skip("opt in with a running local OpenAI-compatible model")
+
+    _, manager, scope, _, ids = start_pub(isolated_integration_stack, monkeypatch, tmp_path)
+    quest = crew_quest(manager, scope, ids, add_alley=True)
+    advance_clock(manager, scope, 6)
+    monkeypatch.setenv("TTDM_OPERATOR_MODE", "openai-compatible")
+    monkeypatch.setenv("TTDM_OPERATOR_BASE_URL", endpoint)
+    monkeypatch.setenv("TTDM_OPERATOR_MODEL", model)
+    monkeypatch.setenv("TTDM_OPERATOR_API_KEY", "")
+    monkeypatch.setenv("TTDM_OPERATOR_RUNTIME_KIND", "LOCAL_LLM")
+    monkeypatch.setenv("TTDM_OPERATOR_TOKEN_PARAMETER", "max_tokens")
+    monkeypatch.setenv("TTDM_OPERATOR_MAX_TOKENS", "128")
+    monkeypatch.setenv("TTDM_OPERATOR_TIMEOUT", "30")
+    monkeypatch.setenv("TTDM_OPERATOR_JSON_MODE", "1")
+    app, manager = fresh_client(tmp_path)
+    conditions = [{"kind": "QUEST_STATUS", "quest_id": quest, "status": "READY"}]
+    task = submit_task(
+        manager,
+        scope,
+        natural(
+            scope,
+            "Quest route: First check whether the missing sluice crew quest is ready. "
+            "If it is still active, choose any reachable alternate approach.",
+            "live-alternate-route",
+            outcome={"conditions": conditions},
+        ),
+    )
+    url = f"{task_path(scope)}/{task['task_id']}"
+    runner = app.extensions["operator_task_runner"]
+    assert runner.run_once() == 1
+    before = manager.get(url).get_json()["progress"]
+    assert before["plan"] is not None, before
+    assert before["plan"]["steps"][0]["tool"] == "world.verify", before
+    assert runner.run_once() == 1
+    waiting = manager.get(url).get_json()["progress"]
+    assert waiting["replan_pending"]
+    assert waiting["superseded_plans"][0]["reason"] == "condition_unmet"
+
+    restarted, manager = fresh_client(tmp_path)
+    runner = restarted.extensions["operator_task_runner"]
+    assert runner.run_once() == 1
+    replacement = manager.get(url).get_json()["progress"]
+    assert not replacement.get("replan_pending"), replacement
+    plan = replacement["plan"]
+    assert plan["provider_version"] == model
+    assert plan["prompt_version"] == OPERATOR_QUEST_PROMPT_VERSION
+    assert plan["outcome"] == before["plan"]["outcome"]
+    (step,) = plan["steps"]
+    assert step["tool"] == "tabletop.spatial.move" and step["body_id"] == ids["scout"]
+    dx = step["parameters"]["dx"]
+    assert dx in {-1, 1} and step["parameters"]["dy"] == 0
+    assert runner.run_once() == 1 and runner.run_once() == 1
+
+    done = manager.get(url).get_json()
+    assert done["status"] == "COMPLETED", done["progress"]
+    assert done["progress"].get("planning_retries", 0) == 0
+    replay = manager.get(f"/api/v2/branches/{scope['branch_id']}/replay").get_json()
+    assert replay["verified"]
+    result = replay["projections"][QUESTS][quest]
+    assert result["status"] == "READY" and result["reward_gold"] == 7
+    assert result["evidence"][0]["progress"] == 0
+    assert [route[0]["progress"] for route in result["alternate_evidence"]] == (
+        [0, 1] if dx == 1 else [1, 0]
+    )
+    assert [row["receipt"]["tool"] for row in done["progress"]["receipts"]] == [
+        "tabletop.spatial.move",
+        "world.verify",
+    ]

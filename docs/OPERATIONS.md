@@ -65,6 +65,10 @@ with `TTDM_OPERATOR_MODE=off`. To enable natural-language planning, set
 endpoint requires a key. The deployment passes these settings to the operator worker. Use the
 world grant endpoint to enable that actor in the worlds it should manage.
 
+The quest route picker sends a short choice menu through the same provider. A local model that
+can return a short JSON object can run that picker under the existing output limit. The general
+AI DM planner still uses the configured output budget for longer tasks.
+
 The task status shows persisted plans, material clarifications and stable provider failure codes.
 Each generated task can replace its unfinished steps twice. The worker records the prior plan
 in private progress and reserves a fresh model call from the existing run budget. The task

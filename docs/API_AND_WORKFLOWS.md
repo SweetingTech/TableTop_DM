@@ -133,6 +133,8 @@ In **Campaign console → Library**, choose **DM Books** or **Lore**. Enter the 
 and edition, select a PDF up to 64 MiB, and choose **Upload PDF**. The background worker
 indexes up to 1,000 pages. Image-only PDFs need searchable text before indexing. Search a
 rule or creature by name and select a citation to open the original local PDF at that page.
+Each chunk contains up to 1,400 characters from one PDF page, with up to 200 characters of
+overlap. Use DM Books for rules and stat blocks, and Lore for campaign history and settings.
 The citation displays the PDF's explicit page label when available and always links using
 its one-based PDF page number.
 
@@ -1033,6 +1035,16 @@ operator task retains earlier receipts and the original outcome. Its private pro
 the superseded plan and the reason for replacing it. These retries use current world facts and
 the existing run budget. If the remaining steps cannot satisfy the original goal, the task can
 ask the manager for clarification.
+
+Start the instruction with `Quest route:` and supply one typed `QUEST_STATUS` condition of
+`READY` to choose among authored movement approaches for a quest owned by a body the AI DM
+controls. The model receives option labels and returns a choice.
+The worker supplies the typed movements and verifies the original readiness goal. This route
+picker can traverse the current zone and elevation. If a movement becomes blocked, the worker
+refreshes the choices from the current world. If a replacement has no reachable movement
+approach that fits the instruction, it can ask the manager for a route or controlled body.
+Use an ordinary instruction when the AI DM needs to perform other kinds of work alongside the
+quest.
 
 ### Authoritative operator goals
 

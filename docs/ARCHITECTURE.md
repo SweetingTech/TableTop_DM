@@ -87,6 +87,11 @@ verified steps and retains the pinned outcome. New command identities apply only
 superseded step onward. Each command checks and locks its task lease within the PostgreSQL
 commit transaction before changing world state.
 
+An explicit quest-route instruction can use a compact selection from authored movement approaches.
+The operator takes the current quest, evidence and body position from the same scoped snapshot.
+The model receives option labels and bounded reference excerpts. Validation expands a listed
+choice into existing typed steps, and records the selection protocol version with the plan.
+
 Explicit outcome checks read a single authoritative active-branch snapshot and record the state
 hash and observed values in the task receipt. A checkpoint condition also reads the activation event
 on that branch under timeline authority. An arrival condition lives on the world clock and

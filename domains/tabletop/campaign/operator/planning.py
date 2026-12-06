@@ -10,6 +10,16 @@ from typing import Annotated, Any, Protocol, Self
 
 from pydantic import AwareDatetime, Field, StringConstraints, model_validator
 
+from domains.tabletop.campaign.operator.quest_routes import (
+    MOVE,
+    QUEST_ROUTE_PREFIX,
+    UNREACHABLE_QUESTION,
+    QuestOutcomeRequired,
+    QuestRoutes,
+    RouteSelection,
+    quest_routes,
+    ready_quest,
+)
 from domains.tabletop.campaign.operator.tasks import (
     DELEGATE_TOOL,
     Clarification,
@@ -45,6 +55,7 @@ OPERATOR_PROMPT_VERSION = "campaign-operator-plan-1.5.0"
 OPERATOR_REFERENCE_PROMPT_VERSION = "campaign-operator-plan-1.6.0"
 OPERATOR_REPAIR_PROMPT_VERSION = "campaign-operator-replan-1.0.0"
 OPERATOR_SUFFIX_PROMPT_VERSION = "campaign-operator-suffix-1.0.0"
+OPERATOR_QUEST_PROMPT_VERSION = "campaign-operator-quest-route-1.0.0"
 OPERATOR_CONTEXT_BYTES = 65_536
 SUPPLEMENTAL_FACT_BYTES = 4_096
 READ_ONLY_PREFIX = "read-only:"
@@ -95,6 +106,7 @@ class PlanningInput(EmptyRequest):
     replacement: ReplacementContext | None = Field(
         default=None, exclude_if=lambda value: value is None
     )
+    quest_routes: QuestRoutes | None = Field(default=None, exclude=True)
 
 
 class PlanningResponse(EmptyRequest):
@@ -330,7 +342,14 @@ def prepare_planning(
         if not read_only or entry["name"] in READ_ONLY_TOOLS
         if replacement is None or entry["name"] not in REPLACEMENT_EXCLUDED_TOOLS
     )
-    read = tools.execute(scope, "world.inspect", ToolInvocation(idempotency_key="plan-facts"))
+    source, _ = tools.scoped_source(scope)
+    read, branch, actor = source.read_reference(
+        lambda: (
+            tools.inspect_world(source, scope),
+            source.states.get(scope.branch_id),
+            source.authority(scope.world_id, scope.actor_id),
+        )
+    )
     if read.state_hash is None:
         raise ValueError("world inspection did not provide a state hash")
     current = read.output
@@ -387,6 +406,21 @@ def prepare_planning(
         if replacement
         else declared_outcome(task) or resolve_named_outcome(task.request.instruction, facts)
     )
+    quest_condition = ready_quest(outcome)
+    routes = None
+    if task.request.instruction.casefold().startswith(QUEST_ROUTE_PREFIX):
+        if outcome is None or quest_condition is None:
+            raise QuestOutcomeRequired
+        names = {entry["name"] for entry in inventory}
+        routes = quest_routes(
+            branch,
+            quest_condition,
+            outcome,
+            task.progress.active_run_id,
+            actor.controlled_entity_ids if MOVE in names else frozenset(),
+            replacing=replacement is not None,
+            limit=32 - len(task.progress.receipts),
+        )
     conditions = [item.model_dump(mode="json") for item in outcome.conditions] if outcome else []
     if replacement:
         conditions.extend(check["expected"] for check in replacement.checks)
@@ -425,6 +459,7 @@ def prepare_planning(
         references=references,
         repair=task.progress.planning_issue,
         replacement=replacement,
+        quest_routes=routes,
     ), read.state_hash
 
 
@@ -433,7 +468,20 @@ def validated_plan(
 ) -> PlanningResponse:
     if isinstance(raw, str):
         raw = json.loads(raw)
-    result = PlanningResponse.model_validate(raw)
+    if request.quest_routes is None:
+        result = PlanningResponse.model_validate(raw)
+    else:
+        selected = RouteSelection.model_validate(raw).choice
+        choice = next(
+            (route for route in request.quest_routes.choices if route.choice == selected), None
+        )
+        if choice is None:
+            raise ValueError("operator selected an unavailable quest route")
+        result = (
+            PlanningResponse(steps=choice.steps)
+            if choice.steps
+            else PlanningResponse(question=UNREACHABLE_QUESTION)
+        )
     validate_task_steps(tools, result.steps or (), request.tools)
     return result
 
