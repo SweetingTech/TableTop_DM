@@ -15,12 +15,82 @@ from domains.tabletop.campaign.operator.planning import (
     compact_schema,
     plan_outcome,
     resolve_named_outcome,
+    validated_plan,
 )
+from domains.tabletop.campaign.operator.quest_routes import QuestRoute, QuestRoutes
 from domains.tabletop.campaign.operator.tasks import TaskStep
+from domains.tabletop.spatial import MoveOrigin, MoveRequest, move_entity
+from kernel.api.app import create_app
+from kernel.contracts import BranchKind
+from kernel.errors import ActionTargetUnavailable
+from kernel.state import BranchState
 from tests.unit.cognition.test_deliberation_transport import model_server
 
 pytestmark = pytest.mark.unit
 operator_model_server = model_server
+
+
+def test_quest_move_rechecks_its_origin_before_applying_any_movement():
+    body = uuid.uuid4()
+    state = BranchState(
+        world_id=uuid.uuid4(),
+        branch_id=uuid.uuid4(),
+        kind=BranchKind.CANONICAL,
+        projections={"tabletop.entities": {str(body): {"x": 2, "y": 0}}},
+    )
+    move = MoveRequest(dx=1, dy=0, expected_origin=MoveOrigin(zone_id="world", x=0, y=0))
+    with pytest.raises(ActionTargetUnavailable, match="movement origin has changed"):
+        move_entity(state, body, move)
+    assert state.projections["tabletop.entities"][str(body)]["x"] == 2
+
+
+def test_quest_route_transport_excludes_tools_and_never_accepts_unlisted_effects(
+    operator_model_server, monkeypatch
+):
+    endpoint, requests, replies = operator_model_server
+    monkeypatch.setenv("TTDM_OPERATOR_MODE", "openai-compatible")
+    monkeypatch.setenv("TTDM_OPERATOR_BASE_URL", endpoint)
+    monkeypatch.setenv("TTDM_OPERATOR_MODEL", "campaign-fixture")
+    replies.append(
+        (
+            200,
+            {"choices": [{"finish_reason": "stop", "message": {"content": '{"choice":"route1"}'}}]},
+        )
+    )
+    provider = configured_operator()
+    assert provider is not None
+    move = TaskStep(
+        tool="tabletop.spatial.move",
+        body_id=uuid.uuid4(),
+        parameters={"dx": 1, "dy": 0},
+    )
+    context = PlanningInput(
+        instruction="Send the Warden by the city gate",
+        clarifications=(),
+        facts={"private": "this unrelated fact must not reach the route provider"},
+        tools=({"name": move.tool, "requires_body": True},),
+        observed_at=datetime.now(UTC),
+        seed=7,
+        quest_routes=QuestRoutes(
+            title="Find the crew",
+            state="ACTIVE",
+            choices=(QuestRoute(choice="route1", label="City gate", steps=(move,)),),
+        ),
+    )
+    tools = create_app().extensions["campaign_operator_tools"]
+    assert validated_plan(provider.complete(context), context, tools).steps == (move,)
+    wire = requests[0][1]["messages"][1]["content"]
+    assert json.loads(wire)["options"] == {"route1": "City gate"}
+    assert str(move.body_id) not in wire
+    assert "tools" not in wire and "private" not in wire
+    with pytest.raises(ValueError, match="unavailable quest route"):
+        validated_plan({"choice": "route7"}, context, tools)
+    with pytest.raises(ValidationError):
+        validated_plan(
+            {"choice": "route1", "steps": [{"tool": "tabletop.entity.spawn"}]},
+            context,
+            tools,
+        )
 
 
 def test_operator_transport_is_opt_in_and_uses_distinct_planning_context(

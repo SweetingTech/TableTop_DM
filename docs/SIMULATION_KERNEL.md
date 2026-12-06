@@ -83,6 +83,11 @@ prefix, verified receipts, and required outcome stay bound to the task. Replacem
 require the current task lease inside the kernel transaction in addition to ordinary world,
 branch, run, and body authority.
 
+Quest-route planning can simulate a bounded same-zone path in a working copy. Each compiled
+movement carries the expected origin. The kernel checks it and the destination again when
+executing the command. Quest readiness still comes from movement evidence recorded by the
+existing quest handler on the canonical branch.
+
 The clock can store an arrival target for an existing body and zone, with optional coordinates.
 A conditioned tick advances at most 60 simulated seconds and tests the position at each second.
 It records the first matching second and pauses in the same commit as that movement. A body

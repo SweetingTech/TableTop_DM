@@ -1,5 +1,8 @@
 # Changelog
 
+- Give the AI DM a compact menu of reachable authored quest routes. Validate its choice, check
+  each move against current state, and confirm quest readiness from committed evidence.
+
 - Let a running AI DM plan replace its unfinished steps after an unavailable target or failed
   condition. Keep the original outcome and verified actions across restart.
 

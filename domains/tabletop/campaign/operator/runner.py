@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from domains.tabletop.campaign.operator.planning import (
     OPERATOR_PROMPT_VERSION,
+    OPERATOR_QUEST_PROMPT_VERSION,
     OPERATOR_REFERENCE_PROMPT_VERSION,
     OPERATOR_REPAIR_PROMPT_VERSION,
     OPERATOR_SUFFIX_PROMPT_VERSION,
@@ -418,7 +419,9 @@ class OperatorTaskRunner:
                 TaskStep(tool="world.verify", parameters=outcome.model_dump(mode="json")),
             )
         prompt_version = OPERATOR_PROMPT_VERSION
-        if request.replacement is not None:
+        if request.quest_routes is not None:
+            prompt_version = OPERATOR_QUEST_PROMPT_VERSION
+        elif request.replacement is not None:
             prompt_version = OPERATOR_SUFFIX_PROMPT_VERSION
         elif request.repair is not None:
             prompt_version = OPERATOR_REPAIR_PROMPT_VERSION

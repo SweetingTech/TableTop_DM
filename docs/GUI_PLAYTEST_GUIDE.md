@@ -5,6 +5,22 @@ world in the installed game, play two characters in separate browser profiles, a
 world does after everyone leaves. The two starter forms use copy-and-paste data. You can complete
 the main walkthrough with the software already installed.
 
+## Play the Last Lantern demo
+
+1. Open the demo launcher or visit [The Last Lantern](http://localhost:8001/v2) if your demo
+   project is already running. Use its demo player sign-in. This project has its own saved
+   world, separate from the regular installation.
+2. Open **Player dashboard**, then enter the **Last Lantern** game as **Nera**. Use **Game
+   Console** to see the scene, speak, and move. Follow the missing sluice crew quest or explore
+   the pub while the world clock runs.
+3. Open **Dungeon Master → Campaign console → AI DM** to check the Warden's instruction and
+   verified steps. The local model picks a route and the game verifies the quest's state. Use
+   the player console to play Nera.
+4. In the same campaign console, open **Library**. Choose **DM Books** for rules and stat blocks
+   or **Lore** for settings and campaign history. Enter a title, choose a searchable PDF, and
+   click **Upload PDF**. When the document says **READY**, search and open the page citation.
+   The indexer chunks the text in the background. Scanned pages need OCR first.
+
 ## 1. Open the game and make a test world
 
 1. Open **Docker Desktop** and wait for it to finish starting.
