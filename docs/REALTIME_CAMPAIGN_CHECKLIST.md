@@ -49,6 +49,9 @@ during a game. Keep one canonical timeline for the party and the city.
 
 ## 4. Play the pub scenario with four live sessions
 
+The [20-minute playtest report](verification/last-lantern-20-minute-playtest.md)
+records the continuous run, the recovered route, and the AI DM planning failures.
+
 - [ ] Start together at the Last Lantern and take the missing sluice crew quest. Split into
   Nera at the quay, Torren at the smithy, and the bard and paladin at the clinic.
 - [x] Open four player-only browser sessions in the three staged locations. Submit four
