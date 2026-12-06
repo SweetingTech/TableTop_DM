@@ -42,6 +42,8 @@ during a game. Keep one canonical timeline for the party and the city.
 - [ ] Support a campaign spell rule with unlimited casts and a 15-second casting time. Record
   a pending cast, revalidate its target and interruptions at the due time, and apply the
   effect once through the kernel. Keep existing spell rules available for other campaigns.
+  The PostgreSQL baseline applies Mend immediately at game second 0. The timed-cast
+  acceptance test must hold the effect until second 15.
 - [ ] Project cast start, interruptions, and completion to their witnesses. Verify replay,
   retries, and restart during a pending cast.
 
@@ -49,6 +51,11 @@ during a game. Keep one canonical timeline for the party and the city.
 
 - [ ] Start together at the Last Lantern and take the missing sluice crew quest. Split into
   Nera at the quay, Torren at the smithy, and the bard and paladin at the clinic.
+- [x] Open four player-only browser sessions in the three staged locations. Submit four
+  actions at the same game-clock second and verify that each viewpoint sees its own scene.
+- [x] Hold a DM Books lookup while Lore completes. Keep the city clock running and accept
+  all four browser actions before the books lookup returns. Both searches return page
+  references. See the [four-player browser test](../tests/e2e/test_parallel_pub_isolated.py).
 - [ ] Show that separate NPC conversations overlap. Resolve two requests to the same NPC
   in order while the other scenes and the city clock keep advancing.
 - [ ] Exercise both outcomes for Torren. If the smith puts him out and he collides with an
