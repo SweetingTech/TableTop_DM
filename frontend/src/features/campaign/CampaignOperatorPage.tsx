@@ -11,10 +11,11 @@ import { ActivityPanel, ClockPanel } from "./ClockPanel";
 import { CampaignSetupPanel } from "./CampaignSetupPanel";
 import { CampaignTimelinePanel } from "./CampaignTimelinePanel";
 import { OperatorTasksPanel } from "./OperatorTasksPanel";
+import { ReferenceLibraryPanel } from "./ReferenceLibraryPanel";
 import { useCampaignRead } from "./useCampaignRead";
 import "./campaign.css";
 
-const sections = ["Clock & activity", "Setup", "AI DM", "Timeline", "Story"] as const;
+const sections = ["Clock & activity", "Setup", "AI DM", "Library", "Timeline", "Story"] as const;
 type Section = typeof sections[number];
 
 export default function CampaignOperatorPage() {
@@ -67,6 +68,7 @@ function CampaignWorkspace({ worldId, viewerId, canGrant }: { worldId: string; v
       <GrantPanel snapshot={snapshot} canEdit={canGrant} reload={resource.reload} />
       <CampaignAuditPanel snapshot={snapshot} />
     </div> : null}
+    {section === "Library" ? <ReferenceLibraryPanel worldId={worldId} /> : null}
     {section === "Timeline" ? <div className="campaign-columns" key={scopeKey}>
       <CampaignTimelinePanel snapshot={snapshot} viewerId={viewerId} reload={resource.reload} />
     </div> : null}

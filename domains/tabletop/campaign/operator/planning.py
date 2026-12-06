@@ -36,8 +36,10 @@ from domains.tabletop.campaign.operator.verification import (
 )
 from domains.tabletop.world_time import ClockArrival
 from kernel.errors import AuthorizationDenied
+from kernel.reference_library import ReferenceHit, ReferenceLibrary, ReferenceQuery
 
 OPERATOR_PROMPT_VERSION = "campaign-operator-plan-1.3.0"
+OPERATOR_REFERENCE_PROMPT_VERSION = "campaign-operator-plan-1.4.0"
 OPERATOR_CONTEXT_BYTES = 65_536
 RIVAL_COUNTS = (
     "two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen"
@@ -60,6 +62,7 @@ class PlanningInput(EmptyRequest):
     observed_at: AwareDatetime
     seed: int
     outcome: WorldVerificationRequest | None = None
+    references: tuple[ReferenceHit, ...] = Field(default=(), exclude_if=lambda value: not value)
 
 
 class PlanningResponse(EmptyRequest):
@@ -247,7 +250,9 @@ def plan_outcome(
     )
 
 
-def prepare_planning(tools: CampaignOperatorTools, task: OperatorTask) -> tuple[PlanningInput, str]:
+def prepare_planning(
+    tools: CampaignOperatorTools, task: OperatorTask, library: ReferenceLibrary | None = None
+) -> tuple[PlanningInput, str]:
     scope = ToolScope(task.world_id, task.progress.active_branch_id, task.operator_actor_id)
     inventory = tuple(compact_schema(entry) for entry in task_inventory(tools, scope))
     read = tools.execute(scope, "world.inspect", ToolInvocation(idempotency_key="plan-facts"))
@@ -303,6 +308,15 @@ def prepare_planning(tools: CampaignOperatorTools, task: OperatorTask) -> tuple[
             for row in checkpoint_result.output["checkpoints"]
         ]
     seed = (task.task_id.int + len(task.progress.clarifications)) % (2**31)
+    references = (
+        library.search(
+            task.world_id,
+            task.operator_actor_id,
+            ReferenceQuery(query=task.request.instruction[:800], limit=2),
+        )
+        if library is not None
+        else ()
+    )
     return PlanningInput(
         instruction=task.request.instruction,
         clarifications=task.progress.clarifications,
@@ -311,6 +325,7 @@ def prepare_planning(tools: CampaignOperatorTools, task: OperatorTask) -> tuple[
         observed_at=datetime.now(UTC),
         seed=seed,
         outcome=declared_outcome(task) or resolve_named_outcome(task.request.instruction, facts),
+        references=references,
     ), read.state_hash
 
 

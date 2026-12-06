@@ -23,7 +23,7 @@ def parser() -> argparse.ArgumentParser:
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
 
-    commands.add_parser("worker", help="run the Redis experiment worker")
+    commands.add_parser("worker", help="run Redis reference indexing and experiment work")
     commands.add_parser("projector", help="project world-event outbox records into cognition")
     commands.add_parser("runner", help="execute explicitly enabled character policy controllers")
     commands.add_parser(
@@ -63,8 +63,11 @@ def main(argv: list[str] | None = None) -> int:
         from redis import Redis
         from rq import Queue, Worker
 
+        from kernel.reference_library import QUEUE
+
         connection = Redis.from_url(os.environ.get("REDIS_URL", "redis://127.0.0.1:6379/0"))
-        Worker([Queue("experiments", connection=connection)], connection=connection).work()
+        queues = [Queue(name, connection=connection) for name in (QUEUE, "experiments")]
+        Worker(queues, connection=connection).work()
         return 0
     if args.command == "projector":
         from cognition.projector import run_world_event_projector

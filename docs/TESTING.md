@@ -1,5 +1,9 @@
 # Testing
 
+`tests/integration/test_reference_library.py` runs the Redis indexing queue, checks
+the cited page after API recreation, exercises player and cross-world denial, and
+checks which private references reach the configured operator planner.
+
 `tests/integration/test_campaign_revision_resume.py` creates a new world after archiving
 a timeline through the normal rewind workflow. It restarts the API, verifies the new live
 run, and compares the preserved archived and successor state hashes.
@@ -9,7 +13,7 @@ with PostgreSQL and Redis. The cases distinguish ready HTTP from an overdue cloc
 that the operator reports an observed provider error and recovery without returning private data.
 `tests/integration/test_campaign_run_limits.py` verifies the upgrade from migration 035, run-scoped
 planning reservations, concurrent budget use, append-only enforcement, and final verification
-retry after a worker restart. The wheel verifier includes migration 037.
+retry after a worker restart. The wheel verifier includes migration 038.
 
 `tests/integration/test_campaign_story.py` exercises both autonomous routes, the consequences
 of walking away, typed model proposals, and learning from accepted human actions after a restart.

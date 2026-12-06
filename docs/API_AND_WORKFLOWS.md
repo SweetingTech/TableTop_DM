@@ -127,6 +127,26 @@ names. Human choices recorded while an observation is still projecting are retai
 excluded from contextual learning. The Game Console still uses the [typed player choice workflow](PLAYTEST_GUIDE.md#optional-typed-choice-for-route-verification)
 for manual route verification.
 
+## Private campaign library
+
+In **Campaign console → Library**, choose **DM Books** or **Lore**. Enter the source title
+and edition, select a PDF up to 64 MiB, and choose **Upload PDF**. The background worker
+indexes up to 1,000 pages. Image-only PDFs need searchable text before indexing. Search a
+rule or creature by name and select a citation to open the original local PDF at that page.
+The citation displays the PDF's explicit page label when available and always links using
+its one-based PDF page number.
+
+The world-scoped document, source and search routes live under
+`/api/v2/worlds/{world_id}/library`. They require world management authority. Re-uploading
+the same bytes with the same title, edition and section reuses the document. A queue
+connection failure can be retried by uploading the same file again.
+
+The AI DM's instruction planner searches both sections in parallel with local full-text
+retrieval. It receives bounded matching excerpts alongside its authorized world facts
+and records the exact source and chunk hashes that it received. The configured model
+receives those excerpts. Use the local model configuration when the excerpts should stay
+on the machine. Keyword search and PDF indexing do not require that model.
+
 ## In-world parties
 
 Submit party actions through `POST /api/v2/commands` with the acting `embodied_entity_id`

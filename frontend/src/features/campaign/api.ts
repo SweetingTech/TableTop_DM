@@ -3,6 +3,39 @@ import type { ViewpointSummary } from "../../core/api/types";
 import { loadViewpoints, type ViewpointTimeline } from "../game-console/api";
 
 export type CampaignScope = { worldId: string; branchId: string; runId: string | null };
+export type LibrarySection = "DM_BOOKS" | "LORE";
+export type ReferenceDocument = {
+  id: string;
+  section: LibrarySection;
+  title: string;
+  edition: string;
+  status: "QUEUED" | "READY" | "NEEDS_OCR" | "FAILED";
+  page_count: number | null;
+  failure: string | null;
+};
+export type ReferenceHit = {
+  citation: { document_id: string; title: string; edition: string; page: number; ordinal: number;
+    printed_page: string | null; source_url: string };
+  excerpt: string;
+};
+
+export function loadReferenceDocuments(worldId: string, signal: AbortSignal) {
+  return apiRequest<{ items: ReferenceDocument[] }>(
+    "/worlds/" + worldId + "/library/documents", { signal },
+  );
+}
+
+export function uploadReference(worldId: string, form: FormData) {
+  return apiRequest<ReferenceDocument>(
+    "/worlds/" + worldId + "/library/documents", { method: "POST", body: form },
+  );
+}
+
+export function searchReferences(worldId: string, section: LibrarySection, query: string) {
+  return apiRequest<{ items: ReferenceHit[] }>("/worlds/" + worldId + "/library/search", {
+    method: "POST", body: JSON.stringify({ section, query }),
+  });
+}
 export type ArrivalTarget = { entity_id: string; zone_id: string; point?: { x: number; y: number; z?: number } };
 export type ClockConfiguration = {
   paused: boolean;

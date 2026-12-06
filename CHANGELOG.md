@@ -1,5 +1,8 @@
 # Changelog
 
+- Add private campaign PDF uploads and local, page-cited full-text retrieval for DM Books
+  and Lore. The AI DM records which excerpts were supplied with its planning context.
+
 - Restore new-world creation after a campaign rewind. Metadata sync seeds newly created
   branches and preserves existing projections under the current row-level rules.
 

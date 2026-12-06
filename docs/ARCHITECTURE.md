@@ -23,6 +23,9 @@ The director owns progression, threat, consequences, and the chosen ending in a 
 projection. Required raids require a physically present faction and change regional stock.
 Character choices are available through a visible local informant. Fixed scenes can require
 presence, and an unsatisfied required scene is visible to the operator.
+Campaign references live in a private PostgreSQL catalog. An RQ worker publishes page
+chunks atomically, and operator planning reads scoped excerpts alongside canonical
+world facts. The context for character decisions continues to use in-world knowledge.
 The shared character context builds typed route attempts from those same perceived offers.
 Its decision policy compares the pinned card and scoped human evidence and can select movement
 away from the informant. Only the typed choice handler can resolve the shared offer.

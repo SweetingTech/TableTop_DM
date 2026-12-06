@@ -27,7 +27,9 @@ export function setOperatorToken(token: string): void {
 
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
-  if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
   const token = getOperatorToken();
   if (token) headers.set("X-TTDM-Operator-Token", token);
   headers.set("Accept", "application/json");
