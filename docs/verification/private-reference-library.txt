@@ -1,0 +1,38 @@
+TableTop DM private campaign Library verification
+Reference date: December 5, 2026 (America/New_York)
+
+Pull request: https://github.com/SweetingTech/TableTop_DM/pull/176
+Tested revision: 9ab03afc1741adae874adbd0274c0b22350193bb
+Merged revision: dc05b205574ddfe349a92276a2b298102903eb73
+The tested and merged Git trees were identical. Exact-head independent
+GitHub code review completed with no findings. GitHub Actions were skipped.
+
+Local verification on the tested tree
+
+- 802 fast Python tests passed. Mypy checked 195 files. Ruff passed.
+- All 82 frontend tests, frontend lint, and the production build passed.
+- The packaged wheel verifier passed with migration 038.
+- Six PostgreSQL/Redis integration tests passed. They exercised PDF
+  indexing through a real RQ worker, terminal status after a worker timeout,
+  an API restart, source byte identity, world and player permission denial,
+  and citations in the world-aware AI DM planning request and audit.
+- Chromium on the exact Docker image signed in with a temporary scratch
+  administrator, opened Campaign > Library, uploaded a synthetic PDF,
+  waited for indexing, and searched for Bellwax. The citation showed
+  printed page 15 and opened PDF page 2. Authenticated source bytes matched
+  the upload. Switching to Lore removed the DM Books citation. Desktop
+  (1365 px) and mobile (390 px) screenshots were captured locally. No
+  browser script error or mobile horizontal overflow was observed.
+
+Local deployment
+
+Saved-stack volumes were backed up before migration. Compose applied
+038_reference_library.sql and reported all 38 migrations current.
+The API readiness endpoint and campaign console returned success, all nine
+existing worlds remained available, and the Last Lantern playtest world
+returned an empty, accessible private Library.
+
+The retrieval path tested here is local full-text search. The planning
+test captures a typed provider request without requiring a local model
+server. Semantic retrieval, edition precedence and timed spell effects
+are tracked separately in the real-time campaign checklist.
