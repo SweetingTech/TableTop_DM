@@ -28,7 +28,10 @@ pytestmark = pytest.mark.e2e
 
 
 def test_last_lantern_split_plays_while_references_are_pending(
-    browser, isolated_integration_stack, monkeypatch, tmp_path  # noqa: F811
+    browser,
+    isolated_integration_stack,  # noqa: F811
+    monkeypatch,
+    tmp_path,
 ):
     stack = isolated_integration_stack
     token = secrets.token_urlsafe(32)
