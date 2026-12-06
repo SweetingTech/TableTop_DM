@@ -33,8 +33,10 @@ class MoveOrigin(BaseModel):
 class MoveRequest(BaseModel):
     dx: int = Field(ge=-1, le=1)
     dy: int = Field(ge=-1, le=1)
-    expected_origin: MoveOrigin | None = None
-    expected_quest_id: uuid.UUID | None = None
+    expected_origin: MoveOrigin | None = Field(default=None, exclude_if=lambda value: value is None)
+    expected_quest_id: uuid.UUID | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 class Coordinate(BaseModel):

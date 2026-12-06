@@ -50,6 +50,7 @@ def test_quest_route_visits_initial_tile_with_real_moves_and_credits_repeated_ob
 
 
 def test_quest_move_rechecks_its_origin_before_applying_any_movement():
+    assert MoveRequest(dx=1, dy=0).model_dump() == {"dx": 1, "dy": 0}
     body = uuid.uuid4()
     state = BranchState(
         world_id=uuid.uuid4(),
