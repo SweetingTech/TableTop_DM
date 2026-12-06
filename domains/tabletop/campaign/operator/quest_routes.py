@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from typing import Any
 
 from domains.tabletop.activities import position
 from domains.tabletop.campaign.operator.tasks import TaskStep
@@ -51,8 +52,27 @@ def ready_quest(outcome: WorldVerificationRequest | None) -> QuestStatus | None:
     return None
 
 
+def reenter(state: BranchState, destination: dict[str, Any]) -> list[dict[str, Any]]:
+    """Credit an objective at the current tile by leaving and legally returning."""
+    blocked = {
+        (int(row["x"]), int(row["y"]))
+        for row in state.projections.get("tabletop.obstacles", {}).values()
+    }
+    x, y = destination["x"], destination["y"]
+    if (x, y) in blocked:
+        return []
+    for neighbor_x, neighbor_y in ((x + 1, y), (x, y + 1), (x - 1, y), (x, y - 1)):
+        if (neighbor_x, neighbor_y) not in blocked:
+            return [{**destination, "x": neighbor_x, "y": neighbor_y}, destination]
+    return []
+
+
 def journey(
-    state: BranchState, quest: Quest, owner: uuid.UUID, goals: tuple[MoveObjective, ...], limit: int
+    state: BranchState,
+    quest_id: uuid.UUID,
+    owner: uuid.UUID,
+    goals: tuple[MoveObjective, ...],
+    limit: int,
 ) -> tuple[TaskStep, ...]:
     steps: list[TaskStep] = []
     projected = state.working_copy()
@@ -62,7 +82,11 @@ def journey(
         if (goal.zone_id, goal.x, goal.y, goal.z) in visited:
             continue
         destination = goal.model_dump(include={"zone_id", "x", "y", "z"})
-        path = route(projected, key, destination)
+        path = (
+            reenter(projected, destination)
+            if position(projected, key) == destination
+            else route(projected, key, destination)
+        )
         if not path or len(steps) + len(path) > limit:
             return ()
         for point in path:
@@ -71,7 +95,7 @@ def journey(
                 dx=point["x"] - current["x"],
                 dy=point["y"] - current["y"],
                 expected_origin=MoveOrigin.model_validate(current),
-                expected_quest_id=quest.quest_id,
+                expected_quest_id=quest_id,
             )
             steps.append(
                 TaskStep(tool=MOVE, body_id=owner, parameters=move.model_dump(mode="json"))
@@ -130,7 +154,7 @@ def quest_routes(
             )
             if not moves or len(moves) != len(unfinished):
                 continue
-            steps = journey(state, quest, owner, moves, limit)
+            steps = journey(state, quest.quest_id, owner, moves, limit)
             if steps:
                 choices.append(
                     QuestRoute(

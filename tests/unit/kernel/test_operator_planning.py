@@ -17,9 +17,9 @@ from domains.tabletop.campaign.operator.planning import (
     resolve_named_outcome,
     validated_plan,
 )
-from domains.tabletop.campaign.operator.quest_routes import QuestRoute, QuestRoutes
+from domains.tabletop.campaign.operator.quest_routes import QuestRoute, QuestRoutes, journey
 from domains.tabletop.campaign.operator.tasks import TaskStep
-from domains.tabletop.quests.contracts import QUESTS
+from domains.tabletop.quests.contracts import QUESTS, MoveObjective
 from domains.tabletop.spatial import MoveOrigin, MoveRequest, move, move_entity
 from kernel.api.app import create_app
 from kernel.contracts import BranchKind, CommandProposal
@@ -29,6 +29,24 @@ from tests.unit.cognition.test_deliberation_transport import model_server
 
 pytestmark = pytest.mark.unit
 operator_model_server = model_server
+
+
+def test_quest_route_visits_initial_tile_with_real_moves_and_credits_repeated_objectives():
+    body, quest = uuid.uuid4(), uuid.uuid4()
+    state = BranchState(
+        world_id=uuid.uuid4(),
+        branch_id=uuid.uuid4(),
+        kind=BranchKind.CANONICAL,
+        projections={
+            "tabletop.entities": {str(body): {"x": 0, "y": 0}},
+            "tabletop.obstacles": {"east": {"x": 1, "y": 0}},
+        },
+    )
+    objective = MoveObjective(kind="MOVE", description="Return to the pub door", x=0, y=0)
+    steps = journey(state, quest, body, (objective, objective), 2)
+    assert [(step.parameters["dx"], step.parameters["dy"]) for step in steps] == [(0, 1), (0, -1)]
+    assert not journey(state, quest, body, (objective,), 1)
+    assert state.projections["tabletop.entities"][str(body)]["y"] == 0
 
 
 def test_quest_move_rechecks_its_origin_before_applying_any_movement():
