@@ -9,6 +9,7 @@ from pydantic import AwareDatetime, Field, JsonValue, StringConstraints, model_v
 
 from domains.tabletop.campaign.operator.tools import EmptyRequest, ToolReceipt
 from domains.tabletop.campaign.operator.verification import WorldVerificationRequest
+from kernel.reference_library import Citation
 
 TaskStatus = Literal["QUEUED", "RUNNING", "COMPLETED", "FAILED", "BLOCKED", "CANCELLED"]
 PlanningReservation = Literal["RESERVED", "EXHAUSTED", "ALREADY_RESERVED", "STALE_TIMELINE"]
@@ -77,6 +78,7 @@ class PlannedTask(EmptyRequest):
     source_state_hash: str
     seed: int
     outcome: WorldVerificationRequest | None = None
+    reference_sources: tuple[Citation, ...] = Field(default=(), exclude_if=lambda value: not value)
 
 
 class Clarification(EmptyRequest):

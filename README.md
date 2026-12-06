@@ -10,6 +10,10 @@ on their card, backstory, and observed play history.
 [Campaign roadmap](docs/AUTONOMOUS_CAMPAIGN_CHECKLIST.md) · [Documentation](#documentation)
 [Local real-time campaign checklist](docs/REALTIME_CAMPAIGN_CHECKLIST.md)
 
+The Campaign console's **Library** accepts private PDFs for the active world. Search the
+DM Books or Lore section and open the cited page. The local index works with the language
+model offline. See [Library uploads and lookup](docs/API_AND_WORKFLOWS.md#private-campaign-library).
+
 ## What works today
 
 - Hosted games support world-scoped roles, character binding, and a live perception-scoped console.

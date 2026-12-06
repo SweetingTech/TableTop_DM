@@ -13,18 +13,20 @@ during a game. Keep one canonical timeline for the party and the city.
 
 ## 2. Add the local Library
 
-- [ ] Add a GUI with **DM Books** and **Lore** tabs. Upload PDFs privately, show indexing
+- [x] Add a GUI with **DM Books** and **Lore** tabs. Upload PDFs privately, show indexing
   progress and failures, and open the exact cited page in an authenticated local viewer.
-- [ ] Store book, edition, document revision, heading, PDF page, and verified printed page
-  label. Use the PDF page number when a printed label cannot be verified.
+- [x] Store book, edition, document and excerpt hashes, PDF page, and any explicit page
+  label. Use the PDF page number when the file supplies no label.
+- [ ] Extract and retain section headings and verified printed-page labels for books
+  that do not provide page-label metadata.
 - [ ] Choose sources per campaign. Put bestiaries in DM Books, and keep world facts and
   handouts in Lore. Keep DM-only entries and sources outside character retrieval.
-- [ ] Run full-text and semantic retrieval together, with local PDF processing and local
-  embeddings. Enforce campaign and audience scope on each search and before returning hits.
-  Keep ordinary document search available when generation is offline.
-- [ ] Give the AI DM both authorized search results and current campaign state. Record
-  citations and source revisions in the private DM audit. Use the chosen edition and
-  approved house rules when applying the campaign's mechanic.
+- [x] Run local full-text search for both sections in parallel and keep it available
+  when model inference is offline. Enforce world and audience scope on search and file access.
+- [ ] Run semantic and full-text retrieval together using local embeddings.
+- [x] Supply the AI DM's task planner with authorized excerpts and current campaign state.
+  Record citations and source hashes in the private DM plan.
+- [ ] Apply the campaign's selected edition and approved house-rule precedence to each lookup.
 - [ ] Prefetch on meaningful scene changes and player intents. Bound model concurrency,
   prioritize active requests, and discard results invalidated by relevant state changes or rewind.
 

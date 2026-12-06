@@ -4574,12 +4574,26 @@ def create_app(
         else configure_operator_reference,
     )
     register_campaign_status(app, controller_snapshot, current_actor_id, database_dsn or None)
+    from kernel.api.reference_library import register_reference_library
+    from kernel.reference_library import LIBRARY_CAPABILITIES, ReferenceLibrary
+
+    reference_library = ReferenceLibrary(database_dsn) if database_dsn else None
+
+    def reference_manager(world_id: uuid.UUID) -> uuid.UUID:
+        require_world_access(world_id)
+        actor = current_actor_id()
+        if not simulation.authority(world_id, actor).has_capabilities(LIBRARY_CAPABILITIES):
+            raise PermissionError("campaign library requires world management")
+        return actor
+
+    register_reference_library(app, reference_library, reference_manager)
     if database_dsn:
         operator_tasks = PostgresOperatorTasks(database_dsn)
         app.extensions["operator_task_runner"] = OperatorTaskRunner(
             operator_tools,
             operator_tasks,
             operator_provider if operator_provider is not None else configured_operator(),
+            references=reference_library,
         )
         register_operator_tasks(app, operator_tools, operator_tasks, current_actor_id)
     app.extensions["world_runner"] = WorldRunner(

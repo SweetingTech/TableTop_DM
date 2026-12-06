@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from domains.tabletop.campaign.operator.planning import (
     OPERATOR_PROMPT_VERSION,
+    OPERATOR_REFERENCE_PROMPT_VERSION,
     OperatorPlanningProvider,
     declared_outcome,
     plan_outcome,
@@ -43,6 +44,7 @@ from domains.tabletop.campaign.operator.tools import (
 from domains.tabletop.campaign.operator.verification import WorldVerificationRequest
 from kernel.errors import AuthorizationDenied, KernelError
 from kernel.event_factory import stable_event_id
+from kernel.reference_library import ReferenceLibrary
 from kernel.scheduling import next_world_visits
 from kernel.state import stable_hash
 from kernel.worker_status import WorkerHeartbeat
@@ -109,11 +111,13 @@ class OperatorTaskRunner:
         provider: OperatorPlanningProvider | None = None,
         *,
         limits: OperatorRunLimits | None = None,
+        references: ReferenceLibrary | None = None,
     ) -> None:
         self.tools = tools
         self.queue = queue
         self.provider = provider
         self.limits = limits or OperatorRunLimits.from_environment()
+        self.references = references
         self.last_world: uuid.UUID | None = None
         self.heartbeat: WorkerHeartbeat | None = None
 
@@ -260,7 +264,7 @@ class OperatorTaskRunner:
                 "BLOCKED",
             )
         try:
-            request, source_state_hash = prepare_planning(self.tools, task)
+            request, source_state_hash = prepare_planning(self.tools, task, self.references)
         except (KeyError, ValueError, KernelError):
             return self.queue.finish(
                 lease,
@@ -316,10 +320,13 @@ class OperatorTaskRunner:
         recorded = PlannedTask(
             steps=steps,
             provider_version=provider.model_version,
-            prompt_version=OPERATOR_PROMPT_VERSION,
+            prompt_version=(
+                OPERATOR_REFERENCE_PROMPT_VERSION if request.references else OPERATOR_PROMPT_VERSION
+            ),
             source_state_hash=source_state_hash,
             seed=request.seed,
             outcome=outcome,
+            reference_sources=tuple(hit.citation for hit in request.references),
         )
         ready = progress.model_copy(update={"plan": recorded, "failure": None, "question": None})
         return self.queue.finish(lease, ready, "QUEUED")
