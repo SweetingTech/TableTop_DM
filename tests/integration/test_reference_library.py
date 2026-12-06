@@ -9,7 +9,9 @@ from pypdf.constants import PageLabelStyle
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 from redis import Redis
 from rq import Queue, SimpleWorker
+from rq.timeouts import JobTimeoutException
 
+from kernel import reference_library
 from kernel.reference_library import QUEUE
 from tests.integration.test_operator_planning import OperatorFixture, natural
 from tests.integration.test_operator_tasks import submit_task, task_path, world_grant
@@ -125,3 +127,36 @@ def test_private_pdf_upload_search_and_operator_plan_survive_restart(
     assert request.references[0].citation.model_dump(mode="json") == citation
     record = viewer.get(f"{task_path(scope)}/{task['task_id']}").get_json()
     assert record["progress"]["plan"]["reference_sources"][0] == citation
+
+
+def test_index_job_timeout_publishes_a_terminal_document_status(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    redis_url = isolated_integration_stack.redis_url
+    monkeypatch.setenv("REDIS_URL", redis_url)
+    _, (admin, _, _, _, _, _, scope) = prepare(isolated_integration_stack, monkeypatch, tmp_path)
+    root = f"/api/v2/worlds/{scope['world_id']}/library"
+    response = admin.post(
+        root + "/documents",
+        data={
+            "title": "Interruptible reference",
+            "section": "DM_BOOKS",
+            "pdf": (io.BytesIO(sample_pdf("Slow private content.")), "reference.pdf"),
+        },
+    )
+    assert response.status_code == 202, response.get_json()
+
+    def timed_out(_pdf):
+        raise JobTimeoutException("test timeout")
+
+    monkeypatch.setattr(reference_library, "page_chunks", timed_out)
+    connection = Redis.from_url(redis_url)
+    assert SimpleWorker([Queue(QUEUE, connection=connection)], connection=connection).work(
+        burst=True
+    )
+    (document,) = admin.get(root + "/documents").get_json()["items"]
+    assert (document["status"], document["failure"], document["page_count"]) == (
+        "FAILED",
+        "index_timeout",
+        None,
+    )

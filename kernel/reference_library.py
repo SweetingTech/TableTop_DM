@@ -16,6 +16,8 @@ from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 from redis import Redis
 from rq import Queue
+from rq.job import Job
+from rq.timeouts import JobTimeoutException
 
 from kernel.database import transaction
 
@@ -222,6 +224,17 @@ class ReferenceLibrary:
             ]
             return tuple(hit for result in results for hit in result.result())
 
+    def fail_index(
+        self, world: uuid.UUID, actor: uuid.UUID, document: uuid.UUID, reason: str
+    ) -> None:
+        with transaction(actor_id=actor, dsn=self.dsn) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "UPDATE cognition.reference_documents SET status='FAILED', failure=%s "
+                    "WHERE world_id=%s AND id=%s AND status='QUEUED'",
+                    (reason, str(world), str(document)),
+                )
+
     def _search_section(
         self, world: uuid.UUID, actor: uuid.UUID, query: str, section: Section, limit: int
     ) -> tuple[ReferenceHit, ...]:
@@ -265,8 +278,20 @@ def index_reference(world: str, actor: str, document: str) -> None:
     )
 
 
+def index_failed(
+    job: Job, _connection: Redis, exception: type[BaseException], *_details: object
+) -> None:
+    world, actor, document = (uuid.UUID(value) for value in job.args)
+    reason = "index_timeout" if issubclass(exception, JobTimeoutException) else "index_failed"
+    ReferenceLibrary(os.environ["DATABASE_URL"]).fail_index(world, actor, document, reason)
+
+
 def enqueue_index(world: uuid.UUID, actor: uuid.UUID, document: uuid.UUID) -> None:
     connection = Redis.from_url(os.environ.get("REDIS_URL", "redis://127.0.0.1:6379/0"))
-    Queue(QUEUE, connection=connection).enqueue(
-        index_reference, str(world), str(actor), str(document), job_timeout=120, result_ttl=0
+    Queue(QUEUE, connection=connection).enqueue_call(
+        index_reference,
+        args=(str(world), str(actor), str(document)),
+        timeout=120,
+        result_ttl=0,
+        on_failure=index_failed,
     )
