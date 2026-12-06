@@ -81,6 +81,12 @@ OpenAI-compatible adapter abbreviates large tool schemas on retry. Plan validati
 the full registered schemas. A body cooldown delays the original authorized step and keeps its
 identity and earlier receipts.
 
+When a generated plan loses a target or a prerequisite fails, the task retains a private copy
+of the superseded plan and queues a new model call. The replacement prepends the already
+verified steps and retains the pinned outcome. New command identities apply only from the
+superseded step onward. Each command checks and locks its task lease within the PostgreSQL
+commit transaction before changing world state.
+
 Explicit outcome checks read a single authoritative active-branch snapshot and record the state
 hash and observed values in the task receipt. A checkpoint condition also reads the activation event
 on that branch under timeline authority. An arrival condition lives on the world clock and

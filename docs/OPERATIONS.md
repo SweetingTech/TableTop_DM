@@ -66,6 +66,9 @@ endpoint requires a key. The deployment passes these settings to the operator wo
 world grant endpoint to enable that actor in the worlds it should manage.
 
 The task status shows persisted plans, material clarifications and stable provider failure codes.
+Each generated task can replace its unfinished steps twice. The worker records the prior plan
+in private progress and reserves a fresh model call from the existing run budget. The task
+reports `plan_replacement_limit` if that allowance is spent. No migration is required.
 Automatic planning retries use the configured endpoint, a smaller tool catalog, and separate
 run-budget reservations. The worker schedules them one and two seconds after the corresponding
 failure, subject to queue availability. Existing task progress records load with zero automatic

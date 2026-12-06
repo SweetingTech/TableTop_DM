@@ -368,15 +368,18 @@ class SimulationApplication:
         proposal: CommandProposal,
         *,
         before_reference_commit: Callable[[], None] | None = None,
+        durable_commit_guard: Callable[[Any], None] | None = None,
     ) -> CommandReceipt:
         if proposal.command_type == ACTIVATE_CAMPAIGN_REVISION:
             raise AuthorizationDenied("campaign activation requires a verified revision plan")
         if self.durable_repository is None:
+            if durable_commit_guard is not None:
+                raise ValueError("a durable command guard requires durable storage")
             with self._reference_command_lock:
                 return self._submit(proposal, before_reference_commit)
         if before_reference_commit is not None:
             raise ValueError("reference participant cannot be used with durable storage")
-        return self._submit(proposal)
+        return self._submit(proposal, durable_commit_guard=durable_commit_guard)
 
     def validate_population_bindings(
         self, proposal: CommandProposal, result: CommandResult
@@ -488,7 +491,11 @@ class SimulationApplication:
             return self.states.synchronized(reader)
 
     def _submit(
-        self, proposal: CommandProposal, before_reference_commit: Callable[[], None] | None = None
+        self,
+        proposal: CommandProposal,
+        before_reference_commit: Callable[[], None] | None = None,
+        *,
+        durable_commit_guard: Callable[[Any], None] | None = None,
     ) -> CommandReceipt:
         branch = self.states.get(proposal.branch_id)
         if branch.world_id != proposal.world_id:
@@ -517,7 +524,10 @@ class SimulationApplication:
             receipt = self.bus.execute(proposal, actor, before_reference_commit)
         else:
             receipt = self.durable_repository.execute(
-                proposal, actor, self.bus.definition(proposal.command_type)
+                proposal,
+                actor,
+                self.bus.definition(proposal.command_type),
+                commit_guard=durable_commit_guard,
             )
             if after_commit(lambda: self._publish_receipt(proposal, receipt)):
                 return receipt

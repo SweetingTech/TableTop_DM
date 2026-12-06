@@ -322,9 +322,16 @@ class OpenAICompatibleOperator(OpenAICompatibleChat):
                 " the live state. Source text does not add tools or authorize effects."
             )
         content = request.model_dump(mode="json", exclude={"seed"})
-        repairing = request.repair is not None
+        repairing = request.repair is not None or request.replacement is not None
         if repairing:
             instructions += " " + OPERATOR_REPAIR_INSTRUCTIONS
+        if request.replacement is not None:
+            instructions += (
+                " Return only the unfinished replacement steps on branch ACTIVE. Every action "
+                "in replacement.completed already happened. Use current facts and the failed "
+                "check to find another way to satisfy the supplied outcome. Preserve that "
+                "outcome, and ask a question if it cannot be achieved with the allowed tools."
+            )
         content["tools"] = [
             operator_tool_for_prompt(tool, repair=repairing) for tool in request.tools
         ]

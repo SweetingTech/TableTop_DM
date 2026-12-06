@@ -4,6 +4,11 @@ Operator recovery tests exercise a truncated provider response, a fresh read aft
 the durable run budget, and a real shared-clock cooldown. They verify that resuming a
 temporarily blocked move keeps earlier receipts and commits each move once.
 
+`tests/integration/test_last_lantern_replan.py` seats the four Last Lantern characters in a
+durable campaign. It moves a prospective contact out of range and separately exercises a
+quest with a wrong main waypoint and a valid authored alternate. Both cases restart the API
+before applying the replacement and verify the original outcome, retained receipts, and replay.
+
 `tests/integration/test_reference_library.py` runs the Redis indexing queue, checks
 the cited page after API recreation, exercises player and cross-world denial, and
 checks which private references reach the configured operator planner.

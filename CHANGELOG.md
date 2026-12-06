@@ -1,5 +1,8 @@
 # Changelog
 
+- Let a running AI DM plan replace its unfinished steps after an unavailable target or failed
+  condition. Keep the original outcome and verified actions across restart.
+
 - Replan bounded AI DM tasks after recoverable model failures. Retry temporary body cooldowns
   through the original typed action and preserve verified task receipts.
 

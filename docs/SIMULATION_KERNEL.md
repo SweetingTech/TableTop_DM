@@ -76,6 +76,13 @@ The next attempt checks the current grant, lineage, body control, and action rea
 An explicit read-only instruction restricts the advertised and validated tool set to reads
 on every planning attempt.
 
+A typed unavailable target aborts the old command before it applies effects. A failed
+`world.verify` check reads the authoritative state without committing a command. These are
+replacement boundaries for the unfinished portion of a generated plan. Its completed
+prefix, verified receipts, and required outcome stay bound to the task. Replacement commands
+require the current task lease inside the kernel transaction in addition to ordinary world,
+branch, run, and body authority.
+
 The clock can store an arrival target for an existing body and zone, with optional coordinates.
 A conditioned tick advances at most 60 simulated seconds and tests the position at each second.
 It records the first matching second and pauses in the same commit as that movement. A body

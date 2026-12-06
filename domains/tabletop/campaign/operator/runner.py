@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import time
 import uuid
+from functools import partial
 
 from pydantic import BaseModel, Field, ValidationError
 
@@ -12,6 +13,7 @@ from domains.tabletop.campaign.operator.planning import (
     OPERATOR_PROMPT_VERSION,
     OPERATOR_REFERENCE_PROMPT_VERSION,
     OPERATOR_REPAIR_PROMPT_VERSION,
+    OPERATOR_SUFFIX_PROMPT_VERSION,
     READ_ONLY_TOOLS,
     OperatorPlanningProvider,
     RecoverablePlanningFailure,
@@ -31,6 +33,8 @@ from domains.tabletop.campaign.operator.tasks import (
     OperatorTask,
     PlannedTask,
     PlanningIssue,
+    ReplanReason,
+    SupersededPlan,
     TaskLease,
     TaskLeaseLost,
     TaskProgress,
@@ -47,7 +51,12 @@ from domains.tabletop.campaign.operator.tools import (
     ToolScope,
 )
 from domains.tabletop.campaign.operator.verification import WorldVerificationRequest
-from kernel.errors import AuthorizationDenied, BodyActionPending, KernelError
+from kernel.errors import (
+    ActionTargetUnavailable,
+    AuthorizationDenied,
+    BodyActionPending,
+    KernelError,
+)
 from kernel.event_factory import stable_event_id
 from kernel.reference_library import ReferenceLibrary
 from kernel.scheduling import next_world_visits
@@ -56,6 +65,7 @@ from kernel.worker_status import WorkerHeartbeat
 
 MAX_PENDING_POLLS = 120
 MAX_PLANNING_RETRIES = 2
+MAX_PLAN_REPLACEMENTS = 2
 OUTCOME_QUESTION = "Which authoritative world conditions should confirm this instruction is done?"
 
 
@@ -82,8 +92,19 @@ def invocation(task: OperatorTask, step: TaskStep, number: int) -> tuple[ToolSco
         branch_id, run_id = task.branch_id, task.run_id
     else:
         branch_id, run_id = task.progress.active_branch_id, task.progress.active_run_id
+    replacement = max(
+        (
+            index
+            for index, plan in enumerate(task.progress.superseded_plans, 1)
+            if plan.number <= number
+        ),
+        default=0,
+    )
+    key = f"operator-task:{task.task_id}:{number}"
+    if replacement:
+        key += f":replacement:{replacement}"
     return ToolScope(task.world_id, branch_id, task.operator_actor_id), ToolInvocation(
-        idempotency_key=f"operator-task:{task.task_id}:{number}",
+        idempotency_key=key,
         run_id=run_id if step.tool in COMMAND_TOOLS else None,
         body_id=step.body_id,
         parameters=step.parameters,
@@ -165,7 +186,7 @@ class OperatorTaskRunner:
             plan = plan.model_copy(update={"outcome": outcome})
             return self.queue.finish(lease, progress.model_copy(update={"plan": plan}), "QUEUED")
         steps = plan.steps if plan is not None else task.request.steps
-        if steps is None:
+        if steps is None or progress.replan_pending:
             return self.plan(lease)
         steps = completion_steps(
             steps, plan.outcome if plan is not None else declared_outcome(task)
@@ -187,11 +208,13 @@ class OperatorTaskRunner:
         scope, call = invocation(task, step, number)
         receipt = None
         try:
-            receipt = (
-                self.delegate(lease, scope, step, number)
-                if step.tool == DELEGATE_TOOL
-                else self.tools.execute(scope, step.tool, call)
-            )
+            if step.tool == DELEGATE_TOOL:
+                receipt = self.delegate(lease, scope, step, number)
+            else:
+                guard = (
+                    partial(self.queue.guard_command, lease) if step.tool in COMMAND_TOOLS else None
+                )
+                receipt = self.tools.execute(scope, step.tool, call, commit_guard=guard)
             if receipt.status == "DONE":
                 verified = self.verify(scope, receipt, number)
                 progress = self.advance(progress, receipt, verified)
@@ -208,6 +231,8 @@ class OperatorTaskRunner:
         except (KeyError, ValueError, KernelError) as exc:
             if receipt is None and type(exc) is BodyActionPending:
                 return self.wait_for_step(lease, progress, "action_wait_limit", MAX_PENDING_POLLS)
+            if receipt is None and isinstance(exc, ActionTargetUnavailable) and plan is not None:
+                return self.replace_plan(lease, plan, step, number, "target_unavailable")
             return self.queue.finish(
                 lease,
                 progress.model_copy(
@@ -222,6 +247,20 @@ class OperatorTaskRunner:
         if receipt.status == "PENDING":
             return self.wait_for_result(lease, progress, receipt)
         if receipt.status == "REJECTED":
+            if (
+                plan is not None
+                and step.tool == "world.verify"
+                and receipt.event_id is None
+                and receipt.state_hash is not None
+                and (
+                    number < len(steps)
+                    or any(
+                        not check["matched"] and check["expected"]["kind"] == "QUEST_STATUS"
+                        for check in receipt.output.get("checks", ())
+                    )
+                )
+            ):
+                return self.replace_plan(lease, plan, step, number, "condition_unmet", receipt)
             blocked = progress.model_copy(
                 update={
                     "failure": "postcondition_unmet"
@@ -234,6 +273,33 @@ class OperatorTaskRunner:
             return self.queue.finish(lease, blocked, "BLOCKED")
         status: TaskStatus = "COMPLETED" if len(progress.receipts) == len(steps) else "QUEUED"
         return self.queue.finish(lease, progress, status)
+
+    def replace_plan(
+        self,
+        lease: TaskLease,
+        plan: PlannedTask,
+        step: TaskStep,
+        number: int,
+        reason: ReplanReason,
+        receipt: ToolReceipt | None = None,
+    ) -> OperatorTask:
+        progress = lease.task.progress
+        updates = {"failed_step": number, "last_receipt": receipt, "attempts": 0}
+        if len(progress.superseded_plans) >= MAX_PLAN_REPLACEMENTS:
+            blocked = progress.model_copy(update={**updates, "failure": "plan_replacement_limit"})
+            return self.queue.finish(lease, blocked, "BLOCKED")
+        invalidation = SupersededPlan(
+            reason=reason, failed_step=step, number=number, plan=plan, check=receipt
+        )
+        waiting = progress.model_copy(
+            update={
+                **updates,
+                "superseded_plans": (*progress.superseded_plans, invalidation),
+                "replan_pending": True,
+                "failure": None,
+            }
+        )
+        return self.queue.finish(lease, waiting, "QUEUED")
 
     def delegate(
         self, lease: TaskLease, scope: ToolScope, step: TaskStep, number: int
@@ -316,7 +382,14 @@ class OperatorTaskRunner:
             self.heartbeat.model_observed(True)
         try:
             planned = validated_plan(raw, request, self.tools)
-            outcome = plan_outcome(request, planned.steps) if planned.steps is not None else None
+            if request.replacement is not None:
+                if any(step.branch != "ACTIVE" for step in planned.steps or ()):
+                    raise ValueError("replacement steps must stay on the active branch")
+                outcome = request.outcome
+            else:
+                outcome = (
+                    plan_outcome(request, planned.steps) if planned.steps is not None else None
+                )
         except (KernelError, PermissionError):
             return self.queue.finish(
                 lease,
@@ -334,6 +407,13 @@ class OperatorTaskRunner:
         if outcome is None:
             return self.ask_for_outcome(lease)
         steps = planned.steps
+        if request.replacement is not None:
+            original = progress.superseded_plans[-1].plan
+            steps = (*original.steps[: len(progress.receipts)], *steps)
+            if len(steps) > 32:
+                return self.queue.finish(
+                    lease, progress.model_copy(update={"failure": "plan_step_limit"}), "BLOCKED"
+                )
         if request.outcome is None and required_rivals(request.instruction) is not None:
             # Replace the model's proposed final check with the grounded version.
             steps = (
@@ -341,7 +421,9 @@ class OperatorTaskRunner:
                 TaskStep(tool="world.verify", parameters=outcome.model_dump(mode="json")),
             )
         prompt_version = OPERATOR_PROMPT_VERSION
-        if request.repair is not None:
+        if request.replacement is not None:
+            prompt_version = OPERATOR_SUFFIX_PROMPT_VERSION
+        elif request.repair is not None:
             prompt_version = OPERATOR_REPAIR_PROMPT_VERSION
         elif request.references:
             prompt_version = OPERATOR_REFERENCE_PROMPT_VERSION
@@ -354,7 +436,16 @@ class OperatorTaskRunner:
             outcome=outcome,
             reference_sources=tuple(hit.citation for hit in request.references),
         )
-        ready = progress.model_copy(update={"plan": recorded, "failure": None, "question": None})
+        ready = progress.model_copy(
+            update={
+                "plan": recorded,
+                "failure": None,
+                "question": None,
+                "replan_pending": False,
+                "failed_step": None,
+                "last_receipt": None,
+            }
+        )
         return self.queue.finish(lease, ready, "QUEUED")
 
     def defer_plan(

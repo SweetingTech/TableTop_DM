@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from typing import Any
 
 from psycopg2.extras import RealDictCursor
 
@@ -312,6 +313,28 @@ class PostgresOperatorTasks:
                 )
                 if cursor.fetchone() is None:
                     raise TaskLeaseLost("operator task lease expired or grant changed")
+
+    def guard_command(self, lease: TaskLease, cursor: Any) -> None:
+        task = lease.task
+        # Hold the task row until the kernel commits or rolls back this command.
+        # Expired workers cannot be replaced while their mutations are in flight.
+        cursor.execute(
+            """
+            SELECT 1 FROM sim.campaign_operator_tasks
+            WHERE (world_id,task_id,operator_actor_id,revision,lease_token)=(%s,%s,%s,%s,%s)
+              AND status='RUNNING' AND lease_until>clock_timestamp() AND NOT cancel_requested
+            FOR UPDATE
+            """,
+            (
+                str(task.world_id),
+                str(task.task_id),
+                str(task.operator_actor_id),
+                task.revision,
+                str(lease.token),
+            ),
+        )
+        if cursor.fetchone() is None:
+            raise TaskLeaseLost("operator task no longer authorizes a command commit")
 
     def reserve_planning_call(self, lease: TaskLease, limit: int) -> PlanningReservation:
         task = lease.task

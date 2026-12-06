@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from typing import Annotated, Literal, Protocol, Self
+from typing import Annotated, Any, Literal, Protocol, Self
 
 from pydantic import AwareDatetime, Field, JsonValue, StringConstraints, model_validator
 
@@ -90,6 +90,17 @@ class PlannedTask(EmptyRequest):
     reference_sources: tuple[Citation, ...] = Field(default=(), exclude_if=lambda value: not value)
 
 
+ReplanReason = Literal["target_unavailable", "condition_unmet"]
+
+
+class SupersededPlan(EmptyRequest):
+    reason: ReplanReason
+    failed_step: TaskStep
+    number: int = Field(ge=1)
+    plan: PlannedTask
+    check: ToolReceipt | None = None
+
+
 class Clarification(EmptyRequest):
     question: str
     answer: str
@@ -112,6 +123,10 @@ class TaskProgress(EmptyRequest):
     failed_step: int | None = Field(default=None, ge=1)
     last_receipt: ToolReceipt | None = None
     plan: PlannedTask | None = None
+    superseded_plans: tuple[SupersededPlan, ...] = Field(
+        default=(), exclude_if=lambda value: not value
+    )
+    replan_pending: bool = Field(default=False, exclude_if=lambda value: not value)
     planning_retries: int = Field(default=0, ge=0, exclude_if=lambda value: value == 0)
     planning_issue: PlanningIssue | None = Field(
         default=None, exclude_if=lambda value: value is None
@@ -147,6 +162,8 @@ class TaskQueue(Protocol):
     def claim(self, world: uuid.UUID, actor: uuid.UUID) -> TaskLease | None: ...
 
     def require_lease(self, lease: TaskLease) -> None: ...
+
+    def guard_command(self, lease: TaskLease, cursor: Any) -> None: ...
 
     def reserve_planning_call(self, lease: TaskLease, limit: int) -> PlanningReservation: ...
 

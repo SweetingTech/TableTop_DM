@@ -16,10 +16,12 @@ from domains.tabletop.campaign.operator.tasks import (
     DelegationRequest,
     OperatorTask,
     PlanningIssue,
+    ReplanReason,
     TaskStep,
 )
 from domains.tabletop.campaign.operator.tools import (
     SERVICE_TOOLS,
+    TIMELINE_TOOLS,
     CampaignOperatorTools,
     EmptyRequest,
     ToolInvocation,
@@ -42,11 +44,17 @@ from kernel.reference_library import ReferenceHit, ReferenceLibrary, ReferenceQu
 OPERATOR_PROMPT_VERSION = "campaign-operator-plan-1.5.0"
 OPERATOR_REFERENCE_PROMPT_VERSION = "campaign-operator-plan-1.6.0"
 OPERATOR_REPAIR_PROMPT_VERSION = "campaign-operator-replan-1.0.0"
+OPERATOR_SUFFIX_PROMPT_VERSION = "campaign-operator-suffix-1.0.0"
 OPERATOR_CONTEXT_BYTES = 65_536
 READ_ONLY_PREFIX = "read-only:"
 READ_ONLY_TOOLS = frozenset(
     {"world.inspect", "world.verify", "event.inspect", "checkpoint.list", "checkpoint.inspect"}
 )
+REPLACEMENT_EXCLUDED_TOOLS = TIMELINE_TOOLS | {
+    DELEGATE_TOOL,
+    "tabletop.campaign.setup",
+    "tabletop.campaign.configure_story",
+}
 RIVAL_COUNTS = (
     "two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen"
 ).split()
@@ -60,6 +68,19 @@ RETURN_REQUEST = re.compile(
 )
 
 
+class CompletedAction(EmptyRequest):
+    number: int
+    tool: str
+    event_id: uuid.UUID | None
+
+
+class ReplacementContext(EmptyRequest):
+    reason: ReplanReason
+    failed_step: TaskStep
+    completed: tuple[CompletedAction, ...]
+    checks: tuple[dict[str, Any], ...] = ()
+
+
 class PlanningInput(EmptyRequest):
     instruction: str
     clarifications: tuple[Clarification, ...]
@@ -70,6 +91,9 @@ class PlanningInput(EmptyRequest):
     outcome: WorldVerificationRequest | None = None
     references: tuple[ReferenceHit, ...] = Field(default=(), exclude_if=lambda value: not value)
     repair: PlanningIssue | None = Field(default=None, exclude_if=lambda value: value is None)
+    replacement: ReplacementContext | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 class PlanningResponse(EmptyRequest):
@@ -274,10 +298,25 @@ def prepare_planning(
 ) -> tuple[PlanningInput, str]:
     scope = ToolScope(task.world_id, task.progress.active_branch_id, task.operator_actor_id)
     read_only = read_only_instruction(task.request.instruction)
+    replacement = None
+    if task.progress.replan_pending:
+        superseded = task.progress.superseded_plans[-1]
+        replacement = ReplacementContext(
+            reason=superseded.reason,
+            failed_step=superseded.failed_step,
+            completed=tuple(
+                CompletedAction(
+                    number=row.number, tool=row.receipt.tool, event_id=row.receipt.event_id
+                )
+                for row in task.progress.receipts
+            ),
+            checks=tuple(superseded.check.output.get("checks", ())) if superseded.check else (),
+        )
     inventory = tuple(
         compact_schema(entry)
         for entry in task_inventory(tools, scope)
         if not read_only or entry["name"] in READ_ONLY_TOOLS
+        if replacement is None or entry["name"] not in REPLACEMENT_EXCLUDED_TOOLS
     )
     read = tools.execute(scope, "world.inspect", ToolInvocation(idempotency_key="plan-facts"))
     if read.state_hash is None:
@@ -297,6 +336,8 @@ def prepare_planning(
             "zones",
             "live_runs",
             "parties",
+            "party_invitations",
+            "quests",
             "protections",
         )
     }
@@ -348,9 +389,14 @@ def prepare_planning(
         tools=inventory,
         observed_at=datetime.now(UTC),
         seed=seed,
-        outcome=declared_outcome(task) or resolve_named_outcome(task.request.instruction, facts),
+        outcome=(
+            task.progress.superseded_plans[-1].plan.outcome
+            if replacement
+            else declared_outcome(task) or resolve_named_outcome(task.request.instruction, facts)
+        ),
         references=references,
         repair=task.progress.planning_issue,
+        replacement=replacement,
     ), read.state_hash
 
 
