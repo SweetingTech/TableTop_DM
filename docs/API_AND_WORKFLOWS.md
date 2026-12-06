@@ -985,6 +985,8 @@ Read the collection or `/{task_id}` under the same path to inspect progress, ver
 and the current failure code. Use `POST /{task_id}/cancel` to stop future steps. A step already
 leased may finish and record its effect. Use `POST /{task_id}/retry` to continue a failed or
 blocked task at its first unfinished step. The runner command is `python main.py operator-runner`.
+When a body is still finishing a timed action, the worker waits and retries the same typed step.
+The task retains verified receipts and reports `action_wait_limit` if the wait is exhausted.
 
 A typed or generated plan may use `task.delegate` with an `instruction` and up to eight typed
 `steps` in its `parameters`. The child runs under the same world grant and fixed branch/run.
@@ -1018,8 +1020,10 @@ authenticated manager. Character speech continues through the ordinary game and 
 
 Set `TTDM_OPERATOR_MODE=openai-compatible` on the operator worker and supply the endpoint and
 model described in [Operations](OPERATIONS.md#campaign-dm-model). Typed tasks can run with the
-model off. An unconfigured, unavailable, or invalid model result blocks the affected planning
-task with a stable cause in its private status.
+model off. A transient provider error or malformed plan can requeue the task for up to two
+fresh attempts. Private progress reports `planning_issue` and `planning_retries`. Every retry
+checks the active timeline and remaining run budget. An exhausted task or a disallowed tool
+blocks with a stable cause in its private status.
 
 ### Authoritative operator goals
 

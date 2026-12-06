@@ -69,6 +69,10 @@ The append-only reservation includes the world, active branch, live run, task, a
 It grants no authority to write campaign state. A retry cannot reuse a previously reserved lease
 revision to call a provider twice. The final read returns `BLOCKED` when its poll budget is spent
 and keeps the existing receipts. It records completion only after the requested conditions match.
+Recoverable model failures requeue the unplanned task with a bounded attempt count and a
+stable reason. The next lease performs a fresh scoped read and reserves its own call. A
+typed body cooldown delays the same command under the same ordinal and idempotency key.
+The next attempt checks the current grant, lineage, body control, and action readiness.
 
 The clock can store an arrival target for an existing body and zone, with optional coordinates.
 A conditioned tick advances at most 60 simulated seconds and tests the position at each second.

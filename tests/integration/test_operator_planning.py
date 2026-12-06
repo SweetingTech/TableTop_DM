@@ -4,9 +4,16 @@ import uuid
 
 import pytest
 
+from domains.tabletop.campaign.operator.planning import (
+    OPERATOR_REPAIR_PROMPT_VERSION,
+    RecoverablePlanningFailure,
+)
+from domains.tabletop.campaign.operator.runner import OperatorRunLimits
+from kernel.database import transaction
 from tests.integration.test_operator_tasks import submit_task, task_path, world_grant
 from tests.integration.test_relationship_snapshot_repairs import fresh_client
 from tests.integration.test_world_time import prepare
+from tests.unit.kernel.test_action_time_api import advance_clock
 from tests.unit.kernel.test_tactical_choices import command
 
 pytestmark = pytest.mark.integration
@@ -21,7 +28,10 @@ class OperatorFixture:
 
     def complete(self, request):
         self.requests.append(request)
-        return self.replies.pop(0)
+        reply = self.replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
 
 
 def natural(scope, instruction, key, *, outcome=None):
@@ -34,6 +44,73 @@ def natural(scope, instruction, key, *, outcome=None):
     if outcome is not None:
         request["outcome"] = outcome
     return request
+
+
+@pytest.mark.parametrize(
+    ("first", "reason", "limit"),
+    [
+        ({}, "invalid_plan", 2),
+        (RecoverablePlanningFailure("provider_deadline"), "provider_deadline", 1),
+    ],
+)
+def test_operator_replans_with_fresh_facts_after_restart_or_stops_at_budget(
+    isolated_integration_stack, monkeypatch, tmp_path, first, reason, limit
+):
+    from tests.integration.test_operator_acceptance import ready_to_poll
+
+    monkeypatch.setenv("TTDM_OPERATOR_MODE", "off")
+    app, (admin, _, card, _, _, _, scope) = prepare(
+        isolated_integration_stack, monkeypatch, tmp_path
+    )
+    world_grant(admin, scope)
+    outcome = {"conditions": [{"kind": "BODY_ALIVE", "entity_id": card["entity_id"]}]}
+    task = submit_task(admin, scope, natural(scope, "Inspect the world", "repair", outcome=outcome))
+    path = f"{task_path(scope)}/{task['task_id']}"
+    first_provider = OperatorFixture(first)
+    runner = app.extensions["operator_task_runner"]
+    runner.provider = first_provider
+    runner.limits = OperatorRunLimits(planning_calls_per_run=limit)
+    assert runner.run_once() == 1
+    queued = admin.get(path).get_json()
+    assert queued["status"] == "QUEUED"
+    assert queued["progress"]["planning_issue"] == reason
+    assert queued["progress"]["planning_retries"] == 1
+    assert queued["progress"]["receipts"] == [] and queued["progress"]["plan"] is None
+
+    advance_clock(admin, scope, 3)
+    restarted, manager = fresh_client(tmp_path)
+    second_provider = OperatorFixture({"steps": [{"tool": "world.inspect"}]})
+    loop = restarted.extensions["operator_task_runner"]
+    loop.provider = second_provider
+    loop.limits = OperatorRunLimits(planning_calls_per_run=limit)
+    ready_to_poll(isolated_integration_stack, path)
+    assert loop.run_once() == 1
+    result = manager.get(path).get_json()
+    if limit == 1:
+        assert result["status"] == "BLOCKED"
+        assert result["progress"]["failure"] == "operator_model_budget_exhausted"
+        assert second_provider.requests == []
+    else:
+        (request,) = second_provider.requests
+        assert request.repair == reason
+        assert first_provider.requests[0].facts["clock"]["seconds"] == 0
+        assert request.facts["clock"]["seconds"] == 3
+        assert result["progress"]["plan"]["prompt_version"] == OPERATOR_REPAIR_PROMPT_VERSION
+        assert loop.run_once() == 1 and loop.run_once() == 1
+        result = manager.get(path).get_json()
+        assert result["status"] == "COMPLETED"
+        assert [row["receipt"]["tool"] for row in result["progress"]["receipts"]] == [
+            "world.inspect",
+            "world.verify",
+        ]
+    with transaction(dsn=isolated_integration_stack.admin_url) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT count(DISTINCT lease_revision) FROM sim.campaign_planning_reservations "
+                "WHERE task_id=%s",
+                (task["task_id"],),
+            )
+            assert cursor.fetchone() == (limit,)
 
 
 def test_generated_plan_is_private_and_restarts_without_another_provider_call(

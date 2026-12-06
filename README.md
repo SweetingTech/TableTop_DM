@@ -62,6 +62,8 @@ model offline. See [Library uploads and lookup](docs/API_AND_WORKFLOWS.md#privat
 - A configured [campaign DM model](docs/API_AND_WORKFLOWS.md#natural-language-operator-instructions)
   can turn a world manager's instruction into a durable, typed plan and execute it under the world's
   grant. A generated task completes after the worker verifies the requested outcome in saved world state.
+  A recoverable model failure prompts a fresh, bounded planning attempt while play continues.
+  A temporarily busy controlled body resumes the original action after its cooldown.
 - The campaign clock can stop when a named body reaches its destination. Operator tasks can verify
   the arrival, rival faction setup, character survival and story progress against saved world state.
 - World managers can [hold a branch at its committed boundary](docs/API_AND_WORKFLOWS.md#checkpoint-holds).
