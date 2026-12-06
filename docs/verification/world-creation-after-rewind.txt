@@ -1,0 +1,16 @@
+TableTop DM world creation after rewind
+Tested revision: 463e95687a35b549ece9d652353126d1d909f553
+PR: https://github.com/SweetingTech/TableTop_DM/pull/175
+Merged tree: e2a7740a02e1beea4f727fe29d506da2031ab5e7
+
+The new durable regression reproduced HTTP 500 with a branch_projections row-level error after
+an ordinary campaign revision archived the source branch. After the repair the same regression
+created a new world, recreated the API and read back the new live run. Both original timeline
+hashes matched. Seven focused PostgreSQL tests and mypy passed. The full fast gate passed with
+802 Python tests, 82 frontend tests, lint, and the frontend build. GitHub Actions was skipped.
+
+The reviewed exact-head Docker image created The Last Lantern parallel playtest on the
+existing saved database. All eight previous worlds remained present.
+
+Live read-back:
+{"prior_worlds_preserved": 8, "http_result": 201, "world_id": "2fe20904-780b-4e08-b27b-4ff250d50d37", "branch_id": "a80f9334-db1d-44b3-b424-691aaad8349f", "run_id": "dc365fa2-4631-51e5-b0bf-b72beb3fff4b"}
