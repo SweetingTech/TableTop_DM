@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import uuid
 
 import pytest
@@ -221,6 +222,70 @@ def test_material_clarification_and_disallowed_tools_do_not_commit_world_changes
     assert denied_task["status"] == "BLOCKED"
     assert denied_task["progress"]["failure"] == "invalid_operator_plan"
     assert denied_task["progress"]["receipts"] == []
+
+
+def test_read_only_instruction_cannot_commit_a_world_write(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    app, (admin, _, card, _, _, _, scope) = prepare(
+        isolated_integration_stack, monkeypatch, tmp_path
+    )
+    world_grant(admin, scope)
+    provider = OperatorFixture(
+        {
+            "steps": [
+                {"tool": "world.inspect"},
+                {
+                    "tool": "tabletop.entity.spawn",
+                    "parameters": {"name": "Unrequested body", "entity_type": "NPC"},
+                },
+            ]
+        }
+    )
+    runner = app.extensions["operator_task_runner"]
+    runner.provider = provider
+    outcome = {"conditions": [{"kind": "BODY_ALIVE", "entity_id": card["entity_id"]}]}
+    task = submit_task(
+        admin, scope, natural(scope, "Read-only: verify the guard", "read-only", outcome=outcome)
+    )
+    state = app.extensions["campaign_operator_tools"].snapshot()
+    before = state.states.get(uuid.UUID(scope["branch_id"])).state_hash
+    assert runner.run_once() == 1
+    done = admin.get(f"{task_path(scope)}/{task['task_id']}").get_json()
+    assert done["status"] == "BLOCKED" and done["progress"]["plan"] is None
+    assert done["progress"]["receipts"] == []
+    assert {tool["name"] for tool in provider.requests[0].tools} == {
+        "world.inspect",
+        "world.verify",
+        "event.inspect",
+    }
+    former_plan = {
+        "steps": [
+            {
+                "tool": "tabletop.entity.spawn",
+                "parameters": {"name": "Unrequested saved body", "entity_type": "NPC"},
+            }
+        ],
+        "provider_version": "old-planner",
+        "prompt_version": "old-prompt",
+        "source_state_hash": before,
+        "seed": 42,
+        "outcome": outcome,
+    }
+    with transaction(dsn=isolated_integration_stack.admin_url) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "UPDATE sim.campaign_operator_tasks SET status='QUEUED', "
+                "progress=progress || jsonb_build_object('plan', %s::jsonb) WHERE task_id=%s",
+                (json.dumps(former_plan), task["task_id"]),
+            )
+    assert runner.run_once() == 1
+    saved = admin.get(f"{task_path(scope)}/{task['task_id']}").get_json()
+    assert saved["status"] == "BLOCKED"
+    assert saved["progress"]["failure"] == "read_only_tool_forbidden"
+    assert saved["progress"]["receipts"] == []
+    state = app.extensions["campaign_operator_tools"].snapshot()
+    assert state.states.get(uuid.UUID(scope["branch_id"])).state_hash == before
 
 
 def test_planner_cannot_replace_an_authenticated_outcome(

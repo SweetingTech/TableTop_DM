@@ -73,6 +73,8 @@ Recoverable model failures requeue the unplanned task with a bounded attempt cou
 stable reason. The next lease performs a fresh scoped read and reserves its own call. A
 typed body cooldown delays the same command under the same ordinal and idempotency key.
 The next attempt checks the current grant, lineage, body control, and action readiness.
+An explicit read-only instruction restricts the advertised and validated tool set to reads
+on every planning attempt.
 
 The clock can store an arrival target for an existing body and zone, with optional coordinates.
 A conditioned tick advances at most 60 simulated seconds and tests the position at each second.

@@ -63,7 +63,8 @@ OPERATOR_INSTRUCTIONS = (
     "and a FACTION_RIVALRY condition naming the requested number of distinct new factions. "
     "Return a JSON object with steps containing tool, parameters, optional "
     "body_id and optional branch. For material ambiguity that cannot be resolved from facts "
-    "return only a question string. Do not request approval for routine granted steps. "
+    "return a JSON object with only a question field. Do not request approval for routine "
+    "granted steps. "
     "Do not declare completed actions, grant authority, or return database instructions."
 )
 OPERATOR_REPAIR_INSTRUCTIONS = (

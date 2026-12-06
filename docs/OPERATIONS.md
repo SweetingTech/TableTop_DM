@@ -69,7 +69,8 @@ The task status shows persisted plans, material clarifications and stable provid
 Automatic planning retries use the configured endpoint, a smaller tool catalog, and separate
 run-budget reservations. The worker schedules them one and two seconds after the corresponding
 failure, subject to queue availability. Existing task progress records load with zero automatic
-retries. A typed body cooldown retries at one-second intervals up to the existing 120-poll limit.
+retries. A manual retry preserves the task's automatic retry count. A typed body cooldown
+retries at one-second intervals up to the existing 120-poll limit.
 Configure the provider and retry an unplanned task if it was blocked. A task with a saved plan
 and verified outcome conditions can proceed through its remaining steps. An unfinished legacy
 plan without those conditions can accept a typed outcome from the manager and resume its receipts.

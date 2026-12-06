@@ -12,11 +12,13 @@ from domains.tabletop.campaign.operator.planning import (
     OPERATOR_PROMPT_VERSION,
     OPERATOR_REFERENCE_PROMPT_VERSION,
     OPERATOR_REPAIR_PROMPT_VERSION,
+    READ_ONLY_TOOLS,
     OperatorPlanningProvider,
     RecoverablePlanningFailure,
     declared_outcome,
     plan_outcome,
     prepare_planning,
+    read_only_instruction,
     required_rivals,
     task_inventory,
     validate_task_steps,
@@ -173,6 +175,15 @@ class OperatorTaskRunner:
             return self.queue.finish(lease, progress, "COMPLETED")
         step = steps[completed]
         number = completed + 1
+        if (
+            plan is not None
+            and read_only_instruction(task.request.instruction)
+            and step.tool not in READ_ONLY_TOOLS
+        ):
+            blocked = progress.model_copy(
+                update={"failure": "read_only_tool_forbidden", "failed_step": number}
+            )
+            return self.queue.finish(lease, blocked, "BLOCKED")
         scope, call = invocation(task, step, number)
         receipt = None
         try:

@@ -1024,6 +1024,8 @@ model off. A transient provider error or malformed plan can requeue the task for
 fresh attempts. Private progress reports `planning_issue` and `planning_retries`. Every retry
 checks the active timeline and remaining run budget. An exhausted task or a disallowed tool
 blocks with a stable cause in its private status.
+Start a natural-language instruction with `Read-only:` to limit both planning and validation
+to inspection and verification tools. This also applies to any automatic planning retries.
 
 ### Authoritative operator goals
 
