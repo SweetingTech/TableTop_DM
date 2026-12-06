@@ -34,6 +34,10 @@ class BodyOutsideRelevance(BodyActionPending):
     """An offscreen NPC is following its background routine."""
 
 
+class ActionTargetUnavailable(ValueError):
+    """A typed action's target is unavailable in the state being validated."""
+
+
 class ActionRejectedAtRevision(ValueError):
     """An autonomous action failed validation against this committed branch revision."""
 

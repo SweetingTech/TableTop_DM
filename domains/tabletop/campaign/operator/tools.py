@@ -21,7 +21,8 @@ from domains.tabletop.campaign.operator.verification import (
 from domains.tabletop.campaign.protection import PROTECTIONS
 from domains.tabletop.campaign.setup import DEFINITION, ENTITIES, POSITIONS, ZONES
 from domains.tabletop.campaign.story import DIRECTOR, STORY
-from domains.tabletop.parties import PARTIES
+from domains.tabletop.parties import INVITATIONS, PARTIES
+from domains.tabletop.quests.contracts import QUESTS
 from domains.tabletop.world_time import read_clock
 from kernel.application import SimulationApplication
 from kernel.campaign_activation import ACTIVATE_CAMPAIGN_REVISION
@@ -216,6 +217,26 @@ def world_facts(source: SimulationApplication, scope: ToolScope, state: BranchSt
             }
             for key, row in sorted(state.projections.get(PARTIES, {}).items())
         },
+        "party_invitations": {
+            key: {field: row[field] for field in ("party_id", "invitee_id", "status")}
+            for key, row in sorted(state.projections.get(INVITATIONS, {}).items())
+        },
+        "quests": {
+            key: {
+                field: row[field]
+                for field in (
+                    "title",
+                    "status",
+                    "owner_id",
+                    "objectives",
+                    "alternate_approaches",
+                    "evidence",
+                    "alternate_evidence",
+                )
+                if field in row
+            }
+            for key, row in sorted(state.projections.get(QUESTS, {}).items())
+        },
         "story_progress": state.projections.get(DIRECTOR, {}).get("singleton", {}),
         "story_outline": [
             {key: scene[key] for key in ("scene_id", "title", "opens_seconds", "deadline_seconds")}
@@ -293,7 +314,14 @@ class CampaignOperatorTools:
         )
         return tuple(tools)
 
-    def execute(self, scope: ToolScope, name: str, call: ToolInvocation) -> ToolReceipt:
+    def execute(
+        self,
+        scope: ToolScope,
+        name: str,
+        call: ToolInvocation,
+        *,
+        commit_guard: Callable[[Any], None] | None = None,
+    ) -> ToolReceipt:
         source, branch = self.scoped_source(scope)
         actor = source.authority(scope.world_id, scope.actor_id)
         if name in COMMAND_TOOLS:
@@ -320,7 +348,8 @@ class CampaignOperatorTools:
                     parameters=call.parameters,
                     input_origin="OPERATOR",
                     idempotency_key=call.idempotency_key,
-                )
+                ),
+                durable_commit_guard=commit_guard,
             )
             return ToolReceipt(
                 tool=name,

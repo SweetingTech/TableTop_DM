@@ -1027,11 +1027,21 @@ blocks with a stable cause in its private status.
 Start a natural-language instruction with `Read-only:` to limit both planning and validation
 to inspection and verification tools. This also applies to any automatic planning retries.
 
+Generated plans can replace their unfinished steps after an unavailable party contact or
+protection target, or a failed quest-status check. The
+operator task retains earlier receipts and the original outcome. Its private progress includes
+the superseded plan and the reason for replacing it. These retries use current world facts and
+the existing run budget. If the remaining steps cannot satisfy the original goal, the task can
+ask the manager for clarification.
+
 ### Authoritative operator goals
 
 Use `world.verify` in a task or call it through the operator tool API. Send one or more
 `conditions` with kinds `FACTION_RIVALRY`, `CLOCK_ARRIVAL`, `BODY_ALIVE`, `BODY_PROTECTED`,
-`CLOCK_RUNNING`, `STORY_STAGE`, or `RESTORED_CHECKPOINT`. A restoration check takes `checkpoint_id`
+`CLOCK_RUNNING`, `STORY_STAGE`, `QUEST_STATUS`, `PARTY_INVITATION`, or `RESTORED_CHECKPOINT`.
+A quest check takes `quest_id` and the required `status`. An invitation check takes `party_id`
+and eligible `invitee_ids`. An invitation must be pending or accepted for one of those bodies.
+A restoration check takes `checkpoint_id`
 and an optional `source_branch_id`. It uses the active branch's activation event under timeline
 authority. A protection check requires a live rule covering all damage sources. The receipt
 includes the snapshot hash, simulated seconds and each observed value. `wait_until_seconds` keeps

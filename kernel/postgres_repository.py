@@ -58,6 +58,8 @@ class PostgresCommandRepository:
         proposal: CommandProposal,
         actor: Actor,
         definition: CommandDefinition,
+        *,
+        commit_guard: Callable[[Any], None] | None = None,
     ) -> CommandReceipt:
         if proposal.actor_id != actor.actor_id:
             raise AuthorizationDenied("Proposal actor does not match authenticated actor")
@@ -65,7 +67,7 @@ class PostgresCommandRepository:
             raise ValueError("Command definition does not match proposal")
 
         try:
-            return self._execute_once(proposal, actor, definition)
+            return self._execute_once(proposal, actor, definition, commit_guard)
         except psycopg2.errors.UniqueViolation:
             receipt = self._load_receipt(proposal)
             if receipt is None:
@@ -85,9 +87,12 @@ class PostgresCommandRepository:
         proposal: CommandProposal,
         actor: Actor,
         definition: CommandDefinition,
+        commit_guard: Callable[[Any], None] | None,
     ) -> CommandReceipt:
         with transaction(actor_id=actor.actor_id, dsn=self.dsn) as connection:
             with connection.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cursor:
+                if commit_guard is not None:
+                    commit_guard(cursor)
                 if proposal.command_type == CORRECT:
                     # A correction's ledger trigger checks this run under a row lock.
                     cursor.execute(

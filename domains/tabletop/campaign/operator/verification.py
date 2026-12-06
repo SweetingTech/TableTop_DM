@@ -12,6 +12,8 @@ from domains.tabletop.campaign.faction_plans import read_factions
 from domains.tabletop.campaign.protection import PROTECTIONS, milestone_stage
 from domains.tabletop.campaign.setup import DEFINITION, ENTITIES
 from domains.tabletop.campaign.story import DIRECTOR, Stage
+from domains.tabletop.parties import INVITATIONS
+from domains.tabletop.quests.contracts import QUESTS
 from domains.tabletop.world_time import Clock, ClockArrival, read_clock
 from kernel.state import BranchState
 
@@ -55,6 +57,18 @@ class StoryStage(StateCondition):
     stage: Stage
 
 
+class QuestStatus(StateCondition):
+    kind: Literal["QUEST_STATUS"]
+    quest_id: uuid.UUID
+    status: Literal["OFFERED", "ACTIVE", "READY", "CLAIMED", "CANCELLED"]
+
+
+class PartyInvitation(StateCondition):
+    kind: Literal["PARTY_INVITATION"]
+    party_id: uuid.UUID
+    invitee_ids: tuple[uuid.UUID, ...] = Field(min_length=1, max_length=8)
+
+
 class RestoredCheckpoint(StateCondition):
     kind: Literal["RESTORED_CHECKPOINT"]
     checkpoint_id: uuid.UUID
@@ -68,6 +82,8 @@ Condition = Annotated[
     | ProtectedBody
     | RunningClock
     | StoryStage
+    | QuestStatus
+    | PartyInvitation
     | RestoredCheckpoint,
     Field(discriminator="kind"),
 ]
@@ -138,6 +154,20 @@ def check_condition(
             scene = state.projections.get(DIRECTOR, {}).get("singleton", {}).get("scenes", {})
             actual = scene.get(condition.scene_id, {}).get("stage")
             return actual == condition.stage, {"stage": actual}
+        case QuestStatus():
+            quest = state.projections.get(QUESTS, {}).get(str(condition.quest_id), {})
+            actual = quest.get("status")
+            return actual == condition.status, {"status": actual}
+        case PartyInvitation():
+            allowed = {str(entity) for entity in condition.invitee_ids}
+            matching = sorted(
+                key
+                for key, row in state.projections.get(INVITATIONS, {}).items()
+                if row["party_id"] == str(condition.party_id)
+                and row["invitee_id"] in allowed
+                and row["status"] in {"PENDING", "ACCEPTED"}
+            )
+            return bool(matching), {"invitation_ids": matching}
         case RestoredCheckpoint():
             restored = restoration or {}
             matched = restored.get("checkpoint_id") == str(condition.checkpoint_id) and (

@@ -13,7 +13,7 @@ from domains.tabletop.rules import dead
 from domains.tabletop.world_time import CLOCK, read_clock
 from kernel.command_bus import CommandDefinition
 from kernel.contracts import BranchKind, CommandProposal, CommandResult, StateDelta
-from kernel.errors import AuthorizationDenied
+from kernel.errors import ActionTargetUnavailable, AuthorizationDenied
 from kernel.event_factory import stable_event_id
 from kernel.state import BranchState
 
@@ -89,7 +89,7 @@ def configure(proposal: CommandProposal, state: BranchState) -> CommandResult:
     current_rule(state, proposal, request)
     body = state.projections.get("tabletop.entities", {}).get(str(request.entity_id))
     if not body or dead(body) or int(body.get("hp", 0)) <= 0:
-        raise ValueError("protection requires a living, undefeated subject")
+        raise ActionTargetUnavailable("protection requires a living, undefeated subject")
     clock = read_clock(state)
     if clock is None or clock.run_id != proposal.run_id or request.expires_seconds <= clock.seconds:
         raise ValueError("protection requires a future expiry on this run's clock")

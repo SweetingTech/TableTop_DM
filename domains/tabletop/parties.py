@@ -11,6 +11,7 @@ from domains.tabletop.rules import capable
 from domains.tabletop.spatial.perception import GridSpatialPerceptionResolver
 from kernel.command_bus import CommandDefinition, CommandHandler
 from kernel.contracts import BranchKind, CommandProposal, CommandResult, StateDelta
+from kernel.errors import ActionTargetUnavailable
 from kernel.event_factory import stable_event_id
 from kernel.state import BranchState
 
@@ -140,8 +141,10 @@ def party_contact(state: BranchState, source: uuid.UUID, target: uuid.UUID) -> N
     bodies = state.projections.get("tabletop.entities", {})
     positions = state.projections.get("tabletop.spatial.positions", {})
     first, second = bodies.get(str(source), {}), bodies.get(str(target), {})
-    if source == target or not capable(first) or not capable(second):
+    if source == target or not capable(first):
         raise ValueError(unavailable)
+    if not capable(second):
+        raise ActionTargetUnavailable(unavailable)
     left, right = positions.get(str(source), first), positions.get(str(target), second)
     if (
         (left.get("zone_id", "world"), left.get("z", 0))
@@ -149,12 +152,12 @@ def party_contact(state: BranchState, source: uuid.UUID, target: uuid.UUID) -> N
         or any(axis not in left or axis not in right for axis in ("x", "y"))
         or max(abs(int(left[axis]) - int(right[axis])) for axis in ("x", "y")) > 1
     ):
-        raise ValueError(unavailable)
+        raise ActionTargetUnavailable(unavailable)
     resolver = GridSpatialPerceptionResolver()
     if target not in resolver.visible_entities(
         state, source
     ) or source not in resolver.visible_entities(state, target):
-        raise ValueError(unavailable)
+        raise ActionTargetUnavailable(unavailable)
 
 
 def set_party(party: Party) -> StateDelta:
