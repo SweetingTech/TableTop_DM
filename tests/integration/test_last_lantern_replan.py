@@ -163,6 +163,10 @@ def test_last_lantern_replaces_the_unfinished_plan_after_restart(
     }
     nera, torren = cast["Nera"][1], cast["Torren"][1]
     if case == "lost_contact":
+        instruction = (
+            "Use the Lantern Warden to invite Nera to the Quay search. "
+            "If Nera leaves the pub, invite Torren to the same party."
+        )
         party = api_command(
             admin,
             controlled,
@@ -182,6 +186,10 @@ def test_last_lantern_replaces_the_unfinished_plan_after_restart(
         }
         recovery = {**initial, "parameters": {"party_id": party, "invitee_id": torren}}
     else:
+        instruction = (
+            "Continue the missing sluice crew quest with the Lantern Warden. "
+            "If the old waypoint is wrong, take the city-side gate route in the existing quest."
+        )
         quest = api_command(
             admin,
             scope,
@@ -225,7 +233,7 @@ def test_last_lantern_replaces_the_unfinished_plan_after_restart(
     task = submit_task(
         admin,
         scope,
-        natural(scope, "Continue the missing sluice crew search", case, outcome=outcome),
+        natural(scope, instruction, case, outcome=outcome),
     )
     url = f"{task_path(scope)}/{task['task_id']}"
     runner = app.extensions["operator_task_runner"]
