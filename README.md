@@ -67,7 +67,7 @@ For a guided playthrough, see [Play the Last Lantern demo](docs/GUI_PLAYTEST_GUI
   A temporarily busy controlled body resumes the original action after its cooldown.
   If a contact becomes unavailable or a quest check fails, the DM can replace the unfinished
   steps and continue toward the original goal with the earlier actions preserved.
-  For an accepted movement quest, it can choose from the currently reachable authored approaches.
+  A `Quest route:` instruction lets it choose from the currently reachable authored approaches.
 - The campaign clock can stop when a named body reaches its destination. Operator tasks can verify
   the arrival, rival faction setup, character survival and story progress against saved world state.
 - World managers can [hold a branch at its committed boundary](docs/API_AND_WORKFLOWS.md#checkpoint-holds).

@@ -4,6 +4,7 @@ import uuid
 
 from pydantic import BaseModel, Field
 
+from domains.tabletop.quests.contracts import QUESTS
 from kernel.command_bus import CommandDefinition
 from kernel.contracts import BranchKind, CommandProposal, CommandResult, StateDelta
 from kernel.errors import ActionTargetUnavailable
@@ -33,6 +34,7 @@ class MoveRequest(BaseModel):
     dx: int = Field(ge=-1, le=1)
     dy: int = Field(ge=-1, le=1)
     expected_origin: MoveOrigin | None = None
+    expected_quest_id: uuid.UUID | None = None
 
 
 class Coordinate(BaseModel):
@@ -52,6 +54,14 @@ def move(proposal: CommandProposal, state: BranchState) -> CommandResult:
     if entity_id is None:
         raise ValueError("movement requires an embodied entity")
     request = MoveRequest.model_validate(proposal.parameters)
+    if request.expected_quest_id is not None:
+        quest = state.projections.get(QUESTS, {}).get(str(request.expected_quest_id), {})
+        if (
+            quest.get("status") != "ACTIVE"
+            or quest.get("owner_id") != str(entity_id)
+            or quest.get("run_id") != str(proposal.run_id)
+        ):
+            raise ActionTargetUnavailable("the planned quest is no longer active for this body")
     return move_entity(state, entity_id, request)
 
 

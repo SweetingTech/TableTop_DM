@@ -15,9 +15,11 @@ from kernel.state import BranchState
 from population.life import route
 
 MOVE = "tabletop.spatial.move"
+QUEST_ROUTE_PREFIX = "quest route:"
+QUEST_OUTCOME_QUESTION = "Which quest should reach READY? Supply one QUEST_STATUS outcome."
 UNREACHABLE_QUESTION = (
     "Which route or controlled character should I use? "
-    "There is no reachable authored movement approach for this quest right now."
+    "None of the reachable authored approaches matches this request."
 )
 
 
@@ -37,6 +39,10 @@ class RouteSelection(EmptyRequest):
     choice: str
 
 
+class QuestOutcomeRequired(ValueError):
+    """An explicit route request needs one typed quest readiness goal."""
+
+
 def ready_quest(outcome: WorldVerificationRequest | None) -> QuestStatus | None:
     if outcome is not None and len(outcome.conditions) == 1:
         (condition,) = outcome.conditions
@@ -46,12 +52,15 @@ def ready_quest(outcome: WorldVerificationRequest | None) -> QuestStatus | None:
 
 
 def journey(
-    state: BranchState, owner: uuid.UUID, goals: tuple[MoveObjective, ...], limit: int
+    state: BranchState, quest: Quest, owner: uuid.UUID, goals: tuple[MoveObjective, ...], limit: int
 ) -> tuple[TaskStep, ...]:
     steps: list[TaskStep] = []
     projected = state.working_copy()
     key = str(owner)
+    visited: set[tuple[str, int, int, int]] = set()
     for goal in goals:
+        if (goal.zone_id, goal.x, goal.y, goal.z) in visited:
+            continue
         destination = goal.model_dump(include={"zone_id", "x", "y", "z"})
         path = route(projected, key, destination)
         if not path or len(steps) + len(path) > limit:
@@ -62,12 +71,14 @@ def journey(
                 dx=point["x"] - current["x"],
                 dy=point["y"] - current["y"],
                 expected_origin=MoveOrigin.model_validate(current),
+                expected_quest_id=quest.quest_id,
             )
             steps.append(
                 TaskStep(tool=MOVE, body_id=owner, parameters=move.model_dump(mode="json"))
             )
             for delta in move_entity(projected, owner, move).deltas:
                 projected.apply(delta)
+            visited.add((point["zone_id"], point["x"], point["y"], point["z"]))
     return tuple(steps)
 
 
@@ -80,7 +91,7 @@ def quest_routes(
     *,
     replacing: bool,
     limit: int,
-) -> QuestRoutes | None:
+) -> QuestRoutes:
     raw = state.projections.get(QUESTS, {}).get(str(condition.quest_id))
     quest = Quest.model_validate(raw) if raw is not None else None
     status = quest.status if quest is not None and quest.run_id == run_id else "MISSING"
@@ -119,7 +130,7 @@ def quest_routes(
             )
             if not moves or len(moves) != len(unfinished):
                 continue
-            steps = journey(state, owner, moves, limit)
+            steps = journey(state, quest, owner, moves, limit)
             if steps:
                 choices.append(
                     QuestRoute(
@@ -129,13 +140,11 @@ def quest_routes(
                     )
                 )
 
-    if not replacing and status != "READY" and len(choices) == 1:
-        # An ordinary plan can accept the quest or pursue non-movement objectives.
-        return None
-    if not choices:
-        choices.append(
-            QuestRoute(choice="ask", label="Ask the manager for a reachable authored route")
+    choices.append(
+        QuestRoute(
+            choice="ask", label="Ask the manager if none of the listed options meets the request"
         )
+    )
     return QuestRoutes(
         title=quest.title if quest is not None else "Requested quest",
         state=status,

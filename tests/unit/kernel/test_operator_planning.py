@@ -19,9 +19,10 @@ from domains.tabletop.campaign.operator.planning import (
 )
 from domains.tabletop.campaign.operator.quest_routes import QuestRoute, QuestRoutes
 from domains.tabletop.campaign.operator.tasks import TaskStep
-from domains.tabletop.spatial import MoveOrigin, MoveRequest, move_entity
+from domains.tabletop.quests.contracts import QUESTS
+from domains.tabletop.spatial import MoveOrigin, MoveRequest, move, move_entity
 from kernel.api.app import create_app
-from kernel.contracts import BranchKind
+from kernel.contracts import BranchKind, CommandProposal
 from kernel.errors import ActionTargetUnavailable
 from kernel.state import BranchState
 from tests.unit.cognition.test_deliberation_transport import model_server
@@ -42,6 +43,32 @@ def test_quest_move_rechecks_its_origin_before_applying_any_movement():
     with pytest.raises(ActionTargetUnavailable, match="movement origin has changed"):
         move_entity(state, body, move)
     assert state.projections["tabletop.entities"][str(body)]["x"] == 2
+
+
+def test_quest_move_rechecks_ownership_and_readiness_at_dispatch():
+    body, quest, run = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    state = BranchState(
+        world_id=uuid.uuid4(),
+        branch_id=uuid.uuid4(),
+        kind=BranchKind.CANONICAL,
+        projections={
+            "tabletop.entities": {str(body): {"x": 0, "y": 0}},
+            QUESTS: {str(quest): {"status": "READY", "owner_id": str(body), "run_id": str(run)}},
+        },
+    )
+    proposal = CommandProposal(
+        world_id=state.world_id,
+        branch_id=state.branch_id,
+        run_id=run,
+        actor_id=uuid.uuid4(),
+        embodied_entity_id=body,
+        command_type="tabletop.spatial.move",
+        parameters={"dx": 1, "dy": 0, "expected_quest_id": str(quest)},
+        idempotency_key="ready-quest-no-move",
+    )
+    with pytest.raises(ActionTargetUnavailable, match="quest is no longer active"):
+        move(proposal, state)
+    assert state.projections["tabletop.entities"][str(body)]["x"] == 0
 
 
 def test_quest_route_transport_excludes_tools_and_never_accepts_unlisted_effects(

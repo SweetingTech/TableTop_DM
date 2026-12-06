@@ -1036,12 +1036,15 @@ the superseded plan and the reason for replacing it. These retries use current w
 the existing run budget. If the remaining steps cannot satisfy the original goal, the task can
 ask the manager for clarification.
 
-For a single `QUEST_STATUS` goal of `READY`, the AI DM can choose a reachable authored route
-for a quest owned by a body it controls. The model receives option labels and returns a choice.
+Start the instruction with `Quest route:` and supply one typed `QUEST_STATUS` condition of
+`READY` to choose among authored movement approaches for a quest owned by a body the AI DM
+controls. The model receives option labels and returns a choice.
 The worker supplies the typed movements and verifies the original readiness goal. This route
 picker can traverse the current zone and elevation. If a movement becomes blocked, the worker
 refreshes the choices from the current world. If a replacement has no reachable movement
-approach, it asks the manager for a route or controlled body.
+approach that fits the instruction, it can ask the manager for a route or controlled body.
+Use an ordinary instruction when the AI DM needs to perform other kinds of work alongside the
+quest.
 
 ### Authoritative operator goals
 

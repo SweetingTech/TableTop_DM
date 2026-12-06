@@ -12,7 +12,9 @@ from pydantic import AwareDatetime, Field, StringConstraints, model_validator
 
 from domains.tabletop.campaign.operator.quest_routes import (
     MOVE,
+    QUEST_ROUTE_PREFIX,
     UNREACHABLE_QUESTION,
+    QuestOutcomeRequired,
     QuestRoutes,
     RouteSelection,
     quest_routes,
@@ -406,18 +408,19 @@ def prepare_planning(
     )
     quest_condition = ready_quest(outcome)
     routes = None
-    if outcome is not None and quest_condition is not None and not read_only:
+    if task.request.instruction.casefold().startswith(QUEST_ROUTE_PREFIX):
+        if outcome is None or quest_condition is None:
+            raise QuestOutcomeRequired
         names = {entry["name"] for entry in inventory}
-        if "world.verify" in names:
-            routes = quest_routes(
-                branch,
-                quest_condition,
-                outcome,
-                task.progress.active_run_id,
-                actor.controlled_entity_ids if MOVE in names else frozenset(),
-                replacing=replacement is not None,
-                limit=32 - len(task.progress.receipts),
-            )
+        routes = quest_routes(
+            branch,
+            quest_condition,
+            outcome,
+            task.progress.active_run_id,
+            actor.controlled_entity_ids if MOVE in names else frozenset(),
+            replacing=replacement is not None,
+            limit=32 - len(task.progress.receipts),
+        )
     conditions = [item.model_dump(mode="json") for item in outcome.conditions] if outcome else []
     if replacement:
         conditions.extend(check["expected"] for check in replacement.checks)

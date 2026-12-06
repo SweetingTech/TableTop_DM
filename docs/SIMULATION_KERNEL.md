@@ -84,9 +84,9 @@ require the current task lease inside the kernel transaction in addition to ordi
 branch, run, and body authority.
 
 Quest-route planning can simulate a bounded same-zone path in a working copy. Each compiled
-movement carries the expected origin. The kernel checks it and the destination again when
-executing the command. Quest readiness still comes from movement evidence recorded by the
-existing quest handler on the canonical branch.
+movement carries the expected origin and quest. The kernel checks the body location,
+destination, and active quest ownership again when executing the command. Quest readiness
+comes from movement evidence recorded by the existing quest handler on the canonical branch.
 
 The clock can store an arrival target for an existing body and zone, with optional coordinates.
 A conditioned tick advances at most 60 simulated seconds and tests the position at each second.

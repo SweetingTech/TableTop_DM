@@ -28,6 +28,10 @@ from domains.tabletop.campaign.operator.planning import (
     validated_plan,
 )
 from domains.tabletop.campaign.operator.principal import OPERATE, principal_id
+from domains.tabletop.campaign.operator.quest_routes import (
+    QUEST_OUTCOME_QUESTION,
+    QuestOutcomeRequired,
+)
 from domains.tabletop.campaign.operator.tasks import (
     DELEGATE_TOOL,
     DelegationRequest,
@@ -346,6 +350,8 @@ class OperatorTaskRunner:
             )
         try:
             request, source_state_hash = prepare_planning(self.tools, task, self.references)
+        except QuestOutcomeRequired:
+            return self.ask_for_outcome(lease, QUEST_OUTCOME_QUESTION)
         except (KeyError, ValueError, KernelError):
             return self.queue.finish(
                 lease,
@@ -463,9 +469,9 @@ class OperatorTaskRunner:
         )
         return self.queue.finish(lease, waiting, "QUEUED", delay_seconds=retry)
 
-    def ask_for_outcome(self, lease: TaskLease) -> OperatorTask:
+    def ask_for_outcome(self, lease: TaskLease, question: str = OUTCOME_QUESTION) -> OperatorTask:
         waiting = lease.task.progress.model_copy(
-            update={"question": OUTCOME_QUESTION, "failure": "outcome_required"}
+            update={"question": question, "failure": "outcome_required"}
         )
         return self.queue.finish(lease, waiting, "BLOCKED")
 

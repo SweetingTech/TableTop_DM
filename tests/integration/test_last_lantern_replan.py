@@ -163,7 +163,8 @@ def crew_quest(admin, scope, ids, *, add_alley=False):
         }
     ]
     if add_alley:
-        approaches.append(
+        approaches.insert(
+            0,
             {
                 "title": "Dark alley",
                 "objectives": [
@@ -175,7 +176,7 @@ def crew_quest(admin, scope, ids, *, add_alley=False):
                         "y": 0,
                     }
                 ],
-            }
+            },
         )
     quest = api_command(
         admin,
@@ -251,12 +252,7 @@ def test_last_lantern_replaces_the_unfinished_plan_after_restart(
             "If the old waypoint is wrong, take the city-side gate route in the existing quest."
         )
         quest = crew_quest(admin, scope, ids)
-        outcome = {
-            "conditions": [
-                {"kind": "QUEST_STATUS", "quest_id": quest, "status": "READY"},
-                {"kind": "BODY_ALIVE", "entity_id": scout},
-            ]
-        }
+        outcome = {"conditions": [{"kind": "QUEST_STATUS", "quest_id": quest, "status": "READY"}]}
         initial = {"tool": "world.verify", "parameters": outcome}
         recovery = move_step(scout, 1, 0)
     advance_clock(admin, scope, 6)
@@ -395,8 +391,8 @@ def test_live_local_model_chooses_lit_alternate_in_the_last_lantern(
         scope,
         natural(
             scope,
-            "First check whether the missing sluice crew quest is ready. If it is still active, "
-            "choose the lit city-side gate. Avoid the dark alley.",
+            "Quest route: First check whether the missing sluice crew quest is ready. "
+            "If it is still active, choose the lit city-side gate. Avoid the dark alley.",
             "live-alternate-route",
             outcome={"conditions": conditions},
         ),
@@ -432,7 +428,7 @@ def test_live_local_model_chooses_lit_alternate_in_the_last_lantern(
     result = replay["projections"][QUESTS][quest]
     assert result["status"] == "READY" and result["reward_gold"] == 7
     assert result["evidence"][0]["progress"] == 0
-    assert [route[0]["progress"] for route in result["alternate_evidence"]] == [1, 0]
+    assert [route[0]["progress"] for route in result["alternate_evidence"]] == [0, 1]
     assert [row["receipt"]["tool"] for row in done["progress"]["receipts"]] == [
         "tabletop.spatial.move",
         "world.verify",

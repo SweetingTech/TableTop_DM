@@ -87,7 +87,7 @@ verified steps and retains the pinned outcome. New command identities apply only
 superseded step onward. Each command checks and locks its task lease within the PostgreSQL
 commit transaction before changing world state.
 
-A single quest-readiness goal can use a compact selection from authored movement approaches.
+An explicit quest-route instruction can use a compact selection from authored movement approaches.
 The operator takes the current quest, evidence and body position from the same scoped snapshot.
 The model receives option labels and bounded reference excerpts. Validation expands a listed
 choice into existing typed steps, and records the selection protocol version with the plan.
