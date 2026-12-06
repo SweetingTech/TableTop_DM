@@ -15,6 +15,7 @@ from domains.tabletop.campaign.operator.tasks import (
     Clarification,
     DelegationRequest,
     OperatorTask,
+    PlanningIssue,
     TaskStep,
 )
 from domains.tabletop.campaign.operator.tools import (
@@ -38,9 +39,14 @@ from domains.tabletop.world_time import ClockArrival
 from kernel.errors import AuthorizationDenied
 from kernel.reference_library import ReferenceHit, ReferenceLibrary, ReferenceQuery
 
-OPERATOR_PROMPT_VERSION = "campaign-operator-plan-1.3.0"
-OPERATOR_REFERENCE_PROMPT_VERSION = "campaign-operator-plan-1.4.0"
+OPERATOR_PROMPT_VERSION = "campaign-operator-plan-1.5.0"
+OPERATOR_REFERENCE_PROMPT_VERSION = "campaign-operator-plan-1.6.0"
+OPERATOR_REPAIR_PROMPT_VERSION = "campaign-operator-replan-1.0.0"
 OPERATOR_CONTEXT_BYTES = 65_536
+READ_ONLY_PREFIX = "read-only:"
+READ_ONLY_TOOLS = frozenset(
+    {"world.inspect", "world.verify", "event.inspect", "checkpoint.list", "checkpoint.inspect"}
+)
 RIVAL_COUNTS = (
     "two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen"
 ).split()
@@ -63,6 +69,7 @@ class PlanningInput(EmptyRequest):
     seed: int
     outcome: WorldVerificationRequest | None = None
     references: tuple[ReferenceHit, ...] = Field(default=(), exclude_if=lambda value: not value)
+    repair: PlanningIssue | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class PlanningResponse(EmptyRequest):
@@ -84,6 +91,14 @@ class OperatorPlanningProvider(Protocol):
     def model_version(self) -> str: ...
 
     def complete(self, request: PlanningInput) -> object: ...
+
+
+class RecoverablePlanningFailure(ValueError):
+    """A provider failure that can be reconsidered under a fresh planning lease."""
+
+    def __init__(self, reason: PlanningIssue) -> None:
+        super().__init__(reason)
+        self.reason = reason
 
 
 def compact_schema(value: Any) -> Any:
@@ -110,6 +125,10 @@ def task_inventory(tools: CampaignOperatorTools, scope: ToolScope) -> tuple[dict
             "parameters": DelegationRequest.model_json_schema(),
         },
     )
+
+
+def read_only_instruction(instruction: str) -> bool:
+    return instruction.casefold().startswith(READ_ONLY_PREFIX)
 
 
 def declared_outcome(task: OperatorTask) -> WorldVerificationRequest | None:
@@ -254,7 +273,12 @@ def prepare_planning(
     tools: CampaignOperatorTools, task: OperatorTask, library: ReferenceLibrary | None = None
 ) -> tuple[PlanningInput, str]:
     scope = ToolScope(task.world_id, task.progress.active_branch_id, task.operator_actor_id)
-    inventory = tuple(compact_schema(entry) for entry in task_inventory(tools, scope))
+    read_only = read_only_instruction(task.request.instruction)
+    inventory = tuple(
+        compact_schema(entry)
+        for entry in task_inventory(tools, scope)
+        if not read_only or entry["name"] in READ_ONLY_TOOLS
+    )
     read = tools.execute(scope, "world.inspect", ToolInvocation(idempotency_key="plan-facts"))
     if read.state_hash is None:
         raise ValueError("world inspection did not provide a state hash")
@@ -326,6 +350,7 @@ def prepare_planning(
         seed=seed,
         outcome=declared_outcome(task) or resolve_named_outcome(task.request.instruction, facts),
         references=references,
+        repair=task.progress.planning_issue,
     ), read.state_hash
 
 

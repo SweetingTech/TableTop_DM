@@ -1,5 +1,8 @@
 # Changelog
 
+- Replan bounded AI DM tasks after recoverable model failures. Retry temporary body cooldowns
+  through the original typed action and preserve verified task receipts.
+
 - Add private campaign PDF uploads and local, page-cited full-text retrieval for DM Books
   and Lore. The AI DM records which excerpts were supplied with its planning context.
 

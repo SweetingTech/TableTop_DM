@@ -18,6 +18,7 @@ from infra.migrate import discover, migrate
 from kernel.database import transaction
 from tests.integration.test_relationship_snapshot_repairs import fresh_client
 from tests.integration.test_world_time import prepare
+from tests.unit.kernel.test_action_time_api import advance_clock
 from tests.unit.kernel.test_campaign_operator_principal import grant_path
 from tests.unit.kernel.test_world_time import NOW, api_command
 
@@ -48,6 +49,67 @@ def submit_task(client, scope, body):
 def world_grant(client, scope):
     response = client.put(grant_path(scope["world_id"]), json={"enabled": True})
     assert response.status_code == 200, response.get_json()
+
+
+def test_operator_waits_for_body_cooldown_and_keeps_verified_steps_once(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    from tests.integration.test_operator_acceptance import ready_to_poll
+
+    app, (admin, _, _, _, _, _, scope) = prepare(isolated_integration_stack, monkeypatch, tmp_path)
+    world_grant(admin, scope)
+    controller = principal_id(uuid.UUID(scope["world_id"]))
+    scout = str(uuid.uuid4())
+    move = {
+        "tool": "tabletop.spatial.move",
+        "body_id": scout,
+        "parameters": {"dx": 1, "dy": 0},
+    }
+    steps = [
+        {
+            "tool": "tabletop.entity.spawn",
+            "parameters": {
+                "entity_id": scout,
+                "entity_type": "NPC",
+                "name": "Scout",
+                "controller_actor_id": str(controller),
+                "public_state": {"speed": 30},
+            },
+        },
+        move,
+        move,
+    ]
+    task = submit_task(admin, scope, task_body(scope, "walk-with-cooldown", steps))
+    path = f"{task_path(scope)}/{task['task_id']}"
+    runner = app.extensions["operator_task_runner"]
+    assert runner.run_once() == 1 and runner.run_once() == 1
+    before_wait = admin.get(path).get_json()["progress"]["receipts"]
+    assert len(before_wait) == 2
+    assert runner.run_once() == 1
+    waiting = admin.get(path).get_json()
+    assert waiting["status"] == "QUEUED", waiting
+    assert waiting["progress"]["attempts"] == 1
+    assert waiting["progress"]["receipts"] == before_wait
+
+    advance_clock(admin, scope, 1)
+    restarted, manager = fresh_client(tmp_path)
+    ready_to_poll(isolated_integration_stack, path)
+    assert restarted.extensions["operator_task_runner"].run_once() == 1
+    done = manager.get(path).get_json()
+    assert done["status"] == "COMPLETED"
+    receipts = done["progress"]["receipts"]
+    assert done["progress"]["attempts"] == 0 and receipts[:2] == before_wait
+    assert receipts[2]["receipt"]["output"]["destination"]["x"] == 2
+    with transaction(dsn=isolated_integration_stack.admin_url) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT idempotency_key FROM sim.command_log WHERE run_id=%s "
+                "AND idempotency_key LIKE %s ORDER BY idempotency_key",
+                (scope["run_id"], f"operator-task:{task['task_id']}:%"),
+            )
+            assert [key for (key,) in cursor.fetchall()] == [
+                f"operator-task:{task['task_id']}:{i}" for i in (1, 2, 3)
+            ]
 
 
 def test_restart_recovers_a_committed_step_without_duplicate_world_effect(

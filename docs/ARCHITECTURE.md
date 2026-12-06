@@ -75,6 +75,11 @@ world, branch, and live-run lineage. PostgreSQL serializes the final slot across
 stores append-only reservations without prompt text. Once the slot is reserved, a failed request
 or lost response still consumes it. Final verification waits have a separate persisted poll limit.
 An operator can retry a blocked verification without redispatching its completed steps.
+Temporary provider errors and malformed plans can schedule up to two additional leases for the
+same task. Each lease refreshes the scoped facts and citations and reserves its own call. The
+OpenAI-compatible adapter abbreviates large tool schemas on retry. Plan validation still uses
+the full registered schemas. A body cooldown delays the original authorized step and keeps its
+identity and earlier receipts.
 
 Explicit outcome checks read a single authoritative active-branch snapshot and record the state
 hash and observed values in the task receipt. A checkpoint condition also reads the activation event

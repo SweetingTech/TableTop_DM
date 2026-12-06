@@ -11,10 +11,14 @@ from pydantic import BaseModel, Field, ValidationError
 from domains.tabletop.campaign.operator.planning import (
     OPERATOR_PROMPT_VERSION,
     OPERATOR_REFERENCE_PROMPT_VERSION,
+    OPERATOR_REPAIR_PROMPT_VERSION,
+    READ_ONLY_TOOLS,
     OperatorPlanningProvider,
+    RecoverablePlanningFailure,
     declared_outcome,
     plan_outcome,
     prepare_planning,
+    read_only_instruction,
     required_rivals,
     task_inventory,
     validate_task_steps,
@@ -26,6 +30,7 @@ from domains.tabletop.campaign.operator.tasks import (
     DelegationRequest,
     OperatorTask,
     PlannedTask,
+    PlanningIssue,
     TaskLease,
     TaskLeaseLost,
     TaskProgress,
@@ -42,7 +47,7 @@ from domains.tabletop.campaign.operator.tools import (
     ToolScope,
 )
 from domains.tabletop.campaign.operator.verification import WorldVerificationRequest
-from kernel.errors import AuthorizationDenied, KernelError
+from kernel.errors import AuthorizationDenied, BodyActionPending, KernelError
 from kernel.event_factory import stable_event_id
 from kernel.reference_library import ReferenceLibrary
 from kernel.scheduling import next_world_visits
@@ -50,6 +55,7 @@ from kernel.state import stable_hash
 from kernel.worker_status import WorkerHeartbeat
 
 MAX_PENDING_POLLS = 120
+MAX_PLANNING_RETRIES = 2
 OUTCOME_QUESTION = "Which authoritative world conditions should confirm this instruction is done?"
 
 
@@ -169,6 +175,15 @@ class OperatorTaskRunner:
             return self.queue.finish(lease, progress, "COMPLETED")
         step = steps[completed]
         number = completed + 1
+        if (
+            plan is not None
+            and read_only_instruction(task.request.instruction)
+            and step.tool not in READ_ONLY_TOOLS
+        ):
+            blocked = progress.model_copy(
+                update={"failure": "read_only_tool_forbidden", "failed_step": number}
+            )
+            return self.queue.finish(lease, blocked, "BLOCKED")
         scope, call = invocation(task, step, number)
         receipt = None
         try:
@@ -190,7 +205,9 @@ class OperatorTaskRunner:
                 ),
                 "BLOCKED",
             )
-        except (KeyError, ValueError, KernelError):
+        except (KeyError, ValueError, KernelError) as exc:
+            if receipt is None and type(exc) is BodyActionPending:
+                return self.wait_for_step(lease, progress, "action_wait_limit", MAX_PENDING_POLLS)
             return self.queue.finish(
                 lease,
                 progress.model_copy(
@@ -283,6 +300,10 @@ class OperatorTaskRunner:
             )
         try:
             raw = provider.complete(request)
+        except RecoverablePlanningFailure as exc:
+            if self.heartbeat is not None:
+                self.heartbeat.model_observed(False)
+            return self.defer_plan(lease, exc.reason, "operator_provider_unavailable")
         except Exception:  # noqa: BLE001 - keep provider text and configuration private
             if self.heartbeat is not None:
                 self.heartbeat.model_observed(False)
@@ -296,12 +317,14 @@ class OperatorTaskRunner:
         try:
             planned = validated_plan(raw, request, self.tools)
             outcome = plan_outcome(request, planned.steps) if planned.steps is not None else None
-        except (KeyError, ValueError, KernelError):
+        except (KernelError, PermissionError):
             return self.queue.finish(
                 lease,
                 progress.model_copy(update={"failure": "invalid_operator_plan"}),
                 "BLOCKED",
             )
+        except (KeyError, ValueError):
+            return self.defer_plan(lease, "invalid_plan", "invalid_operator_plan")
         if planned.question is not None:
             waiting = progress.model_copy(
                 update={"question": planned.question, "failure": "clarification_required"}
@@ -317,12 +340,15 @@ class OperatorTaskRunner:
                 *steps[:-1],
                 TaskStep(tool="world.verify", parameters=outcome.model_dump(mode="json")),
             )
+        prompt_version = OPERATOR_PROMPT_VERSION
+        if request.repair is not None:
+            prompt_version = OPERATOR_REPAIR_PROMPT_VERSION
+        elif request.references:
+            prompt_version = OPERATOR_REFERENCE_PROMPT_VERSION
         recorded = PlannedTask(
             steps=steps,
             provider_version=provider.model_version,
-            prompt_version=(
-                OPERATOR_REFERENCE_PROMPT_VERSION if request.references else OPERATOR_PROMPT_VERSION
-            ),
+            prompt_version=prompt_version,
             source_state_hash=source_state_hash,
             seed=request.seed,
             outcome=outcome,
@@ -330,6 +356,21 @@ class OperatorTaskRunner:
         )
         ready = progress.model_copy(update={"plan": recorded, "failure": None, "question": None})
         return self.queue.finish(lease, ready, "QUEUED")
+
+    def defer_plan(
+        self, lease: TaskLease, reason: PlanningIssue, terminal_failure: str
+    ) -> OperatorTask:
+        progress = lease.task.progress
+        if progress.planning_retries >= MAX_PLANNING_RETRIES:
+            blocked = progress.model_copy(
+                update={"planning_issue": reason, "failure": terminal_failure}
+            )
+            return self.queue.finish(lease, blocked, "BLOCKED")
+        retry = progress.planning_retries + 1
+        waiting = progress.model_copy(
+            update={"planning_retries": retry, "planning_issue": reason, "failure": None}
+        )
+        return self.queue.finish(lease, waiting, "QUEUED", delay_seconds=retry)
 
     def ask_for_outcome(self, lease: TaskLease) -> OperatorTask:
         waiting = lease.task.progress.model_copy(
@@ -340,16 +381,25 @@ class OperatorTaskRunner:
     def wait_for_result(
         self, lease: TaskLease, progress: TaskProgress, receipt: ToolReceipt
     ) -> OperatorTask:
-        attempts = progress.attempts + 1
         is_verification = receipt.tool == "world.verify"
         limit = self.limits.verification_polls if is_verification else MAX_PENDING_POLLS
+        failure = "verification_wait_limit" if is_verification else "tool_still_pending"
+        return self.wait_for_step(lease, progress, failure, limit, receipt)
+
+    def wait_for_step(
+        self,
+        lease: TaskLease,
+        progress: TaskProgress,
+        failure: str,
+        limit: int,
+        receipt: ToolReceipt | None = None,
+    ) -> OperatorTask:
+        attempts = progress.attempts + 1
         if attempts >= limit:
             timed_out = progress.model_copy(
                 update={
                     "attempts": attempts,
-                    "failure": "verification_wait_limit"
-                    if is_verification
-                    else "tool_still_pending",
+                    "failure": failure,
                     "failed_step": len(progress.receipts) + 1,
                     "last_receipt": receipt,
                 }

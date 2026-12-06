@@ -13,6 +13,15 @@ from kernel.reference_library import Citation
 
 TaskStatus = Literal["QUEUED", "RUNNING", "COMPLETED", "FAILED", "BLOCKED", "CANCELLED"]
 PlanningReservation = Literal["RESERVED", "EXHAUSTED", "ALREADY_RESERVED", "STALE_TIMELINE"]
+PlanningIssue = Literal[
+    "provider_busy",
+    "provider_context_limit",
+    "provider_deadline",
+    "provider_invalid_response",
+    "provider_unavailable",
+    "provider_worker_unavailable",
+    "invalid_plan",
+]
 DELEGATE_TOOL = "task.delegate"
 
 
@@ -103,6 +112,10 @@ class TaskProgress(EmptyRequest):
     failed_step: int | None = Field(default=None, ge=1)
     last_receipt: ToolReceipt | None = None
     plan: PlannedTask | None = None
+    planning_retries: int = Field(default=0, ge=0, exclude_if=lambda value: value == 0)
+    planning_issue: PlanningIssue | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     question: str | None = None
     clarifications: tuple[Clarification, ...] = ()
 

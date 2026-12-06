@@ -1,12 +1,20 @@
 from __future__ import annotations
 
+import json
 import uuid
 
 import pytest
 
+from domains.tabletop.campaign.operator.planning import (
+    OPERATOR_REPAIR_PROMPT_VERSION,
+    RecoverablePlanningFailure,
+)
+from domains.tabletop.campaign.operator.runner import OperatorRunLimits
+from kernel.database import transaction
 from tests.integration.test_operator_tasks import submit_task, task_path, world_grant
 from tests.integration.test_relationship_snapshot_repairs import fresh_client
 from tests.integration.test_world_time import prepare
+from tests.unit.kernel.test_action_time_api import advance_clock
 from tests.unit.kernel.test_tactical_choices import command
 
 pytestmark = pytest.mark.integration
@@ -21,7 +29,10 @@ class OperatorFixture:
 
     def complete(self, request):
         self.requests.append(request)
-        return self.replies.pop(0)
+        reply = self.replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
 
 
 def natural(scope, instruction, key, *, outcome=None):
@@ -34,6 +45,73 @@ def natural(scope, instruction, key, *, outcome=None):
     if outcome is not None:
         request["outcome"] = outcome
     return request
+
+
+@pytest.mark.parametrize(
+    ("first", "reason", "limit"),
+    [
+        ({}, "invalid_plan", 2),
+        (RecoverablePlanningFailure("provider_deadline"), "provider_deadline", 1),
+    ],
+)
+def test_operator_replans_with_fresh_facts_after_restart_or_stops_at_budget(
+    isolated_integration_stack, monkeypatch, tmp_path, first, reason, limit
+):
+    from tests.integration.test_operator_acceptance import ready_to_poll
+
+    monkeypatch.setenv("TTDM_OPERATOR_MODE", "off")
+    app, (admin, _, card, _, _, _, scope) = prepare(
+        isolated_integration_stack, monkeypatch, tmp_path
+    )
+    world_grant(admin, scope)
+    outcome = {"conditions": [{"kind": "BODY_ALIVE", "entity_id": card["entity_id"]}]}
+    task = submit_task(admin, scope, natural(scope, "Inspect the world", "repair", outcome=outcome))
+    path = f"{task_path(scope)}/{task['task_id']}"
+    first_provider = OperatorFixture(first)
+    runner = app.extensions["operator_task_runner"]
+    runner.provider = first_provider
+    runner.limits = OperatorRunLimits(planning_calls_per_run=limit)
+    assert runner.run_once() == 1
+    queued = admin.get(path).get_json()
+    assert queued["status"] == "QUEUED"
+    assert queued["progress"]["planning_issue"] == reason
+    assert queued["progress"]["planning_retries"] == 1
+    assert queued["progress"]["receipts"] == [] and queued["progress"]["plan"] is None
+
+    advance_clock(admin, scope, 3)
+    restarted, manager = fresh_client(tmp_path)
+    second_provider = OperatorFixture({"steps": [{"tool": "world.inspect"}]})
+    loop = restarted.extensions["operator_task_runner"]
+    loop.provider = second_provider
+    loop.limits = OperatorRunLimits(planning_calls_per_run=limit)
+    ready_to_poll(isolated_integration_stack, path)
+    assert loop.run_once() == 1
+    result = manager.get(path).get_json()
+    if limit == 1:
+        assert result["status"] == "BLOCKED"
+        assert result["progress"]["failure"] == "operator_model_budget_exhausted"
+        assert second_provider.requests == []
+    else:
+        (request,) = second_provider.requests
+        assert request.repair == reason
+        assert first_provider.requests[0].facts["clock"]["seconds"] == 0
+        assert request.facts["clock"]["seconds"] == 3
+        assert result["progress"]["plan"]["prompt_version"] == OPERATOR_REPAIR_PROMPT_VERSION
+        assert loop.run_once() == 1 and loop.run_once() == 1
+        result = manager.get(path).get_json()
+        assert result["status"] == "COMPLETED"
+        assert [row["receipt"]["tool"] for row in result["progress"]["receipts"]] == [
+            "world.inspect",
+            "world.verify",
+        ]
+    with transaction(dsn=isolated_integration_stack.admin_url) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT count(DISTINCT lease_revision) FROM sim.campaign_planning_reservations "
+                "WHERE task_id=%s",
+                (task["task_id"],),
+            )
+            assert cursor.fetchone() == (limit,)
 
 
 def test_generated_plan_is_private_and_restarts_without_another_provider_call(
@@ -144,6 +222,70 @@ def test_material_clarification_and_disallowed_tools_do_not_commit_world_changes
     assert denied_task["status"] == "BLOCKED"
     assert denied_task["progress"]["failure"] == "invalid_operator_plan"
     assert denied_task["progress"]["receipts"] == []
+
+
+def test_read_only_instruction_cannot_commit_a_world_write(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    app, (admin, _, card, _, _, _, scope) = prepare(
+        isolated_integration_stack, monkeypatch, tmp_path
+    )
+    world_grant(admin, scope)
+    provider = OperatorFixture(
+        {
+            "steps": [
+                {"tool": "world.inspect"},
+                {
+                    "tool": "tabletop.entity.spawn",
+                    "parameters": {"name": "Unrequested body", "entity_type": "NPC"},
+                },
+            ]
+        }
+    )
+    runner = app.extensions["operator_task_runner"]
+    runner.provider = provider
+    outcome = {"conditions": [{"kind": "BODY_ALIVE", "entity_id": card["entity_id"]}]}
+    task = submit_task(
+        admin, scope, natural(scope, "Read-only: verify the guard", "read-only", outcome=outcome)
+    )
+    state = app.extensions["campaign_operator_tools"].snapshot()
+    before = state.states.get(uuid.UUID(scope["branch_id"])).state_hash
+    assert runner.run_once() == 1
+    done = admin.get(f"{task_path(scope)}/{task['task_id']}").get_json()
+    assert done["status"] == "BLOCKED" and done["progress"]["plan"] is None
+    assert done["progress"]["receipts"] == []
+    assert {tool["name"] for tool in provider.requests[0].tools} == {
+        "world.inspect",
+        "world.verify",
+        "event.inspect",
+    }
+    former_plan = {
+        "steps": [
+            {
+                "tool": "tabletop.entity.spawn",
+                "parameters": {"name": "Unrequested saved body", "entity_type": "NPC"},
+            }
+        ],
+        "provider_version": "old-planner",
+        "prompt_version": "old-prompt",
+        "source_state_hash": before,
+        "seed": 42,
+        "outcome": outcome,
+    }
+    with transaction(dsn=isolated_integration_stack.admin_url) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "UPDATE sim.campaign_operator_tasks SET status='QUEUED', "
+                "progress=progress || jsonb_build_object('plan', %s::jsonb) WHERE task_id=%s",
+                (json.dumps(former_plan), task["task_id"]),
+            )
+    assert runner.run_once() == 1
+    saved = admin.get(f"{task_path(scope)}/{task['task_id']}").get_json()
+    assert saved["status"] == "BLOCKED"
+    assert saved["progress"]["failure"] == "read_only_tool_forbidden"
+    assert saved["progress"]["receipts"] == []
+    state = app.extensions["campaign_operator_tools"].snapshot()
+    assert state.states.get(uuid.UUID(scope["branch_id"])).state_hash == before
 
 
 def test_planner_cannot_replace_an_authenticated_outcome(
