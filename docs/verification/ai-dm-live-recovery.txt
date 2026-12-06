@@ -1,0 +1,38 @@
+TableTop DM live AI DM recovery verification
+Reference date: December 5, 2026 (America/New_York)
+Pull request: https://github.com/SweetingTech/TableTop_DM/pull/180
+Tested revision: 65a0fd99a6626ba0ba87d7375b9308ced7e306f4
+Merged revision: 20b0989472580e476a601aae579e7a5571658ff5
+Playtest report: https://github.com/SweetingTech/TableTop_DM/pull/179
+
+An isolated Docker stack ran the exact candidate from a Git archive, with
+PostgreSQL, Redis, clock worker, operator worker and PDF indexer. The test
+provider endpoint returned one injected HTTP 503 and forwarded subsequent
+requests to the installed Ollama Gemma 3 4B model.
+
+The same read-only task requeued, captured fresh branch facts, and completed
+after one retry. The clock read second 0 on the first request, second 1 on the
+retry and second 4 when both receipts were verified. The request dropped from
+8,288 to 5,249 bytes. The saved plan retained the DM Books and Lore citations
+to printed page 15. Ollama returned world.inspect with empty parameters, and
+the engine verified the authenticated manager's BODY_ALIVE outcome through
+world.verify. No world write was required for this inspection.
+
+Automated tests exercise a truncated response over a loopback provider,
+planning restart with refreshed facts, budget refusal before a second
+dispatch, explicit read-only scope for newly generated and saved plans,
+and recovery of a controlled body's pending move on the same task ordinal
+and original idempotency key. The move test retains the earlier receipts
+and finds one ledger command for each of the three committed ordinals.
+
+All 803 fast Python cases, 20 PostgreSQL and Redis integration cases, and
+82 frontend tests passed locally, along with lint, formatting, mypy, and
+the production build. The exact candidate received independent GitHub
+code review with zero findings. Its tree matched the squash merge.
+GitHub Actions were skipped by request.
+
+A read-only fence applies to generated steps before dispatch. A tool that
+completed or delegated work before the fence was introduced keeps its
+existing receipt. Automatic planning retries have a per-task limit of two
+and consume the existing run budget. Recovery after a committed story step
+needs a separate plan change that preserves effects and the original goal.
