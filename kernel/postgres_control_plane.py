@@ -91,6 +91,7 @@ class PostgresControlPlane:
                             list(world.domain_packs),
                         ),
                     )
+                new_branches: set[uuid.UUID] = set()
                 for state in simulation.states.all():
                     base_snapshot_id = simulation.branch_snapshot_ids.get(state.branch_id) or next(
                         (
@@ -107,6 +108,7 @@ class PostgresControlPlane:
                           id, world_id, branch_kind, name, base_snapshot_id, status
                         ) VALUES (%s,%s,%s,%s,%s,'ACTIVE')
                         ON CONFLICT (id) DO NOTHING
+                        RETURNING id
                         """,
                         (
                             str(state.branch_id),
@@ -118,6 +120,8 @@ class PostgresControlPlane:
                             str(base_snapshot_id) if base_snapshot_id else None,
                         ),
                     )
+                    if cursor.fetchone() is not None:
+                        new_branches.add(state.branch_id)
                 for actor in simulation.actors.values():
                     cursor.execute(
                         """
@@ -171,7 +175,11 @@ class PostgresControlPlane:
                     "SELECT set_config('app.actor_id', %s, true)",
                     (str(bootstrap_actor.actor_id),),
                 )
+                # A protected insert is checked before ON CONFLICT. Bootstrap only
+                # branches created in this transaction; existing state belongs to the kernel.
                 for state in simulation.states.all():
+                    if state.branch_id not in new_branches:
+                        continue
                     cursor.execute(
                         """
                         INSERT INTO sim.branch_projections (
@@ -188,6 +196,8 @@ class PostgresControlPlane:
                         ),
                     )
                 for entity in simulation.entities.values():
+                    if entity.branch_id not in new_branches:
+                        continue
                     cursor.execute(
                         """
                         INSERT INTO sim.entities (

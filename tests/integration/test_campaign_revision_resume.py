@@ -44,6 +44,41 @@ def activate_from(admin, base, checkpoint):
     }
 
 
+def test_world_creation_after_rewind_preserves_both_timelines(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    app, (admin, _, _, _, _, _, original) = prepare(
+        isolated_integration_stack, monkeypatch, tmp_path
+    )
+    _, successor = activate_from(admin, original, manual_capture(admin, original))
+
+    def timeline_hashes(application):
+        source = application.extensions["world_runner"].snapshot()
+        return {
+            row["branch_id"]: source.states.get(uuid.UUID(row["branch_id"])).state_hash
+            for row in (original, successor)
+        }
+
+    before = timeline_hashes(app)
+
+    created = admin.post("/api/v2/worlds", json={"name": "New campaign after rewind"})
+    assert created.status_code == 201, created.get_json()
+    world = created.get_json()
+    assert world["world_id"] != original["world_id"]
+    assert world["canonical_branch_id"] not in before
+    assert world["current_run_id"]
+
+    restarted, client = fresh_client(tmp_path)
+    persisted = client.get(f"/api/v2/worlds/{world['world_id']}")
+    assert persisted.status_code == 200, persisted.get_json()
+    assert persisted.get_json()["canonical_branch_id"] == world["canonical_branch_id"]
+    runs = client.get(f"/api/v2/worlds/{world['world_id']}/runs").get_json()
+    assert [(row["run_id"], row["branch_id"]) for row in runs] == [
+        (world["current_run_id"], world["canonical_branch_id"])
+    ]
+    assert timeline_hashes(restarted) == before
+
+
 def test_resume_is_atomic_and_restarts_world_clock_and_controller(
     isolated_integration_stack, monkeypatch, tmp_path
 ):

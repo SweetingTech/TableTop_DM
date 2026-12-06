@@ -8,6 +8,7 @@ on their card, backstory, and observed play history.
 
 [Quick start](#quick-start) · [Role setup](docs/ROLE_SETUP_GUIDE.md) ·
 [Campaign roadmap](docs/AUTONOMOUS_CAMPAIGN_CHECKLIST.md) · [Documentation](#documentation)
+[Local real-time campaign checklist](docs/REALTIME_CAMPAIGN_CHECKLIST.md)
 
 ## What works today
 

@@ -1,0 +1,60 @@
+# Local real-time campaign checklist
+
+Build these slices in order. The rules library and the world clock must operate concurrently
+during a game. Keep one canonical timeline for the party and the city.
+
+## 1. Restore new-world creation
+
+- [x] Reproduce the administrator's world creation failure after activating a rewind that
+  archives an earlier branch.
+- [x] Initialize only new branch state on metadata sync. Keep the existing branch policies
+  and protect both the archived source and its live successor.
+- [x] Create another world and its live run, restart the API, and verify all three timelines.
+
+## 2. Add the local Library
+
+- [ ] Add a GUI with **DM Books** and **Lore** tabs. Upload PDFs privately, show indexing
+  progress and failures, and open the exact cited page in an authenticated local viewer.
+- [ ] Store book, edition, document revision, heading, PDF page, and verified printed page
+  label. Use the PDF page number when a printed label cannot be verified.
+- [ ] Choose sources per campaign. Put bestiaries in DM Books, and keep world facts and
+  handouts in Lore. Keep DM-only entries and sources outside character retrieval.
+- [ ] Run full-text and semantic retrieval together, with local PDF processing and local
+  embeddings. Enforce campaign and audience scope on each search and before returning hits.
+  Keep ordinary document search available when generation is offline.
+- [ ] Give the AI DM both authorized search results and current campaign state. Record
+  citations and source revisions in the private DM audit. Use the chosen edition and
+  approved house rules when applying the campaign's mechanic.
+- [ ] Prefetch on meaningful scene changes and player intents. Bound model concurrency,
+  prioritize active requests, and discard results invalidated by relevant state changes or rewind.
+
+## 3. Resolve simultaneous play on a shared clock
+
+- [ ] Track separate scene activity for the four players. Preserve scoped perspective updates,
+  conversation drafts, and player control while background retrieval is running.
+- [ ] Accept independent actions at the same simulated time. Resolve shared NPC attention,
+  contested resources, and physical contact in stable causal order through typed commands.
+- [ ] Build a private campaign board from authorized set pieces, active threads, and committed
+  outcomes. Permit optional scenes to expire and let world events connect threads through
+  physical presence or messages. Restore its view from the selected timeline after rewind.
+- [ ] Support a campaign spell rule with unlimited casts and a 15-second casting time. Record
+  a pending cast, revalidate its target and interruptions at the due time, and apply the
+  effect once through the kernel. Keep existing spell rules available for other campaigns.
+- [ ] Project cast start, interruptions, and completion to their witnesses. Verify replay,
+  retries, and restart during a pending cast.
+
+## 4. Play the pub scenario with four live sessions
+
+- [ ] Start together at the Last Lantern and take the missing sluice crew quest. Split into
+  Nera at the quay, Torren at the smithy, and the bard and paladin at the clinic.
+- [ ] Show that separate NPC conversations overlap. Resolve two requests to the same NPC
+  in order while the other scenes and the city clock keep advancing.
+- [ ] Exercise both outcomes for Torren. If the smith puts him out and he collides with an
+  attacker, resolve the contact at its actual time. If he stays inside, let Nera respond
+  without that intervention.
+- [ ] Delay one homebrew lookup. Verify that a 15-second spell started elsewhere has no
+  effect through second 14 and resolves once at second 15. Let the other three players act
+  during casting and confirm that each browser shows the events its character perceives.
+- [ ] Report wall-clock cast timing, action-to-screen latency, citation provenance, scope
+  checks, and independently verified replay. Record observed laptop performance and any
+  waits that affected play.

@@ -437,6 +437,8 @@ dependencies and returns `503` if any required check fails.
 The durable control plane retains its established bootstrap actor across metadata synchronization
 and hydration. It never selects a different world's actor merely because authority rows reorder;
 losing the bootstrap authority fails closed without widening grants.
+Metadata synchronization initializes projections and seed entities in the same transaction
+that creates their branch. Existing and archived branch state remains owned by the kernel.
 
 Durable readiness includes:
 
