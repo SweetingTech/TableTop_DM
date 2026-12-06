@@ -1,0 +1,66 @@
+Last Lantern live quest and library verification
+Implementation revision: a8b9ce31a11d7feb71a088e1f8c5c8a70ab2b21e
+Merged main revision: cd9192f8e47062931b6cf8584cc5e79e9973f322
+Pull request: https://github.com/SweetingTech/TableTop_DM/pull/182
+
+Quest route selection
+The manager explicitly requests a quest route with the original typed READY goal.
+The scoped snapshot supplies the active quest, movement evidence and controlled
+body position. The route menu omits the old out-of-zone waypoint and retains
+reachable authored alternatives. The provider selects a key. Existing typed movement
+and verification apply it. The command rechecks the expected body location and active
+quest ownership at dispatch, including after worker recreation.
+
+The four-player pub test uses the production OpenAI-compatible adapter and the
+installed Ollama Gemma 3 4B. Its original readiness check fails because the quest
+is ACTIVE. A fresh runner obtains the remaining path from a second model choice.
+The model receives a 128-token output cap and no scripted replies. The test
+asserts exactly one authored alternate's evidence advances, checks the original
+waypoint and reward, and verifies the canonical replay and pinned READY outcome.
+
+On the implementation revision, a byte-for-byte loopback HTTP relay forwarded
+both requests to the local Ollama endpoint and recorded the model replies. The
+model returned Check in seven output tokens with finish reason stop. On the new
+lease it returned route1 in seven output tokens with finish reason stop, again
+under the 128-token cap. The runner normalizes case in option keys before checking
+the menu. The relay supplied no artificial replies.
+
+Playable demo
+The 8001 Compose project has its own PostgreSQL, Redis and campaign. The isolated
+Docker worker completed a real Gemma 3 4B task in 4.8 seconds at revision 226caeb.
+It first checked readiness, chose the lit city-side gate after observing ACTIVE,
+committed one Warden move, and verified READY on the authoritative branch. The
+old objective stayed at zero, the reward stayed seven gold, replay verified and
+the worker recorded no provider retries. Subsequent demo updates preserve the
+completed task, Nera's separate offered player quest, and the live scene.
+The demo app and operator worker were verified at the implementation revision
+with a ready PostgreSQL health check and verified replay. The regular port-8000
+installation and the demo both reported ready after the isolated test projects
+were removed.
+
+A second local AI DM instruction is queued behind an authoritative read of
+Nera's Blue Lantern reward. The verifier has a PENDING receipt observing OFFERED.
+The dependent Warden instruction has no plan or receipts yet. Nera can accept,
+move two steps east and claim through the game console to start it. This
+preserves the player's actions for the demo. The local walkthrough includes
+the native retry control if the verification wait expires before play.
+
+Private library
+A signed-in Chromium session played Nera, saw Mira and the authored story
+milestone, and uploaded an original sample PDF through Library > Lore. The GUI
+received HTTP 202. The indexer reported READY, a search for Blueglass returned
+printed Page 15 and linked to PDF page 2, and the authenticated linked bytes
+matched the uploaded file. Sample DM Books and Lore also returned page-cited
+results through the API, and a player-only account was denied source access.
+All PDF extraction and indexing used local workers.
+
+Exact-revision checks
+- 807 Python unit and contract tests passed.
+- Five focused PostgreSQL integration tests passed, including both original
+  pub replan regressions, the actual Ollama route choice, and both PDF indexing cases.
+- Ruff and mypy passed, including 196 checked Python modules.
+- Frontend lint, 82 frontend tests and the production build passed.
+- Docker archive build passed with image manifest
+  sha256:cf4d1c2f00d85229f8f62d306a8d09446b62a338e14c7b00ecd45f9d5ddc41b9.
+- Exact-head GitHub code review passed without findings.
+- No GitHub Actions tests were requested or rerun.
