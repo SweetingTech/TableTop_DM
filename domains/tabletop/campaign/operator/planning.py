@@ -46,6 +46,7 @@ OPERATOR_REFERENCE_PROMPT_VERSION = "campaign-operator-plan-1.6.0"
 OPERATOR_REPAIR_PROMPT_VERSION = "campaign-operator-replan-1.0.0"
 OPERATOR_SUFFIX_PROMPT_VERSION = "campaign-operator-suffix-1.0.0"
 OPERATOR_CONTEXT_BYTES = 65_536
+SUPPLEMENTAL_FACT_BYTES = 4_096
 READ_ONLY_PREFIX = "read-only:"
 READ_ONLY_TOOLS = frozenset(
     {"world.inspect", "world.verify", "event.inspect", "checkpoint.list", "checkpoint.inspect"}
@@ -293,6 +294,17 @@ def plan_outcome(
     )
 
 
+def bounded_records(records: dict[str, Any]) -> dict[str, Any]:
+    selected = {}
+    remaining = SUPPLEMENTAL_FACT_BYTES
+    for identity, record in sorted(records.items()):
+        size = len(json.dumps({identity: record}, ensure_ascii=False).encode("utf-8"))
+        if size <= remaining:
+            selected[identity] = record
+            remaining -= size
+    return selected
+
+
 def prepare_planning(
     tools: CampaignOperatorTools, task: OperatorTask, library: ReferenceLibrary | None = None
 ) -> tuple[PlanningInput, str]:
@@ -336,8 +348,6 @@ def prepare_planning(
             "zones",
             "live_runs",
             "parties",
-            "party_invitations",
-            "quests",
             "protections",
         )
     }
@@ -358,6 +368,28 @@ def prepare_planning(
         for scene, progress in current["story_progress"].get("scenes", {}).items()
     }
     facts["story_outline"] = current["story_outline"]
+    outcome = (
+        task.progress.superseded_plans[-1].plan.outcome
+        if replacement
+        else declared_outcome(task) or resolve_named_outcome(task.request.instruction, facts)
+    )
+    conditions = [item.model_dump(mode="json") for item in outcome.conditions] if outcome else []
+    if replacement:
+        conditions.extend(check["expected"] for check in replacement.checks)
+    quest_ids = {item["quest_id"] for item in conditions if item["kind"] == "QUEST_STATUS"}
+    party_ids = {item["party_id"] for item in conditions if item["kind"] == "PARTY_INVITATION"}
+    if replacement and replacement.failed_step.tool == "tabletop.party.invite":
+        party_ids.add(str(replacement.failed_step.parameters["party_id"]))
+    facts["quests"] = bounded_records(
+        {key: row for key, row in current["quests"].items() if key in quest_ids}
+    )
+    facts["party_invitations"] = bounded_records(
+        {
+            key: row
+            for key, row in current["party_invitations"].items()
+            if row["party_id"] in party_ids
+        }
+    )
     if any(item["name"] == "checkpoint.list" for item in inventory):
         checkpoint_result = tools.execute(
             scope,
@@ -389,11 +421,7 @@ def prepare_planning(
         tools=inventory,
         observed_at=datetime.now(UTC),
         seed=seed,
-        outcome=(
-            task.progress.superseded_plans[-1].plan.outcome
-            if replacement
-            else declared_outcome(task) or resolve_named_outcome(task.request.instruction, facts)
-        ),
+        outcome=outcome,
         references=references,
         repair=task.progress.planning_issue,
         replacement=replacement,
