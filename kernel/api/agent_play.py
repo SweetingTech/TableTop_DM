@@ -1,4 +1,4 @@
-"""Opt-in, inbound A2A v1.0 character play. A bearer delegates one control epoch."""
+"""Opt-in, inbound A2A v1.0 character play with epoch-fenced actions."""
 
 from __future__ import annotations
 
@@ -52,6 +52,11 @@ class Connect(BaseModel):
     game_id: uuid.UUID
     expected_epoch: int = Field(ge=0)
     max_steps: int = Field(default=20, ge=1, le=1000)
+
+
+class ContinuePeer(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    expected_epoch: int = Field(ge=1)
 
 
 class Play(BaseModel):
@@ -298,7 +303,19 @@ class AgentPlay:
             raise ValueError
         # Hermes creates a fresh transport ID on retry. The choice and the observed
         # turn identify the decision even across process restarts.
-        key = "a2a:" + stable_hash({"epoch": state.epoch, **body.model_dump()})
+        keys: dict[int, str] = {}
+
+        def action_key(epoch: int) -> str:
+            if epoch not in keys:
+                keys[epoch] = "a2a:" + stable_hash({"epoch": epoch, **body.model_dump()})
+            return keys[epoch]
+
+        key = action_key(state.epoch)
+        # An enrolled peer keeps its key across host-authorized windows. A lost
+        # acknowledgement can arrive after rollover. Human grants stay single-epoch.
+        enrolled = (
+            state.epoch > 1 and self.agents.accounts.agent_user_id(state.owner_actor_id) is not None
+        )
         accepted = {"accepted": True, "turn": body.turn, "action": body.action}
         # At the action limit the executor is paused and no longer has permission
         # to create proposals. Only acknowledge an already committed exact choice.
@@ -309,8 +326,12 @@ class AgentPlay:
                 and command.world_id == scope.world_id
                 and command.run_id == scope.run_id
                 and command.embodied_entity_id == scope.entity_id
-                and command.control_epoch == state.epoch
-                and command.idempotency_key == key
+                and command.control_epoch is not None
+                and (
+                    command.control_epoch == state.epoch
+                    or (enrolled and command.control_epoch < state.epoch)
+                )
+                and command.idempotency_key == action_key(command.control_epoch)
                 and entry.result.accepted
             ):
                 return accepted
@@ -437,6 +458,20 @@ def register_agent_play(
     @app.get("/.well-known/agent-card.json")
     def discover_agent():
         return jsonify(agent_card(origin))
+
+    @app.post("/api/v2/dm/games/<uuid:game_id>/ai-players/<uuid:user_id>/continue")
+    def continue_agent(game_id: uuid.UUID, user_id: uuid.UUID):
+        if automation():
+            raise PermissionError("sign in as the game host")
+        host = current_user()
+        portal._hosted(host, game_id)
+        body = ContinuePeer.model_validate(request.get_json(silent=True) or {})
+        epoch = agents.sim.read_reference(
+            lambda: agents.continue_peer(
+                host, game_id, user_id, body.expected_epoch, peer_snapshot()
+            )
+        )
+        return jsonify(epoch=epoch), 200, {"Cache-Control": "no-store"}
 
     @app.post(
         "/api/v2/worlds/<uuid:world_id>/branches/<uuid:branch_id>/entities/<uuid:entity_id>/control/a2a"

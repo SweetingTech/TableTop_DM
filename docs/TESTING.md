@@ -25,6 +25,12 @@ character, retries the submission and commits one model-selected action.
 
 ## Hermes player connection
 
+The unit and PostgreSQL `test_agent_creation.py` suites use one-action windows
+to exercise the same limit as a long campaign. They cover host authorization,
+explicit pauses, campaign completion, renewal retries, a new action after restart
+and a late retry of the previous action. The `test_agent_play.py` suites retain
+coverage for a human's finite grant.
+
 Run `tests/unit/kernel/test_agent_play.py` and the disposable PostgreSQL
 `tests/integration/test_agent_play.py` for discovery, privacy, step limits, current
 authority, restart, rewind and duplicate actions. These tests also exercise the

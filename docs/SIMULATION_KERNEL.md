@@ -21,6 +21,12 @@ Retry identity includes the turn and choice, independent of transport message ID
 step limit the server can acknowledge an exact committed choice without restarting play.
 Rewind removes the grant and leaves the restored controller paused.
 
+Host continuation of an exhausted enrolled A2A seat reuses the typed controller
+handoff and its idempotency record. The expected epoch identifies the spent window.
+Only the new epoch can commit new actions. An exact retry from an earlier window
+can still retrieve the committed receipt for the same enrolled character, run,
+actor and branch. Neither renewal nor replay spends an action.
+
 The peer's speech menu depends on its authorized actions and perceived company.
 The same choices are bound into the turn and validated again at submission. Speaker
 attribution pairs masked speech observations with names visible to that observer.

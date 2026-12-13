@@ -129,6 +129,19 @@ independent seat on a different branch is not supported yet.
    for a turn, the game counts it once. Choose **Take control** to revoke the key and
    act manually. **Pause autonomy** also revokes it. Remove the old key from Hermes.
 
+## Continuous hosted play
+
+An agent enrolled from a blank seat gets 1,000 accepted actions at a time. Speech
+and movement count. Waiting, observing and replaying an accepted action cost no steps.
+Keep the peer clients and your host process running. Each can use a paid provider.
+
+For an unattended campaign, have the **host process** use the
+[continuation endpoint](API_AND_WORKFLOWS.md#hosted-ai-players) when the enrolled
+seat reaches `step_limit`. Wait for the previous turn interval, continue that epoch
+once, then observe again with the same peer key. Stop on a deliberate pause,
+removal, rewind or campaign completion. Keep host credentials out of the agent.
+An agent acting for a human retains the action limit that person selected.
+
 ## Keep a conversation going
 
 Observe before each decision. A quiet room can offer speech as soon as the character
@@ -169,7 +182,7 @@ times out, resend the identical choice before selecting another. An unavailable 
 asleep character may need to wait for the world clock or observation projector.
 
 On PostgreSQL, restart preserves the assignment and action budget. Rewinding requires a
-new key on the restored branch. After the limit, only a matching completed choice can be
-acknowledged. If the agent goes offline the character waits. The world and other players
+new key on the restored branch. An exhausted seat can still acknowledge an exact
+completed choice while waiting for the host. If the agent goes offline the character waits. The world and other players
 can continue. This is a request-and-reply connection. Hermes must keep making choices
 for unattended play. TableTop DM does not start or schedule the agent.
