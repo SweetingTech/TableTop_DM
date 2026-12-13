@@ -68,6 +68,14 @@ export type CharacterState = {
     world_id: string; branch_id: string; entity_id: string; projection_version: number;
     status: "ALIVE" | "ASLEEP" | "INCAPACITATED" | "DEFEATED" | "DEAD";
     hp: number; max_hp: number; armor: number; speed: number; mana: number;
+    gold?: number; max_mana?: number | null; initiative_bonus?: number | null;
+    ability_modifiers?: Record<string, number> | null;
+    training?: { proficiency_bonus: number; trained_weapons: string[] } | null;
+    attack_ability?: "strength" | "dexterity" | null; attack_reach?: number | null;
+    attack_disadvantage?: boolean | null;
+    death_saves?: { status: "DYING" | "STABLE"; successes: number; failures: number } | null;
+    spell_rules?: { spell_id: string; effect: "HEAL" | "DAMAGE"; power: number;
+      mana_cost: number; reach: number }[];
     ability_scores?: Record<string, number> | null; proficiency_bonus?: number | null;
     attack_bonus?: number | null; damage_bonus?: number | null;
     inventory: Record<string, number>; equipped_weapon: string;

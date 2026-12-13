@@ -30,7 +30,11 @@ from cognition.recovery import CharacterStalled, progress_constraints
 from cognition.store import MindStore
 from domains.tabletop.action_time import wait_seconds
 from domains.tabletop.character_bindings import CharacterBinding, CharacterBindingRepository
-from domains.tabletop.character_context import ProfileReader, resolve_character_context
+from domains.tabletop.character_context import (
+    ProfileReader,
+    ResolvedCharacterContext,
+    resolve_character_context,
+)
 from domains.tabletop.portal import PortalRepository
 from domains.tabletop.rules import incapacitated
 from domains.tabletop.spatial.service import build_perceived_scene
@@ -123,6 +127,50 @@ class CharacterDecisionService:
                 break
         return None
 
+    def resolve_turn(
+        self,
+        source: SimulationApplication,
+        scope: ControlScope,
+        actor_id: uuid.UUID,
+        *,
+        autonomous: bool,
+    ) -> ResolvedCharacterContext:
+        proposal_scope = CharacterProposalScope.model_validate(scope.model_dump())
+        require_character_proposal_authority(source, proposal_scope, actor_id)
+        if source.runs[scope.run_id].status not in {"ACTIVE", "RUNNING"}:
+            raise ValueError("character proposals require an active run")
+        branch = source.states.get(scope.branch_id)
+        if autonomous and uses_offscreen_routine(branch, scope.entity_id):
+            raise BodyOutsideRelevance("body is following its background routine")
+        minds = self.read_minds(scope, actor_id)
+        scene = build_perceived_scene(
+            source,
+            minds,
+            world_id=scope.world_id,
+            branch_id=scope.branch_id,
+            observer_entity_id=scope.entity_id,
+            actor_id=actor_id,
+        )
+        require_projected_character_experience(source, minds, proposal_scope, actor_id)
+        resolved = resolve_character_context(
+            simulation=source,
+            scene=scene,
+            minds=minds,
+            actor_id=actor_id,
+            run_id=scope.run_id,
+            bindings=self.bindings,
+            cards=self.cards,
+            profile_reader=self.profiles,
+        )
+        if resolved.binding is None or resolved.profile is None:
+            raise ValueError("a pinned character binding is required")
+        body = branch.projections.get("tabletop.entities", {}).get(str(scope.entity_id), {})
+        if incapacitated(body):
+            raise BodyIncapacitated("body is incapacitated")
+        if wait_seconds(branch, scope.entity_id):
+            raise BodyActionPending("body is still completing its previous action")
+        return resolved
+
     def decide(
         self,
         scope: ControlScope,
@@ -135,39 +183,13 @@ class CharacterDecisionService:
 
         def prepare() -> Callable[[], CharacterProposalReceipt]:
             source = self.snapshot()
-            require_character_proposal_authority(source, proposal_scope, actor_id)
-            if source.runs[scope.run_id].status not in {"ACTIVE", "RUNNING"}:
-                raise ValueError("character proposals require an active run")
-            branch = source.states.get(scope.branch_id)
-            if controller is not None and uses_offscreen_routine(branch, scope.entity_id):
-                raise BodyOutsideRelevance("body is following its background routine")
-            minds = self.read_minds(scope, actor_id)
-            scene = build_perceived_scene(
-                source,
-                minds,
-                world_id=scope.world_id,
-                branch_id=scope.branch_id,
-                observer_entity_id=scope.entity_id,
-                actor_id=actor_id,
+            resolved = self.resolve_turn(source, scope, actor_id, autonomous=controller is not None)
+            assert resolved.binding is not None and resolved.profile is not None
+            body = (
+                source.states.get(scope.branch_id)
+                .projections.get("tabletop.entities", {})
+                .get(str(scope.entity_id), {})
             )
-            require_projected_character_experience(source, minds, proposal_scope, actor_id)
-            resolved = resolve_character_context(
-                simulation=source,
-                scene=scene,
-                minds=minds,
-                actor_id=actor_id,
-                run_id=scope.run_id,
-                bindings=self.bindings,
-                cards=self.cards,
-                profile_reader=self.profiles,
-            )
-            if resolved.binding is None or resolved.profile is None:
-                raise ValueError("a pinned character binding is required")
-            body = branch.projections.get("tabletop.entities", {}).get(str(scope.entity_id), {})
-            if incapacitated(body):
-                raise BodyIncapacitated("body is incapacitated")
-            if wait_seconds(branch, scope.entity_id):
-                raise BodyActionPending("body is still completing its previous action")
             plan = (
                 select_character_plan(
                     resolved.context,

@@ -132,6 +132,7 @@ from identity.repository import (
 )
 from identity.service import AuthenticationError, IdentityService
 from infra.migrate import DEFAULT_MIGRATIONS_DIR, discover
+from kernel.api.agent_play import control_view, register_agent_play
 from kernel.api.campaign_checkpoints import (
     register_checkpoint_capture,
     register_checkpoint_holds,
@@ -1296,6 +1297,10 @@ def create_app(
         to the actor its account owns.
         """
         return bool(getattr(g, "operator_compatibility", False))
+
+    agent_origin = register_agent_play(
+        app, portal, controllers, live_decisions, current_user, automation_boundary
+    )
 
     def requested_actor_id(supplied: uuid.UUID | None) -> uuid.UUID:
         """Resolve the actor a request will act or read as.
@@ -2735,7 +2740,12 @@ def create_app(
             state = controllers.get(scope, actor_id)
             response = jsonify(
                 {
-                    "control": state.model_dump(mode="json") if state else None,
+                    "control": control_view(state) if state else None,
+                    **(
+                        {"a2a_origin": agent_origin}
+                        if agent_origin and not automation_boundary()
+                        else {}
+                    ),
                     "disconnect_policy": "AUTOPLAY_ON_DISCONNECT"
                     if state and state.disconnect_after_seconds is not None
                     else "EXPLICIT_HANDOFF",
@@ -2743,13 +2753,20 @@ def create_app(
             )
         else:
             body = HandoffRequest.model_validate(request.get_json(silent=True) or {})
+            if "a2a_key_hash" in body.model_fields_set:
+                raise PermissionError("use the agent connection route")
             if automation_boundary() and "disconnect_after_seconds" in body.model_fields_set:
                 raise PermissionError("disconnect policy requires the player's session")
             scope = ControlScope(
                 world_id=world_id, branch_id=branch_id, entity_id=entity_id, run_id=body.run_id
             )
             receipt = controllers.handoff(scope, actor_id, body)
-            response = jsonify(receipt.model_dump(mode="json", exclude={"recap_revision"}))
+            response = jsonify(
+                {
+                    **receipt.model_dump(mode="json", exclude={"recap_revision", "state"}),
+                    "state": control_view(receipt.state),
+                }
+            )
         response.headers["Cache-Control"] = "no-store"
         return response
 
@@ -3240,7 +3257,7 @@ def create_app(
                 actor_id,
             )
             if controller is not None:
-                runtime_payload["controller"] = controller.model_dump(mode="json")
+                runtime_payload["controller"] = control_view(controller)
             return jsonify(runtime_payload)
         if assignment_request is None:  # pragma: no cover - narrowed by request method
             raise RuntimeError("runtime assignment request was not validated")
@@ -4636,7 +4653,7 @@ def create_app(
     @app.get("/")
     @app.get("/<path:path>")
     def spa(path: str = ""):
-        if path.startswith("api/"):
+        if path.startswith(("api/", ".well-known/")) or path == "a2a":
             return jsonify({"error": "not_found"}), 404
         index = static_root / "index.html"
         if index.exists():

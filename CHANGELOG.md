@@ -1,5 +1,11 @@
 # Changelog
 
+- Add an optional inbound A2A player connection. Hermes can read an assigned character's
+  current homebrew stats, choose actions and speak. Manual takeover revokes access. A
+  restored timeline waits for a new connection. Show matching homebrew details on the
+  player sheet and A2A connection, including training, initiative, gold, learned spell
+  rules, mana capacity and active death saves.
+
 - Pin Scenario Lab runs and displayed reports to the selected version. Keep offline
   preview separate from live submission failures and hide internal job diagnostics.
   Run managed jobs through the existing worker with progress, cancellation, explicit

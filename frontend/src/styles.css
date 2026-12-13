@@ -274,3 +274,13 @@ tbody tr:hover, tbody tr.selected { background: rgba(85, 195, 174, .07); }
   .dm-section .stack-row .row-icon { display: none; }
   .dm-section .stack-row button { grid-column: 1 / -1; }
 }
+
+.live-sheet { display: grid; gap: 12px; margin-bottom: 16px; overflow-wrap: anywhere; }
+.live-sheet .sheet-hero { border-top: 0; }
+.character-sheet .sheet-hero span { font-size: 10px; }
+.live-sheet .sheet-section { display: grid; gap: 5px; border-top: 1px solid var(--line); padding-top: 12px; }
+.live-sheet p, .live-sheet ul { margin: 0; font-size: 14px; line-height: 1.5; }
+.live-sheet ul { padding-inline-start: 18px; }
+.live-sheet li::marker { color: var(--teal); }
+.live-sheet .sheet-section > strong { color: var(--gold); font: 400 17px var(--serif); }
+.live-sheet .sheet-recovery { padding: 8px; border-left: 3px solid var(--gold); background: var(--surface); }

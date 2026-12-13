@@ -21,6 +21,23 @@ const live = (id = "a"): api.CharacterState => ({
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("canonical character resources", () => {
+  it("distinguishes training from applied bonuses and shows active death saves", async () => {
+    const state = live();
+    state.body = { ...state.body!, hp: 0, status: "DEFEATED", max_mana: 8, gold: 17,
+      training: { proficiency_bonus: 4, trained_weapons: [] },
+      attack_reach: 2, proficiency_bonus: 0, initiative_bonus: -2,
+      death_saves: { status: "DYING", successes: 1, failures: 2 },
+      spell_rules: [{ spell_id: "MEND", power: 4, effect: "HEAL", reach: 2, mana_cost: 2 }] };
+    vi.spyOn(api, "getCharacterState").mockResolvedValue(state);
+    render(<CharacterStatePanel character={card} onUpdate={vi.fn()} />);
+    expect(await screen.findByLabelText("Mana remaining")).toHaveTextContent("2/8");
+    expect(screen.getByText("Dying").parentElement).toHaveTextContent("1 passed · 2 failed");
+    expect(screen.getByText("Initiative").parentElement).toHaveTextContent("-2");
+    expect(screen.getByText("Proficiency").parentElement).toHaveTextContent("+4");
+    expect(screen.getByText("Gold").parentElement).toHaveTextContent("17");
+    expect(screen.getByText(/Applied proficiency/)).toHaveTextContent("+0");
+    expect(screen.getByLabelText("Learned spells")).toHaveTextContent("MEND · 2 mana · Heal 4");
+  });
   it("uses canonical abilities and derived bonuses without another request", async () => {
     const state = live();
     state.body = { ...state.body!, ability_scores: { strength: 18, dexterity: 20,

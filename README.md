@@ -28,6 +28,8 @@ For a guided playthrough, see [Play the Last Lantern demo](docs/GUI_PLAYTEST_GUI
   and share public session notes while keeping DM notes private.
 - Explicit character handoff lets a configured runner act while a player is away. The operator
   can choose OpenAI-compatible endpoints for model-assisted decisions and generated dialogue.
+- [Connect Hermes Agent directly over A2A](docs/HERMES_A2A.md) to play an assigned
+  character from its own perspective. The player sets an action limit and can take control back.
 - When committed events invalidate a queued action, the runner can rebuild the character's
   context and choose again within a bounded retry budget.
 - A critically injured character can withdraw from a perceived attacker and reassess whether
@@ -216,7 +218,9 @@ Unbound cards report an authored source; missing or unauthorized bound bodies do
 to old card values. Once a card has a body, card edits cannot change its HP, status, max HP,
 armor or speed, or retarget its world. Use authorized world actions for live changes. Identity
 editing and unbound-card setup remain available. The Player Dashboard shows live health, status,
-mana, inventory, equipment, learned spells and conditions. It refreshes the selected sheet every
+mana, inventory, equipment, learned spells and conditions. It also shows gold, initiative,
+training, spell costs and current death saves using the same homebrew rules as connected
+Hermes players. It refreshes the selected sheet every
 five seconds while visible, with a manual Refresh control. Loading and failed reads never show
 old card resources as live state. Polling preserves unsaved character identity edits.
 

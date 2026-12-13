@@ -114,7 +114,7 @@ class PostgresRevisionResume:
         ):
             saved = ControllerState.model_validate(state["payload"])
             modes[(restored_run_id(committed.branch_id, saved.run_id), saved.entity_id)] = (
-                saved.mode
+                "PAUSED" if saved.a2a_key_hash else saved.mode
             )
         return modes
 

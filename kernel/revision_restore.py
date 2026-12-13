@@ -250,6 +250,7 @@ def restore_runtime(cursor: RealDictCursor, campaign: RestoredCampaign) -> None:
                 "executor_actor_id": executor,
                 "epoch": 1,
                 "mode": "PAUSED",
+                "a2a_key_hash": None,
                 "failures": 0,
                 "last_error": None,
                 "presence_deadline_at": None,

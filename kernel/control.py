@@ -29,6 +29,9 @@ class ControlScope(BaseModel):
 
 
 class ControllerState(ControlScope):
+    a2a_key_hash: str | None = Field(
+        default=None, pattern=r"^[0-9a-f]{64}$", repr=False, exclude_if=lambda value: value is None
+    )
     owner_actor_id: uuid.UUID
     executor_actor_id: uuid.UUID
     epoch: int = Field(ge=1)
@@ -119,6 +122,7 @@ def reassigned(state: ControllerState, controller_actor_id: uuid.UUID | None) ->
             "mode": "HUMAN" if controller_actor_id is not None else "PAUSED",
             "failures": 0,
             "last_error": None if controller_actor_id is not None else "seat_removed",
+            "a2a_key_hash": None,
             "disconnect_after_seconds": None,
             "presence_deadline_at": None,
             "handoff_reason": None,

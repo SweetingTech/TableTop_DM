@@ -1,5 +1,19 @@
 # API and user workflows
 
+## Optional A2A player
+
+With [A2A enabled](HERMES_A2A.md), a signed-in owner sends a POST to
+`/api/v2/worlds/{world}/branches/{branch}/entities/{body}/control/a2a` with
+`game_id`, `run_id`, `expected_epoch` and `max_steps` (1–1000, default 20).
+The 201 response carries the one-time bearer display, origin and new epoch. The regular
+control read reports `driver: A2A` on a delegation and never returns the key or its digest.
+Agent Card discovery is public. Only the delegated bearer authenticates `POST /a2a`.
+Send one A2A 1.0 JSON-RPC `SendMessage` with a plain text JSON operation, up to 16 KiB
+for the envelope. Use `{"op":"observe"}` to obtain the turn, scene and menu. Return
+`{"op":"act","turn":"…","action":"…"}` with optional `text` required only for speech.
+Transport context IDs carry no authority. Retry pending projections after a delay.
+Observe again on a stale choice. Take control through the usual handoff endpoint.
+
 For durable command receipts, private inspection authorization is read from the current protected
 world grant after execution, using the same `sim.has_world_capability` primitive as RLS. A cached
 in-process DM grant cannot survive another API process's revocation. New responses and cached
@@ -395,14 +409,18 @@ semantics are preserved, so null cannot detach a body or clear its world through
 `GET /api/v2/player/characters/<character_id>/live-state` returns `character_id`, authored
 `card_version`, `source` (AUTHORED or KERNEL), and optional typed `body`. KERNEL body fields include
 world/branch/entity IDs, projection_version, HP/max HP, status, armor, speed, mana, owned inventory,
-equipped weapon, learned spell IDs and conditions. No client-selected run/branch is used; the
+equipped weapon, learned spell IDs and conditions. The projection includes carried `gold`,
+optional `max_mana`, `ability_modifiers`, `initiative_bonus` and `training`. The top-level
+body field `proficiency_bonus` is the applied bonus for the equipped item. The training
+object holds the base bonus and trained items. `spell_rules` lists only learned spells.
+Active `death_saves` expose status and counters at zero HP. The
 world's canonical branch is authoritative. Status distinguishes ALIVE, ASLEEP, INCAPACITATED,
 DEFEATED and DEAD. Reading neither changes card data nor commits a simulation action.
 
 The caller must own the card or be an administrator, retain world access, and control/inspect the
-bound body under the existing scene authority rules. Other owners and revoked roles receive403.
-Unbound cards return AUTHORED/body:null; missing bound metadata/projection returns
-`character_body_unavailable`409. Success and errors use Cache-Control:no-store.
+bound body under the existing scene authority rules. Other owners and revoked roles receive 403.
+Unbound cards return AUTHORED with a null body. Missing bound metadata or projection returns
+409 with `character_body_unavailable`. Success and errors use `Cache-Control: no-store`.
 
 The Player Dashboard reads this endpoint for the selected sheet. Bound resources are read-only;
 unbound cards retain starting HP/status controls after an explicit AUTHORED response. A visible

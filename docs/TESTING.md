@@ -1,5 +1,26 @@
 # Testing
 
+## Hermes player connection
+
+Run `tests/unit/kernel/test_agent_play.py` and the disposable PostgreSQL
+`tests/integration/test_agent_play.py` for discovery, privacy, step limits, current
+authority, restart, rewind and duplicate actions. Run the built UI with
+`uv run python -m pytest -m e2e tests/e2e/test_hermes_peer.py`. Set
+`TTDM_HERMES_SOURCE` to a trusted Hermes Agent checkout with its own `venv` to
+exercise the installed A2A client during that browser test. It uses an isolated profile
+and a deterministic menu selection by default. Without the variable, the browser test
+covers issuance and revocation only.
+
+To let a local model pick the action, set two more environment variables before running
+the same test. Set `TTDM_HERMES_TEST_PORT` to the port of a local OpenAI-compatible
+server and `TTDM_HERMES_TEST_MODEL` to a loaded model ID, for example `gemma3:4b`.
+The installed Hermes client reads its own sheet over A2A, uses its model helper at
+`http://127.0.0.1:<port>/v1` to select one action, then submits the choice twice.
+The test requires one committed step and revocation on takeover. An invalid model
+reply fails this test. The test supplies no provider credentials and disables automatic
+plugin installation in its disposable home. This checks one decision. See the
+[manual agent walkthrough](HERMES_A2A.md) for an ongoing session.
+
 Operator recovery tests exercise a truncated provider response, a fresh read after restart,
 the durable run budget, and a real shared-clock cooldown. They verify that resuming a
 temporarily blocked move keeps earlier receipts and commits each move once.
@@ -382,7 +403,11 @@ lane for `tests/integration/test_character_resource_ownership.py`.
 
 Character live-state tests cover actual healing and resource consumption, unchanged authored
 card/version, explicit unbound source, missing/cross-world/trial projection rejection, owner/world
-authorization, secret/unknown-field exclusion and no-store errors. Durable tests verify unchanged
+authorization, secret/unknown-field exclusion and no-store errors. They also check
+untrained equipment, negative modifiers, active death saves and exact agreement between
+the owner and delegated sheets after removing internal identifiers. A two-seat test
+checks distinct starting knowledge, rejection of a different seat's turn and continued
+play with an idle peer. Durable tests verify unchanged
 ledger/projection counts on reads, restart equality and current role revocation. Run
 `uv run python -m pytest tests/unit/kernel/test_character_live_state.py` and the integration lane
 for `tests/integration/test_character_live_state.py`.
