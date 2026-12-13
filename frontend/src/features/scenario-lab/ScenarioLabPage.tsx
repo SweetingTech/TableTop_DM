@@ -4,7 +4,10 @@ import { PageHeader, Panel, Stat, Status } from "../../components/ui/Primitives"
 import { EmptyState, ErrorState, LoadingState, SourceNotice } from "../../components/ui/States";
 import type { CohortReport, DataSource, JobSummary, Trial } from "../../core/api/types";
 import { useAsyncResource } from "../../core/hooks/useAsyncResource";
-import { cancelJob, launchScenario, loadJob, loadScenarios, retryJob } from "./api";
+import { ApiError } from "../../core/api/client";
+import { cancelJob, checkReport, launchScenario, loadJob, loadScenarios, retryJob } from "./api";
+
+const scenarioKey = (item: { scenario_id: string; version: string }) => `${item.scenario_id}@${item.version}`;
 
 const ONBOARDING_STEPS = ["Welcome", "Learn controls", "Complete task", "Claim reward", "Choose path", "Onboarded"];
 const GENERIC_STEPS = ["Snapshot", "Sample", "Branch trials", "Verify", "Aggregate"];
@@ -22,28 +25,44 @@ export default function ScenarioLabPage() {
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
   const scenarios = resource.data?.data ?? [];
-  const selectedScenario = scenarios.find((item) => item.scenario_id === scenarioId) ?? scenarios[0];
+  const selectedScenario = scenarios.find((item) => scenarioKey(item) === scenarioId) ?? scenarios[0];
+  const locked = working || Boolean(job && !["COMPLETED", "FAILED", "CANCELLED", "STOPPED"].includes(job.status));
   const steps = selectedScenario?.scenario_id.includes("onboarding") ? ONBOARDING_STEPS : GENERIC_STEPS;
   const seeds = useMemo(() => seedText.split(",").map((item) => Number(item.trim())).filter(Number.isFinite), [seedText]);
 
   useEffect(() => {
-    if (!job || ["COMPLETED", "FAILED", "CANCELLED", "STOPPED"].includes(job.status)) return;
-    const timer = window.setInterval(() => {
-      loadJob(job.job_id).then((next) => {
-        setJob(next);
-        if (next.report) { setReport(next.report); setSelected(next.report.sample_trials[0] ?? null); }
-      }, (reason: unknown) => setError(reason instanceof Error ? reason.message : "Job polling failed"));
-    }, 1200);
-    return () => window.clearInterval(timer);
-  }, [job]);
+    if (!selectedScenario || !job || ["COMPLETED", "FAILED", "CANCELLED", "STOPPED"].includes(job.status)) return;
+    let active = true;
+    let timer: number;
+    const poll = async () => {
+      try {
+        const next = await loadJob(job.job_id);
+        if (!active) return;
+        const verified = checkReport(selectedScenario, next.report);
+        setJob(next); setReport(verified); setSelected(verified?.sample_trials[0] ?? null);
+        setError(next.status === "FAILED" ? "Scenario run failed." : "");
+      } catch (reason) {
+        if (!active) return;
+        setError(reason instanceof Error ? reason.message : "Job polling failed");
+        timer = window.setTimeout(poll, 2400);
+      }
+    };
+    timer = window.setTimeout(poll, 1200);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [job, selectedScenario]);
 
   async function runScenario() {
     if (!selectedScenario || !seeds.length) return;
-    setWorking(true); setError(""); setReport(null); setSelected(null);
+    setWorking(true); setError(""); setJob(null); setReport(null); setSelected(null);
     try {
-      const result = await launchScenario(selectedScenario, cohortSize, seeds);
+      const result = await launchScenario(selectedScenario, cohortSize, seeds, resource.data?.source === "demo");
       setRunSource(result.source); setRunReason(result.reason ?? ""); setJob(result.data.job); setReport(result.data.report); setSelected(result.data.report?.sample_trials[0] ?? null);
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "Scenario launch failed"); } finally { setWorking(false); }
+    } catch (reason) {
+      const failed = reason instanceof ApiError ? (reason.payload as { job?: JobSummary } | undefined)?.job : null;
+      if (failed?.status === "FAILED" && failed.job_id) setJob(failed);
+      setError(failed ? "Scenario execution failed. Review the definition or retry this job." :
+        "Scenario launch failed. No report is available for this selection.");
+    } finally { setWorking(false); }
   }
 
   async function stopJob() {
@@ -53,7 +72,15 @@ export default function ScenarioLabPage() {
 
   async function rerunJob() {
     if (!job) { await runScenario(); return; }
-    try { const next = await retryJob(job.job_id); setJob(next); setReport(next.report ?? null); } catch (reason) { setError(reason instanceof Error ? reason.message : "Retry failed"); }
+    if (!selectedScenario) return;
+    setWorking(true); setError(""); setReport(null); setSelected(null);
+    try {
+      const next = await retryJob(job.job_id);
+      const verified = checkReport(selectedScenario, next.report);
+      setJob(next); setReport(verified); setSelected(verified?.sample_trials[0] ?? null);
+      if (next.status === "FAILED") setError("Scenario retry failed.");
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Retry failed"); }
+    finally { setWorking(false); }
   }
 
   function exportReport() {
@@ -70,14 +97,18 @@ export default function ScenarioLabPage() {
   return (
     <div className="page scenario-page">
       <SourceNotice source={runSource === "demo" ? runSource : resource.data?.source ?? "live"} reason={runSource === "demo" ? runReason : resource.data?.reason} />
-      <PageHeader title="Scenario Lab" description="Run and inspect registered branch-isolated experiment definitions across simulated players." actions={<><button className="button primary" type="button" onClick={runScenario} disabled={working || Boolean(job && !["COMPLETED", "FAILED", "CANCELLED", "STOPPED"].includes(job.status))}><Play size={15} fill="currentColor" />{working ? "Launching…" : report ? "Run again" : "Run scenario"}</button><button className="button" type="button" onClick={stopJob} disabled={!job || ["COMPLETED", "FAILED", "CANCELLED", "STOPPED"].includes(job.status)}><CircleStop size={15} />Stop</button><button className="button" type="button" onClick={rerunJob} disabled={!job || !["FAILED", "CANCELLED", "STOPPED"].includes(job.status)}><RotateCcw size={15} />Retry</button><button className="button" type="button" onClick={exportReport} disabled={!report}><Download size={15} />Export</button></>} />
+      <PageHeader title="Scenario Lab" description="Run and inspect registered branch-isolated experiment definitions across simulated players." actions={<><button className="button primary" type="button" onClick={runScenario} disabled={locked || !seeds.length || !Number.isInteger(cohortSize) || cohortSize < 1 || cohortSize > 1000}><Play size={15} fill="currentColor" />{working ? "Launching…" : report ? "Run again" : "Run scenario"}</button><button className="button" type="button" onClick={stopJob} disabled={!job || ["COMPLETED", "FAILED", "CANCELLED", "STOPPED"].includes(job.status)}><CircleStop size={15} />Stop</button><button className="button" type="button" onClick={rerunJob} disabled={working || !job || !["FAILED", "CANCELLED", "STOPPED"].includes(job.status)}><RotateCcw size={15} />Retry</button><button className="button" type="button" onClick={exportReport} disabled={!report}><Download size={15} />Export</button></>} />
       {error ? <div className="error-banner" role="alert">{error}</div> : null}
       <div className="scenario-workspace">
         <div className="scenario-main">
           <section className="scenario-overview">
             <Panel title="Run cohort" className="scenario-config">
-              <label>Scenario<select value={selectedScenario.scenario_id} onChange={(event) => setScenarioId(event.target.value)}>{scenarios.map((item) => <option key={item.scenario_id} value={item.scenario_id}>{item.name} · {item.version}</option>)}</select></label>
-              <div className="form-pair"><label>Cohort size<input type="number" min={1} max={10000} value={cohortSize} onChange={(event) => setCohortSize(Number(event.target.value))} /></label><label>Seeds<input value={seedText} onChange={(event) => setSeedText(event.target.value)} /></label></div>
+              <label>Scenario<select disabled={locked} value={scenarioKey(selectedScenario)} onChange={(event) => {
+                setScenarioId(event.target.value); setJob(null); setSelected(null); setReport(null); setError("");
+              }}>{scenarios.map(item =>
+                <option key={scenarioKey(item)} value={scenarioKey(item)}>{item.name || item.scenario_id} · {item.version}</option>
+              )}</select></label>
+              <div className="form-pair"><label>Cohort size<input type="number" min={1} max={1000} disabled={locked} value={cohortSize} onChange={(event) => setCohortSize(Number(event.target.value))} /></label><label>Seeds<input disabled={locked} value={seedText} onChange={(event) => setSeedText(event.target.value)} /></label></div>
               <p>{selectedScenario.description}</p>
               <dl className="definition-list"><dt>Status</dt><dd><Status value={job?.status ?? selectedScenario.status} /></dd><dt>Trials</dt><dd>{cohortSize * seeds.length}</dd><dt>Verifiers</dt><dd>{selectedScenario.verifier_versions.length}</dd></dl>
             </Panel>
@@ -87,6 +118,7 @@ export default function ScenarioLabPage() {
             </Panel>
           </section>
           <Panel title="Cohort summary" meta={report?.canonical_world_unchanged ? <span className="safe"><ShieldCheck size={15} />Canonical world unchanged</span> : undefined} className="summary-panel">
+            {report ? <p role="status">Report for {report.scenario_id} · {report.scenario_version}</p> : null}
             <div className="stat-strip five"><Stat label="Completion" value={report ? `${Math.round(report.completion_rate * 100)}%` : "—"} />{metricEntries(report).map(([name, value]) => <Stat key={name} label={name.replaceAll("_", " ")} value={formatMetric(value)} />)}</div>
             {report ? <TrialTable report={report} selected={selected} onSelect={setSelected} /> : <EmptyState title="No normalized trial facts" detail="Launch the selected scenario to populate the cohort report." />}
           </Panel>

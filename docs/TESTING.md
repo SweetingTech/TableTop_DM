@@ -438,6 +438,9 @@ Legacy projection-only artifacts stay readable and fail closed for new entity re
 Generic scenario regressions execute populated cohorts through the durable API, verify frozen
 entity metadata and distinct trial identities, and check replay/retry after restart. Terminal
 trial upserts preserve valid timestamps and record the original scenario failure.
+The Chromium journey in `tests/e2e/test_scenario_versions.py` runs three versions of the
+same definition out of order against isolated PostgreSQL and verifies each report after
+restart. `ScenarioVersions.test.tsx` rejects mismatched reports and failed live launches.
 
 World-time tests cover epoch/step/executor fencing, pause/resume and manual boundaries, FREEZE and
 bounded CATCH_UP, deterministic ordering/replay, trial/world isolation, empty-viewer progression,

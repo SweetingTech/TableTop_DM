@@ -1215,6 +1215,9 @@ Lifecycle writes cannot retarget a pool to the currently selected UI world.
 Scenario definitions are immutable `(scenario_id, version)` records. A run chooses an explicit
 version or the greatest semantic version, snapshots the base world, creates isolated trial
 branches, samples the cohort, executes trials, applies versioned verifiers, and aggregates facts.
+Scenario Lab pins the selected ID and version together. Each live report must match both.
+The offline onboarding preview is available only when loading the registry in demo mode.
+A failed live run returns HTTP 400 with `scenario_failed` and a sanitized job for retry.
 
 ```text
 GET/POST /api/v2/scenarios

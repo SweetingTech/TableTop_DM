@@ -1,5 +1,8 @@
 # Changelog
 
+- Pin Scenario Lab runs and displayed reports to the selected version. Keep offline
+  preview separate from live submission failures and hide internal job diagnostics.
+
 - Require invitation consent before assigning a character or granting co-DM access. Serialize
   player reservations, recheck current world roles and keep sessions under their own game.
   Add public and private session editing, account history and a phone-sized world switcher.

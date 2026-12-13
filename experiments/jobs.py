@@ -181,10 +181,12 @@ class JobManager:
             with self._lock:
                 current = self._records[job_id]
                 finished = current.model_copy(update={"status": "CANCELLED"})
-        except Exception as exc:  # noqa: BLE001 - job boundary records runner failures
+        except Exception:  # noqa: BLE001 - runner diagnostics can contain SQL or private input
             with self._lock:
                 current = self._records[job_id]
-                finished = current.model_copy(update={"status": "FAILED", "error": str(exc)})
+                finished = current.model_copy(
+                    update={"status": "FAILED", "error": "job execution failed"}
+                )
         with self._lock:
             self._records[job_id] = finished
         return finished.model_copy(deep=True)

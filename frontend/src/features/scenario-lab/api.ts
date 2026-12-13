@@ -8,27 +8,32 @@ export type ScenarioLaunch = { job: JobSummary | null; report: CohortReport | nu
 export async function loadScenarios(): Promise<Sourced<ScenarioSummary[]>> {
   return withDemoFallback(
     async () => unpackItems(await apiRequest<ScenarioSummary[] | { items?: ScenarioSummary[] }>("/scenarios")),
-    () => demoScenarios,
+    () => demoScenarios.filter(item => item.scenario_id === "tabletop.player-onboarding"),
     "Scenario definitions",
   );
 }
 
-export async function launchScenario(scenario: ScenarioSummary, cohortSize: number, seeds: number[]): Promise<Sourced<ScenarioLaunch>> {
-  return withDemoFallback(
-    async () => {
-      const payload = await apiRequest<
-        CohortReport | JobSummary | { job?: JobSummary; report?: CohortReport }
-      >(`/scenarios/${encodeURIComponent(scenario.scenario_id)}/run`, {
-        method: "POST",
-        body: JSON.stringify({ cohort_size: cohortSize, seeds }),
-      });
-      if ("scenario_id" in payload) return { job: null, report: payload as CohortReport };
-      if ("job_id" in payload) return { job: payload as JobSummary, report: (payload as JobSummary).report ?? null };
-      return { job: payload.job ?? null, report: payload.report ?? null };
-    },
-    () => ({ job: { job_id: "job-onboarding-demo", kind: "SCENARIO", status: "COMPLETED", progress: 1, completed: cohortSize * seeds.length, total: cohortSize * seeds.length, report: demoCohortReport(cohortSize, seeds) }, report: demoCohortReport(cohortSize, seeds) }),
-    "Scenario run",
-  );
+export function checkReport(scenario: ScenarioSummary, report?: CohortReport | null) {
+  if (report && (report.scenario_id !== scenario.scenario_id || report.scenario_version !== scenario.version)) {
+    throw new Error("The returned report belongs to a different scenario or version.");
+  }
+  return report ?? null;
+}
+
+export async function launchScenario(scenario: ScenarioSummary, cohortSize: number, seeds: number[],
+                                     preview = false): Promise<Sourced<ScenarioLaunch>> {
+  if (preview) {
+    const report = demoCohortReport(cohortSize, seeds);
+    return { source: "demo", reason: "Offline preview. No live trials were submitted.", data: { job: null, report } };
+  }
+  const payload = await apiRequest<CohortReport | JobSummary | { job?: JobSummary; report?: CohortReport }>(
+    `/scenarios/${encodeURIComponent(scenario.scenario_id)}/run`, {
+      method: "POST", body: JSON.stringify({ version: scenario.version, cohort_size: cohortSize, seeds }),
+    });
+  const job = "job_id" in payload ? payload : "job" in payload ? payload.job ?? null : null;
+  const report = checkReport(scenario, "scenario_id" in payload ? payload : payload.report ?? job?.report);
+  if (!job && !report) throw new Error("The server did not acknowledge this run.");
+  return { source: "live", data: { job, report } };
 }
 
 export async function loadJob(jobId: string): Promise<JobSummary> {

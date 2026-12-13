@@ -1234,6 +1234,8 @@ def create_app(
 
     def job_payload(job: Any) -> dict[str, Any]:
         payload = job.model_dump(mode="json")
+        if payload.get("error"):
+            payload["error"] = "job execution failed"
         result = job.result or {}
         report = result.get("report") if isinstance(result, dict) else None
         requested = int(job.request.get("cohort_size", 0)) * len(job.request.get("seeds", ()))
@@ -4211,9 +4213,11 @@ def create_app(
         return {"report_id": str(report_id), "report": report.model_dump(mode="json")}
 
     def select_scenario(scenario_id: str, version: str | None) -> ScenarioDefinition:
-        canonical_id = (
-            "player-onboarding" if scenario_id == "tabletop.player-onboarding" else scenario_id
-        )
+        canonical_id = scenario_id
+        if scenario_id == "tabletop.player-onboarding" and not any(
+            name == scenario_id for name, _ in scenarios
+        ):
+            canonical_id = "player-onboarding"
         matches = [
             definition
             for (candidate_id, candidate_version), definition in scenarios.items()
@@ -4290,7 +4294,10 @@ def create_app(
 
     def runner_for(definition: ScenarioDefinition):
         return (
-            execute_onboarding if definition.scenario_id == "player-onboarding" else execute_generic
+            execute_onboarding
+            if (definition.scenario_id, definition.version)
+            == (onboarding.SCENARIO_ID, onboarding.VERSION)
+            else execute_generic
         )
 
     def launch_scenario(
@@ -4315,7 +4322,7 @@ def create_app(
         finished = jobs.run(job.job_id)
         persist_job(finished)
         if finished.status == "FAILED":
-            raise ValueError(finished.error or "scenario failed")
+            return {"error": "scenario_failed", "job": job_payload(finished)}
         response = dict(finished.result or {})
         response["job"] = job_payload(finished)
         return response
@@ -4333,13 +4340,15 @@ def create_app(
     def run_onboarding():
         body = ScenarioRunRequest.model_validate(request.get_json(silent=True) or {})
         definition = select_scenario("player-onboarding", body.version)
-        return jsonify(launch_scenario(definition, body)), 201
+        result = launch_scenario(definition, body)
+        return jsonify(result), 400 if "error" in result else 201
 
     @app.post("/api/v2/scenarios/<path:scenario_id>/run")
     def run_scenario(scenario_id: str):
         body = ScenarioRunRequest.model_validate(request.get_json(silent=True) or {})
         definition = select_scenario(scenario_id, body.version)
-        return jsonify(launch_scenario(definition, body)), 201
+        result = launch_scenario(definition, body)
+        return jsonify(result), 400 if "error" in result else 201
 
     @app.get("/api/v2/jobs")
     def job_list():
