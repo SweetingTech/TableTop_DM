@@ -4,7 +4,15 @@ For a private second computer with an existing SSH login, follow
 [Join from another computer](GUI_PLAYTEST_GUIDE.md#join-from-another-computer).
 Forward only the app port and keep the host's loopback binding. Remote players
 need no access to Ollama, PostgreSQL, Redis, Qdrant or the operator credentials.
-The [local character author](OPERATIONS.md#ai-player-setup) runs through the app.
+The [character author](OPERATIONS.md#ai-player-setup) runs through the app.
+
+Keep [provider settings](OPERATIONS.md#private-ai-provider-settings) on a trusted
+administration connection. Ollama and LM Studio presets use loopback or Docker's
+host alias. Hosted profiles use HTTPS. [OpenRouter](https://openrouter.ai/docs/quickstart)
+uses `https://openrouter.ai/api/v1`. Custom hosts must look like public DNS names.
+Validation checks syntax offline. Apply outbound network restrictions for actual DNS
+destinations. The client appends `/chat/completions`, rejects redirects and sends the
+saved credential as a bearer token. A2A peers never receive this token.
 
 [Hermes A2A](HERMES_A2A.md) uses the existing application port. With
 `TTDM_A2A_PUBLIC_URL` configured, route `GET /.well-known/agent-card.json` and

@@ -21,7 +21,7 @@ function respond(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status });
 }
 
-function dashboard(create: (input: AgentRequest) => Promise<Response>, local = "local-model", peer = origin) {
+function dashboard(create: (input: AgentRequest) => Promise<Response>, local = "local-model", peer = origin, hosted = "") {
   const user = userEvent.setup();
   const requests: AgentRequest[] = [];
   let seat: AgentSeat | null = null;
@@ -43,7 +43,7 @@ function dashboard(create: (input: AgentRequest) => Promise<Response>, local = "
       return result;
     }
     if (path.endsWith("/ai-players")) {
-      return respond({ origin: peer, local_model: local, items: seat && path === agentPath ? [seat] : [] });
+      return respond({ origin: peer, local_model: local, hosted_model: hosted, items: seat && path === agentPath ? [seat] : [] });
     }
     if (path === "/api/v2/dm/games/first/members/agent" && options.method === "DELETE") {
       seat = null;
@@ -65,6 +65,18 @@ function added(request: AgentRequest, ready = false) {
 }
 
 describe("DM AI player seats", () => {
+  it("keeps the external peer independent and labels hosted creation before sending a brief", async () => {
+    const { user, requests } = dashboard(async input => added(input, true), "", origin, "hosted-author");
+    await user.type(await screen.findByLabelText("AI player name"), "Harbor player");
+    expect(screen.getByLabelText("AI provider")).toHaveValue("A2A");
+    await user.selectOptions(screen.getByLabelText("AI provider"), "HOSTED");
+    expect(screen.getByText(/may cost credits/)).toBeVisible();
+    expect(requests).toHaveLength(0);
+    await user.click(screen.getByRole("button", { name: "Add AI player" }));
+    await screen.findByRole("article", { name: "Harbor player" });
+    expect(requests[0].provider).toBe("HOSTED");
+  });
+
   it("keeps the key through refresh, blocks changes during creation and forgets it on a game switch", async () => {
     let release!: () => void;
     const pending = new Promise<void>(resolve => { release = resolve; });

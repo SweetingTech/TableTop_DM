@@ -82,6 +82,9 @@ class CharacterDecisionService:
         dialogue_provider: DialogueProvider | None = None,
         deliberation_provider: DeliberationProvider | None = None,
         deliberation_kind: Literal["LOCAL_LLM", "HOSTED_LLM"] = "HOSTED_LLM",
+        provider_reader: Callable[[], tuple[DialogueProvider | None, DeliberationProvider | None]]
+        | None = None,
+        fixed_deliberation: bool = False,
     ) -> None:
         self.snapshot, self.read_minds = snapshot, read_minds
         self.bindings, self.cards, self.profiles = bindings, cards, profiles
@@ -91,6 +94,8 @@ class CharacterDecisionService:
         self.dialogue_provider = dialogue_provider
         self.deliberation_provider = deliberation_provider
         self.deliberation_kind = deliberation_kind
+        self.provider_reader = provider_reader
+        self.fixed_deliberation = fixed_deliberation
 
     def _previous_plan(
         self,
@@ -222,6 +227,19 @@ class CharacterDecisionService:
                 if entity.controller_actor_id
                 else None
             )
+            dialogue, deliberation = self.dialogue_provider, self.deliberation_provider
+            kind = self.deliberation_kind
+            if self.provider_reader is not None:
+                voice, planner = self.provider_reader()
+                if voice is not None:
+                    dialogue = voice
+                if planner is not None and not self.fixed_deliberation:
+                    deliberation = planner
+                    kind = (
+                        "LOCAL_LLM"
+                        if getattr(planner, "runtime_kind", None) == "LOCAL_LLM"
+                        else "HOSTED_LLM"
+                    )
             return partial(
                 propose_for_character,
                 scope=proposal_scope,
@@ -237,9 +255,9 @@ class CharacterDecisionService:
                     and owner is not None
                     and owner.kind is ActorKind.HUMAN
                 ),
-                dialogue_provider=self.dialogue_provider,
-                deliberation_provider=self.deliberation_provider,
-                deliberation_kind=self.deliberation_kind,
+                dialogue_provider=dialogue,
+                deliberation_provider=deliberation,
+                deliberation_kind=kind,
                 plan=plan,
                 reply=reply,
                 recovery_constraints=recovery,

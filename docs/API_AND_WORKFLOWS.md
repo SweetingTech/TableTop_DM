@@ -1,13 +1,27 @@
 # API and user workflows
 
+## AI providers
+
+A signed-in administrator with a completed password change can use
+`GET /api/v2/admin/ai-providers` to list profiles, available presets and editor availability.
+The operator token cannot access this API. POST to the collection to add a profile.
+PUT or DELETE `/api/v2/admin/ai-providers/{id}` to replace or remove one.
+Supply `name`, `model`, `kind` (OLLAMA, LM_STUDIO, OPENROUTER or CUSTOM),
+`base_url`, optional `api_key` and a `roles` list drawn from `operator`, `creation`,
+`dialogue` and `deliberation`. A role moves to the last profile that claims it.
+Hosted profiles need a key. Responses expose only `has_key` for credentials and
+disable caching. Saving sends no probe. POST to `/{id}/test` under the collection
+to send a synthetic request. An unsuccessful probe returns a generic 502.
+
 ## Hosted AI players
 
 Signed-in game managers use `GET /api/v2/dm/games/{game_id}/ai-players` for the
 available providers and the roster's starting sheets. POST to the same route with
-`request_id` (a stable UUID), `display_name` and `provider` (`A2A` or `LOCAL`).
+`request_id` (a stable UUID), `display_name` and `provider` (`A2A`, `LOCAL` or `HOSTED`).
 The operator compatibility header cannot provision these players. A new A2A
-reservation returns its bearer once. A local request invokes the configured author,
-validates its choices and starts a native controller. Retry a pending local request
+reservation returns its bearer once. A configured author must match the requested
+local or hosted mode. The game validates its choices and starts a native controller.
+Retry a pending author request
 with the original settings and UUID. Reusing the ID with different settings fails.
 The game must be LIVE for autonomous play.
 

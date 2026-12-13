@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import time
 import uuid
+from collections.abc import Callable
 from functools import partial
 
 from pydantic import BaseModel, Field, ValidationError
@@ -144,14 +145,26 @@ class OperatorTaskRunner:
         *,
         limits: OperatorRunLimits | None = None,
         references: ReferenceLibrary | None = None,
+        provider_reader: Callable[[], OperatorPlanningProvider | None] | None = None,
     ) -> None:
         self.tools = tools
         self.queue = queue
         self.provider = provider
+        self.provider_reader = provider_reader
         self.limits = limits or OperatorRunLimits.from_environment()
         self.references = references
         self.last_world: uuid.UUID | None = None
         self.heartbeat: WorkerHeartbeat | None = None
+
+    def current_provider(self) -> OperatorPlanningProvider | None:
+        if self.provider_reader is not None:
+            current = self.provider_reader()
+            if self.heartbeat is not None:
+                self.heartbeat.model_configured = current is not None
+                if self.provider != current:
+                    self.heartbeat.model_observation = None
+            self.provider = current
+        return self.provider
 
     def run_once(self) -> int:
         source = self.tools.snapshot()
@@ -341,7 +354,7 @@ class OperatorTaskRunner:
     def plan(self, lease: TaskLease) -> OperatorTask:
         task = lease.task
         progress = task.progress
-        provider = self.provider
+        provider = self.current_provider()
         if provider is None:
             return self.queue.finish(
                 lease,
@@ -569,5 +582,6 @@ class OperatorTaskRunner:
         )
         while True:
             self.run_once()
+            self.current_provider()
             self.heartbeat.pulse()
             time.sleep(0.5)

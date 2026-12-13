@@ -1,6 +1,45 @@
 import { apiRequest, unpackItems } from "../../core/api/client";
 import type { CurrentUser, UserProfile } from "../auth/types";
 
+export type ProviderKind = "OLLAMA" | "LM_STUDIO" | "OPENROUTER" | "CUSTOM";
+export type ProviderRole = "operator" | "creation" | "dialogue" | "deliberation";
+export type ProviderDetails = {
+  name: string;
+  kind: ProviderKind;
+  base_url: string;
+  model: string;
+  roles: ProviderRole[];
+};
+export type ProviderProfile = ProviderDetails & { id: string; has_key: boolean };
+export type ProviderSettingsData = {
+  enabled: boolean;
+  presets: Record<Exclude<ProviderKind, "CUSTOM">, string>;
+  items: ProviderProfile[];
+};
+
+const providers = "/admin/ai-providers";
+const providerPath = (id: string) => `${providers}/${encodeURIComponent(id)}`;
+
+export function loadProviders() {
+  return apiRequest<ProviderSettingsData>(providers, { cache: "no-store" });
+}
+
+export function saveProvider(input: ProviderDetails & { api_key?: string }, id?: string) {
+  return apiRequest<ProviderProfile>(id ? providerPath(id) : providers, {
+    method: id ? "PUT" : "POST", cache: "no-store", body: JSON.stringify(input),
+  });
+}
+
+export function deleteProvider(id: string) {
+  return apiRequest<void>(providerPath(id), { method: "DELETE", cache: "no-store" });
+}
+
+export function testProvider(id: string) {
+  return apiRequest<{ ok: boolean }>(`${providerPath(id)}/test`, {
+    method: "POST", cache: "no-store", body: "{}",
+  });
+}
+
 export type AuditEntry = {
   actor_user_id: string | null;
   target_user_id: string | null;

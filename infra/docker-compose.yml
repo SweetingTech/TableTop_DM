@@ -117,10 +117,12 @@ services:
       TTDM_A2A_PUBLIC_URL: ${TTDM_A2A_PUBLIC_URL:-}
       TTDM_AI_PLAYER_BASE_URL: ${TTDM_AI_PLAYER_BASE_URL:-}
       TTDM_AI_PLAYER_MODEL: ${TTDM_AI_PLAYER_MODEL:-}
+      TTDM_PROVIDER_DIR: /app/provider-settings
     ports:
       - "${APP_BIND_ADDRESS:-127.0.0.1}:${PORT:-8000}:8000"
     volumes:
       - artifacts_data:/app/artifacts
+      - provider_data:/app/provider-settings:rw
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -165,8 +167,10 @@ services:
       - /tmp
     environment:
       <<: *runtime-environment
+      TTDM_PROVIDER_DIR: /app/provider-settings
     volumes:
       - artifacts_data:/app/artifacts
+      - provider_data:/app/provider-settings:ro
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -207,6 +211,7 @@ services:
       - /tmp
     environment:
       <<: *runtime-environment
+      TTDM_PROVIDER_DIR: /app/provider-settings
       TTDM_OPERATOR_MODE: ${TTDM_OPERATOR_MODE:-off}
       TTDM_OPERATOR_BASE_URL: ${TTDM_OPERATOR_BASE_URL:-}
       TTDM_OPERATOR_MODEL: ${TTDM_OPERATOR_MODEL:-}
@@ -221,6 +226,7 @@ services:
       TTDM_OPERATOR_RUNTIME_KIND: ${TTDM_OPERATOR_RUNTIME_KIND:-HOSTED_LLM}
     volumes:
       - artifacts_data:/app/artifacts
+      - provider_data:/app/provider-settings:ro
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -252,3 +258,4 @@ volumes:
   redis_data:
   qdrant_data:
   artifacts_data:
+  provider_data:

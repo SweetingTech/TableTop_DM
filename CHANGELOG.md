@@ -1,5 +1,9 @@
 # Changelog
 
+- Choose local or hosted models in **Admin Dashboard → AI providers**. Configure separate
+  roles for the AI DM, character creation, dialogue and decisions. Store keys in a private
+  Docker volume. Visiting A2A players continue using their own AI.
+
 - Add AI players directly to hosted games. The local author and A2A players share
   the homebrew creation rules and permanent rolls. Hosts can increase capacity by one,
   review the starting sheet and remove a seat. Migration 039 isolates non-login owners.

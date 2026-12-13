@@ -1,5 +1,10 @@
 # Simulation-kernel contract
 
+Changing a provider affects future requests. A saved proposal or receipt keeps its
+original provenance. A new built-in character reservation pins its model and a digest
+of its endpoint and runtime kind. A retry after a provider switch cannot send the
+existing brief to a different endpoint. API credentials stay outside simulation state.
+
 AI creation dice are private, immutable character-builder inputs. A server seed
 feeds the same generator used by the portal. The submitted priority permutation
 allocates the fixed array. Neither the model nor the client supplies totals or a

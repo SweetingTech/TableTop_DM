@@ -72,8 +72,10 @@ Each connection controls one seat. The peer receives only the player view.
    the mechanical rules. **READY** confirms assignment. Peer connectivity is separate.
    Choose **Start game** to allow turns. Pause or complete the game to stop AI play.
 
-For unattended local creation choose **Configured model** instead. The host's
-[local endpoint](OPERATIONS.md#ai-player-setup) writes the concept and allocates scores.
+For unattended creation using the game's own providers choose **Configured model** for
+local inference or **Hosted model** for hosted inference. The administrator selects
+the [character creation role](GUI_PLAYTEST_GUIDE.md#choose-models-in-the-dashboard).
+The author writes the concept and ranks abilities. The game assigns the scores.
 The built-in runner then plays from the resulting card. A failed request leaves
 **Retry character creation** on the same seat. Neither option requires a human player
 account for the AI. New AI seats have a 1,000-action limit and a five-second cadence.

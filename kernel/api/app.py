@@ -139,6 +139,7 @@ from kernel.api.campaign_checkpoints import (
     register_checkpoint_holds,
     register_checkpoint_schedules,
 )
+from kernel.api.provider_settings import Providers
 from kernel.api.roster import finalize_member
 from kernel.application import RunRecord, SimulationApplication
 from kernel.branching import ConsequencePackage
@@ -999,6 +1000,7 @@ def create_app(
         simulation.durable_repository.evidence_builder = capture_human_movement
         simulation.durable_repository.evidence_persister = persist_choice_bundle
 
+    providers = Providers(root, static_root.parent)
     dialogue_provider = configured_dialogue()
     active_deliberation = deliberation_provider or configured_deliberation()
     deliberation_kind: Literal["LOCAL_LLM", "HOSTED_LLM"] = (
@@ -1019,6 +1021,8 @@ def create_app(
         dialogue_provider=dialogue_provider,
         deliberation_provider=active_deliberation,
         deliberation_kind=deliberation_kind,
+        provider_reader=providers.characters if providers.store.enabled else None,
+        fixed_deliberation=deliberation_provider is not None,
     )
     app.extensions["controllers"] = controllers
     app.extensions["character_decisions"] = live_decisions
@@ -2127,7 +2131,9 @@ def create_app(
         controllers,
         assign_agent,
         lambda: durable_control.hydrate(simulation) if durable_control else None,
+        author_provider=providers.author,
     )
+    providers.register(app, current_user, automation_boundary)
     agents.register(app, current_user, automation_boundary)
     app.extensions["character_runner"] = CharacterRunner(
         controllers, live_decisions, controller_snapshot, agents.may_play
@@ -4812,10 +4818,14 @@ def create_app(
     register_reference_library(app, reference_library, reference_manager)
     if database_dsn:
         operator_tasks = PostgresOperatorTasks(database_dsn)
+        default_operator = configured_operator() if operator_provider is None else None
         app.extensions["operator_task_runner"] = OperatorTaskRunner(
             operator_tools,
             operator_tasks,
-            operator_provider if operator_provider is not None else configured_operator(),
+            operator_provider if operator_provider is not None else default_operator,
+            provider_reader=(lambda: providers.operator(default_operator))
+            if operator_provider is None and providers.store.enabled
+            else None,
             references=reference_library,
         )
         register_operator_tasks(app, operator_tools, operator_tasks, current_actor_id)

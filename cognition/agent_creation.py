@@ -1,4 +1,4 @@
-"""Optional local character author. The host sets the model and endpoint."""
+"""Optional character author. The administrator sets the model and endpoint."""
 
 from __future__ import annotations
 
@@ -67,9 +67,7 @@ def author(provider: OpenAICompatibleChat, setup: Setup) -> Concept:
                 # two-attempt bound, immutable dice and independent server checks.
                 structured = False
                 continue
-            raise ValueError(
-                "Local model unavailable. Retry this AI player to keep the rolls."
-            ) from None
+            raise ValueError("Model unavailable. Retry this AI player to keep the rolls.") from None
         try:
             return Concept.model_validate_json(content)
         except ValidationError as exc:
