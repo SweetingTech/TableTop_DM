@@ -74,7 +74,7 @@ def deliver(job_id: str, attempt: int) -> None:
                 return
         from kernel.api.app import create_app
 
-        app = create_app()
+        app = create_app(restore_inline_jobs=False)
         app.extensions["run_queued_scenario"](identity, attempt)
 
 

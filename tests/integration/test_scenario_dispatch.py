@@ -22,8 +22,9 @@ def prepare(stack, monkeypatch, tmp_path):
     queue = Queue("scenarios-" + uuid.uuid4().hex, connection=Redis.from_url(stack.redis_url))
     monkeypatch.setattr("experiments.scenario_queue.Queue", lambda *a, **kw: queue)
     monkeypatch.setenv("TTDM_ARTIFACT_ROOT", str(tmp_path))
-    app, (admin, _, card, _, _, _, _) = setup(stack, monkeypatch, tmp_path)
+    app, (admin, _, card, _, _, _, user) = setup(stack, monkeypatch, tmp_path)
     app.extensions["test_queue"] = queue
+    app.extensions["test_player"] = (user, card["world_id"])
     checkpoint = snapshot(admin, card["world_id"])["snapshot_id"]
     key = "harbor-" + uuid.uuid4().hex
     request = {
@@ -46,6 +47,82 @@ def prepare(stack, monkeypatch, tmp_path):
     assert job["status"] == "QUEUED" and job["request"]["snapshot_id"] == checkpoint
     assert admin.post(endpoint, json=payload).get_json()["job"]["job_id"] == job["job_id"]
     return app, admin, job["job_id"]
+
+
+def test_worker_trial_cannot_restore_revoked_player_grants(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    from experiments.reference_runner import ReferenceScenarioRunner
+
+    stack = isolated_integration_stack
+    app, admin, identity = prepare(stack, monkeypatch, tmp_path)
+    user, world = app.extensions["test_player"]
+    original = ReferenceScenarioRunner.run
+
+    def grants():
+        with transaction(dsn=stack.admin_url) as conn, conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT EXISTS (SELECT 1 FROM sim.actor_roles r WHERE r.actor_id=u.actor_id "
+                "AND r.world_id=%s AND r.role='PLAYER'), "
+                "EXISTS (SELECT 1 FROM sim.actor_capabilities c WHERE c.actor_id=u.actor_id "
+                "AND c.world_id=%s AND c.capability='entity.act') "
+                "FROM identity.users u WHERE u.id=%s",
+                (world, world, user),
+            )
+            return cursor.fetchone()
+
+    def revoke_after_worker_hydration(self, *args, **kwargs):
+        # The worker still has the earlier in-memory grants when the API revokes them.
+        path = f"/api/v2/admin/users/{user}/worlds/{world}/roles"
+        assert admin.put(path, json={"roles": []}).status_code == 200
+        assert grants() == (False, False)
+        return original(self, *args, **kwargs)
+
+    assert grants() == (True, True)
+    monkeypatch.setattr(ReferenceScenarioRunner, "run", revoke_after_worker_hydration)
+    deliver(identity, 1)
+    assert admin.get("/api/v2/jobs/" + identity).get_json()["status"] == "COMPLETED"
+    assert grants() == (False, False)
+
+
+def test_worker_startup_leaves_concurrent_inline_checkpoint_running(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    from experiments.onboarding import OnboardingExperiment
+
+    app, admin, identity = prepare(isolated_integration_stack, monkeypatch, tmp_path)
+    inline = app.test_client()
+    inline.environ_base.update(admin.environ_base)
+    started, resume = threading.Event(), threading.Event()
+    original = OnboardingExperiment.run_trial
+
+    def pause_second_trial(self, persona, seed):
+        if seed == 302:
+            started.set()
+            assert resume.wait(timeout=60)
+        return original(self, persona, seed)
+
+    monkeypatch.setattr(OnboardingExperiment, "run_trial", pause_second_trial)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        response = pool.submit(
+            inline.post,
+            "/api/v2/scenarios/player-onboarding/run",
+            json={"cohort_size": 1, "seeds": [301, 302]},
+        )
+        try:
+            assert started.wait(timeout=20)
+            job = next(row for row in app.extensions["jobs"].list() if row.status == "RUNNING")
+            path = f"/api/v2/jobs/{job.job_id}"
+            before = admin.get(path).get_json()
+            assert before["status"] == "RUNNING" and before["completed"] == 1
+            deliver(identity, 1)
+            assert admin.get("/api/v2/jobs/" + identity).get_json()["status"] == "COMPLETED"
+            assert admin.get(path).get_json() == before
+            assert job in app.extensions["experiment_history"].jobs()
+        finally:
+            resume.set()
+        assert response.result().status_code == 201
+    assert admin.get(path).get_json()["status"] == "COMPLETED"
 
 
 def test_real_queue_stale_attempt_retry_and_fresh_reads(
