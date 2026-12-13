@@ -22,6 +22,7 @@ from tests.e2e.test_scene_refresh_isolated import _QuietRequests
 from tests.integration.conftest import isolated_integration_stack  # noqa: F401
 from tests.integration.test_operator_tasks import world_grant
 from tests.integration.test_reference_library import sample_pdf
+from tests.unit.kernel.test_character_binding_api import accept_player_seat
 from tests.unit.kernel.test_world_time import api_command
 
 pytestmark = pytest.mark.e2e
@@ -65,6 +66,7 @@ def test_last_lantern_split_plays_while_references_are_pending(
             ).status_code
             == 200
         )
+        accept_player_seat(admin, client, game["game_id"], user)
         seated = admin.put(
             game_path + "/members",
             json={

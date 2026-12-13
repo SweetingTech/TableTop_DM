@@ -15,7 +15,7 @@ from urllib.request import urlopen
 
 import psycopg2
 from flask import Flask, g, jsonify, make_response, request, send_from_directory
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictBool, ValidationError
 
 from cognition.behavior import DIRECTIONS, HumanMovementEvidence, behavior_profile, movement_frame
 from cognition.behavior_store import PostgresBehaviorEvidence
@@ -464,23 +464,39 @@ class GameCreateRequest(BaseModel):
 
     world_id: uuid.UUID
     name: str = Field(min_length=1, max_length=160)
+    max_players: int = Field(default=6, ge=1, le=20, strict=True)
 
 
 class GameUpdateRequest(BaseModel):
     model_config = ConfigDict(extra="allow")
 
+    max_players: int | None = Field(default=None, ge=1, le=20, strict=True)
+
 
 class GameMemberRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     user_id: uuid.UUID
     character_id: uuid.UUID | None = None
     membership_role: Literal["PLAYER", "CO_DM"] = "PLAYER"
-    status: Literal["INVITED", "JOINED", "READY", "LEFT", "REMOVED"] = "INVITED"
+    status: Literal["INVITED", "JOINED", "READY"] = "INVITED"
+
+
+class InvitationResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    accept: StrictBool
+    membership_role: Literal["PLAYER", "CO_DM"]
+    character_id: uuid.UUID | None = None
 
 
 class GameSessionRequest(BaseModel):
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="forbid")
 
-    title: str | None = Field(default=None, max_length=160)
+    title: str = Field(default="Game Session", min_length=1, max_length=160, pattern=r"\S")
+    scheduled_for: AwareDatetime | None = None
+    status: Literal["SCHEDULED", "LIVE", "PAUSED", "COMPLETED", "CANCELLED"] = "SCHEDULED"
+    public_notes: str = Field(default="", max_length=16000)
+    dm_notes: str = Field(default="", max_length=16000)
 
 
 def _json(model: Any, status: int = 200):
@@ -1873,8 +1889,38 @@ def create_app(
 
     @app.get("/api/v2/games")
     def games_list():
-        return jsonify(
-            {"items": [row.model_dump(mode="json") for row in portal.list_games(current_user())]}
+        games = portal.list_games(current_user(), view=request.args.get("view", "all"))
+        return jsonify({"items": [row.model_dump(mode="json") for row in games]})
+
+    @app.get("/api/v2/games/invitations")
+    def pending_invitations():
+        return jsonify({"items": portal.invitations(current_user())})
+
+    @app.post("/api/v2/games/<uuid:game_id>/invitation")
+    def respond_to_invitation(game_id: uuid.UUID):
+        body = InvitationResponse.model_validate(request.get_json(force=True))
+
+        def already_controls(world_id, entity_id, actor_id):
+            if database_dsn:
+                return (
+                    execute_one(
+                        "SELECT 1 FROM sim.entities e JOIN sim.campaign_continuations head "
+                        "ON (head.world_id,head.branch_id)=(e.world_id,e.branch_id) "
+                        "WHERE e.world_id=%s AND e.id=%s AND e.controller_actor_id=%s",
+                        (str(world_id), str(entity_id), str(actor_id)),
+                        actor_id=actor_id,
+                        dsn=database_dsn,
+                    )
+                    is not None
+                )
+            branch = simulation.worlds[world_id].canonical_branch_id
+            entity = simulation.entities.get((branch, entity_id))
+            return entity is not None and entity.controller_actor_id == actor_id
+
+        return _json(
+            portal.answer_invitation(
+                current_user(), game_id, already_controls=already_controls, **body.model_dump()
+            )
         )
 
     @app.get("/api/v2/dm/worlds/<uuid:world_id>/eligible-users")
@@ -1882,7 +1928,16 @@ def create_app(
         actor = current_user()
         IdentityService.require_world_role(actor, world_id, "DM")
         rows = [
-            user_payload(account)
+            {
+                "user_id": str(account.user_id),
+                "profile": {"display_name": account.profile.display_name},
+                "world_roles": [
+                    {
+                        "world_id": str(world_id),
+                        "roles": sorted(account.roles_for(world_id) & {"DM", "PLAYER"}),
+                    }
+                ],
+            }
             for account in identity_repository.list_accounts()
             if account.is_active and account.roles_for(world_id).intersection({"DM", "PLAYER"})
         ]
@@ -1936,8 +1991,10 @@ def create_app(
             account_actor, game_id, body.model_dump(mode="json")
         )
         entity_id = None
-        starting_resources = StartingResources()
-        if character is not None:
+        starting_resources = (
+            StartingResources.model_validate(character.sheet) if character else StartingResources()
+        )
+        if character is not None and member.accepted:
             world = simulation.worlds.get(game.world_id)
             if world is None:
                 raise ValueError("world is unavailable; reload before assigning a character")
@@ -1958,7 +2015,6 @@ def create_app(
                 character.character_id, actor_id=account_actor.actor_id
             ):
                 raise ValueError("authored card revision is unavailable")
-            starting_resources = StartingResources.model_validate(character.sheet)
             member_account = identity_repository.get_account(body.user_id)
             if member_account is None:
                 raise KeyError(body.user_id)
@@ -2020,6 +2076,7 @@ def create_app(
             game_id,
             body.user_id,
             member,
+            expected_member=game.member(body.user_id),
             target_entity_id=entity_id,
             dsn=database_dsn,
         )
@@ -2043,7 +2100,9 @@ def create_app(
             {
                 "items": [
                     row.model_dump(mode="json")
-                    for row in portal.list_sessions(current_user(), game_id)
+                    for row in portal.list_sessions(
+                        current_user(), game_id, player_view=request.args.get("view") == "player"
+                    )
                 ]
             }
         )
@@ -2052,7 +2111,7 @@ def create_app(
     def dm_game_session_create(game_id: uuid.UUID):
         body = GameSessionRequest.model_validate(request.get_json(force=True))
         return _json(
-            portal.save_session(current_user(), game_id, body.model_dump(exclude_none=True)), 201
+            portal.save_session(current_user(), game_id, body.model_dump(exclude_unset=True)), 201
         )
 
     @app.patch("/api/v2/dm/games/<uuid:game_id>/sessions/<uuid:session_id>")
@@ -2060,7 +2119,7 @@ def create_app(
         body = GameSessionRequest.model_validate(request.get_json(force=True))
         return _json(
             portal.save_session(
-                current_user(), game_id, body.model_dump(exclude_none=True), session_id
+                current_user(), game_id, body.model_dump(exclude_unset=True), session_id
             )
         )
 

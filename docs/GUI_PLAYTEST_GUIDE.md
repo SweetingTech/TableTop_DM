@@ -54,9 +54,16 @@ the main walkthrough with the software already installed.
 4. In the administrator's browser, open **Dungeon Master**. In **Host a game**, select the
    test world, enter a **Game name**, and select **Create game**. In the game's roster, select
    an **Eligible user**, set **Membership role** to **Player**, and choose that account's
-   exact **Playable character**. Select **Invite**. Repeat for the other account, then select
-   **Start game**.
-5. In each player's browser, open **Game Console**. Check **Embodied viewpoint** offers their
+   exact **Playable character** as a suggestion. Select **Invite**. Repeat for the other account.
+5. Have each player open **Player Dashboard → My games → Check invitations** and select
+   **Accept invitation**. Return to the DM window and select **Refresh roster**. Select each
+   joined user again, choose their **Playable character**, and select **Update member**.
+   Both should now say **READY**. Select **Start game**.
+6. Under **Sessions**, set the title, local time, public notes and private DM notes.
+   Select **Add session**. Check **Player Dashboard → My games → Session notes** in a player
+   window. Only the public notes should appear. Use **Edit session** in the DM window to
+   change the schedule, notes or status.
+7. In each player's browser, open **Game Console**. Check **Embodied viewpoint** offers their
    own playable character. With **You are playing** displayed under **Character control**,
    put a line of dialogue in **Command or dialogue** and select **Send proposal**. Try
    `/move east` in that same game field and look at the map and **Observation feed**. Keep

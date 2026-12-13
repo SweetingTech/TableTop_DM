@@ -4,7 +4,11 @@ import uuid
 
 import pytest
 
-from tests.unit.kernel.test_character_binding_api import _app, setup_bound_character
+from tests.unit.kernel.test_character_binding_api import (
+    _app,
+    accept_player_seat,
+    setup_bound_character,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -214,6 +218,7 @@ def test_removal_revokes_control_fences_runner_and_rejoin_preserves_body_and_bin
         not in simulation.authority(scope[0], state.owner_actor_id).controlled_entity_ids
     )
     assert set(app.extensions["character_bindings"].rows) == binding_ids
+    accept_player_seat(admin, player, game["game_id"], user)
     assert (
         admin.put(
             f"/api/v2/dm/games/{game['game_id']}/members",
@@ -275,6 +280,7 @@ def test_removal_keeps_control_if_another_game_has_the_same_character(monkeypatc
     other = admin.post(
         "/api/v2/dm/games", json={"world_id": card["world_id"], "name": "Other table"}
     ).get_json()
+    accept_player_seat(admin, player, other["game_id"], user)
     assert (
         admin.put(
             f"/api/v2/dm/games/{other['game_id']}/members",

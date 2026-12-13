@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from domains.tabletop.rules import DEFAULT_SPELLS, SpellId
 from kernel.command_bus import CommandDefinition
 from kernel.contracts import BranchKind, CommandResult, StateDelta
-from tests.unit.kernel.test_character_binding_api import _app
+from tests.unit.kernel.test_character_binding_api import _app, accept_player_seat
 from tests.unit.kernel.test_speech_combat_behavior import provoke, setup_scene
 
 pytestmark = pytest.mark.unit
@@ -320,6 +320,8 @@ def test_explicit_card_mana_is_validated_before_roster_mutation(monkeypatch, tmp
     game = admin.post(
         "/api/v2/dm/games", json={"world_id": base["world_id"], "name": "Resources"}
     ).get_json()
+    if mana >= 0:
+        accept_player_seat(admin, player, game["game_id"], card["owner_user_id"])
     response = admin.put(
         f"/api/v2/dm/games/{game['game_id']}/members",
         json={
@@ -383,6 +385,8 @@ def test_card_spell_knowledge_is_validated_before_roster_mutation(
     game = admin.post(
         "/api/v2/dm/games", json={"world_id": base["world_id"], "name": "Apprentice game"}
     ).get_json()
+    if valid:
+        accept_player_seat(admin, player, game["game_id"], card["owner_user_id"])
     response = admin.put(
         f"/api/v2/dm/games/{game['game_id']}/members",
         json={

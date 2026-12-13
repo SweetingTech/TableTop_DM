@@ -9,6 +9,7 @@ from playwright.sync_api import expect
 from werkzeug.serving import WSGIRequestHandler, make_server
 
 from kernel.api.app import create_app
+from tests.unit.kernel.test_character_binding_api import accept_player_seat
 
 pytestmark = pytest.mark.e2e
 
@@ -78,6 +79,7 @@ def test_scene_refresh_waits_and_never_duplicates_receipts(browser, monkeypatch,
     game = admin.post("/api/v2/dm/games", json={"world_id": world, "name": "Scene review"})
     assert game.status_code == 201
     game_id = game.get_json()["game_id"]
+    accept_player_seat(admin, player, game_id, user)
     assert (
         admin.put(
             f"/api/v2/dm/games/{game_id}/members",

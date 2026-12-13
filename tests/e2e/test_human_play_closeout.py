@@ -14,6 +14,7 @@ from kernel.database import transaction
 from tests.e2e.test_roster_assignment_isolated import _player
 from tests.e2e.test_scene_refresh_isolated import _QuietRequests
 from tests.integration.conftest import integration_stack  # noqa: F401 -- expose isolated DB fixture
+from tests.unit.kernel.test_character_binding_api import accept_player_seat
 
 pytestmark = pytest.mark.e2e
 
@@ -146,12 +147,31 @@ def test_two_cookie_clients_invite_act_resynchronize_switch_and_survive_restart(
             dm.get_by_role("button", name="Create account", exact=True).click()
         assert new_player.value.status == 201
         assert new_player.value.json()["user"]["profile"]["date_of_birth"] is None
+        expect(dm.get_by_text("New player from the browser", exact=True)).to_be_visible()
+        expect(
+            dm.locator(".selection-row").filter(has_text="New player from the browser")
+        ).to_contain_text("Unassigned")
+        dm.get_by_role("button", name="Account history").click()
+        expect(dm.locator(".account-audit li").first).to_be_visible()
 
         dm.goto(base + "/v2/dm", wait_until="networkidle")
         dm.locator("label.context-control").filter(has_text="Active world").locator(
             "select"
         ).select_option(world_id)
         expect(dm.get_by_role("heading", name="Dungeon Master", exact=True)).to_be_visible()
+        dm.get_by_label("Session title").fill("Harbor watch")
+        dm.get_by_label("Scheduled for (local time)").fill("2027-02-05T16:30")
+        dm.get_by_label("Public notes").fill("Meet at the eastern pier.")
+        dm.get_by_label("Private DM notes").fill("A secret is buried below the dock.")
+        dm.get_by_role("button", name="Add session").click()
+        expect(dm.get_by_text("Harbor watch", exact=True)).to_be_visible()
+        dm.get_by_role("button", name="Edit session").click()
+        expect(dm.get_by_label("Private DM notes")).to_have_value(
+            "A secret is buried below the dock."
+        )
+        dm.get_by_label("Session status").select_option("LIVE")
+        dm.get_by_role("button", name="Save session").click()
+        expect(dm.get_by_role("button", name="Add session")).to_be_visible()
         for user, card in ((first, a_card), (second, b_card)):
             dm.locator("label").filter(has_text="Eligible user").locator("select").select_option(
                 user
@@ -168,6 +188,22 @@ def test_two_cookie_clients_invite_act_resynchronize_switch_and_survive_restart(
                 dm.get_by_role("button", name="Invite", exact=True).click()
             assert invitation.value.status == 200
             expect(dm.locator("article.stack-row").filter(has_text=card["name"])).to_have_count(1)
+            _, joining = page_for(a_client if user == first else b_client)
+            joining.goto(base + "/v2/player", wait_until="networkidle")
+            joining.get_by_role("button", name="Accept invitation").click()
+            expect(
+                joining.get_by_text("Joined. The DM can now assign your character.")
+            ).to_be_visible()
+            joining.get_by_role("button", name="Session notes").click()
+            expect(joining.get_by_text("Meet at the eastern pier.")).to_be_visible()
+            expect(joining.get_by_text("A secret is buried below the dock.")).to_have_count(0)
+            dm.get_by_role("button", name="Refresh roster").click()
+            expect(dm.locator("article.stack-row").filter(has_text="JOINED")).to_have_count(1)
+            character.select_option(card["character_id"])
+            dm.get_by_role("button", name="Update member", exact=True).click()
+            expect(dm.locator("article.stack-row").filter(has_text=card["name"])).to_contain_text(
+                "READY"
+            )
         cards = a_client.get("/api/v2/player/characters").get_json()["items"]
         a_card = next(row for row in cards if row["character_id"] == a_card["character_id"])
         b_card = next(
@@ -208,6 +244,7 @@ def test_two_cookie_clients_invite_act_resynchronize_switch_and_survive_restart(
         backup = admin.post(
             "/api/v2/dm/games", json={"world_id": world_id, "name": "Second seat"}
         ).get_json()
+        accept_player_seat(admin, a_client, backup["game_id"], first)
         assert (
             admin.put(
                 f"/api/v2/dm/games/{backup['game_id']}/members",

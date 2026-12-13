@@ -216,7 +216,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   ? "DM + Player"
                   : user?.has_dm_role
                     ? "Dungeon Master"
-                    : "Player"}
+                    : user?.has_player_role ? "Player" : "Unassigned"}
             </span>
           </div>
         </div>

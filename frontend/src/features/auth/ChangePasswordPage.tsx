@@ -27,8 +27,8 @@ export function ChangePasswordPage() {
         <div className="auth-mark"><KeyRound aria-hidden="true" /></div>
         <div>
           <p className="auth-label">Welcome, {user?.profile.display_name}</p>
-          <h1 id="change-password-title">Protect the administrator account</h1>
-          <p className="auth-intro">The shared first-start password cannot access the application. Choose a private password to continue.</p>
+          <h1 id="change-password-title">{user?.is_admin ? "Protect the administrator account" : "Choose your password"}</h1>
+          <p className="auth-intro">Replace your temporary password with a private one before continuing.</p>
         </div>
         <form className="auth-form" onSubmit={submit}>
           <label>Current password<input type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} /></label>

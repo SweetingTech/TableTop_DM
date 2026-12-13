@@ -257,3 +257,20 @@ tbody tr:hover, tbody tr.selected { background: rgba(85, 195, 174, .07); }
 @media (max-width: 760px) {
   .auth-page { padding: 16px; }.auth-card { padding: 21px; }.admin-stats { grid-template-columns: repeat(2, 1fr); }.admin-layout, .dm-layout, .player-layout { display: block; }.admin-layout > .panel, .dm-layout > .panel, .player-layout > .panel { border-width: 0 0 1px; }.admin-user-list, .dm-game-list { min-height: auto; }.role-grid, .character-grid { grid-template-columns: 1fr; }.account-summary, .form-pair { grid-template-columns: 1fr; }.account-summary > div { border-right: 0; border-bottom: 1px solid var(--line); }.inline-action, .sheet-controls { grid-template-columns: 1fr; }.sheet-hero { grid-template-columns: repeat(2, 1fr); }.sheet-hero > div:nth-child(2) { border-right: 0; }.sheet-hero > div { border-bottom: 1px solid var(--line); }.ability-grid, .score-builder { grid-template-columns: repeat(3, 1fr); }.dm-tool-rail { grid-template-columns: 1fr; }.dm-tool-rail > div { border-right: 0; border-bottom: 1px solid var(--line); }.session-list article { grid-template-columns: 1fr auto; }.session-actions { grid-column: 1 / -1; }.account-settings-layout { display: block; }.account-settings-layout > .panel { border-width: 0 0 1px; }
 }
+.table-invitations { display: grid; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.table-invitations > button { justify-self: start; }
+.table-invitations article { padding: 12px; border: 1px solid var(--line); background: var(--surface); }
+.table-note, .session-editor, .account-audit, .dm-section, .dm-section .stack-row, .dm-game-command { min-width: 0; overflow-wrap: anywhere; }
+.table-note p { white-space: pre-wrap; }
+.account-audit { max-height: 280px; overflow: auto; padding-inline: 20px; }
+.account-audit li { border-bottom: 1px solid var(--line); padding: 8px; }
+.account-audit time { display: block; color: var(--muted); }
+.dm-section .stack-row { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+@media (max-width: 760px) {
+  .app-shell .topbar label.context-control { display: grid; min-width: 0; width: min(43vw, 180px); flex-shrink: 0; margin-left: auto; }
+  .app-shell .topbar label.context-control select { width: 100%; min-width: 0; max-width: 100%; }
+  .app-shell .topbar .brand { min-width: 0; white-space: nowrap; }
+  .dm-section .stack-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .dm-section .stack-row .row-icon { display: none; }
+  .dm-section .stack-row button { grid-column: 1 / -1; }
+}

@@ -348,6 +348,11 @@ entities authorize operations such as:
 The API checks product roles; the command bus checks simulation capabilities and controlled
 entities; PostgreSQL repeats protected-state checks with forced RLS.
 
+The hosted table additionally checks the current account, exact world and accepted seat.
+The game row serializes roster decisions and capacity changes. The reference store uses a
+reentrant lock. During control publication, the branch lock precedes the game lock. A co-DM
+must still have the world DM role, and the player's session projection omits private note content.
+
 ## State, commands, and events
 
 World time and initial offscreen activities use existing canonical branch projections and the

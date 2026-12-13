@@ -12,6 +12,18 @@ from kernel.api.app import create_app
 pytestmark = pytest.mark.unit
 
 
+def accept_player_seat(admin, player, game_id, user):
+    response = admin.put(
+        f"/api/v2/dm/games/{game_id}/members", json={"user_id": user, "status": "INVITED"}
+    )
+    assert response.status_code == 200, response.get_json()
+    accepted = player.post(
+        f"/api/v2/games/{game_id}/invitation", json={"membership_role": "PLAYER", "accept": True}
+    )
+    assert accepted.status_code == 200, accepted.get_json()
+    assert accepted.get_json()["status"] == "JOINED"
+
+
 def setup_bound_character(app, token=None, *, scope=None, game=None, authored_identity=None):
     token = token or os.environ.get("TTDM_OPERATOR_TOKEN")
     admin = app.test_client()
@@ -71,6 +83,7 @@ def setup_bound_character(app, token=None, *, scope=None, game=None, authored_id
         game = admin.post(
             "/api/v2/dm/games", json={"world_id": world, "name": "History binding game"}
         ).get_json()
+    accept_player_seat(admin, player, game["game_id"], user)
     response = admin.put(
         f"/api/v2/dm/games/{game['game_id']}/members",
         json={"user_id": user, "membership_role": "PLAYER", "character_id": card["character_id"]},
