@@ -1,5 +1,9 @@
 # Changelog
 
+- Add opt-in OpenRouter defaults for the AI DM and base game models, temporary
+  Ollama recovery for subsequent decisions, and a separate host command for artwork.
+  Git and Docker exclude private environment files and their common variants.
+
 - A DM can admit late arrivals into an installed campaign with
   [one checked command](docs/API_AND_WORKFLOWS.md#admit-late-arrivals). Players keep
   their existing sheets, controllers and history.

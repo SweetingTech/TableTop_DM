@@ -118,6 +118,10 @@ services:
       TTDM_AI_PLAYER_BASE_URL: ${TTDM_AI_PLAYER_BASE_URL:-}
       TTDM_AI_PLAYER_MODEL: ${TTDM_AI_PLAYER_MODEL:-}
       TTDM_PROVIDER_DIR: /app/provider-settings
+      TTDM_OPENROUTER_BASE_MODEL: ${TTDM_OPENROUTER_BASE_MODEL:-}
+      TTDM_OPENROUTER_DM_MODEL: ${TTDM_OPENROUTER_DM_MODEL:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      TTDM_OLLAMA_FALLBACK_MODEL: ${TTDM_OLLAMA_FALLBACK_MODEL:-}
     ports:
       - "${APP_BIND_ADDRESS:-127.0.0.1}:${PORT:-8000}:8000"
     volumes:
@@ -168,6 +172,9 @@ services:
     environment:
       <<: *runtime-environment
       TTDM_PROVIDER_DIR: /app/provider-settings
+      TTDM_OPENROUTER_BASE_MODEL: ${TTDM_OPENROUTER_BASE_MODEL:-}
+      OPENROUTER_API_KEY: ${TTDM_OPENROUTER_BASE_MODEL:+${OPENROUTER_API_KEY:-}}
+      TTDM_OLLAMA_FALLBACK_MODEL: ${TTDM_OLLAMA_FALLBACK_MODEL:-}
     volumes:
       - artifacts_data:/app/artifacts
       - provider_data:/app/provider-settings:ro
@@ -212,6 +219,9 @@ services:
     environment:
       <<: *runtime-environment
       TTDM_PROVIDER_DIR: /app/provider-settings
+      TTDM_OPENROUTER_DM_MODEL: ${TTDM_OPENROUTER_DM_MODEL:-}
+      OPENROUTER_API_KEY: ${TTDM_OPENROUTER_DM_MODEL:+${OPENROUTER_API_KEY:-}}
+      TTDM_OLLAMA_FALLBACK_MODEL: ${TTDM_OLLAMA_FALLBACK_MODEL:-}
       TTDM_OPERATOR_MODE: ${TTDM_OPERATOR_MODE:-off}
       TTDM_OPERATOR_BASE_URL: ${TTDM_OPERATOR_BASE_URL:-}
       TTDM_OPERATOR_MODEL: ${TTDM_OPERATOR_MODEL:-}
