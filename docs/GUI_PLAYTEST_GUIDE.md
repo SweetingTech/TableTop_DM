@@ -306,7 +306,8 @@ the model. Use the actual server port if you changed it. [LM Studio server](http
    worlds on this installation. Start with **Ollama** or **LM Studio**. Give the profile a name,
    keep the suggested **Base URL** for Docker and enter the exact **Model** ID.
 2. For a hosted service, choose **OpenRouter** or **Custom OpenAI-compatible**. Use the
-   provider's HTTPS base URL and model ID. Put the key in **API key**. A hosted provider
+   provider's HTTPS base URL and model ID. For [Muse Spark 1.1](https://openrouter.ai/meta/muse-spark-1.1)
+   select **OpenRouter** and enter `meta/muse-spark-1.1`. Put the key in **API key**. A hosted provider
    may bill for requests and see campaign text. A DM task can include private instructions
    and excerpts from your books. Only use a provider you trust with that material.
 3. Leave all roles unchecked and choose **Save provider**. In **Saved profiles**, select

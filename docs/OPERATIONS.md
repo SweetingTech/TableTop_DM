@@ -22,6 +22,12 @@ there. A failed local request never selects an unassigned cloud profile. Keys in
 variables stay separate from the editor. Editing a profile keeps its key only when kind
 and endpoint are unchanged. Delete the profile to remove a saved key.
 
+For an OpenRouter profile with model ID `meta/muse-spark-1.1`, the app requests low
+reasoning effort and excludes reasoning from the reply. The probe allows 256 completion
+tokens, dialogue 512 and the other roles 1,024 each. Spark rejects the `uniqueItems`
+schema keyword. Only its outgoing character schema omits that keyword. The game still
+requires each ability exactly once. Other profiles keep their usual request format.
+
 ## AI player setup
 
 Apply migration `039_agent_players.sql` using the existing owner migration service.

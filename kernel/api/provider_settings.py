@@ -28,6 +28,11 @@ _Chat = TypeVar("_Chat", bound=OpenAICompatibleChat)
 
 
 def _client(profile: Profile, chat: type[_Chat], tokens: int, *, probe: bool = False) -> _Chat:
+    # Spark counts reasoning against the completion limit. Even the short probe
+    # can end with an empty message at 64 tokens. Keep other transports unchanged.
+    spark = profile.kind == "OPENROUTER" and profile.model == "meta/muse-spark-1.1"
+    if spark:
+        tokens = 256 if probe else min(1024, tokens * 2)
     return chat(
         base_url=profile.base_url,
         model_version=profile.model,
@@ -37,6 +42,8 @@ def _client(profile: Profile, chat: type[_Chat], tokens: int, *, probe: bool = F
         max_tokens=tokens,
         timeout=20 if probe else 30,
         json_mode=not probe,
+        reasoning_effort="low" if spark else None,
+        supports_unique_items=not spark,
     )
 
 

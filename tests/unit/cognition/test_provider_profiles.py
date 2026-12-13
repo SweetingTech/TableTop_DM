@@ -4,11 +4,86 @@ import pytest
 
 from cognition.openai_compatible import OpenAICompatibleChat, ProviderRequestError
 from cognition.provider_settings import ProfileInput, ProviderStore
-from kernel.api.provider_settings import Providers
+from kernel.api.provider_settings import Providers, _client
 from tests.unit.kernel.test_agent_creation import CHOICE, body, table
 from tests.unit.kernel.test_agent_play import call
 
 pytestmark = pytest.mark.unit
+
+
+@pytest.mark.parametrize(
+    ("kind", "model", "tuned"),
+    [
+        ("OPENROUTER", "meta/muse-spark-1.1", True),
+        ("CUSTOM", "meta/muse-spark-1.1", False),
+        ("OLLAMA", "meta/muse-spark-1.1", False),
+        ("OPENROUTER", "another/model", False),
+    ],
+)
+def test_spark_completion_budget_is_scoped_to_its_openrouter_profile(
+    monkeypatch, tmp_path, kind, model, tuned
+):
+    monkeypatch.setenv("TTDM_PROVIDER_DIR", str(tmp_path / "private"))
+    providers = Providers(tmp_path / "artifacts", tmp_path / "static")
+    row = providers.store.save(
+        ProfileInput(
+            kind=kind,
+            model=model,
+            name="Model test",
+            api_key="test-only",
+            base_url="https://api.example.com/v1" if kind == "CUSTOM" else "",
+            roles=["creation", "operator", "dialogue", "deliberation"],
+        )
+    )
+    probe = _client(row, OpenAICompatibleChat, 64, probe=True)
+    clients = [probe, providers.author(), providers.operator(None), *providers.characters()]
+    limits = [256, 1024, 1024, 512, 1024] if tuned else [64, 512, 1024, 256, 512]
+    for client, limit in zip(clients, limits, strict=True):
+        payload = json.loads(client._payload("Instruction", "Sample", 0))
+        assert payload["max_tokens"] == limit
+        assert ("response_format" in payload) == (client is not probe)
+        if tuned:
+            assert payload["reasoning"] == {"effort": "low", "exclude": True}
+        else:
+            assert "reasoning" not in payload
+
+
+def test_spark_keeps_strict_choices_and_rejects_duplicate_abilities(monkeypatch, tmp_path):
+    from domains.tabletop.agent_creation import character_schema
+
+    directory = tmp_path / "private"
+    monkeypatch.setenv("TTDM_PROVIDER_DIR", str(directory))
+    _, _, _, dm, _, path = table(monkeypatch, tmp_path / "game")
+    ProviderStore(directory).save(
+        ProfileInput(
+            kind="OPENROUTER",
+            model="meta/muse-spark-1.1",
+            name="Test Spark",
+            roles=["creation"],
+            api_key="test-only",
+        )
+    )
+    attempts = []
+
+    def reply(self, payload, timeout):
+        data = json.loads(payload)
+        fmt = data["response_format"]["json_schema"]
+        assert fmt["strict"]
+        fields = fmt["schema"]["properties"]
+        assert "uniqueItems" not in fields["priorities"]
+        assert fields["priorities"]["minItems"] == fields["priorities"]["maxItems"] == 6
+        assert "Ranger" in fields["class_name"]["enum"]
+        attempts.append(json.loads(data["messages"][1]["content"]))
+        if len(attempts) == 1:
+            return json.dumps({**CHOICE, "priorities": ["wisdom"] * 6}), None
+        return json.dumps(CHOICE), None
+
+    monkeypatch.setattr(OpenAICompatibleChat, "_chat", reply)
+    result = dm.post(path + "/ai-players", json=body("Traveler", "HOSTED"))
+    assert result.status_code == 201
+    assert len(attempts) == 2 and attempts[1]["correct_fields"] == ["priorities"]
+    assert attempts[0]["rolls"] == attempts[1]["rolls"]
+    assert character_schema()["properties"]["priorities"]["uniqueItems"]
 
 
 def test_cloud_author_needs_explicit_selection_and_peers_stay_independent(monkeypatch, tmp_path):

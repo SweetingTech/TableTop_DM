@@ -1,5 +1,8 @@
 # Changelog
 
+- Support Muse Spark 1.1 through OpenRouter for connection tests, character creation,
+  AI DM planning and character requests. Keep ability validation in the game.
+
 - Choose local or hosted models in **Admin Dashboard → AI providers**. Configure separate
   roles for the AI DM, character creation, dialogue and decisions. Store keys in a private
   Docker volume. Visiting A2A players continue using their own AI.
