@@ -13,7 +13,7 @@ from experiments.models import (
     TrialBranchReference,
     TrialExecution,
 )
-from kernel.application import SimulationApplication
+from kernel.application import RunRecord, SimulationApplication
 from kernel.command_bus import CommandDefinition
 from kernel.contracts import (
     BranchKind,
@@ -216,11 +216,11 @@ class ApplicationBranchExecutor:
         simulation: SimulationApplication,
         actor_id: uuid.UUID,
         *,
-        persist: Callable[[], None] | None = None,
+        persist_branch: Callable[[BranchState, RunRecord, uuid.UUID], None] | None = None,
     ) -> None:
         self.simulation = simulation
         self.actor_id = actor_id
-        self.persist = persist
+        self.persist_branch = persist_branch
         self._persona_versions: dict[uuid.UUID, str] = {}
         registered = {item["command_type"] for item in self.simulation.bus.contracts()}
         if "experiments.scenario.apply" not in registered:
@@ -264,15 +264,15 @@ class ApplicationBranchExecutor:
             uuid.NAMESPACE_URL,
             f"tabletop-dm:trial-run:{snapshot.snapshot_id}:{trial_id}:{seed}",
         )
-        self.simulation.create_trial(
+        branch, run = self.simulation.create_trial(
             snapshot.world_id,
             snapshot.snapshot_id,
             seed,
             branch_id=branch_id,
             run_id=run_id,
         )
-        if self.persist is not None:
-            self.persist()
+        if self.persist_branch is not None:
+            self.persist_branch(branch, run, snapshot.snapshot_id)
         return TrialBranchReference(
             trial_id=trial_id,
             world_id=snapshot.world_id,
@@ -342,8 +342,6 @@ class ApplicationBranchExecutor:
             ),
         )
         receipt = self.simulation.submit(proposal)
-        if self.persist is not None:
-            self.persist()
         state = self.simulation.states.get(branch.branch_id)
         return TrialExecution(
             status="COMPLETED",

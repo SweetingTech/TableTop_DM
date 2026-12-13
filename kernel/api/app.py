@@ -139,7 +139,7 @@ from kernel.api.campaign_checkpoints import (
     register_checkpoint_schedules,
 )
 from kernel.api.roster import finalize_member
-from kernel.application import SimulationApplication
+from kernel.application import RunRecord, SimulationApplication
 from kernel.branching import ConsequencePackage
 from kernel.campaign_activation import ACTIVATE_CAMPAIGN_REVISION
 from kernel.checkpoint_holds import PostgresCheckpointHolds
@@ -153,7 +153,7 @@ from kernel.postgres_control_plane import PostgresControlPlane
 from kernel.postgres_repository import PostgresCommandRepository
 from kernel.revision_activation import PostgresRevisionActivation
 from kernel.revision_resume import PostgresRevisionResume
-from kernel.state import InMemoryStateStore
+from kernel.state import BranchState, InMemoryStateStore
 from kernel.visibility import VisibilityPolicy
 from persona.compilation import PersonaCompiler
 from persona.generation import PersonaGenerator
@@ -518,6 +518,7 @@ def create_app(
     artifact_root: Path | None = None,
     deliberation_provider: DeliberationProvider | None = None,
     operator_provider: OperatorPlanningProvider | None = None,
+    restore_inline_jobs: bool = True,
 ) -> Flask:
     root = (artifact_root or Path(os.environ.get("TTDM_ARTIFACT_ROOT", "artifacts"))).resolve()
     static_root = Path(__file__).resolve().parents[2] / "static" / "v2"
@@ -1073,22 +1074,25 @@ def create_app(
         for output in experiment_repository.load_trial_outputs():
             trials.setdefault(output.trial_id, output)
 
-    durable_jobs = {record.job_id: record for record in experiment_history.jobs()}
-    if experiment_repository is not None:
-        for record in experiment_repository.load_jobs():
-            durable_jobs[record.job_id] = record
     dispatch = (
         ScenarioDispatch(experiment_repository, demo["actor_id"]) if experiment_repository else None
     )
     queue_enabled = dispatch is not None and bool(os.getenv("REDIS_URL"))
-    for record in durable_jobs.values():
-        if is_dispatched(record):
-            continue  # Another process may be executing this attempt.
-        restored = jobs.restore(record)
-        if restored != record:
-            experiment_history.save_job(restored)
-            if experiment_repository is not None:
-                experiment_repository.save_job(restored)
+    if restore_inline_jobs:
+        # An RQ delivery can start while the API is still running an inline cohort.
+        # Only the API's own restart should recover its interrupted jobs.
+        durable_jobs = {record.job_id: record for record in experiment_history.jobs()}
+        if experiment_repository is not None:
+            for record in experiment_repository.load_jobs():
+                durable_jobs[record.job_id] = record
+        for record in durable_jobs.values():
+            if is_dispatched(record):
+                continue  # Another process may be executing this attempt.
+            restored = jobs.restore(record)
+            if restored != record:
+                experiment_history.save_job(restored)
+                if experiment_repository is not None:
+                    experiment_repository.save_job(restored)
     trial_repository: Any = experiment_repository or InMemoryExperimentRepository()
     if experiment_repository is None:
         for definition in scenarios.values():
@@ -4315,14 +4319,17 @@ def create_app(
             )
         snapshot = snapshot_reference(definition)
 
-        def persist_simulation() -> None:
+        def persist_branch(branch: BranchState, run: RunRecord, snapshot_id: uuid.UUID) -> None:
             if durable_control is not None:
-                durable_control.sync(simulation)
+                # This worker's cached world grants may have been revoked mid-cohort.
+                durable_control.persist_trial(
+                    simulation, branch, run, snapshot_id, actor_id=demo["actor_id"]
+                )
 
         executor = ApplicationBranchExecutor(
             simulation,
             demo["actor_id"],
-            persist=persist_simulation,
+            persist_branch=persist_branch,
         )
         runner = ReferenceScenarioRunner(
             executor,
