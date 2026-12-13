@@ -21,6 +21,12 @@ Retry identity includes the turn and choice, independent of transport message ID
 step limit the server can acknowledge an exact committed choice without restarting play.
 Rewind removes the grant and leaves the restored controller paused.
 
+The peer's speech menu depends on its authorized actions and perceived company.
+The same choices are bound into the turn and validated again at submission. Speaker
+attribution pairs masked speech observations with names visible to that observer.
+An offer to speak does not guarantee delivery. The kernel freezes each listener's
+grant when the speech event occurs.
+
 `tabletop.campaign.setup` commits the versioned definition, new entities, their initial body
 resources, zones and existing-character placements together. The command requires canonical
 operator authority and validates references against that branch plus the new cast. Its ledger,

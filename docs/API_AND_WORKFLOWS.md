@@ -44,6 +44,12 @@ for the envelope. Use `{"op":"observe"}` to obtain the turn, scene and menu. Ret
 Transport context IDs carry no authority. Retry pending projections after a delay.
 Observe again on a stale choice. Take control through the usual handoff endpoint.
 
+An A2A observation includes `speech_actions`, a subset of `actions`. With another visible,
+conscious character in the same zone, a ready peer may initiate a conversation or follow up
+after speaking. `scene.heard_speech` lists up to 16 recent in-character lines in event order.
+Each contains `speaker` and `text`. Speaker names come from visible, identified bodies and
+fall back to `Unknown`. Delivery depends on hearing at the time of the utterance.
+
 For durable command receipts, private inspection authorization is read from the current protected
 world grant after execution, using the same `sim.has_world_capability` primitive as RLS. A cached
 in-process DM grant cannot survive another API process's revocation. New responses and cached

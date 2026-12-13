@@ -27,7 +27,9 @@ character, retries the submission and commits one model-selected action.
 
 Run `tests/unit/kernel/test_agent_play.py` and the disposable PostgreSQL
 `tests/integration/test_agent_play.py` for discovery, privacy, step limits, current
-authority, restart, rewind and duplicate actions. Run the built UI with
+authority, restart, rewind and duplicate actions. These tests also exercise the
+first line in a quiet room, a follow-up after speaking, a reply, and ordered
+delivery to a third listener across a restart and retry. Run the built UI with
 `uv run python -m pytest -m e2e tests/e2e/test_hermes_peer.py`. Set
 `TTDM_HERMES_SOURCE` to a trusted Hermes Agent checkout with its own `venv` to
 exercise the installed A2A client during that browser test. It uses an isolated profile

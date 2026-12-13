@@ -1,5 +1,6 @@
 import json
 import uuid
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -72,6 +73,50 @@ def call(client, token, op):
     message = result["result"]["message"]
     assert message["contextId"] == "game" and message["role"] == "ROLE_AGENT"
     return json.loads(message["parts"][0]["text"])
+
+
+def normal_speech(menu, text):
+    action = next(choice for choice in menu["speech_actions"] if "normal voice" in choice)
+    assert action in menu["actions"]
+    return {"op": "act", "turn": menu["turn"], "action": action, "text": text}
+
+
+def advance_peer_clock(monkeypatch):
+    # A committed action starts a one-second controller interval.
+    class NextTurn(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return super().now(tz) + timedelta(seconds=2)
+
+    monkeypatch.setattr("kernel.api.agent_play.datetime", NextTurn)
+
+
+def test_peer_can_start_and_continue_a_conversation_with_a_quiet_npc(tmp_path, monkeypatch):
+    monkeypatch.setenv("TTDM_A2A_PUBLIC_URL", ORIGIN)
+    app = _app(monkeypatch, tmp_path)
+    admin, player, character, path, run, target, base = setup_scene(app)
+    game = player.get("/api/v2/games?view=player").get_json()["items"][0]
+    token = connect((admin, player, character, game, path, run, None))
+    client = app.test_client()
+    observe = {"op": "observe"}
+    first = call(client, token, observe)
+    assert first["scene"]["heard_speech"] == []
+    assert any(
+        body.get("name") == "Nearby speaker" and body["health"] > 0
+        for body in first["scene"]["surroundings"]
+    )
+    greeting = normal_speech(first, "Good evening. Is the inn still open?")
+    assert call(client, token, greeting)["accepted"]
+    advance_peer_clock(monkeypatch)
+    own_last = call(client, token, observe)
+    assert greeting["action"] in own_last["speech_actions"]
+    prompt(admin, base, target, "npc-reply")
+    reply = call(client, token, observe)
+    assert reply["turn"] != own_last["turn"]
+    heard = reply["scene"]["heard_speech"][-1]
+    assert heard["speaker"] == "Nearby speaker"
+    assert heard["text"] == "Hello. How are you?"
+    assert target not in str(heard)
 
 
 def test_disabled_and_pinned_origin(tmp_path, monkeypatch):

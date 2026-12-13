@@ -10,8 +10,9 @@ import re
 import secrets
 import uuid
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, Protocol
 from urllib.parse import urlsplit
 
 from flask import Flask, jsonify, request
@@ -26,6 +27,7 @@ from cognition.control import ControllerRepository, HandoffRequest
 from cognition.dialogue_generation import fiction
 from cognition.runner import CharacterDecisionService
 from domains.tabletop.agent_creation import Concept, Create, Roll, character_schema
+from domains.tabletop.character_actions import peer_actions
 from domains.tabletop.character_state import project_character_state
 from domains.tabletop.portal import TabletopPortalService
 from domains.tabletop.rules import RULES_VERSION
@@ -37,6 +39,11 @@ from kernel.state import stable_hash
 
 if TYPE_CHECKING:
     from kernel.api.agent_players import AgentPlayers
+    from kernel.application import SimulationApplication
+
+
+class PeerSnapshot(Protocol):
+    def __call__(self, *, auth_only: bool = False) -> SimulationApplication: ...
 
 
 class Connect(BaseModel):
@@ -127,9 +134,11 @@ class AgentPlay:
         controllers: ControllerRepository,
         decisions: CharacterDecisionService,
         agents: AgentPlayers,
+        peer_snapshot: PeerSnapshot,
     ):
         self.portal, self.controllers, self.decisions = portal, controllers, decisions
         self.agents = agents
+        self.peer_snapshot = peer_snapshot
 
     def seat(self, scope: ControlScope, game_id: uuid.UUID, user_id: uuid.UUID) -> UserAccount:
         game = self.portal.repository.get_game(game_id)
@@ -191,9 +200,12 @@ class AgentPlay:
         if (
             not state
             or state.owner_actor_id != owner.actor_id
-            or (owner.agent_game_id and not self.agents.may_play(self.decisions.snapshot(), state))
             or not state.a2a_key_hash
             or not hmac.compare_digest(state.a2a_key_hash, digest(token))
+            or (
+                owner.agent_game_id
+                and not self.agents.may_play(self.peer_snapshot(auth_only=True), state)
+            )
             or not (
                 state.mode == "AUTONOMOUS"
                 or (state.mode == "PAUSED" and state.last_error == "step_limit")
@@ -205,7 +217,7 @@ class AgentPlay:
     def play(self, state: ControllerState, body: Play, token: str) -> dict[str, Any]:
         scope, actor = state.scope, state.executor_actor_id
         proposal_scope = CharacterProposalScope.model_validate(scope.model_dump())
-        source = self.decisions.snapshot()
+        source = self.peer_snapshot()
         if (
             source.worlds[scope.world_id].canonical_branch_id != scope.branch_id
             or source.controller_states.get(scope.key) != state
@@ -219,9 +231,27 @@ class AgentPlay:
             if branch.projections.get("tabletop.clock", {}).get("singleton", {}).get("paused"):
                 raise ValueError
             resolved = self.decisions.resolve_turn(source, scope, actor, autonomous=True)
-            assert resolved.binding
             context = resolved.context
+            context = context.model_copy(
+                update={"actions": peer_actions(context.scene, context.actions)}
+            )
+            resolved = replace(resolved, context=context)
+            assert resolved.binding
             scene = context.situation()
+            names = {
+                str(row.entity_id): row.name
+                for row in context.scene.perceived_entities
+                if row.knowledge_state == "VISIBLE" and row.name
+            }
+            # Use only the observer's validated, masked speech. An unidentified
+            # voice cannot be resolved by looking up a canonical entity.
+            scene["heard_speech"] = [
+                {"speaker": names.get(str(payload["speaker_entity_id"]), "Unknown"), "text": text}
+                for item in context.observations
+                if (payload := item.perceived_payload).get("speaker_entity_id")
+                and isinstance(text := payload.get("text"), str)
+                and fiction(text)
+            ][-16:]
             if scene.get("identity"):
                 scene["identity"].pop("secrets", None)
             card = self.decisions.cards.get_character(resolved.binding.character_id)
@@ -396,11 +426,13 @@ def register_agent_play(
     current_user: Callable[[], UserAccount],
     automation: Callable[[], bool],
     agents: AgentPlayers,
+    *,
+    peer_snapshot: PeerSnapshot,
 ) -> str:
     origin = public_origin()
     if not origin:
         return ""
-    service = AgentPlay(portal, controllers, decisions, agents)
+    service = AgentPlay(portal, controllers, decisions, agents, peer_snapshot)
 
     @app.get("/.well-known/agent-card.json")
     def discover_agent():

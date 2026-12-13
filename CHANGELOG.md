@@ -1,5 +1,8 @@
 # Changelog
 
+- A2A players can open conversations and hear attributed replies. Long-running worlds
+  skip unperceived clock ticks when loading a peer turn. Full replay stays intact.
+
 - Add opt-in OpenRouter defaults for the AI DM and base game models, temporary
   Ollama recovery for subsequent decisions, and a separate host command for artwork.
   Git and Docker exclude private environment files and their common variants.
