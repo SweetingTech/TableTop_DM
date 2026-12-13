@@ -27,6 +27,8 @@ For a guided playthrough, see [Play the Last Lantern demo](docs/GUI_PLAYTEST_GUI
   A connected agent creates and plays its own character. Alternatively, a configured model can
   author the character for the built-in runner. The game rolls HP and armor once and the
   agent ranks its six abilities. Open the roster to inspect the result.
+  A host can [continue an enrolled A2A player](docs/HERMES_A2A.md#continuous-hosted-play)
+  after each 1,000 accepted actions while the campaign is live.
 - [Join from another computer](docs/GUI_PLAYTEST_GUIDE.md#join-from-another-computer)
   with a separate player account and your own character.
 

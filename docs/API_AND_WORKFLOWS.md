@@ -30,6 +30,18 @@ and act. Invalid creation fields can be corrected with the same dice. Agent owne
 seeds, keys, model settings and turn authority are all server-controlled. The existing
 member DELETE operation revokes the seat. Repeating the request cannot revive it.
 
+For continuous play, the enrolling host can send
+`POST /api/v2/dm/games/{game_id}/ai-players/{user_id}/continue` with
+`{"expected_epoch":1}` using the current controller epoch. The endpoint requires
+an authenticated browser session, an enabled A2A service, a live game, a ready
+enrolled A2A player, an active canonical run and an unpaused clock. The controller
+must be paused by `step_limit` with its full action allowance spent and the previous
+interval elapsed. Read the controller's `epoch`, `step`, `max_steps`, `last_error`
+and `next_due` before requesting continuation. The response is the new epoch,
+for example `{"epoch":2}`. Retry a lost response with the original expected epoch.
+The peer keeps its existing connection and must observe a fresh turn. Manual
+pauses and human delegations cannot renew here.
+
 ## Optional A2A player
 
 With [A2A enabled](HERMES_A2A.md), a signed-in owner sends a POST to

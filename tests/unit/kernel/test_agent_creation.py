@@ -2,6 +2,7 @@ import json
 import os
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -53,6 +54,75 @@ def table(monkeypatch, tmp_path, limit=3):
     app.testing = True
     world = str(app.extensions["demo_ids"]["world_id"])
     return app, world, *host_table(app, world, limit)
+
+
+def advance_enrolled_clock(monkeypatch):
+    class NextTurn(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return super().now(tz) + timedelta(seconds=6)
+
+    monkeypatch.setattr("kernel.api.agent_players.datetime", NextTurn)
+    monkeypatch.setattr("kernel.api.agent_play.datetime", NextTurn)
+
+
+def test_only_enrolling_host_can_continue_an_exhausted_live_seat(monkeypatch, tmp_path):
+    monkeypatch.setattr("kernel.api.agent_players.AGENT_STEP_WINDOW", 1)
+    app, world, admin, dm, _, path = table(monkeypatch, tmp_path)
+    _, other = account(app, admin, world, ["DM"])
+    second = dm.post(
+        "/api/v2/dm/games", json={"world_id": world, "name": "Other", "status": "LIVE"}
+    ).get_json()["game_id"]
+    seat = dm.post(path + "/ai-players", json=body()).get_json()
+    peer = app.test_client()
+    token = seat["token"]
+    call(peer, token, {"op": "create", "character": CHOICE})
+    suffix = f"/ai-players/{seat['seat']['user_id']}/continue"
+    endpoint = path + suffix
+    request = {"expected_epoch": 1}
+    assert dm.post(endpoint, json=request).status_code == 409
+    menu = call(peer, token, {"op": "observe"})
+    move = next(a for a in menu["actions"] if "one step" in a)
+    assert call(peer, token, {"op": "act", "turn": menu["turn"], "action": move})["accepted"]
+    advance_enrolled_clock(monkeypatch)
+    assert "error" in rpc(peer, token, {"op": "observe"}).get_json()
+    assert admin.post(endpoint, json=request).status_code == 403
+    assert other.post(endpoint, json=request).status_code == 403
+    wrong_game = dm.post(f"/api/v2/dm/games/{second}" + suffix, json=request)
+    assert wrong_game.status_code == 403
+    for status in ("PAUSED", "COMPLETED"):
+        assert dm.patch(path, json={"status": status}).status_code == 200
+        assert dm.post(endpoint, json=request).status_code == 403
+    assert dm.patch(path, json={"status": "LIVE"}).status_code == 200
+    states = app.extensions["simulation"].controller_states
+    (exhausted,) = states.values()
+    assert (exhausted.epoch, exhausted.step, exhausted.last_error) == (1, 1, "step_limit")
+    for _ in range(2):
+        response = dm.post(endpoint, json=request)
+        assert response.status_code == 200
+        assert response.headers["Cache-Control"] == "no-store"
+        assert response.get_json() == {"epoch": 2}
+    renewed = states[exhausted.key]
+    assert (renewed.mode, renewed.epoch, renewed.step) == ("AUTONOMOUS", 2, 0)
+    assert renewed.a2a_key_hash == exhausted.a2a_key_hash
+    assert call(peer, token, {"op": "observe"})["turn"] != menu["turn"]
+
+    # An explicit pause revokes the grant even if an old continuation is retried.
+    control = (
+        f"/api/v2/worlds/{world}/branches/{renewed.branch_id}/entities/{renewed.entity_id}/control"
+    )
+    pause = {
+        "run_id": str(renewed.run_id),
+        "mode": "PAUSED",
+        "expected_epoch": 2,
+        "idempotency_key": "explicit-stop",
+    }
+    assert admin.post(control, json=pause).status_code == 200
+    for epoch in (1, 3):
+        assert dm.post(endpoint, json={"expected_epoch": epoch}).status_code == 403
+    assert rpc(peer, token, {"op": "observe"}).status_code == 401
+    assert states[exhausted.key].mode == "PAUSED"
+    assert states[exhausted.key].a2a_key_hash is None
 
 
 def test_agent_creates_single_character_and_plays(monkeypatch, tmp_path):

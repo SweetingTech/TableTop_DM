@@ -11,7 +11,7 @@ from kernel.api.app import create_app
 from tests.integration.test_campaign_checkpoint_retention import manual_capture
 from tests.integration.test_campaign_revision_resume import activate_from
 from tests.integration.test_controller_runner import setup
-from tests.unit.kernel.test_agent_creation import CHOICE, body, host_table
+from tests.unit.kernel.test_agent_creation import CHOICE, advance_enrolled_clock, body, host_table
 from tests.unit.kernel.test_agent_play import ORIGIN, call, rpc
 
 pytestmark = pytest.mark.integration
@@ -99,6 +99,50 @@ def test_create_across_restarts_and_retain_rolls(isolated_integration_stack, mon
     assert len(dm.get(endpoint).get_json()["items"]) == 1
     assert dm.delete(path + "/members/" + first.get_json()["seat"]["user_id"]).status_code == 204
     assert rpc(client, bearer, create).status_code == 401
+
+
+def test_enrolled_peer_continues_after_restart_without_replaying_actions(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    monkeypatch.setenv("TTDM_A2A_PUBLIC_URL", ORIGIN)
+    monkeypatch.setattr("kernel.api.agent_players.AGENT_STEP_WINDOW", 1)
+    stack = isolated_integration_stack
+    app, (_, _, card, _, _, _, _) = setup(stack, monkeypatch, tmp_path)
+    _, dm, _, path = host_table(app, card["world_id"])
+    seat = dm.post(path + "/ai-players", json=body()).get_json()
+    user, token = seat["seat"]["user_id"], seat["token"]
+    endpoint = f"{path}/ai-players/{user}/continue"
+    peer = app.test_client()
+    call(peer, token, {"op": "create", "character": CHOICE})
+    projector = WorldEventProjector(stack.database_url)
+    projector.run_once(limit=1000)
+    observe = {"op": "observe"}
+    first = call(peer, token, observe)
+    moves = [a for a in first["actions"] if "one step" in a]
+    action = {"op": "act", "turn": first["turn"], "action": moves[0]}
+    receipt = call(peer, token, action)
+    assert receipt["accepted"]
+    advance_enrolled_clock(monkeypatch)
+    request = {"expected_epoch": 1}
+    assert dm.post(endpoint, json=request).get_json() == {"epoch": 2}
+    projector.run_once(limit=1000)
+    restarted = create_app(artifact_root=tmp_path)
+    peer = restarted.test_client()
+    assert call(peer, token, action) == receipt
+    assert "error" in rpc(peer, token, {**action, "action": moves[1]}).get_json()
+    second = call(peer, token, observe)
+    assert second["turn"] != first["turn"]
+    following = {**action, "turn": second["turn"], "action": moves[1]}
+    assert call(peer, token, following)["accepted"]
+    # A late duplicate of the first continuation must leave the spent second window intact.
+    assert dm.post(endpoint, json=request).get_json() == {"epoch": 2}
+    assert "error" in rpc(peer, token, observe).get_json()
+    final = create_app(artifact_root=tmp_path).extensions["simulation"]
+    (state,) = (s for s in final.controller_states.values() if s.a2a_key_hash)
+    assert (state.epoch, state.step, state.last_error) == (2, 1, "step_limit")
+    assert dm.delete(f"{path}/members/{user}").status_code == 204
+    assert dm.post(endpoint, json={"expected_epoch": 2}).status_code == 403
+    assert rpc(peer, token, observe).status_code == 401
 
 
 def test_removed_local_player_cannot_resume_after_rewind(

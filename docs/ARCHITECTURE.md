@@ -27,7 +27,11 @@ The private controller stores a SHA-256 digest of the scoped random bearer. The 
 runner skips these assignments even while the peer is offline. A2A uses the same
 projected experience, pinned identity and action generation as that runner. The agent
 receives an allowlisted live sheet and player knowledge. DM services and model credentials
-remain separate. An epoch change or a restored timeline requires a new grant.
+remain separate. Human handoffs and restored timelines require a new grant.
+For an enrolled AI-owned A2A seat, the original host may authorize another
+action window after exhaustion. The handoff retains the enrollment key digest
+and advances the controller epoch under the game and branch locks. Only the
+host process requests continuation. A peer observation never renews its authority.
 
 An external player may initiate speech in visible company. The built-in runner keeps its
 own reply timing. Both paths submit the same typed speech command. Durable A2A authorization

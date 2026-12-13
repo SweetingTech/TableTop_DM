@@ -12,7 +12,7 @@ from typing import Any
 from flask import Flask, jsonify, request
 
 from cognition.agent_creation import author, configured_author
-from cognition.control import ControllerRepository, HandoffRequest
+from cognition.control import ControlConflict, ControllerRepository, HandoffRequest
 from cognition.dialogue_generation import fiction
 from cognition.openai_compatible import OpenAICompatibleChat
 from domains.tabletop.agent_creation import (
@@ -33,6 +33,8 @@ from kernel.application import SimulationApplication
 from kernel.contracts import ActorKind, RunKind
 from kernel.control import ControllerState, ControlScope
 from kernel.state import stable_hash
+
+AGENT_STEP_WINDOW = 1000
 
 
 def card_id(user_id: uuid.UUID) -> uuid.UUID:
@@ -145,6 +147,67 @@ class AgentPlayers:
             return self.controllers.get(setup.scope, account.actor_id)
         except (PermissionError, KeyError):
             return None
+
+    def continue_peer(
+        self,
+        host: UserAccount,
+        game_id: uuid.UUID,
+        user: uuid.UUID,
+        expected_epoch: int,
+        source: SimulationApplication,
+    ) -> int:
+        """Start another bounded window for an exhausted game-owned peer only."""
+        self.portal._hosted(host, game_id)
+        raw = self.accounts.agent_setup(user)
+        if not raw:
+            raise PermissionError("an enrolled AI player is required")
+        setup = Setup.model_validate(raw)
+        if setup.host_id != host.user_id or setup.provider != "A2A" or not setup.token_hash:
+            raise PermissionError("only the enrolling host can continue this peer")
+        _, account, _ = self.authorized(user, game_id, setup, source)
+        scope = setup.scope
+        # The AI account owns the original handoff. Serialize against game status
+        # and membership changes under that same RLS identity.
+        with self.repo.game_write(game_id, account.actor_id):
+            state = self.controllers.get(scope, account.actor_id)
+            if (
+                not state
+                or state.owner_actor_id != account.actor_id
+                or state.a2a_key_hash != setup.token_hash
+                or not self.may_play(source, state)
+                or source.runs[scope.run_id].status not in {"ACTIVE", "RUNNING"}
+                or source.states.get(scope.branch_id)
+                .projections.get("tabletop.clock", {})
+                .get("singleton", {})
+                .get("paused")
+            ):
+                raise PermissionError("a live enrolled peer is required")
+            if state.epoch == expected_epoch:
+                if (
+                    state.mode != "PAUSED"
+                    or state.last_error != "step_limit"
+                    or state.step != state.max_steps
+                    or state.next_due > datetime.now(UTC)
+                ):
+                    raise ControlConflict("only an exhausted action window can continue")
+            elif state.epoch != expected_epoch + 1:
+                raise ControlConflict("controller changed")
+            # A duplicate request retrieves the original receipt. The handoff
+            # repository checks the expected epoch under the branch lock.
+            receipt = self.controllers.handoff(
+                scope,
+                account.actor_id,
+                HandoffRequest(
+                    run_id=scope.run_id,
+                    expected_epoch=expected_epoch,
+                    mode="AUTONOMOUS",
+                    idempotency_key=f"agent-continue:{expected_epoch}",
+                    max_steps=state.max_steps,
+                    interval_ms=state.interval_ms,
+                    a2a_key_hash=setup.token_hash,
+                ),
+            )
+            return receipt.state.epoch
 
     def reserve(
         self, game_id: uuid.UUID, host: UserAccount, body: Reservation, model: str, fingerprint: str
@@ -354,7 +417,7 @@ class AgentPlayers:
                         run_id=scope.run_id,
                         expected_epoch=0,
                         mode="AUTONOMOUS",
-                        max_steps=1000,
+                        max_steps=AGENT_STEP_WINDOW,
                         interval_ms=5000,
                         idempotency_key=f"agent-start:{user}",
                         a2a_key_hash=setup.token_hash,

@@ -1,5 +1,9 @@
 # Changelog
 
+- The enrolling host can continue an exhausted A2A player in a live campaign.
+  The original key and character history survive the handoff. Manual pauses,
+  removals and player-selected limits still apply.
+
 - A2A players can open conversations and hear attributed replies. Long-running worlds
   skip unperceived clock ticks when loading a peer turn. Full replay stays intact.
 
