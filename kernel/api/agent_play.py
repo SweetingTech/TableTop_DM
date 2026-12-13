@@ -23,6 +23,7 @@ from cognition.character_decisions import (
     CharacterProposalScope,
     propose_for_character,
 )
+from cognition.choice_state import choice_frame
 from cognition.control import ControllerRepository, HandoffRequest
 from cognition.dialogue_generation import fiction
 from cognition.journeys import routes
@@ -280,6 +281,9 @@ class AgentPlay:
             scene["story_opportunities"] = context.story_situation(context.actions)
             paths = routes(context.scene, context.actions, None)
             if paths:
+                frame = choice_frame(context.scene, context.observations)
+                if frame and frame.threats:
+                    scene["travel_interrupted"] = True
                 prior = self.decisions.previous_decision(
                     source, state, proposal_scope, resolved.binding
                 )

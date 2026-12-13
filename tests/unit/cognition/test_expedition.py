@@ -3,6 +3,7 @@ import uuid
 import pytest
 
 from cognition.expedition import (
+    after_rejection,
     continuing,
     declared_destination,
     movement_narration,
@@ -65,6 +66,18 @@ def test_solo_travel_uses_only_own_current_perception():
         operation(view, "GO route-1")
 
 
+def test_rejected_step_changes_route_or_yields_for_a_new_decision():
+    view = menu()
+    assert continuing(after_rejection(view, {EAST})) is None
+    north = "Try to take one step north"
+    view["scene"]["destinations"][0]["steps"].append(north)
+    view["actions"].append(north)
+    alternate = after_rejection(view, {EAST})
+    assert operation(alternate, "GO route-1")["action"] == north
+    view["scene"]["travel_interrupted"] = True
+    assert continuing(view) is None
+
+
 def test_announcement_is_a_separate_choice_not_a_move():
     view = menu()
     view["speech_actions"] = ["Say greet in a normal voice"]
@@ -91,7 +104,7 @@ def test_factual_narration_requires_committed_movement_at_that_place():
         "destination": {"x": 5, "y": 0},
         "zone_id": "east",
     }
-    args = {"name": "Ada", "markers": {("east", 5, 0): "the quay"}, "result": result}
+    args = {"name": "Ada", "markers": {("east", 5, 0, 0): "the quay"}, "result": result, "level": 0}
     move = "tabletop.spatial.move"
     assert movement_narration(accepted=False, command_type=move, **args) is None
     assert movement_narration(accepted=True, command_type="tabletop.dialogue.speak", **args) is None
@@ -99,5 +112,7 @@ def test_factual_narration_requires_committed_movement_at_that_place():
         movement_narration(accepted=True, command_type=move, **args)
         == "Ada steps east and reaches the quay."
     )
+    args["level"] = 1
+    assert movement_narration(accepted=True, command_type=move, **args) == "Ada steps east."
     result["zone_id"] = "west"
     assert movement_narration(accepted=True, command_type=move, **args) == "Ada steps east."

@@ -23,6 +23,9 @@ def travel_choices(view: Menu) -> dict[str, str]:
             if step in actions:
                 choices["GO " + route["key"]] = step
                 break
+    for action in actions:
+        if action.startswith(("Try a basic melee", "Take a defensive guard", "Try an arcane bolt")):
+            choices[action] = action
     for offer in view["scene"].get("story_opportunities", []):
         for action in [*(choice["action"] for choice in offer["choices"]), offer.get("walk_away")]:
             if action and action in actions:
@@ -39,6 +42,7 @@ def travel_context(view: Menu) -> dict:
     choices = travel_choices(view)
     return {
         "position": position,
+        "danger": scene.get("travel_interrupted", False),
         "here": [r["name"] for r in routes if r["here"]],
         "places": [
             {"action": "GO " + r["key"], "name": r["name"], "x": r["x"], "y": r["y"]}
@@ -51,15 +55,40 @@ def travel_context(view: Menu) -> dict:
             if row["reference"] != "self"
             and row.get("name")
             and row.get("position", {}).get("area") == position["area"]
+            and not any(
+                row["name"] == r["name"]
+                and row["position"]["x"] == r["x"]
+                and row["position"]["y"] == r["y"]
+                for r in routes
+            )
         ],
         "heard": scene.get("heard_speech", [])[-8:],
         "opportunities": scene.get("story_opportunities", []),
     }
 
 
+def after_rejection(view: Menu, failed_steps: set[str]) -> Menu:
+    """Narrow a refreshed view for one seat at the same origin, without changing its turn."""
+    if not failed_steps:
+        return view
+    scene = view["scene"]
+    places = [
+        {**r, "steps": [step for step in r["steps"] if step not in failed_steps]}
+        for r in scene.get("destinations", [])
+    ]
+    return {
+        **view,
+        "scene": {**scene, "destinations": places},
+        "actions": [a for a in view["actions"] if a not in failed_steps],
+    }
+
+
 def continuing(view: Menu) -> str | None:
     """A host may follow a chosen route, relinquishing control on danger or interruption."""
-    if any(a.startswith(("Try a basic melee", "Take a defensive guard")) for a in view["actions"]):
+    if view["scene"].get("travel_interrupted") or any(
+        a.startswith(("Try a basic melee", "Take a defensive guard", "Try an arcane bolt"))
+        for a in view["actions"]
+    ):
         return None
     for route in view["scene"].get("destinations", []):
         if route["continuing"] and route["steps"]:
@@ -122,7 +151,8 @@ def movement_narration(
     command_type: str,
     result: dict,
     name: str,
-    markers: dict[tuple[str, int, int], str],
+    markers: dict[tuple[str, int, int, int], str],
+    level: int | None = None,
 ) -> str | None:
     """Host feed only. Markers are fixed sites from the map at the time of the step."""
     if not accepted or command_type != "tabletop.spatial.move":
@@ -134,6 +164,6 @@ def movement_narration(
     )
     if not direction:
         return None
-    place = markers.get((str(movement.zone_id), end.x, end.y))
+    place = markers.get((str(movement.zone_id), end.x, end.y, level)) if level is not None else None
     arrival = f" and reaches {place}" if place else ""
     return f"{name} steps {direction}{arrival}."
