@@ -105,6 +105,8 @@ from experiments.executor import ApplicationBranchExecutor
 from experiments.history import ExperimentHistoryStore
 from experiments.jobs import JobContext, JobManager
 from experiments.models import (
+    CohortReport,
+    JobRecord,
     ScenarioDefinition,
     SnapshotReference,
     TrialOutput,
@@ -116,6 +118,7 @@ from experiments.repository import (
     InMemoryExperimentRepository,
     PostgresExperimentRepository,
 )
+from experiments.scenario_queue import QueuedTrials, ScenarioDispatch, is_dispatched
 from experiments.telemetry import (
     PostgresTelemetryRepository,
     TelemetryRecorder,
@@ -135,7 +138,7 @@ from kernel.api.campaign_checkpoints import (
     register_checkpoint_schedules,
 )
 from kernel.api.roster import finalize_member
-from kernel.application import SimulationApplication
+from kernel.application import RunRecord, SimulationApplication
 from kernel.branching import ConsequencePackage
 from kernel.campaign_activation import ACTIVATE_CAMPAIGN_REVISION
 from kernel.checkpoint_holds import PostgresCheckpointHolds
@@ -149,7 +152,7 @@ from kernel.postgres_control_plane import PostgresControlPlane
 from kernel.postgres_repository import PostgresCommandRepository
 from kernel.revision_activation import PostgresRevisionActivation
 from kernel.revision_resume import PostgresRevisionResume
-from kernel.state import InMemoryStateStore
+from kernel.state import BranchState, InMemoryStateStore
 from kernel.visibility import VisibilityPolicy
 from persona.compilation import PersonaCompiler
 from persona.generation import PersonaGenerator
@@ -270,6 +273,7 @@ class OnboardingJobRequest(BaseModel):
 
 
 class ScenarioRunRequest(BaseModel):
+    queue: bool = False
     version: str | None = Field(default=None, min_length=1, max_length=80)
     cohort_size: int | None = Field(default=None, ge=1, le=1_000)
     seeds: tuple[int, ...] | None = Field(default=None, min_length=1, max_length=20)
@@ -513,6 +517,7 @@ def create_app(
     artifact_root: Path | None = None,
     deliberation_provider: DeliberationProvider | None = None,
     operator_provider: OperatorPlanningProvider | None = None,
+    restore_inline_jobs: bool = True,
 ) -> Flask:
     root = (artifact_root or Path(os.environ.get("TTDM_ARTIFACT_ROOT", "artifacts"))).resolve()
     static_root = Path(__file__).resolve().parents[2] / "static" / "v2"
@@ -1068,16 +1073,25 @@ def create_app(
         for output in experiment_repository.load_trial_outputs():
             trials.setdefault(output.trial_id, output)
 
-    durable_jobs = {record.job_id: record for record in experiment_history.jobs()}
-    if experiment_repository is not None:
-        for record in experiment_repository.load_jobs():
-            durable_jobs[record.job_id] = record
-    for record in durable_jobs.values():
-        restored = jobs.restore(record)
-        if restored != record:
-            experiment_history.save_job(restored)
-            if experiment_repository is not None:
-                experiment_repository.save_job(restored)
+    dispatch = (
+        ScenarioDispatch(experiment_repository, demo["actor_id"]) if experiment_repository else None
+    )
+    queue_enabled = dispatch is not None and bool(os.getenv("REDIS_URL"))
+    if restore_inline_jobs:
+        # An RQ delivery can start while the API is still running an inline cohort.
+        # Only the API's own restart should recover its interrupted jobs.
+        durable_jobs = {record.job_id: record for record in experiment_history.jobs()}
+        if experiment_repository is not None:
+            for record in experiment_repository.load_jobs():
+                durable_jobs[record.job_id] = record
+        for record in durable_jobs.values():
+            if is_dispatched(record):
+                continue  # Another process may be executing this attempt.
+            restored = jobs.restore(record)
+            if restored != record:
+                experiment_history.save_job(restored)
+                if experiment_repository is not None:
+                    experiment_repository.save_job(restored)
     trial_repository: Any = experiment_repository or InMemoryExperimentRepository()
     if experiment_repository is None:
         for definition in scenarios.values():
@@ -1234,6 +1248,8 @@ def create_app(
 
     def job_payload(job: Any) -> dict[str, Any]:
         payload = job.model_dump(mode="json")
+        if payload.get("error"):
+            payload["error"] = "job execution failed"
         result = job.result or {}
         report = result.get("report") if isinstance(result, dict) else None
         requested = int(job.request.get("cohort_size", 0)) * len(job.request.get("seeds", ()))
@@ -1241,7 +1257,9 @@ def create_app(
             {
                 "kind": "SCENARIO" if job.job_type.startswith("scenario.") else job.job_type,
                 "total": requested,
-                "completed": int(report.get("completed", 0)) if isinstance(report, dict) else 0,
+                "completed": int(report.get("completed", 0))
+                if isinstance(report, dict)
+                else int(job.checkpoint.get("completed_trials", 0)),
                 "report": report,
             }
         )
@@ -4132,9 +4150,16 @@ def create_app(
     @app.route("/api/v2/scenarios", methods=["GET", "POST"])
     def scenario_list():
         if request.method == "GET":
+            if experiment_repository:
+                for saved in experiment_repository.list_scenarios():
+                    scenarios[saved.scenario_id, saved.version] = saved
             return jsonify(
                 [
-                    {**item.model_dump(mode="json"), "status": "ACTIVE"}
+                    {
+                        **item.model_dump(mode="json"),
+                        "status": "ACTIVE",
+                        "queue_available": queue_enabled,
+                    }
                     for item in scenarios.values()
                 ]
             )
@@ -4190,12 +4215,20 @@ def create_app(
         *,
         catalog: bool,
     ) -> None:
+        context.raise_if_cancelled()
         persist_trial(output, catalog=catalog)
         checkpoint = context.checkpoint(
-            {"completed_trials": completed, "last_trial_id": str(output.trial_id)},
+            {
+                **context.checkpoint_data,
+                "completed_trials": completed,
+                "last_trial_id": str(output.trial_id),
+            },
             min(0.99, completed / max(1, total)),
         )
-        persist_job(checkpoint)
+        if dispatch and is_dispatched(checkpoint):
+            dispatch.publish(checkpoint)
+        else:
+            persist_job(checkpoint)
 
     def execute_onboarding(context: JobContext) -> dict[str, Any]:
         body = OnboardingJobRequest.model_validate(context.request)
@@ -4207,13 +4240,18 @@ def create_app(
                 context, completed, total, output, catalog=True
             ),
         )
+        context.raise_if_cancelled()
+        if context.request.get("delivery") == "rq":
+            return {"report": report.model_dump(mode="json")}
         report_id = persist_report(report)
         return {"report_id": str(report_id), "report": report.model_dump(mode="json")}
 
     def select_scenario(scenario_id: str, version: str | None) -> ScenarioDefinition:
-        canonical_id = (
-            "player-onboarding" if scenario_id == "tabletop.player-onboarding" else scenario_id
-        )
+        canonical_id = scenario_id
+        if scenario_id == "tabletop.player-onboarding" and not any(
+            name == scenario_id for name, _ in scenarios
+        ):
+            canonical_id = "player-onboarding"
         matches = [
             definition
             for (candidate_id, candidate_version), definition in scenarios.items()
@@ -4253,20 +4291,32 @@ def create_app(
         body = ScenarioRunRequest.model_validate(context.request)
         scenario_id = str(context.request["scenario_id"])
         definition = select_scenario(scenario_id, body.version)
+        repository = trial_repository
+        if dispatch and context.request.get("delivery") == "rq":
+            running = dispatch.read(context.job_id)
+            if not running:
+                raise ValueError("queued scenario is unavailable")
+            repository = QueuedTrials(dispatch, running)
+            definition = definition.model_copy(
+                update={"base_snapshot_id": uuid.UUID(context.request["snapshot_id"])}
+            )
         snapshot = snapshot_reference(definition)
 
-        def persist_simulation() -> None:
+        def persist_branch(branch: BranchState, run: RunRecord, snapshot_id: uuid.UUID) -> None:
             if durable_control is not None:
-                durable_control.sync(simulation)
+                # This worker's cached world grants may have been revoked mid-cohort.
+                durable_control.persist_trial(
+                    simulation, branch, run, snapshot_id, actor_id=demo["actor_id"]
+                )
 
         executor = ApplicationBranchExecutor(
             simulation,
             demo["actor_id"],
-            persist=persist_simulation,
+            persist_branch=persist_branch,
         )
         runner = ReferenceScenarioRunner(
             executor,
-            repository=trial_repository,
+            repository=repository,
             persona_factory=generic_persona,
         )
         report = runner.run(
@@ -4275,23 +4325,53 @@ def create_app(
             cohort_size=body.cohort_size,
             seeds=body.seeds,
             include_trials=body.include_trials,
-            attempt=context.attempt,
+            attempt=context.checkpoint_data.get("trial_attempt", context.attempt),
             cancelled=context.is_cancelled,
             on_trial=lambda completed, total, output: checkpoint_trial(
                 context, completed, total, output, catalog=False
             ),
         )
+        context.raise_if_cancelled()
         if not report.canonical_world_unchanged:
             raise ValueError("scenario trial changed canonical world state")
         for output in runner.last_outputs:
             persist_trial(output, catalog=False)
+        if context.request.get("delivery") == "rq":
+            return {"report": report.model_dump(mode="json")}
         report_id = persist_report(report)
         return {"report_id": str(report_id), "report": report.model_dump(mode="json")}
 
     def runner_for(definition: ScenarioDefinition):
         return (
-            execute_onboarding if definition.scenario_id == "player-onboarding" else execute_generic
+            execute_onboarding
+            if (definition.scenario_id, definition.version)
+            == (onboarding.SCENARIO_ID, onboarding.VERSION)
+            else execute_generic
         )
+
+    def catalog_queued(record: JobRecord) -> tuple[JobRecord, uuid.UUID | None]:
+        report = CohortReport.model_validate((record.result or {})["report"])
+        report_id = persist_report(report)
+        result = {**(record.result or {}), "report_id": str(report_id)}
+        return record.model_copy(update={"result": result}), report_artifact_ids.get(report_id)
+
+    def run_queued_scenario(job_id: uuid.UUID, attempt: int) -> None:
+        if not dispatch:
+            raise ValueError("scenario worker requires durable storage")
+        record = dispatch.begin(job_id, attempt)
+        if record is None:
+            return
+        try:
+            selected = select_scenario(record.request["scenario_id"], record.request["version"])
+            manager = JobManager(guard=dispatch.check)
+            manager.restore(record, runner_for(selected))
+            dispatch.publish(manager.run(job_id), catalog_queued)
+        except Exception:  # noqa: BLE001 - preserve the attempt without publishing diagnostics
+            dispatch.publish(
+                record.model_copy(update={"status": "FAILED", "error": "worker failed"})
+            )
+
+    app.extensions["run_queued_scenario"] = run_queued_scenario
 
     def launch_scenario(
         definition: ScenarioDefinition,
@@ -4306,6 +4386,22 @@ def create_app(
             "seeds": list(seeds),
             "include_trials": body.include_trials,
         }
+        if body.queue:
+            if not queue_enabled or dispatch is None:
+                raise ValueError("queued scenarios require PostgreSQL and Redis")
+            job = JobManager().create_resumable(
+                f"scenario.{definition.scenario_id}",
+                {**job_request, "delivery": "rq"},
+                runner_for(definition),
+            )
+
+            def pin() -> str | None:
+                if runner_for(definition) is execute_onboarding:
+                    return None
+                return str(snapshot_reference(definition).snapshot_id)
+
+            current = dispatch.submit(job, pin)
+            return {"job": job_payload(current)}
         job = jobs.create_resumable(
             f"scenario.{definition.scenario_id}",
             job_request,
@@ -4315,7 +4411,7 @@ def create_app(
         finished = jobs.run(job.job_id)
         persist_job(finished)
         if finished.status == "FAILED":
-            raise ValueError(finished.error or "scenario failed")
+            return {"error": "scenario_failed", "job": job_payload(finished)}
         response = dict(finished.result or {})
         response["job"] = job_payload(finished)
         return response
@@ -4329,46 +4425,63 @@ def create_app(
             continue
         jobs.attach_runner(restored_job.job_id, runner_for(restored_definition))
 
-    @app.post("/api/v2/scenarios/player-onboarding/run")
-    def run_onboarding():
-        body = ScenarioRunRequest.model_validate(request.get_json(silent=True) or {})
-        definition = select_scenario("player-onboarding", body.version)
-        return jsonify(launch_scenario(definition, body)), 201
-
     @app.post("/api/v2/scenarios/<path:scenario_id>/run")
     def run_scenario(scenario_id: str):
         body = ScenarioRunRequest.model_validate(request.get_json(silent=True) or {})
         definition = select_scenario(scenario_id, body.version)
-        return jsonify(launch_scenario(definition, body)), 201
+        result = launch_scenario(definition, body)
+        return jsonify(result), 400 if "error" in result else 202 if body.queue else 201
+
+    def durable_job(job_id: uuid.UUID):
+        return dispatch.inspect(job_id) if dispatch else None
 
     @app.get("/api/v2/jobs")
     def job_list():
-        return jsonify([job_payload(item) for item in jobs.list()])
+        rows = {row.job_id: row for row in jobs.list()}
+        if experiment_repository:
+            for saved in experiment_repository.load_jobs():
+                rows[saved.job_id] = durable_job(saved.job_id) if is_dispatched(saved) else saved
+        return jsonify([job_payload(item) for item in rows.values()])
 
     @app.get("/api/v2/jobs/<uuid:job_id>")
     def job_detail(job_id: uuid.UUID):
-        return jsonify(job_payload(jobs.get(job_id)))
+        return jsonify(job_payload(durable_job(job_id) or jobs.get(job_id)))
 
     @app.post("/api/v2/jobs/<uuid:job_id>/cancel")
     def job_cancel(job_id: uuid.UUID):
+        current = durable_job(job_id)
+        if current and is_dispatched(current) and dispatch:
+            return jsonify(job_payload(dispatch.change(job_id, retry=False)))
         cancelled = jobs.cancel(job_id)
         persist_job(cancelled)
         return jsonify(job_payload(cancelled))
 
     @app.post("/api/v2/jobs/<uuid:job_id>/retry")
     def job_retry(job_id: uuid.UUID):
+        current = durable_job(job_id)
+        if current and is_dispatched(current) and dispatch:
+            return jsonify(job_payload(dispatch.change(job_id, retry=True))), 202
         queued = jobs.retry(job_id)
         persist_job(queued)
         finished = jobs.run(job_id)
         persist_job(finished)
         return jsonify(job_payload(finished))
 
+    def refresh_trials() -> None:
+        if experiment_repository:
+            for output in experiment_repository.load_trial_outputs():
+                trials[output.trial_id] = output
+
     @app.get("/api/v2/trials/<uuid:trial_id>")
     def trial_detail(trial_id: uuid.UUID):
+        if trial_id not in trials:
+            refresh_trials()
         return _json(trials[trial_id])
 
     @app.get("/api/v2/reports")
     def report_list():
+        if experiment_repository:
+            reports.update(experiment_repository.load_reports())
         return jsonify(
             [
                 {"report_id": str(report_id), **report.model_dump(mode="json")}
@@ -4378,11 +4491,14 @@ def create_app(
 
     @app.get("/api/v2/reports/<uuid:report_id>")
     def report_detail(report_id: uuid.UUID):
+        if report_id not in reports and experiment_repository:
+            reports.update(experiment_repository.load_reports())
         return _json(reports[report_id])
 
     @app.post("/api/v2/trials/compare")
     def trial_compare():
         payload = request.get_json(silent=True) or {}
+        refresh_trials()
         left = trials[uuid.UUID(str(payload["left_trial_id"]))]
         right = trials[uuid.UUID(str(payload["right_trial_id"]))]
         comparison = compare_reports(left.metrics, right.metrics)

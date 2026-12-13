@@ -189,6 +189,13 @@ def test_two_cookie_clients_invite_act_resynchronize_switch_and_survive_restart(
             assert invitation.value.status == 200
             expect(dm.locator("article.stack-row").filter(has_text=card["name"])).to_have_count(1)
             _, joining = page_for(a_client if user == first else b_client)
+            if user == first:
+                joining.goto(base + "/v2/game", wait_until="networkidle")
+                expect(
+                    joining.get_by_text("No assigned character is available.", exact=False)
+                ).to_be_visible()
+                expect(joining.locator(".map-token")).to_have_count(0)
+                expect(joining.get_by_role("button", name="Send proposal")).to_be_disabled()
             joining.goto(base + "/v2/player", wait_until="networkidle")
             joining.get_by_role("button", name="Accept invitation").click()
             expect(
@@ -290,11 +297,22 @@ def test_two_cookie_clients_invite_act_resynchronize_switch_and_survive_restart(
             ).status_code
             == 200
         )
+        empty = admin.post(
+            "/api/v2/worlds", json={"name": "Unoccupied " + uuid.uuid4().hex[:8]}
+        ).get_json()["world_id"]
+        assert (
+            admin.put(
+                f"/api/v2/admin/users/{first}/worlds/{empty}/roles", json={"roles": ["PLAYER"]}
+            ).status_code
+            == 200
+        )
         a_context, a = page_for(a_client)
         b_context, b = page_for(b_client)
         for page in (a, b):
             page.goto(base + "/v2/game", wait_until="networkidle")
             expect(page.get_by_role("heading", name="Game Console", exact=True)).to_be_visible()
+        switcher = a.get_by_role("combobox", name="Active world", exact=True)
+        switcher.select_option(world_id)
         choose_body(a, a_card["entity_id"])
         expect(a.locator(".map-token")).to_have_count(6)
         expect(
@@ -357,6 +375,29 @@ def test_two_cookie_clients_invite_act_resynchronize_switch_and_survive_restart(
         expect(a.locator(".event-row").filter(has_text=phrase)).to_have_count(0)
         choose_body(a, a_card["entity_id"])
         expect(a.locator(".event-row").filter(has_text=phrase)).to_have_count(1)
+        offline_text = "Hold this private draft while the connection is lost."
+        draft.fill(offline_text)
+        send = a.get_by_role("button", name="Send proposal", exact=True)
+        expect(send).to_be_enabled()
+        a_context.set_offline(True)
+        try:
+            send.click(timeout=3000)
+            expect(a.locator(".command-form [role=alert]")).to_be_visible()
+            expect(draft).to_have_value(offline_text)
+        finally:
+            a_context.set_offline(False)
+        expect(send).to_be_enabled(timeout=10000)
+        expect(draft).to_have_value(offline_text)
+        switcher.select_option(empty)
+        expect(a.get_by_text("No assigned character is available.", exact=False)).to_be_visible()
+        expect(draft).to_have_value("")
+        expect(send).to_be_disabled()
+        expect(a.locator(".map-token")).to_have_count(0)
+        expect(a.locator(".event-row")).to_have_count(0)
+        switcher.select_option(world_id)
+        choose_body(a, a_card["entity_id"])
+        expect(a.locator(".event-row").filter(has_text=phrase)).to_have_count(1)
+        expect(a.locator(".event-row").filter(has_text=offline_text)).to_have_count(0)
         b_context.set_offline(True)
         expect(b.get_by_role("status").filter(has_text="Connection interrupted")).to_be_visible(
             timeout=10000

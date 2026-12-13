@@ -144,7 +144,7 @@ def test_natural_world_setup_and_run_until_actual_capital_arrival(
     initial = read_clock(state_at(app, scope))
     assert initial is not None
     provider = OperatorFixture(
-        {"steps": [{"tool": "world.inspect"}]},
+        *({"steps": [{"tool": "world.inspect"}]} for _ in range(3)),
         {"steps": [{"tool": "world.inspect"}, rivalry]},
         {"steps": [tool(SETUP, definition=world), rivalry]},
         {
@@ -165,6 +165,13 @@ def test_natural_world_setup_and_run_until_actual_capital_arrival(
     runner.provider = provider
     inspection = instruct(admin, scope, "Create three rival factions", "inspect-instead-of-create")
     before = state_at(app, scope).state_hash
+    for retry in (1, 2):
+        assert runner.run_once() == 1
+        pending = task_read(admin, inspection, "QUEUED")["progress"]
+        assert pending["planning_issue"] == "invalid_plan"
+        assert pending["planning_retries"] == retry and pending["receipts"] == []
+        assert state_at(app, scope).state_hash == before
+        ready_to_poll(stack, inspection)
     assert runner.run_once() == 1
     rejection = task_read(admin, inspection, "BLOCKED")["progress"]
     assert rejection["failure"] == "invalid_operator_plan" and rejection["receipts"] == []
@@ -254,7 +261,14 @@ def test_natural_world_setup_and_run_until_actual_capital_arrival(
     observed = task_read(manager, travel, "COMPLETED")["progress"]["receipts"][1]["receipt"]
     assert observed["state_hash"] == reached.state_hash
     assert observed["output"]["checks"][0]["observed"] == {"arrived_at": 6}
-    assert len(provider.requests) == 4
+    assert [request.repair for request in provider.requests] == [
+        None,
+        "invalid_plan",
+        "invalid_plan",
+        None,
+        None,
+        None,
+    ]
     assert player.get(travel).status_code == 403
     assert "Run until the courier" not in player.get(path + "/scene").get_data(as_text=True)
     replay = manager.get(f"/api/v2/branches/{scope['branch_id']}/replay").get_json()

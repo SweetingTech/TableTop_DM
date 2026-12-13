@@ -1215,6 +1215,23 @@ Lifecycle writes cannot retarget a pool to the currently selected UI world.
 Scenario definitions are immutable `(scenario_id, version)` records. A run chooses an explicit
 version or the greatest semantic version, snapshots the base world, creates isolated trial
 branches, samples the cohort, executes trials, applies versioned verifiers, and aggregates facts.
+Scenario Lab pins the selected ID and version together. Each live report must match both.
+The offline onboarding preview is available only when loading the registry in demo mode.
+
+In **Scenario Lab**, choose the scenario and version, cohort size and seeds. Select
+**Run scenario**. If the registry advertises `queue_available`, the console sends
+`queue: true` and the selected version. The server returns HTTP 202 with a job.
+Check its status even after a successful submission. The tab remembers the job ID
+across reloads and polls the job endpoint until the attempt stops. **Stop** cancels
+waiting work immediately and requests cancellation of running work at a safe boundary.
+**Retry** starts a fresh attempt of the pinned request after failure or cancellation.
+There are at most three attempts, including the initial run. Repeating the same launch
+returns the same job. Changing the selected version clears the previous report.
+
+Without the queue flag the API executes inline for compatibility. Inline success returns
+HTTP 201. Inline execution failure returns HTTP 400 with `scenario_failed` and a
+sanitized job. Queued execution failures appear on the job as `FAILED`. A queued retry
+returns HTTP 202 with the updated job. Queueing requires both PostgreSQL and Redis.
 
 ```text
 GET/POST /api/v2/scenarios

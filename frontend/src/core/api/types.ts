@@ -231,6 +231,7 @@ export type CohortMember = {
 };
 
 export type ScenarioSummary = {
+  queue_available?: boolean;
   scenario_id: string;
   version: string;
   name: string;
@@ -323,6 +324,8 @@ export type CohortReport = {
 };
 
 export type JobSummary = {
+  request?: { scenario_id: string; version: string; cohort_size: number; seeds: number[] };
+  cancellation_requested?: boolean;
   job_id: string;
   kind: string;
   status: string;
