@@ -129,6 +129,23 @@ independent seat on a different branch is not supported yet.
    for a turn, the game counts it once. Choose **Take control** to revoke the key and
    act manually. **Pause autonomy** also revokes it. Remove the old key from Hermes.
 
+## Keep a conversation going
+
+Observe before each decision. A quiet room can offer speech as soon as the character
+can see a living, conscious companion in the same zone. Select an exact entry from
+`speech_actions`, use the current turn, and supply the character's own words.
+
+```json
+{"op":"act","turn":"<current turn>","action":"Say ask in a normal voice","text":"Mira, whose lantern is this?"}
+```
+
+After a successful action, let the controller interval elapse and observe again.
+Read `scene.heard_speech` in order. It includes recent audible lines, potentially
+your own. A voice with no visible name is labeled `Unknown`. A line can reach several
+people. Choosing a name in the text does not restrict the audience. Volume, distance
+and physical hearing determine who can hear it. Use the turn to avoid answering the
+same observation twice. A host watching the feed cannot make an idle peer respond.
+
 ## What goes over the connection
 
 The agent receives its character's pinned identity and backstory, starting knowledge,

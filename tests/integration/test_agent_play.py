@@ -7,9 +7,59 @@ from kernel.api.app import create_app
 from tests.integration.test_campaign_checkpoint_retention import manual_capture
 from tests.integration.test_campaign_revision_resume import activate_from
 from tests.integration.test_controller_runner import setup
-from tests.unit.kernel.test_agent_play import ORIGIN, call, connect, rpc
+from tests.unit.kernel.test_agent_play import (
+    ORIGIN,
+    advance_peer_clock,
+    call,
+    connect,
+    normal_speech,
+    rpc,
+)
+from tests.unit.kernel.test_character_binding_api import setup_bound_character
 
 pytestmark = pytest.mark.integration
+
+
+def test_peer_conversation_survives_restart_and_retry(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    monkeypatch.setenv("TTDM_A2A_PUBLIC_URL", ORIGIN)
+    stack = isolated_integration_stack
+    app, first = setup(stack, monkeypatch, tmp_path)
+    _, _, card, game, path, run, _ = first
+    scope = {
+        "world_id": card["world_id"],
+        "canonical_branch_id": path.split("/")[6],
+        "current_run_id": run,
+    }
+    second = setup_bound_character(app, scope=scope, game=game)
+    bystander = setup_bound_character(app, scope=scope, game=game)
+    opener, listener, witness = connect(first), connect(second), connect(bystander)
+    projector = WorldEventProjector(stack.database_url)
+    projector.run_once(limit=1000)
+    observe = {"op": "observe"}
+    client = app.test_client()
+    first_menu = call(client, opener, observe)
+    assert first_menu["scene"]["heard_speech"] == []
+    question = normal_speech(first_menu, "Have you seen Mira tonight?")
+    receipt = call(client, opener, question)
+    assert receipt["accepted"]
+
+    restarted = create_app(artifact_root=tmp_path).test_client()
+    assert call(restarted, opener, question) == receipt
+    projector.run_once(limit=1000)
+    other_menu = call(restarted, listener, observe)
+    heard = other_menu["scene"]["heard_speech"]
+    assert [(row["speaker"], row["text"]) for row in heard] == [(card["name"], question["text"])]
+    reply = normal_speech(other_menu, "She is over by the hearth.")
+    assert call(restarted, listener, reply)["accepted"]
+    projector.run_once(limit=1000)
+    advance_peer_clock(monkeypatch)
+    answered = call(restarted, opener, observe)["scene"]["heard_speech"]
+    assert answered[-1]["text"] == reply["text"]
+    assert answered[-1]["speaker"] == second[2]["name"]
+    overheard = call(restarted, witness, observe)["scene"]["heard_speech"]
+    assert [row["text"] for row in overheard] == [question["text"], reply["text"]]
 
 
 def test_peer_restart_replay_and_limit(isolated_integration_stack, monkeypatch, tmp_path):

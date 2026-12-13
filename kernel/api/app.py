@@ -710,6 +710,11 @@ def create_app(
         fresh.goal_input_reader = simulation.goal_input_reader
         return fresh
 
+    def peer_snapshot(*, auth_only: bool = False) -> SimulationApplication:
+        if durable_control is None:
+            return simulation
+        return durable_control.peer_snapshot(simulation, auth_only=auth_only)
+
     def controller_minds(scope: ControlScope, actor_id: uuid.UUID) -> MindStore:
         if mind_repository is None:
             return minds
@@ -2139,7 +2144,14 @@ def create_app(
         controllers, live_decisions, controller_snapshot, agents.may_play
     )
     agent_origin = register_agent_play(
-        app, portal, controllers, live_decisions, current_user, automation_boundary, agents
+        app,
+        portal,
+        controllers,
+        live_decisions,
+        current_user,
+        automation_boundary,
+        agents,
+        peer_snapshot=peer_snapshot,
     )
 
     @app.delete("/api/v2/dm/games/<uuid:game_id>/members/<uuid:user_id>")

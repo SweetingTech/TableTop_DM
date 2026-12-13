@@ -29,6 +29,12 @@ projected experience, pinned identity and action generation as that runner. The 
 receives an allowlisted live sheet and player knowledge. DM services and model credentials
 remain separate. An epoch change or a restored timeline requires a new grant.
 
+An external player may initiate speech in visible company. The built-in runner keeps its
+own reply timing. Both paths submit the same typed speech command. Durable A2A authorization
+reads fresh control metadata without loading replay logs. A disposable turn view uses the
+current projection, all perception grants, perceived clock events and non-tick history in
+ledger order. It cannot persist replay offsets. Startup and replay retain the full ledger.
+
 ## System shape
 
 A campaign starts with a versioned definition in the canonical branch projection. The setup

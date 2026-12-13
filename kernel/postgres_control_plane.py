@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import uuid
+from typing import Literal
 
 import psycopg2.extras
 
@@ -415,6 +416,25 @@ class PostgresControlPlane:
 
     def hydrate(self, simulation: SimulationApplication) -> None:
         """Reconstruct durable control-plane metadata after bootstrap authorization."""
+        self._hydrate(simulation, purpose="full")
+
+    def peer_snapshot(
+        self, source: SimulationApplication, *, auth_only: bool = False
+    ) -> SimulationApplication:
+        """Build a disposable A2A view without modifying the shared replay history."""
+        fresh = SimulationApplication(source.snapshot_store.root)
+        self._hydrate(fresh, purpose="peer_auth" if auth_only else "peer_turn")
+        # Never persist snapshot offsets calculated from a filtered command history.
+        fresh.configure_durable(source.durable_repository, self.load_projection)
+        fresh.goal_input_reader = source.goal_input_reader
+        return fresh
+
+    def _hydrate(
+        self,
+        simulation: SimulationApplication,
+        *,
+        purpose: Literal["full", "peer_auth", "peer_turn"],
+    ) -> None:
         if self.actor_id is None:
             raise RuntimeError("control plane must be synchronized before hydration")
         simulation.command_history.clear()
@@ -609,6 +629,10 @@ class PostgresControlPlane:
                         started_at=row["started_at"] or row["created_at"],
                     )
 
+                if purpose == "peer_auth":
+                    return
+
+                full_history = purpose == "full"
                 cursor.execute(
                     """
                     SELECT snapshot.*, artifact.uri, artifact.content_hash
@@ -616,8 +640,10 @@ class PostgresControlPlane:
                     JOIN artifacts.objects artifact
                       ON artifact.world_id = snapshot.world_id
                      AND artifact.id = snapshot.artifact_id
+                    WHERE %s
                     ORDER BY snapshot.created_at, snapshot.id
-                    """
+                    """,
+                    (full_history,),
                 )
                 for row in cursor.fetchall():
                     snapshot_id = _uuid(row["id"])
@@ -633,13 +659,18 @@ class PostgresControlPlane:
                         contract_version=row["contract_version"],
                     )
 
+                # The current projection includes all clock effects. Retain every
+                # perceptible event in ledger order, including any perceived ticks.
                 cursor.execute(
                     """
                     SELECT event.*, event.observed_by::text[] AS observed_by,
                            event.visible_to::text[] AS visible_to
                     FROM sim.events event
+                    WHERE %s OR event.event_type <> 'tabletop.clock.tick'
+                       OR event.event_id IN (SELECT event_id FROM sim.event_perceptions)
                     ORDER BY event.seq_id
-                    """
+                    """,
+                    (full_history,),
                 )
                 event_fields = set(EventEnvelopeV2.model_fields)
                 for row in cursor.fetchall():
@@ -665,6 +696,7 @@ class PostgresControlPlane:
                     grant = PerceptionGrant.model_validate(dict(row))
                     simulation.perceptions[(grant.event_id, grant.observer_entity_id)] = grant
 
+                # A clock tick is never a player decision or a peer's retry.
                 cursor.execute(
                     """
                     SELECT command.*, event.decision_trace_id,
@@ -675,8 +707,10 @@ class PostgresControlPlane:
                       ON event.run_id = command.run_id
                      AND event.actor_id = command.actor_id
                      AND event.idempotency_key = command.idempotency_key
+                    WHERE %s OR command.command_type <> 'tabletop.clock.tick'
                     ORDER BY command.branch_id, command.seq_id
-                    """
+                    """,
+                    (full_history,),
                 )
                 for row in cursor.fetchall():
                     branch_id = _uuid(row["branch_id"])
@@ -713,6 +747,8 @@ class PostgresControlPlane:
                         )
                     )
 
+        if not full_history:
+            return
         snapshots_by_branch: dict[uuid.UUID, list[SnapshotManifest]] = {}
         for manifest in simulation.snapshots.values():
             snapshots_by_branch.setdefault(manifest.branch_id, []).append(manifest)

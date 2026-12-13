@@ -101,6 +101,49 @@ def _party_travel_options(
     return move_weights, tuple(choices)
 
 
+def _speech_actions() -> tuple[DecisionAction, ...]:
+    return tuple(
+        DecisionAction(
+            action=f"Say {intent.lower()} in a {volume.lower()} voice",
+            command_type="tabletop.dialogue.speak",
+            parameters=SpeechRequest(text=text, volume=volume).model_dump(mode="json"),
+        )
+        for intent, text in SPEECH.items()
+        for volume in VOLUMES
+    )
+
+
+def peer_actions(
+    scene: PerceivedScene, actions: tuple[DecisionAction, ...]
+) -> tuple[DecisionAction, ...]:
+    """Let a delegated player initiate speech without changing stand-in reply cadence.
+
+    Only extend a nonempty, already authorized menu. Never use unseen bodies to
+    decide whether to offer an action. The emission determines who actually hears it.
+    """
+    if not actions or any(a.command_type == "tabletop.dialogue.speak" for a in actions):
+        return actions
+    origin = next(
+        (
+            row.position
+            for row in scene.perceived_entities
+            if row.entity_id == scene.observer_entity_id
+        ),
+        None,
+    )
+    if origin and any(
+        row.entity_id != scene.observer_entity_id
+        and row.knowledge_state == "VISIBLE"
+        and row.position is not None
+        and row.position.zone_id == origin.zone_id
+        and (row.health is None or row.health > 0)
+        and row.status not in {"DEAD", "DEFEATED", "UNCONSCIOUS", "INCAPACITATED"}
+        for row in scene.perceived_entities
+    ):
+        return actions + _speech_actions()
+    return actions
+
+
 def character_action_candidates(
     scene: PerceivedScene,
     *,
@@ -161,15 +204,7 @@ def character_action_candidates(
     if frame is not None and persona is not None:
         actions += _invitation_actions(scene, persona, frame)
     if frame is not None and frame.speech_ready:
-        actions += tuple(
-            DecisionAction(
-                action=f"Say {intent.lower()} in a {volume.lower()} voice",
-                command_type="tabletop.dialogue.speak",
-                parameters=SpeechRequest(text=text, volume=volume).model_dump(mode="json"),
-            )
-            for intent, text in SPEECH.items()
-            for volume in VOLUMES
-        )
+        actions += _speech_actions()
     if frame is not None and actor.has_capabilities(attack_definition().required_capabilities):
         actions += tuple(
             DecisionAction(
