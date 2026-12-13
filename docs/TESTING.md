@@ -185,6 +185,12 @@ The existing world-time lane runs separate processes without viewers and tests r
 Its restart test uses a dedicated migrated database. Both subprocesses still compete on the
 same due clock, and their deadline and exact persisted-tick assertions are unchanged.
 
+The [four-witness regression](../tests/integration/test_four_witnesses.py) stops projection
+after the speaker and three nearby NPCs have received an utterance, before outbox
+acknowledgement. A new API instance and projector retry the same event. Check the original
+observation IDs, four-decimal confidence, hidden distant listener, restricted mind reads
+and operator queue depth before and after recovery.
+
 The projector-ordering integration case holds one event at the branch head while a second
 worker attempts to claim later work. It interrupts projection after persisting observations,
 checks that character advice waits through the retry, and verifies each original observation
