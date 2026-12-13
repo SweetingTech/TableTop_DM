@@ -546,7 +546,7 @@ lapses — an account cannot be held locked by guessing at its username.
    - importing a JSON character template.
 4. The dashboard displays class, ancestry, background, level, hit points, armor class, movement,
    ability scores, and `ALIVE`, `DEAD`, or `RETIRED` status.
-5. A DM can assign that character to the player's game membership.
+5. Accept a player invitation, then have the DM assign the playable character.
 
 Routes:
 
@@ -556,6 +556,8 @@ POST   /api/v2/player/characters
 PATCH  /api/v2/player/characters/{character_id}
 DELETE /api/v2/player/characters/{character_id}
 GET    /api/v2/games
+GET    /api/v2/games/invitations
+POST   /api/v2/games/{game_id}/invitation
 GET    /api/v2/games/{game_id}/sessions
 ```
 
@@ -685,8 +687,28 @@ PATCH  /api/v2/dm/games/{game_id}/sessions/{session_id}
 DM notes do not appear in player responses. Co-DM membership requires the user's DM world role;
 Player membership requires the Player world role.
 
-The roster editor explicitly selects Player or Co-DM and supports assigning a character on
-invitation or updating an existing member. Its character lookup requires game-host authority
+Use `?view=dm` for managed tables and `?view=player` for joined player tables. The player
+dashboard also requests sessions with `?view=player`, including for dual-role users.
+The eligible-user response contains only `user_id`, `profile.display_name` and the requested
+world's roles. A current world role and a matching game role are checked on each request.
+
+Invitations reserve one of 1–20 player places. Co-DMs do not occupy player places. A PUT may
+suggest a character, but an INVITED seat has no session access or new body grant.
+On older installations a pending invitation may already control a body. If the game reports
+that existing grant, the DM must remove the seat and invite again before the player responds.
+Removing it leaves the character and its history intact. A separate accepted assignment for
+the same character keeps its control. The invitee
+answers via POST with `accept` (boolean), `membership_role` and the exact suggested
+`character_id` or null. Decline records LEFT and frees capacity. Acceptance records JOINED.
+The DM then selects a character and updates the member to make the seat READY. Switching roles
+requires fresh consent. A host who holds the player role can directly assign their own READY seat.
+DELETE records REMOVED. Revoke assignments before deleting a hosted game.
+
+Session POST creates a new row. PATCH requires a matching game and session or returns 404.
+Send a time with offset in `scheduled_for`, or null to clear it. Fields omitted on PATCH remain
+unchanged. Status accepts SCHEDULED, LIVE, PAUSED, COMPLETED and CANCELLED.
+
+The roster editor explicitly selects Player or Co-DM. Its character lookup requires game-host authority
 and a target account with Player authority in that world; it returns only character ID, name,
 class, level, and status for characters belonging to that player and either this world or no
 world yet. It excludes character sheets and backstory. Assignment rejects missing characters,
@@ -702,7 +724,7 @@ still assigns it to the same human.
 Deleting a member explicitly removes that human seat. On last-seat removal it keeps the body,
 resources, card, persona and experience, clears human control, pauses any autonomous runtime and
 increments its epoch to fence queued actions. The account's independent world roles remain.
-Reinviting the same character restores its human control and preserves history. Removal is
+After fresh acceptance, reassigning the same character restores human control and preserves history. Removal is
 different from a player handing off to an autonomous stand-in or disconnecting from a browser.
 
 Changing the selected user or membership role immediately clears old character choices and lookup

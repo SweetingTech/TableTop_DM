@@ -20,6 +20,7 @@ def finalize_member(
     user_id: uuid.UUID,
     member: GameMember | None,
     *,
+    expected_member: GameMember | None = None,
     target_entity_id: uuid.UUID | None = None,
     dsn: str | None = None,
 ) -> None:
@@ -41,22 +42,46 @@ def finalize_member(
                 )
                 if cursor.fetchone() is None:
                     raise ValueError("world branch is unavailable")
+                cursor.execute(
+                    "SELECT id FROM tabletop.games WHERE id=%s FOR UPDATE", (str(game_id),)
+                )
+                if cursor.fetchone() is None:
+                    raise KeyError(game_id)
         previous_game = portal._hosted(actor, game_id)
-        previous = next((row for row in previous_game.members if row.user_id == user_id), None)
+        previous = previous_game.member(user_id)
+        if member is not None:
+            if previous != expected_member:
+                raise ValueError("seat changed, reload the roster")
+            account = portal.identities.get_account(user_id)
+            required = "PLAYER" if member.membership_role == "PLAYER" else "DM"
+            if (
+                not account
+                or not account.is_active
+                or required not in account.roles_for(game.world_id)
+            ):
+                raise PermissionError("current world role required")
+            previous_game.check_capacity(member)
+            if target_entity_id is not None and not (member.accepted and member.character_id):
+                raise PermissionError("accepted character assignment required")
         desired: dict[uuid.UUID, uuid.UUID | None] = {}
         if (
             previous
+            and previous.membership_role == "PLAYER"
             and previous.character_id
-            and (member is None or previous.character_id != member.character_id)
+            and (
+                member is None
+                or not member.accepted
+                or previous.character_id != member.character_id
+            )
         ):
             card = portal.repository.get_character(previous.character_id)
-            shared = any(
-                other.game_id != game_id
-                and other.world_id == game.world_id
-                and any(row.character_id == previous.character_id for row in other.members)
-                for other in portal.repository.list_games()
-            )
-            if card and card.entity_id and not shared:
+            if (
+                card
+                and card.entity_id
+                and card.world_id == game.world_id
+                and card.owner_user_id == user_id
+                and not portal.other_assignment(previous_game, previous)
+            ):
                 desired[card.entity_id] = None
         if target_entity_id is not None:
             account = portal.identities.get_account(user_id)
@@ -81,12 +106,26 @@ def finalize_member(
                     if row is None:
                         raise ValueError("member body is unavailable")
                     current = uuid.UUID(str(row[0])) if row[0] else None
+            if controller is None:
+                prior_owner = portal.identities.get_account(user_id)
+                if prior_owner is None or current != prior_owner.actor_id:
+                    continue
             if current != controller:
                 changes.append({"entity_id": entity_id, "controller_actor_id": controller})
 
         def publish():
             if member is None:
-                portal.repository.remove_member(game_id, user_id)
+                if previous is not None:
+                    portal.repository.set_member(
+                        game_id,
+                        previous.model_copy(
+                            update={
+                                "status": "REMOVED",
+                                "character_id": None,
+                                "character_name": None,
+                            }
+                        ),
+                    )
             else:
                 portal.repository.set_member(game_id, member)
 
@@ -128,7 +167,12 @@ def finalize_member(
                 raise
 
     if dsn is None:
-        simulation.read_reference(finish)
+
+        def finish_reference():
+            with portal.repository.game_write(game_id, actor.actor_id):
+                finish()
+
+        simulation.read_reference(finish_reference)
     else:
         with unit_of_work(actor_id=actor.actor_id, dsn=dsn) as connection:
             finish(connection)

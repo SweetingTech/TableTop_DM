@@ -173,7 +173,10 @@ Then:
 2. Under **Players in game**, choose an eligible account.
 3. Select that account's **Playable character** in this world for a playable seat.
 4. Select **Invite**.
-5. Confirm the new roster entry, playable character, and membership status.
+5. Ask the invitee to accept under **Player Dashboard → My games** or **Dungeon Master**
+   for a co-DM. Choose **Check invitations** if the page was already open.
+6. Select **Refresh roster**, choose the joined player and their playable character,
+   then **Update member**. Confirm **READY**. A declined invitation frees its place.
 
 A player's saved character can be bound to their membership. Once bound, the player receives
 permission to act through that specific embodied character—not administrative control over other
@@ -270,7 +273,7 @@ game actions for live changes. Deleting a character requires browser confirmatio
 
 ### 4. Join and play a hosted game
 
-1. Ask the DM to invite the account to the hosted game and assign the intended saved character.
+1. Ask the DM to invite the account, accept under **My games**, then ask the DM to assign the intended saved character.
 2. Check **My games** in Player Dashboard for the game and its current status.
 3. Open **Game Console** after the character has been bound to an embodied entity.
 4. Select the authorized character viewpoint.

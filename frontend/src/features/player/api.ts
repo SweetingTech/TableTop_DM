@@ -97,5 +97,25 @@ export async function deleteCharacter(characterId: string): Promise<void> {
 }
 
 export async function listGames(): Promise<HostedGame[]> {
-  return unpackItems(await apiRequest<HostedGame[] | { items?: HostedGame[] }>("/games"));
+  return unpackItems(await apiRequest<HostedGame[] | { items?: HostedGame[] }>("/games?view=player"));
+}
+
+export type TableInvitation = {
+  game_id: string;
+  name: string;
+  world_id: string;
+  membership_role: "PLAYER" | "CO_DM";
+  character_id: string | null;
+  character_name: string | null;
+};
+
+export async function listInvitations(): Promise<TableInvitation[]> {
+  return unpackItems(await apiRequest<{ items: TableInvitation[] }>("/games/invitations"));
+}
+
+export async function answerInvitation(invite: TableInvitation, accept: boolean) {
+  return apiRequest<GameMember>(`/games/${invite.game_id}/invitation`, {
+    method: "POST",
+    body: JSON.stringify({ accept, membership_role: invite.membership_role, character_id: invite.character_id }),
+  });
 }

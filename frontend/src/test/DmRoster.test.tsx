@@ -30,6 +30,20 @@ function pendingCharacters() {
 }
 
 describe("DM roster character assignment", () => {
+  it("requests fresh consent when switching an accepted seat to co-DM", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.assignableCharacters).mockResolvedValue([character]);
+    render(<RosterEditor game={{ ...game, members: [{ user_id: "player", username: "mira",
+      display_name: "Mira", membership_role: "PLAYER", status: "READY" }] }}
+      eligible={[player]} onOperation={operation} />);
+    await user.selectOptions(screen.getByLabelText("Eligible user"), "player");
+    await user.selectOptions(screen.getByLabelText("Membership role"), "CO_DM");
+    await user.click(screen.getByRole("button", { name: "Update member" }));
+    expect(api.setMember).toHaveBeenLastCalledWith("game", {
+      user_id: "player", membership_role: "CO_DM", status: "INVITED", character_id: null,
+    });
+  });
+
   it("sends the selected character and lets a dual-role account play or co-DM explicitly", async () => {
     vi.mocked(api.assignableCharacters).mockResolvedValue([character]);
     const user = userEvent.setup();

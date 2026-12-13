@@ -4,6 +4,8 @@ from __future__ import annotations
 import random
 import threading
 import uuid
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, contextmanager
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
@@ -15,7 +17,7 @@ from domains.tabletop.character_identity import IDENTITY_SHEET_KEY, CharacterIde
 from identity.models import UserAccount
 from identity.repository import IdentityRepository
 from identity.service import IdentityService
-from kernel.database import transaction
+from kernel.database import transaction, unit_of_work
 
 ABILITIES = ("strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma")
 CLASSES = (
@@ -97,6 +99,14 @@ class GameMember(BaseModel):
     status: str
     joined_at: datetime | None = None
 
+    @property
+    def accepted(self) -> bool:
+        return self.status in {"JOINED", "READY"}
+
+    @property
+    def reserves_place(self) -> bool:
+        return self.membership_role == "PLAYER" and (self.accepted or self.status == "INVITED")
+
 
 class HostedGame(BaseModel):
     model_config = ConfigDict(frozen=True)
@@ -113,6 +123,22 @@ class HostedGame(BaseModel):
     members: tuple[GameMember, ...] = ()
     created_at: datetime
     updated_at: datetime
+
+    def member(self, user_id: uuid.UUID) -> GameMember | None:
+        return next((row for row in self.members if row.user_id == user_id), None)
+
+    def check_capacity(self, candidate: GameMember | None = None) -> None:
+        if candidate is not None and not candidate.reserves_place:
+            return  # Allow an overbooked legacy table to release a seat.
+        if not 1 <= self.max_players <= 20:
+            raise ValueError("player limit must be between 1 and 20")
+        occupied = sum(
+            row.reserves_place
+            for row in self.members
+            if candidate is None or row.user_id != candidate.user_id
+        )
+        if occupied + int(bool(candidate and candidate.reserves_place)) > self.max_players:
+            raise ValueError("game is full, including pending player invitations")
 
 
 class HostedSession(BaseModel):
@@ -132,6 +158,9 @@ class HostedSession(BaseModel):
 
 
 class PortalRepository(Protocol):
+    def game_write(
+        self, game_id: uuid.UUID, actor_id: uuid.UUID
+    ) -> AbstractContextManager[None]: ...
     def list_characters(
         self, *, owner_user_id: uuid.UUID | None = None
     ) -> tuple[CharacterRecord, ...]: ...
@@ -161,7 +190,7 @@ class PortalRepository(Protocol):
     def set_member(self, game_id: uuid.UUID, member: GameMember) -> None: ...
     def remove_member(self, game_id: uuid.UUID, user_id: uuid.UUID) -> None: ...
     def list_sessions(self, game_id: uuid.UUID) -> tuple[HostedSession, ...]: ...
-    def save_session(self, session: HostedSession) -> HostedSession: ...
+    def save_session(self, session: HostedSession, *, update: bool) -> HostedSession: ...
 
 
 class InMemoryPortalRepository:
@@ -169,6 +198,7 @@ class InMemoryPortalRepository:
         self.characters: dict[uuid.UUID, CharacterRecord] = {}
         self.revisions: dict[uuid.UUID, list[CharacterCardRevision]] = {}
         self._card_lock = threading.RLock()
+        self._game_lock = threading.RLock()
         self.protected_characters: set[uuid.UUID] = set()
         self.games: dict[uuid.UUID, HostedGame] = {}
         self.sessions: dict[uuid.UUID, HostedSession] = {}
@@ -259,14 +289,24 @@ class InMemoryPortalRepository:
         del self.characters[character_id]
         self.revisions.pop(character_id, None)
 
+    @contextmanager
+    def game_write(self, game_id: uuid.UUID, actor_id: uuid.UUID) -> Iterator[None]:
+        with self._game_lock:
+            if game_id not in self.games:
+                raise KeyError(game_id)
+            yield
+
     def list_games(self) -> tuple[HostedGame, ...]:
-        return tuple(self.games.values())
+        with self._game_lock:
+            return tuple(self.games.values())
 
     def get_game(self, game_id: uuid.UUID) -> HostedGame | None:
-        return self.games.get(game_id)
+        with self._game_lock:
+            return self.games.get(game_id)
 
     def save_game(self, game: HostedGame) -> HostedGame:
-        self.games[game.game_id] = game
+        with self._game_lock:
+            self.games[game.game_id] = game
         return game
 
     def delete_game(self, game_id: uuid.UUID) -> None:
@@ -276,14 +316,14 @@ class InMemoryPortalRepository:
         self.sessions = {key: row for key, row in self.sessions.items() if row.game_id != game_id}
 
     def set_member(self, game_id: uuid.UUID, member: GameMember) -> None:
-        game = self.games.get(game_id)
-        if game is None:
-            raise KeyError(game_id)
-        members = {row.user_id: row for row in game.members}
-        members[member.user_id] = member
-        self.games[game_id] = game.model_copy(
-            update={"members": tuple(members.values()), "updated_at": datetime.now().astimezone()}
-        )
+        with self._game_lock:
+            game = self.games[game_id]
+            game.check_capacity(member)
+            members = {row.user_id: row for row in game.members}
+            members[member.user_id] = member
+            self.games[game_id] = game.model_copy(
+                update={"members": tuple(members.values()), "updated_at": datetime.now(UTC)}
+            )
 
     def remove_member(self, game_id: uuid.UUID, user_id: uuid.UUID) -> None:
         game = self.games.get(game_id)
@@ -297,16 +337,32 @@ class InMemoryPortalRepository:
         )
 
     def list_sessions(self, game_id: uuid.UUID) -> tuple[HostedSession, ...]:
-        return tuple(row for row in self.sessions.values() if row.game_id == game_id)
+        with self._game_lock:
+            return tuple(row for row in self.sessions.values() if row.game_id == game_id)
 
-    def save_session(self, session: HostedSession) -> HostedSession:
-        self.sessions[session.session_id] = session
+    def save_session(self, session: HostedSession, *, update: bool) -> HostedSession:
+        with self._game_lock:
+            previous = self.sessions.get(session.session_id)
+            if update != bool(previous) or previous and previous.game_id != session.game_id:
+                raise KeyError(session.session_id)
+            self.sessions[session.session_id] = session
         return session
 
 
 class PostgresPortalRepository:
     def __init__(self, dsn: str) -> None:
         self._dsn = dsn
+
+    @contextmanager
+    def game_write(self, game_id: uuid.UUID, actor_id: uuid.UUID) -> Iterator[None]:
+        with unit_of_work(actor_id=actor_id, dsn=self._dsn) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT id FROM tabletop.games WHERE id=%s FOR UPDATE", (str(game_id),)
+                )
+                if cursor.fetchone() is None:
+                    raise KeyError(game_id)
+            yield
 
     def list_characters(
         self, *, owner_user_id: uuid.UUID | None = None
@@ -507,6 +563,22 @@ class PostgresPortalRepository:
         with transaction(dsn=self._dsn) as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
+                    "SELECT max_players FROM tabletop.games WHERE id=%s FOR UPDATE", (str(game_id),)
+                )
+                game = cursor.fetchone()
+                if game is None:
+                    raise KeyError(game_id)
+                # Read after locking, on this connection, to see the last seat's commit.
+                if member.reserves_place:
+                    cursor.execute(
+                        "SELECT count(*) FROM tabletop.game_members WHERE game_id=%s "
+                        "AND user_id<>%s AND membership_role='PLAYER' AND status IN ('INVITED','JOINED','READY')",
+                        (str(game_id), str(member.user_id)),
+                    )
+                    occupied = cursor.fetchone()
+                    if occupied is None or occupied[0] >= game[0]:
+                        raise ValueError("game is full, including pending player invitations")
+                cursor.execute(
                     """
                     INSERT INTO tabletop.game_members(game_id,user_id,character_id,membership_role,status,joined_at)
                     VALUES (%s,%s,%s,%s,%s,%s)
@@ -540,16 +612,34 @@ class PostgresPortalRepository:
                 )
                 return tuple(self._session(dict(row)) for row in cursor.fetchall())
 
-    def save_session(self, session: HostedSession) -> HostedSession:
+    def save_session(self, session: HostedSession, *, update: bool) -> HostedSession:
         with transaction(dsn=self._dsn) as connection:
             with connection.cursor() as cursor:
+                if update:
+                    cursor.execute(
+                        "UPDATE tabletop.game_sessions SET title=%s,scheduled_for=%s,status=%s,"
+                        "public_notes=%s,dm_notes=%s,started_at=%s,ended_at=%s,updated_at=%s "
+                        "WHERE game_id=%s AND id=%s",
+                        (
+                            session.title,
+                            session.scheduled_for,
+                            session.status,
+                            session.public_notes,
+                            session.dm_notes or "",
+                            session.started_at,
+                            session.ended_at,
+                            session.updated_at,
+                            str(session.game_id),
+                            str(session.session_id),
+                        ),
+                    )
+                    if cursor.rowcount != 1:
+                        raise KeyError(session.session_id)
+                    return session
                 cursor.execute(
                     """
                     INSERT INTO tabletop.game_sessions(id,game_id,title,scheduled_for,status,public_notes,dm_notes,started_at,ended_at,created_at,updated_at)
                     VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
-                    ON CONFLICT (id) DO UPDATE SET title=excluded.title,scheduled_for=excluded.scheduled_for,
-                      status=excluded.status,public_notes=excluded.public_notes,dm_notes=excluded.dm_notes,
-                      started_at=excluded.started_at,ended_at=excluded.ended_at,updated_at=excluded.updated_at
                     """,
                     (
                         str(session.session_id),
@@ -677,7 +767,8 @@ class TabletopPortalService:
         account = self.identities.get_account(user_id)
         if account is None or not account.is_active:
             raise KeyError(user_id)
-        IdentityService.require_world_role(account, game.world_id, "PLAYER")
+        if "PLAYER" not in account.roles_for(game.world_id):
+            raise PermissionError("current world role required")
         return tuple(
             character
             for character in self.repository.list_characters(owner_user_id=user_id)
@@ -795,23 +886,145 @@ class TabletopPortalService:
             source_owner_id=actor.user_id if require_card_access and not actor.is_admin else None,
         )
 
-    def list_games(self, actor: UserAccount) -> tuple[HostedGame, ...]:
+    def _current(self, actor: UserAccount) -> UserAccount:
+        # A caller's cached grants can only narrow its current authority.
+        live = self.identities.get_account(actor.user_id)
+        if not live or not live.is_active or not actor.is_active or live.actor_id != actor.actor_id:
+            raise PermissionError("active account required")
+        return actor.model_copy(
+            update={
+                "global_roles": actor.global_roles & live.global_roles,
+                "world_roles": tuple(
+                    grant.model_copy(update={"roles": grant.roles & live.roles_for(grant.world_id)})
+                    for grant in actor.world_roles
+                ),
+            }
+        )
+
+    @staticmethod
+    def _manages(actor: UserAccount, game: HostedGame) -> bool:
+        member = game.member(actor.user_id)
+        return actor.is_admin or (
+            "DM" in actor.roles_for(game.world_id)
+            and (
+                actor.user_id == game.host_user_id
+                or bool(member and member.accepted and member.membership_role == "CO_DM")
+            )
+        )
+
+    @staticmethod
+    def _plays(actor: UserAccount, game: HostedGame) -> bool:
+        member = game.member(actor.user_id)
+        return bool(
+            member
+            and member.accepted
+            and member.membership_role == "PLAYER"
+            and "PLAYER" in actor.roles_for(game.world_id)
+        )
+
+    def list_games(self, actor: UserAccount, *, view: str = "all") -> tuple[HostedGame, ...]:
+        actor = self._current(actor)
         if not actor.is_admin and not actor.has_player_role and not actor.has_dm_role:
             raise PermissionError("a Player or Dungeon Master role is required")
-        games = self.repository.list_games()
-        if actor.is_admin:
-            return games
-        return tuple(
-            game
-            for game in games
-            if game.host_user_id == actor.user_id
-            or any(member.user_id == actor.user_id for member in game.members)
+        if view not in {"all", "dm", "player"}:
+            raise ValueError("unknown game view")
+        visible = []
+        for game in self.repository.list_games():
+            if view != "player" and self._manages(actor, game):
+                visible.append(game)
+            elif view != "dm" and self._plays(actor, game):
+                visible.append(
+                    game.model_copy(
+                        update={"members": tuple(row for row in game.members if row.accepted)}
+                    )
+                )
+        return tuple(visible)
+
+    def invitations(self, actor: UserAccount) -> list[dict[str, Any]]:
+        actor = self._current(actor)
+        invitations = []
+        for game in self.repository.list_games():
+            member = game.member(actor.user_id)
+            if member is None or member.status != "INVITED":
+                continue
+            required = "DM" if member.membership_role == "CO_DM" else "PLAYER"
+            if required in actor.roles_for(game.world_id):
+                invitations.append(
+                    {
+                        "game_id": str(game.game_id),
+                        "world_id": str(game.world_id),
+                        "name": game.name,
+                        "membership_role": member.membership_role,
+                        "character_name": member.character_name,
+                        "character_id": str(member.character_id) if member.character_id else None,
+                    }
+                )
+        return invitations
+
+    def other_assignment(self, game: HostedGame, member: GameMember) -> bool:
+        return any(
+            other.game_id != game.game_id
+            and other.world_id == game.world_id
+            and (row := other.member(member.user_id)) is not None
+            and row.membership_role == "PLAYER"
+            and row.accepted
+            and row.character_id == member.character_id
+            for other in self.repository.list_games()
         )
+
+    def answer_invitation(
+        self,
+        actor: UserAccount,
+        game_id: uuid.UUID,
+        *,
+        accept: bool,
+        membership_role: str,
+        character_id: uuid.UUID | None,
+        already_controls: Callable[[uuid.UUID, uuid.UUID, uuid.UUID], bool] | None = None,
+    ) -> GameMember:
+        with self.repository.game_write(game_id, actor.actor_id):
+            actor = self._current(actor)
+            game = self._game(game_id)
+            member = game.member(actor.user_id)
+            if not member or member.status != "INVITED":
+                raise PermissionError("pending invitation required")
+            required = "DM" if member.membership_role == "CO_DM" else "PLAYER"
+            if required not in actor.roles_for(game.world_id):
+                raise PermissionError("current world role required")
+            if (membership_role, character_id) != (member.membership_role, member.character_id):
+                raise ValueError("invitation changed, reload before responding")
+            # Earlier installs published control on invite. Don't orphan a live grant
+            # by clearing the last pointer to it during a player-only transaction.
+            card = self.repository.get_character(character_id) if character_id else None
+            if (
+                card
+                and card.entity_id
+                and card.world_id == game.world_id
+                and not self.other_assignment(game, member)
+                and (
+                    already_controls is None
+                    or already_controls(game.world_id, card.entity_id, actor.actor_id)
+                )
+            ):
+                raise ValueError(
+                    "existing character control requires the DM to remove and resend this invitation"
+                )
+            # Only the manager's subsequent assignment can create a body or grant control.
+            updated = member.model_copy(
+                update={
+                    "status": "JOINED" if accept else "LEFT",
+                    "joined_at": datetime.now(UTC) if accept else None,
+                    "character_id": None,
+                    "character_name": None,
+                }
+            )
+            self.repository.set_member(game_id, updated)
+            return updated
 
     def create_game(self, actor: UserAccount, payload: dict[str, Any]) -> HostedGame:
         world_id = uuid.UUID(str(payload["world_id"]))
-        IdentityService.require_world_role(actor, world_id, "DM")
-        now = datetime.now().astimezone()
+        IdentityService.require_world_role(self._current(actor), world_id, "DM")
+        now = datetime.now(UTC)
         game = HostedGame(
             game_id=uuid.uuid4(),
             world_id=world_id,
@@ -825,29 +1038,45 @@ class TabletopPortalService:
             created_at=now,
             updated_at=now,
         )
+        game.check_capacity()
         return self.repository.save_game(game)
 
     def update_game(
         self, actor: UserAccount, game_id: uuid.UUID, payload: dict[str, Any]
     ) -> HostedGame:
-        game = self._hosted(actor, game_id)
-        allowed = {"name", "description", "status", "max_players", "safety_notes", "house_rules"}
-        updates = {key: value for key, value in payload.items() if key in allowed}
-        if "status" in updates:
-            updates["status"] = str(updates["status"]).upper()
-        updates["updated_at"] = datetime.now().astimezone()
-        return self.repository.save_game(game.model_copy(update=updates))
+        with self.repository.game_write(game_id, actor.actor_id):
+            game = self._hosted(actor, game_id)
+            allowed = {
+                "name",
+                "description",
+                "status",
+                "max_players",
+                "safety_notes",
+                "house_rules",
+            }
+            updates = {key: value for key, value in payload.items() if key in allowed}
+            if "status" in updates:
+                updates["status"] = str(updates["status"]).upper()
+            updates["updated_at"] = datetime.now(UTC)
+            updated = game.model_copy(update=updates)
+            if "max_players" in updates:
+                updated.check_capacity()
+            return self.repository.save_game(updated)
 
     def delete_game(self, actor: UserAccount, game_id: uuid.UUID) -> None:
-        self._hosted(actor, game_id)
-        self.repository.delete_game(game_id)
+        with self.repository.game_write(game_id, actor.actor_id):
+            game = self._hosted(actor, game_id)
+            if any(row.character_id for row in game.members):
+                raise ValueError("remove character assignments before deleting a game")
+            self.repository.delete_game(game_id)
 
     def set_member(
         self, actor: UserAccount, game_id: uuid.UUID, payload: dict[str, Any]
     ) -> HostedGame:
-        game, member, _ = self.prepare_member(actor, game_id, payload)
-        self.repository.set_member(game_id, member)
-        return self.repository.get_game(game_id) or game
+        with self.repository.game_write(game_id, actor.actor_id):
+            game, member, _ = self.prepare_member(actor, game_id, payload)
+            self.repository.set_member(game_id, member)
+            return self.repository.get_game(game_id) or game
 
     def prepare_member(
         self, actor: UserAccount, game_id: uuid.UUID, payload: dict[str, Any]
@@ -861,7 +1090,8 @@ class TabletopPortalService:
             raise KeyError(user_id)
         membership_role = str(payload.get("membership_role", "PLAYER")).upper()
         required = "DM" if membership_role == "CO_DM" else "PLAYER"
-        IdentityService.require_world_role(account, game.world_id, required)
+        if required not in account.roles_for(game.world_id):
+            raise PermissionError("current world role required")
         character_id = (
             uuid.UUID(str(payload["character_id"])) if payload.get("character_id") else None
         )
@@ -874,7 +1104,15 @@ class TabletopPortalService:
             raise ValueError("assigned character must belong to this world")
         if character and membership_role != "PLAYER":
             raise ValueError("only player memberships can have an assigned character")
-        previous = next((row for row in game.members if row.user_id == user_id), None)
+        previous = game.member(user_id)
+        accepted = bool(
+            previous and previous.accepted and previous.membership_role == membership_role
+        )
+        if user_id == actor.user_id and payload.get("status") in {"READY", "JOINED"}:
+            accepted = True
+        if not accepted and payload.get("status") in {"READY", "JOINED"}:
+            raise PermissionError("only the invited account can accept a seat")
+        status = ("READY" if character else "JOINED") if accepted else "INVITED"
         member = GameMember(
             user_id=user_id,
             username=account.username,
@@ -882,37 +1120,26 @@ class TabletopPortalService:
             character_id=character_id,
             character_name=character.name if character else None,
             membership_role=membership_role,
-            status=str(payload.get("status", "INVITED")).upper(),
-            joined_at=(
-                previous.joined_at
-                if previous and previous.joined_at
-                else datetime.now().astimezone()
-            )
-            if str(payload.get("status", "INVITED")).upper() in {"JOINED", "READY"}
+            status=status,
+            joined_at=((previous.joined_at if previous else None) or datetime.now(UTC))
+            if accepted
             else None,
         )
+        game.check_capacity(member)
         return game, member, character
 
     def remove_member(self, actor: UserAccount, game_id: uuid.UUID, user_id: uuid.UUID) -> None:
         self._hosted(actor, game_id)
         self.repository.remove_member(game_id, user_id)
 
-    def list_sessions(self, actor: UserAccount, game_id: uuid.UUID) -> tuple[HostedSession, ...]:
+    def list_sessions(
+        self, actor: UserAccount, game_id: uuid.UUID, *, player_view: bool = False
+    ) -> tuple[HostedSession, ...]:
+        actor = self._current(actor)
         game = self._game(game_id)
-        if (
-            not actor.is_admin
-            and game.host_user_id != actor.user_id
-            and not any(member.user_id == actor.user_id for member in game.members)
-        ):
-            raise PermissionError("game membership required")
-        dm_view = (
-            actor.is_admin
-            or game.host_user_id == actor.user_id
-            or any(
-                member.user_id == actor.user_id and member.membership_role == "CO_DM"
-                for member in game.members
-            )
-        )
+        dm_view = not player_view and self._manages(actor, game)
+        if not dm_view and not self._plays(actor, game):
+            raise PermissionError("accepted game membership and current world role required")
         rows = self.repository.list_sessions(game_id)
         return rows if dm_view else tuple(row.model_copy(update={"dm_notes": None}) for row in rows)
 
@@ -923,19 +1150,29 @@ class TabletopPortalService:
         payload: dict[str, Any],
         session_id: uuid.UUID | None = None,
     ) -> HostedSession:
-        self._hosted(actor, game_id)
+        with self.repository.game_write(game_id, actor.actor_id):
+            self._hosted(actor, game_id)
+            return self._write_session(game_id, payload, session_id)
+
+    def _write_session(
+        self, game_id: uuid.UUID, payload: dict[str, Any], session_id: uuid.UUID | None
+    ) -> HostedSession:
         existing = next(
             (row for row in self.repository.list_sessions(game_id) if row.session_id == session_id),
             None,
         )
-        now = datetime.now().astimezone()
+        if session_id is not None and existing is None:
+            raise KeyError(session_id)
+        now = datetime.now(UTC)
         status = str(payload.get("status", existing.status if existing else "SCHEDULED")).upper()
         started = existing.started_at if existing else None
         ended = existing.ended_at if existing else None
         if status == "LIVE" and started is None:
             started = now
         if status in {"COMPLETED", "CANCELLED"} and started is not None:
-            ended = now
+            ended = ended or now
+        else:
+            ended = None
         session = HostedSession(
             session_id=session_id or uuid.uuid4(),
             game_id=game_id,
@@ -953,15 +1190,11 @@ class TabletopPortalService:
             created_at=existing.created_at if existing else now,
             updated_at=now,
         )
-        return self.repository.save_session(session)
+        return self.repository.save_session(session, update=session_id is not None)
 
     def _hosted(self, actor: UserAccount, game_id: uuid.UUID) -> HostedGame:
         game = self._game(game_id)
-        co_dm = any(
-            member.user_id == actor.user_id and member.membership_role == "CO_DM"
-            for member in game.members
-        )
-        if not actor.is_admin and game.host_user_id != actor.user_id and not co_dm:
+        if not self._manages(self._current(actor), game):
             raise PermissionError("DM access to this game is required")
         return game
 

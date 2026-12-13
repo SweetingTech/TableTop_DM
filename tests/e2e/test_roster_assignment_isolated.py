@@ -155,6 +155,9 @@ def test_roster_pending_lookup_invite_and_update_in_isolated_app(browser, monkey
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.screenshot(path=str(tmp_path / "assigned-desktop.png"), full_page=True)
         page.set_viewport_size({"width": 390, "height": 844})
+        selector = page.get_by_role("combobox", name="Active world", exact=True)
+        expect(selector).to_be_visible()
+        assert selector.input_value() == world
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.screenshot(path=str(tmp_path / "assigned-mobile.png"), full_page=True)
         assert not errors, errors

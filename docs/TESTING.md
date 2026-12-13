@@ -689,6 +689,13 @@ docker compose --env-file .env.example -f infra/docker-compose.yml down --volume
 
 ## Browser journeys
 
+The hosted table regressions are `tests/unit/kernel/test_hosted_access.py` and
+`tests/integration/test_hosted_access.py`. The latter creates an isolated database and races
+two application instances for one player slot. Both verify cookie-based role revocation,
+invitation consent, session privacy and rejection of cross-game session updates.
+The built UI journey in `tests/e2e/test_human_play_closeout.py` also requires
+`TTDM_INTEGRATION=1` and the integration dependencies.
+
 Use the [GUI playtest guide](GUI_PLAYTEST_GUIDE.md) to walk through the desktop launcher and
 browser controls on a current installation. Use the [terminal and API playtest](PLAYTEST_GUIDE.md)
 for the manual acceptance run against a fresh durable stack and the extra typed checks.

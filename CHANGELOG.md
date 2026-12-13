@@ -1,5 +1,9 @@
 # Changelog
 
+- Require invitation consent before assigning a character or granting co-DM access. Serialize
+  player reservations, recheck current world roles and keep sessions under their own game.
+  Add public and private session editing, account history and a phone-sized world switcher.
+
 - Give the AI DM a compact menu of reachable authored quest routes. Validate its choice, check
   each move against current state, and confirm quest readiness from committed evidence.
 

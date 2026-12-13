@@ -1,6 +1,17 @@
 import { apiRequest, unpackItems } from "../../core/api/client";
 import type { CurrentUser, UserProfile } from "../auth/types";
 
+export type AuditEntry = {
+  actor_user_id: string | null;
+  target_user_id: string | null;
+  event_type: string;
+  occurred_at: string;
+};
+
+export async function auditHistory(): Promise<AuditEntry[]> {
+  return unpackItems(await apiRequest<{ items: AuditEntry[] }>("/admin/audit"));
+}
+
 export async function listUsers(): Promise<CurrentUser[]> {
   return unpackItems(await apiRequest<CurrentUser[] | { items?: CurrentUser[] }>("/admin/users"));
 }

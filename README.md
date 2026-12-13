@@ -17,7 +17,9 @@ For a guided playthrough, see [Play the Last Lantern demo](docs/GUI_PLAYTEST_GUI
 
 ## What works today
 
-- Hosted games support world-scoped roles, character binding, and a live perception-scoped console.
+- Hosted games reserve seats until invitees accept or decline. After acceptance, the DM assigns
+  a playable character. [Seat two players](docs/GUI_PLAYTEST_GUIDE.md#2-seat-two-characters)
+  and share public session notes while keeping DM notes private.
 - Explicit character handoff lets a configured runner act while a player is away. The operator
   can choose OpenAI-compatible endpoints for model-assisted decisions and generated dialogue.
 - When committed events invalidate a queued action, the runner can rebuild the character's

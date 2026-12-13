@@ -12,6 +12,7 @@ import {
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { EmptyState, LoadingState } from "../../components/ui/States";
 import { PageHeader, Status } from "../../components/ui/Primitives";
+import { PublicSessions, TableInvitations } from "../dm/TableInvitations";
 import * as api from "./api";
 import type { CharacterRecord, HostedGame } from "./api";
 import { CharacterIdentityFields } from "./CharacterIdentityFields";
@@ -244,6 +245,7 @@ export default function PlayerDashboardPage() {
             </div>
             <Swords size={18} />
           </div>
+          <TableInvitations role="PLAYER" onChange={reload} />
           {games.length ? (
             <div className="stack-list">
               {games.map((game) => (
@@ -254,9 +256,10 @@ export default function PlayerDashboardPage() {
                   <div>
                     <strong>{game.name}</strong>
                     <small>
-                      {game.members.length}/{game.max_players} players ·{" "}
+                      {game.members.filter(m => m.membership_role === "PLAYER").length}/{game.max_players} players ·{" "}
                       {game.description || "No campaign summary"}
                     </small>
+                    <PublicSessions gameId={game.game_id} />
                   </div>
                   <Status value={game.status} />
                 </article>
@@ -264,8 +267,8 @@ export default function PlayerDashboardPage() {
             </div>
           ) : (
             <EmptyState
-              title="No game invitations"
-              detail="A Dungeon Master can add this account to a hosted game."
+              title="No games joined"
+              detail="Accept a player invitation to join a hosted game."
             />
           )}
         </section>

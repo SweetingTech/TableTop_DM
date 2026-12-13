@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useAppContext } from "../../app/AppContext";
 import { EmptyState, LoadingState } from "../../components/ui/States";
 import { PageHeader, Status } from "../../components/ui/Primitives";
+import { useAsyncResource } from "../../core/hooks/useAsyncResource";
 import type { CurrentUser } from "../auth/types";
 import * as api from "./api";
 
@@ -26,6 +27,11 @@ export default function AdminDashboardPage() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [showCreate, setShowCreate] = useState(false);
+  const [auditOpen, setAuditOpen] = useState(false);
+  const audit = useAsyncResource(() => auditOpen ? api.auditHistory() : Promise.resolve([]), [auditOpen, users]);
+  function accountName(id: string | null) {
+    return users.find(user => user.user_id === id)?.username ?? (id ? "Former account" : "System");
+  }
 
   async function reload() {
     setLoading(true);
@@ -115,14 +121,26 @@ export default function AdminDashboardPage() {
           <strong>{roleTotals.players}</strong>
         </div>
       </div>
+      <section className="panel">
+        <button type="button" className="button" aria-expanded={auditOpen}
+          onClick={() => setAuditOpen(!auditOpen)}>Account history</button>
+        {auditOpen && (audit.loading ? <p role="status">Loading history…</p> : audit.error
+          ? <p role="alert">{audit.error}</p> : audit.data?.length
+            ? <ol className="account-audit">{audit.data.map((row, index) =>
+              <li key={index}>
+                <strong>{row.event_type.replaceAll("_", " ")}</strong>{" "}
+                {accountName(row.actor_user_id)} → {accountName(row.target_user_id)}
+                <time>{new Date(row.occurred_at).toLocaleString()}</time>
+              </li>)}</ol> : <p>No account activity yet.</p>)}
+      </section>
       {showCreate ? (
         <CreateAccount
           onCancel={() => setShowCreate(false)}
           onCreate={(input) =>
             operation(
-              () => api.createUser(input),
+              async () => { await api.createUser(input); setShowCreate(false); },
               "Account created. The user must change the temporary password at sign in.",
-            ).then(() => setShowCreate(false))
+            )
           }
         />
       ) : null}
@@ -159,7 +177,7 @@ export default function AdminDashboardPage() {
                           ? "DM + Player"
                           : user.has_dm_role
                             ? "Dungeon Master"
-                            : "Player"}
+                            : user.has_player_role ? "Player" : "Unassigned"}
                     </small>
                   </span>
                   <Status value={user.is_active ? "ACTIVE" : "DISABLED"} />
@@ -210,6 +228,7 @@ function CreateAccount({
   const [password, setPassword] = useState("");
   async function submit(event: FormEvent) {
     event.preventDefault();
+    setPassword("");
     await onCreate({
       username,
       temporary_password: password,

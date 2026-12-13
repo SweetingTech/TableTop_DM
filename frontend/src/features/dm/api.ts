@@ -1,5 +1,5 @@
 import { apiRequest, unpackItems } from "../../core/api/client";
-import type { CurrentUser } from "../auth/types";
+import type { WorldRoleGrant } from "../auth/types";
 import type { HostedGame } from "../player/api";
 
 export type HostedSession = {
@@ -15,7 +15,7 @@ export type HostedSession = {
 };
 
 export async function listGames(): Promise<HostedGame[]> {
-  return unpackItems(await apiRequest<HostedGame[] | { items?: HostedGame[] }>("/games"));
+  return unpackItems(await apiRequest<HostedGame[] | { items?: HostedGame[] }>("/games?view=dm"));
 }
 
 export async function createGame(input: Record<string, unknown>): Promise<HostedGame> {
@@ -26,8 +26,14 @@ export async function updateGame(gameId: string, input: Record<string, unknown>)
   return apiRequest<HostedGame>(`/dm/games/${gameId}`, { method: "PATCH", body: JSON.stringify(input) });
 }
 
-export async function eligibleUsers(worldId: string): Promise<CurrentUser[]> {
-  return unpackItems(await apiRequest<CurrentUser[] | { items?: CurrentUser[] }>(`/dm/worlds/${worldId}/eligible-users`));
+export type RosterUser = {
+  user_id: string;
+  profile: { display_name: string };
+  world_roles: WorldRoleGrant[];
+};
+
+export async function eligibleUsers(worldId: string): Promise<RosterUser[]> {
+  return unpackItems(await apiRequest<{ items: RosterUser[] }>(`/dm/worlds/${worldId}/eligible-users`));
 }
 
 export type MembershipRole = "PLAYER" | "CO_DM";
@@ -60,8 +66,8 @@ export async function removeMember(gameId: string, userId: string): Promise<void
   await apiRequest<void>(`/dm/games/${gameId}/members/${userId}`, { method: "DELETE" });
 }
 
-export async function listSessions(gameId: string): Promise<HostedSession[]> {
-  return unpackItems(await apiRequest<HostedSession[] | { items?: HostedSession[] }>(`/games/${gameId}/sessions`));
+export async function listSessions(gameId: string, view: "player" | "dm" = "dm"): Promise<HostedSession[]> {
+  return unpackItems(await apiRequest<HostedSession[] | { items?: HostedSession[] }>(`/games/${gameId}/sessions?view=${view}`));
 }
 
 export async function createSession(gameId: string, input: Record<string, unknown>): Promise<HostedSession> {

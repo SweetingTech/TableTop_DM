@@ -110,6 +110,10 @@ def test_dm_hosts_game_manages_roster_and_private_session_notes() -> None:
                 dm, game.game_id, {"user_id": str(player.user_id), "character_id": str(invalid_id)}
             )
         assert portal.repository.get_game(game.game_id).members == ()
+    portal.set_member(dm, game.game_id, {"user_id": str(player.user_id)})
+    portal.answer_invitation(
+        player, game.game_id, accept=True, membership_role="PLAYER", character_id=None
+    )
     game = portal.set_member(
         dm,
         game.game_id,

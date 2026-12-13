@@ -19,6 +19,7 @@ from tests.integration.test_operator_planning import OperatorFixture, natural
 from tests.integration.test_operator_tasks import submit_task, task_path, world_grant
 from tests.integration.test_relationship_snapshot_repairs import fresh_client
 from tests.unit.kernel.test_action_time_api import advance_clock
+from tests.unit.kernel.test_character_binding_api import accept_player_seat
 from tests.unit.kernel.test_world_time import NOW, api_command
 
 pytestmark = pytest.mark.integration
@@ -53,6 +54,7 @@ def start_pub(stack, monkeypatch, tmp_path):
             ).status_code
             == 200
         )
+        accept_player_seat(admin, player, game["game_id"], user)
         assert (
             admin.put(
                 game_path + "/members",

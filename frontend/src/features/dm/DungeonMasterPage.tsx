@@ -10,13 +10,14 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useAppContext } from "../../app/AppContext";
 import { EmptyState, LoadingState } from "../../components/ui/States";
 import { PageHeader, Status } from "../../components/ui/Primitives";
 import { useAsyncResource } from "../../core/hooks/useAsyncResource";
-import type { CurrentUser } from "../auth/types";
+import { SessionEditor } from "./SessionEditor";
+import { TableInvitations } from "./TableInvitations";
 import type { HostedGame } from "../player/api";
 import * as api from "./api";
 import type { HostedSession } from "./api";
@@ -26,16 +27,20 @@ export default function DungeonMasterPage() {
   const [games, setGames] = useState<HostedGame[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [sessions, setSessions] = useState<HostedSession[]>([]);
-  const [eligible, setEligible] = useState<CurrentUser[]>([]);
+  const [eligible, setEligible] = useState<api.RosterUser[]>([]);
+  const latest = useRef(0);
+  const [loadedId, setLoadedId] = useState("");
   const [showCreate, setShowCreate] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
   async function reload() {
+    const request = ++latest.current;
     setLoading(true);
     try {
       const rows = await api.listGames();
+      if (request !== latest.current) return;
       setGames(rows);
       const nextId = rows.some((row) => row.game_id === selectedId)
         ? selectedId
@@ -47,6 +52,8 @@ export default function DungeonMasterPage() {
           api.listSessions(selected.game_id),
           api.eligibleUsers(selected.world_id),
         ]);
+        if (request !== latest.current) return;
+        setLoadedId(nextId);
         setSessions(sessionRows);
         setEligible(userRows);
       } else {
@@ -55,13 +62,18 @@ export default function DungeonMasterPage() {
       }
       setError("");
     } catch (reason) {
+      if (request !== latest.current) return;
+      setLoadedId("");
+      setSessions([]);
+      setEligible([]);
+      setGames([]);
       setError(
         reason instanceof Error
           ? reason.message
           : "Unable to load DM dashboard",
       );
     } finally {
-      setLoading(false);
+      if (request === latest.current) setLoading(false);
     }
   }
   useEffect(() => {
@@ -130,16 +142,20 @@ export default function DungeonMasterPage() {
           <strong>Boundaries and session expectations</strong>
         </div>
       </div>
+      <TableInvitations role="CO_DM" onChange={reload} />
       {showCreate ? (
         <CreateGame
+          key={activeWorldId}
           worlds={worlds.filter((world) =>
             activeWorldId ? world.world_id === activeWorldId : true,
           )}
           onCancel={() => setShowCreate(false)}
           onSave={(payload) =>
-            operation(() => api.createGame(payload), "Game created.").then(() =>
-              setShowCreate(false),
-            )
+            operation(async () => {
+              const created = await api.createGame(payload);
+              setShowCreate(false);
+              setSelectedId(created.game_id);
+            }, "Game created.")
           }
         />
       ) : null}
@@ -149,6 +165,7 @@ export default function DungeonMasterPage() {
             <div>
               <span className="section-kicker">Campaigns</span>
               <h2>Hosted games</h2>
+              <button type="button" className="button" disabled={loading} onClick={() => void reload()}>Refresh roster</button>
             </div>
             <BookOpen size={18} />
           </div>
@@ -161,7 +178,7 @@ export default function DungeonMasterPage() {
                   type="button"
                   className={`selection-row ${selectedId === game.game_id ? "selected" : ""}`}
                   key={game.game_id}
-                  onClick={() => setSelectedId(game.game_id)}
+                  onClick={() => { latest.current++; setSelectedId(game.game_id); }}
                 >
                   <span className="entity-sigil">
                     <Crown size={15} />
@@ -169,7 +186,7 @@ export default function DungeonMasterPage() {
                   <span>
                     <strong>{game.name}</strong>
                     <small>
-                      {game.members.length}/{game.max_players} seats ·{" "}
+                      {game.members.filter(m => m.membership_role === "PLAYER" && !["LEFT", "REMOVED"].includes(m.status)).length}/{game.max_players} seats ·{" "}
                       {game.description || "No summary"}
                     </small>
                   </span>
@@ -185,9 +202,11 @@ export default function DungeonMasterPage() {
           )}
         </section>
         <section className="panel dm-command">
-          {selected ? (
+          {selected && selected.game_id === loadedId ? (
             <GameCommand
+              key={selected.game_id}
               game={selected}
+              onReload={reload}
               sessions={sessions}
               eligible={eligible}
               onOperation={operation}
@@ -216,9 +235,10 @@ function CreateGame({
   const [worldId, setWorldId] = useState(worlds[0]?.world_id ?? "");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [limit, setLimit] = useState("6");
   async function submit(event: FormEvent) {
     event.preventDefault();
-    await onSave({ world_id: worldId, name, description });
+    await onSave({ world_id: worldId, name, description, max_players: Number(limit) });
   }
   return (
     <section className="panel creation-workspace">
@@ -249,6 +269,9 @@ function CreateGame({
             onChange={(event) => setName(event.target.value)}
           />
         </label>
+        <label>Player seats
+          <input type="number" required min={1} max={20} value={limit} onChange={event => setLimit(event.target.value)} />
+        </label>
         <label className="management-description">
           Description
           <textarea
@@ -278,13 +301,15 @@ function GameCommand({
   sessions,
   eligible,
   onOperation,
+  onReload,
 }: {
   game: HostedGame;
   sessions: HostedSession[];
-  eligible: CurrentUser[];
+  eligible: api.RosterUser[];
+  onReload: () => Promise<void>;
   onOperation: (work: () => Promise<unknown>, success: string) => Promise<void>;
 }) {
-  const [sessionTitle, setSessionTitle] = useState("");
+  const [editing, setEditing] = useState("");
   return (
     <div className="dm-game-command">
       <div className="panel-heading">
@@ -358,7 +383,11 @@ function GameCommand({
                       : member.character_name || "No character assigned"}
                   </small>
                 </div>
-                <Status value={member.status} />
+                <Status value={member.status === "LEFT" ? "DECLINED" : member.status} />
+                {!["LEFT", "REMOVED"].includes(member.status) && <button type="button" className="button"
+                  aria-label={`Remove ${member.display_name}`} onClick={() => void onOperation(
+                    () => api.removeMember(game.game_id, member.user_id), "Member removed.",
+                  )}>Remove</button>}
               </article>
             ))}
           </div>
@@ -392,6 +421,7 @@ function GameCommand({
                 </div>
                 <Status value={session.status} />
                 <div className="session-actions">
+                  <button type="button" onClick={() => setEditing(session.session_id)}>Edit session</button>
                   <button
                     type="button"
                     onClick={() =>
@@ -430,28 +460,10 @@ function GameCommand({
             detail="Prepare the next session, then start it when the table is ready."
           />
         )}
-        <div className="inline-action">
-          <input
-            aria-label="Session title"
-            placeholder="Session title"
-            value={sessionTitle}
-            onChange={(event) => setSessionTitle(event.target.value)}
-          />
-          <button
-            className="button"
-            type="button"
-            disabled={!sessionTitle}
-            onClick={() =>
-              void onOperation(
-                () => api.createSession(game.game_id, { title: sessionTitle }),
-                "Session scheduled.",
-              ).then(() => setSessionTitle(""))
-            }
-          >
-            <Plus size={14} />
-            Add session
-          </button>
-        </div>
+        <SessionEditor key={editing || "new"} gameId={game.game_id}
+          session={sessions.find(row => row.session_id === editing)}
+          onCancel={editing ? () => setEditing("") : undefined}
+          onSaved={async () => { setEditing(""); await onReload(); }} />
       </section>
     </div>
   );
@@ -459,7 +471,7 @@ function GameCommand({
 
 export function RosterEditor({ game, eligible, onOperation }: {
   game: HostedGame;
-  eligible: CurrentUser[];
+  eligible: api.RosterUser[];
   onOperation: (work: () => Promise<unknown>, success: string) => Promise<void>;
 }) {
   const [memberId, setMemberId] = useState("");
@@ -468,8 +480,8 @@ export function RosterEditor({ game, eligible, onOperation }: {
   const [saving, setSaving] = useState(false);
   const account = eligible.find((user) => user.user_id === memberId);
   const worldRoles = account?.world_roles.find((grant) => grant.world_id === game.world_id)?.roles ?? [];
-  const canPlay = Boolean(account && (account.is_admin || worldRoles.includes("PLAYER")));
-  const canDm = Boolean(account && (account.is_admin || worldRoles.includes("DM")));
+  const canPlay = worldRoles.includes("PLAYER");
+  const canDm = worldRoles.includes("DM");
   const member = game.members.find((row) => row.user_id === memberId);
   const characters = useAsyncResource(
     () => memberId && role === "PLAYER"
@@ -488,7 +500,7 @@ export function RosterEditor({ game, eligible, onOperation }: {
         const roles = user?.world_roles.find((grant) => grant.world_id === game.world_id)?.roles ?? [];
         setMemberId(id);
         setRole(existing?.membership_role === "CO_DM" ? "CO_DM"
-          : user?.is_admin || roles.includes("PLAYER") ? "PLAYER" : "CO_DM");
+          : roles.includes("PLAYER") ? "PLAYER" : "CO_DM");
         setCharacterId(existing?.character_id ?? "");
       }}>
         <option value="">Select a player or DM</option>
@@ -519,7 +531,8 @@ export function RosterEditor({ game, eligible, onOperation }: {
             await onOperation(() => api.setMember(game.game_id, {
               user_id: memberId, membership_role: role,
               character_id: role === "PLAYER" ? characterId || null : null,
-              status: member?.status ?? "INVITED",
+              status: member?.membership_role === role && ["JOINED", "READY"].includes(member.status)
+                ? member.status : "INVITED",
             }), "Roster updated.");
           } finally { setSaving(false); }
         }}><UserPlus size={14} />{saving ? "Saving…" : member ? "Update member" : "Invite"}</button>
@@ -528,6 +541,7 @@ export function RosterEditor({ game, eligible, onOperation }: {
       ? <p role="status">Loading characters…</p>
       : characters.error ? <div role="alert">{characters.error} <button type="button" onClick={characters.reload}>Retry characters</button></div>
       : !characters.data?.length ? <p>No characters available for this player in this world. They can create or import one in Player Dashboard.</p>
-      : !characterId ? <p>Select a character to give this player an embodied viewpoint in the Game Console.</p> : null : null}
+      : member?.status === "JOINED" ? <p>Choose a character and update this member to make them ready to play.</p>
+      : member?.status !== "READY" ? <p>An invitation reserves a seat. After the player accepts, refresh the roster and assign their character.</p> : null : null}
   </div>;
 }

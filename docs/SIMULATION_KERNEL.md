@@ -265,6 +265,10 @@ It can finalize a roster seat inside an explicit same-actor database unit; in-pr
 waits for the outer commit. Nested failures make the unit rollback-only and cannot switch actors
 or databases. Reference seat publication participates before state/receipt publication.
 
+An invitation may suggest a character. The invitee's response changes table membership only.
+The manager's subsequent assignment validates the current world grants and seat before publishing
+control. A second pending invitation cannot retain control after the last active assignment ends.
+
 `tabletop.map.configure` changes presentation only, with world-scoped entity-control and broad
 world-read authority plus branch commit/proposal checks. It emits no sensory evidence and does
 not move bodies, create physics zones or alter visibility. Maps remain branch-scoped and trial
