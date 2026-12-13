@@ -17,6 +17,12 @@ For a guided playthrough, see [Play the Last Lantern demo](docs/GUI_PLAYTEST_GUI
 
 ## What works today
 
+- Scenario Lab runs the version you select and identifies it in the resulting report.
+  On the managed stack, the worker runs trials in the background. Reload the tab to
+  follow the job, stop it, or retry a failed attempt. See the
+  [Scenario Lab workflow](docs/API_AND_WORKFLOWS.md#scenario-run-and-calibration-workflow).
+  A live submission failure leaves the report empty.
+
 - Hosted games reserve seats until invitees accept or decline. After acceptance, the DM assigns
   a playable character. [Seat two players](docs/GUI_PLAYTEST_GUIDE.md#2-seat-two-characters)
   and share public session notes while keeping DM notes private.

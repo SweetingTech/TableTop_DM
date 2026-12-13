@@ -197,6 +197,12 @@ The existing world-time lane runs separate processes without viewers and tests r
 Its restart test uses a dedicated migrated database. Both subprocesses still compete on the
 same due clock, and their deadline and exact persisted-tick assertions are unchanged.
 
+The [four-witness regression](../tests/integration/test_four_witnesses.py) stops projection
+after the speaker and three nearby NPCs have received an utterance, before outbox
+acknowledgement. A new API instance and projector retry the same event. Check the original
+observation IDs, four-decimal confidence, hidden distant listener, restricted mind reads
+and operator queue depth before and after recovery.
+
 The projector-ordering integration case holds one event at the branch head while a second
 worker attempts to claim later work. It interrupts projection after persisting observations,
 checks that character advice waits through the retry, and verifies each original observation
@@ -448,6 +454,13 @@ Legacy projection-only artifacts stay readable and fail closed for new entity re
 Generic scenario regressions execute populated cohorts through the durable API, verify frozen
 entity metadata and distinct trial identities, and check replay/retry after restart. Terminal
 trial upserts preserve valid timestamps and record the original scenario failure.
+The Chromium journey in `tests/e2e/test_scenario_versions.py` runs three versions of the
+same definition out of order against isolated PostgreSQL and an RQ worker. It reloads
+the tab during a pending run and verifies each report after restart.
+`tests/integration/test_scenario_dispatch.py` covers duplicate and stale deliveries,
+lost queue entries, cancellation during execution, API restart with a live worker,
+interrupted trials, overlapping seeds and explicit retry. `ScenarioVersions.test.tsx`
+rejects mismatched reports and failed live launches.
 
 World-time tests cover epoch/step/executor fencing, pause/resume and manual boundaries, FREEZE and
 bounded CATCH_UP, deterministic ordering/replay, trial/world isolation, empty-viewer progression,
@@ -738,6 +751,11 @@ Playwright verifies:
 - persona, population, scenario, run inspection, and calibration review/promotion flows;
 - completed jobs and detailed ledgers remain visible after a real application restart;
 - desktop/mobile layouts have no document overflow or unexpected console errors.
+
+`tests/e2e/test_human_play_closeout.py` uses separate player cookies and an administrator.
+It checks that a pending invite grants no viewpoint, an offline submission retains the
+draft, and an empty world clears the previous map, events and draft. Returning to the
+original world and restarting the API must still show each utterance only once.
 
 Deferred roster tests verify immediate clearing of another user's choices/errors, disabled saves
 during pending lookups and player/co-DM switches, and rejection of obsolete responses after a

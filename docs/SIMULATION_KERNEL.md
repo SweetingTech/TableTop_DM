@@ -571,7 +571,10 @@ rewind of this evidence alongside all campaign state remains part of timeline re
 - Event finalization suppresses physical emission and audience resolution for non-sensory
   operator/director/evaluation/checkpoint records, regardless of a supplied emission builder.
 - Generic scenario jobs retain checkpoints, trial event envelopes, verifier facts, normalized
-  metrics, and reports after restart.
+  metrics, and reports after restart. A queued generic launch fixes the snapshot before
+  dispatch. The worker reserves a distinct trial attempt for each cohort execution so jobs
+  sharing a scenario, persona and seed cannot overwrite each other's trial ledger.
+  An explicit retry reruns the cohort from the pinned snapshot with the original seeds.
 - Calibration review and deployment promotion are separate actions.
 - Public entity projections never expose secret state.
 - Tactical, third-person, and first-person controls operate on the same commander, squad, weapon,

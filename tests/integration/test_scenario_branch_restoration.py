@@ -104,6 +104,12 @@ def test_failed_scenario_records_original_error_without_masking_it_with_timestam
     assert admin.post("/api/v2/scenarios", json=definition).status_code == 201
     response = admin.post(f"/api/v2/scenarios/{scenario_id}/run", json={})
     assert response.status_code == 400
+    failure = response.get_json()
+    assert failure["error"] == "scenario_failed"
+    job = failure["job"]
+    assert job["error"] == "job execution failed"
+    assert job["status"] == "FAILED" and job["report"] is None
+    assert admin.get(f"/api/v2/jobs/{job['job_id']}").get_json()["error"] == job["error"]
     with psycopg2.connect(integration_stack.admin_url) as connection, connection.cursor() as cursor:
         cursor.execute(
             "SELECT t.status,t.failure_code,t.started_at,t.completed_at "

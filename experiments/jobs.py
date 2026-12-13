@@ -42,6 +42,8 @@ class JobContext:
 
     def is_cancelled(self) -> bool:
         record = self._manager.get(self.job_id)
+        if self._manager.guard:
+            self._manager.guard(record)
         return record.cancellation_requested or record.status == "CANCELLED"
 
     def raise_if_cancelled(self) -> None:
@@ -52,7 +54,8 @@ class JobContext:
 class JobManager:
     """Thread-safe resumable lifecycle shared by local and queued runner adapters."""
 
-    def __init__(self) -> None:
+    def __init__(self, guard: Callable[[JobRecord], object] | None = None) -> None:
+        self.guard = guard
         self._records: dict[uuid.UUID, JobRecord] = {}
         self._runners: dict[uuid.UUID, ResumableJobRunner] = {}
         self._lock = threading.RLock()
@@ -181,10 +184,12 @@ class JobManager:
             with self._lock:
                 current = self._records[job_id]
                 finished = current.model_copy(update={"status": "CANCELLED"})
-        except Exception as exc:  # noqa: BLE001 - job boundary records runner failures
+        except Exception:  # noqa: BLE001 - runner diagnostics can contain SQL or private input
             with self._lock:
                 current = self._records[job_id]
-                finished = current.model_copy(update={"status": "FAILED", "error": str(exc)})
+                finished = current.model_copy(
+                    update={"status": "FAILED", "error": "job execution failed"}
+                )
         with self._lock:
             self._records[job_id] = finished
         return finished.model_copy(deep=True)

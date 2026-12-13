@@ -314,7 +314,14 @@ Durable mode is the supported operational profile. Compose defines nine services
 - `qdrant`: semantic lore/retrieval storage;
 - `migrate`: one-shot owner-credential migration job;
 - `app`: unprivileged Flask API plus compiled React assets;
-- `worker`: unprivileged experiment worker.
+- `worker` runs reference indexing and Scenario Lab jobs. Deploy it with the matching
+  API build. For a manual stack run `uv run python main.py worker` with the same
+  `DATABASE_URL`, `REDIS_URL` and `TTDM_ARTIFACT_ROOT` as the API. A queued job
+  can wait while the worker is offline. Check the worker and Redis if it stays queued.
+  Reload Scenario Lab to check the recorded attempt. Inspection allows 30 seconds for
+  missing deliveries and two minutes for a stale RQ start before checking the worker
+  lock. A failed delivery or interrupted job can be retried in the console. A retry
+  starts the cohort over and retains previous trial evidence.
 - `projector`: frozen world-event perception and cognition projection;
 - `runner`: bounded character executor, idle until explicit autonomy opt-in.
 - `world-runner`: persistent time/offscreen activity driver, idle until explicit clock opt-in.

@@ -78,7 +78,7 @@ class ExperimentHistoryStore:
     def save_job(self, record: JobRecord) -> Path:
         destination = self.root / "jobs" / f"{record.job_id}.json"
         destination.parent.mkdir(parents=True, exist_ok=True)
-        temporary = destination.with_suffix(".tmp")
+        temporary = destination.with_suffix(f".{uuid.uuid4().hex}.tmp")
         temporary.write_text(record.model_dump_json(indent=2), encoding="utf-8")
         os.replace(temporary, destination)
         return destination
@@ -108,7 +108,7 @@ class ExperimentHistoryStore:
                 raise ValueError(f"Immutable experiment artifact differs: {destination.name}")
             return destination
         destination.parent.mkdir(parents=True, exist_ok=True)
-        temporary = destination.with_suffix(".tmp")
+        temporary = destination.with_suffix(f".{uuid.uuid4().hex}.tmp")
         temporary.write_text(encoded, encoding="utf-8")
         os.replace(temporary, destination)
         return destination
