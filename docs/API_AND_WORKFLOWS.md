@@ -108,6 +108,32 @@ receipt. Existing bodies keep their ownership and resources. Faction, deity, rel
 conflict definitions are private starting facts. Characters gain knowledge through their ordinary
 perception and memory flows.
 
+### Admit late arrivals
+
+When players join after setup, the DM can guide them to a campaign entrance. Let each
+player choose their path. After their moves commit, send `tabletop.campaign.arrive` to
+`POST /api/v2/commands` using the live canonical scope, a new idempotency key and no
+`embodied_entity_id`. The following example shows the `parameters` object. Substitute
+the installed campaign ID, the existing player's entity ID and the destination location ID.
+
+```json
+{
+  "campaign_id": "00000000-0000-4000-8000-000000000001",
+  "arrivals": [{
+    "entity_id": "00000000-0000-4000-8000-000000000002",
+    "expected_origin": {"x": 1, "y": 0, "z": 0},
+    "zone_id": "00000000-0000-4000-8000-000000000003",
+    "x": 1, "y": -1, "z": 0
+  }]
+}
+```
+
+Each of the 1–32 entries must identify a distinct, capable player character still in
+`world` at the specified coordinates and absent from the original placements. Each destination
+must be free, unblocked and in a location declared by this campaign. Omitted elevations
+default to zero. Any invalid entry rejects the whole batch. Retry a timeout with the same
+payload and key. After acceptance, refresh the scene or ask each A2A peer to observe again.
+
 ### Faction plans
 
 `tabletop.faction.configure` takes `faction_id`, `expected_revision`, `name`, `members`,

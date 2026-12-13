@@ -5,7 +5,7 @@ from copy import deepcopy
 
 import pytest
 
-from domains.tabletop.campaign.setup import SETUP
+from domains.tabletop.campaign.setup import ARRIVE, DEFINITION, ENTITIES, POSITIONS, SETUP
 from domains.tabletop.receipts import present_command_result
 from kernel.errors import AuthorizationDenied
 from tests.unit.kernel.test_world_time import reference, send
@@ -105,3 +105,53 @@ def test_reference_setup_rejects_bad_references_without_partial_writes(bad_refer
     with pytest.raises(ValueError):
         send(app, scope, SETUP, {"definition": world}, "invalid", input_origin="OPERATOR")
     assert state.projections == before
+
+
+def test_late_arrival_is_an_atomic_operator_transition_and_replays():
+    app, scope = reference()
+    state = app.states.get(scope["branch_id"])
+    hero = str(scope["hero_id"])
+    world = starting_world(hero)
+    row = world["placements"].pop()
+    row["expected_origin"] = {"x": 2, "y": 3}
+    request = {"campaign_id": world["campaign_id"], "arrivals": [row]}
+
+    def admit(key, fields=request, **options):
+        return send(app, scope, ARRIVE, fields, key, input_origin="OPERATOR", **options)
+
+    with pytest.raises(ValueError, match="not installed"):
+        admit("early")
+    send(app, scope, SETUP, {"definition": world}, "setup", input_origin="OPERATOR")
+    before = deepcopy(state.projections)
+    with pytest.raises(AuthorizationDenied):
+        send(app, scope, ARRIVE, request, "client", input_origin="HUMAN_INPUT")
+    with pytest.raises(AuthorizationDenied):
+        admit("embodied", embodied_entity_id=scope["hero_id"])
+    with pytest.raises(ValueError, match="not installed"):
+        admit("wrong-campaign", {**request, "campaign_id": str(uuid.uuid4())})
+    for key, change in {
+        "stale": {"expected_origin": {"x": 2, "y": 4}},
+        "resident": {"entity_id": world["residents"][0]["entity_id"]},
+        "unknown": {"entity_id": str(uuid.uuid4())},
+        "same-zone": {"zone_id": "world"},
+        "unknown-zone": {"zone_id": str(uuid.uuid4())},
+        "occupied": {"x": 10},
+    }.items():
+        with pytest.raises(ValueError):
+            admit(key, {**request, "arrivals": [{**row, **change}]})
+    with pytest.raises(ValueError):
+        admit("duplicate-body", {**request, "arrivals": [row, {**row, "x": 12}]})
+    assert state.projections == before
+
+    receipt = admit("arrive")
+    assert receipt.result.result["characters_placed"] == 1
+    assert receipt.perceptions == ()
+    assert state.projections[DEFINITION] == before[DEFINITION]
+    position = state.projections[POSITIONS][hero]
+    assert position["zone_id"] == row["zone_id"] and position["x"] == 11
+    assert state.projections[ENTITIES][hero] == {**before[ENTITIES][hero], **position}
+    assert "expected_origin" not in position
+    assert admit("arrive").event.event_id == receipt.event.event_id
+    with pytest.raises(ValueError):
+        admit("again")
+    assert app.replay(scope["branch_id"]).state_hash == receipt.state_hash
