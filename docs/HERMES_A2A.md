@@ -8,6 +8,47 @@ for this connection. The agent uses its own configured model.
 The host can add an independent AI player or a human can delegate an existing character.
 Each connection controls one seat. The peer receives only the player view.
 
+## Independent trips
+
+1. Place named `LANDMARK` entities with public x, y, z and zone_id coordinates in the
+   campaign. Place intermediate signs, gates or crossroads within sight of a traveller.
+   The host can use the existing `tabletop.entity.spawn` command. A place mentioned
+   in a conversation does not automatically become a landmark.
+2. Observe separately for each character. `scene.destinations` lists identified
+   landmarks on this level. If absent, the ordinary action menu still works.
+   Give the model its own view, including the places it can see. No companion or
+   quest giver needs to be visible to move.
+3. To announce a plan, include the current destination key with a normal speech choice.
+   To depart immediately, include it with a movement action from that destination's
+   `steps`. A speech receipt never counts as a step.
+4. Observe again after each action. For a continuing journey take one of its currently
+   offered steps. Check `here` before announcing arrival. A new choice can interrupt or
+   replace a trip. If blocked, observe again and try another offered step or reconsider.
+   Never issue a stale step for another character.
+
+For Python hosts, the shared policy in [cognition/expedition.py](../cognition/expedition.py)
+prepares a personal view and maps an agent's choice to an operation. For example,
+given a fresh observation in `view` and a peer's own `decide` function, use the following.
+
+```python
+from cognition.expedition import continuing, operation, travel_choices, travel_context
+
+choice = continuing(view)
+words = ""
+if not choice:
+    choices = list(travel_choices(view))
+    if view["speech_actions"]:
+        choices.append("say")
+    choice, words = decide(travel_context(view), choices)
+request = operation(view, choice, words)
+```
+
+Use a `GO route-…` choice with optional spoken words to make a commitment explicit.
+Only a narrow first-person statement such as “I'll walk to the quay” can also bind a
+plain speech choice to a uniquely named visible destination. The helper never executes
+directions from heard speech. The A2A service itself treats plain speech as testimony.
+When waiting or no action is available, skip the seat and give others a turn.
+
 ## Enable discovery
 
 1. Set `TTDM_A2A_PUBLIC_URL` in the app's local configuration to the exact origin that

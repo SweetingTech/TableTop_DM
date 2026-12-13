@@ -1,3 +1,4 @@
+import time
 import uuid
 
 import pytest
@@ -9,15 +10,54 @@ from tests.integration.test_campaign_revision_resume import activate_from
 from tests.integration.test_controller_runner import setup
 from tests.unit.kernel.test_agent_play import (
     ORIGIN,
+    add_landmark,
     advance_peer_clock,
     call,
     connect,
     normal_speech,
     rpc,
+    travel_choice,
 )
 from tests.unit.kernel.test_character_binding_api import setup_bound_character
 
 pytestmark = pytest.mark.integration
+
+
+def test_independent_journeys_resume_after_restart(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    monkeypatch.setenv("TTDM_A2A_PUBLIC_URL", ORIGIN)
+    stack = isolated_integration_stack
+    app, first = setup(stack, monkeypatch, tmp_path)
+    _, _, card, game, path, run, _ = first
+    scope = {
+        "world_id": card["world_id"],
+        "canonical_branch_id": path.split("/")[6],
+        "current_run_id": run,
+    }
+    second = setup_bound_character(app, scope=scope, game=game)
+    add_landmark(first, "Wharf", 2)
+    add_landmark(first, "Market", -2)
+    seats = [(connect(first, 6), "Wharf"), (connect(second, 6), "Market")]
+    projector = WorldEventProjector(stack.database_url)
+    client = app.test_client()
+    for index in range(3):
+        if index:
+            time.sleep(1.05)  # Both real controller intervals must elapse before another action.
+        for token, name in seats:
+            projector.run_once(limit=1000)
+            menu = call(client, token, {"op": "observe"})
+            routes = menu["scene"]["destinations"]
+            assert {r["name"] for r in routes if r["continuing"]} == (
+                {name} if index == 1 else set()
+            )
+            if index == 2:
+                assert {r["name"] for r in routes if r["here"]} == {name}
+                continue
+            step = travel_choice(menu, name)
+            receipt = call(client, token, step)
+            client = create_app(artifact_root=tmp_path).test_client()
+            assert call(client, token, step) == receipt
 
 
 def test_peer_conversation_survives_restart_and_retry(

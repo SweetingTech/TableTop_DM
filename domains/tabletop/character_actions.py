@@ -134,6 +134,7 @@ def peer_actions(
     if origin and any(
         row.entity_id != scene.observer_entity_id
         and row.knowledge_state == "VISIBLE"
+        and row.apparent_type != "LANDMARK"
         and row.position is not None
         and row.position.zone_id == origin.zone_id
         and (row.health is None or row.health > 0)

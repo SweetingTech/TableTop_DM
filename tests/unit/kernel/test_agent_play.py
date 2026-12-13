@@ -81,14 +81,83 @@ def normal_speech(menu, text):
     return {"op": "act", "turn": menu["turn"], "action": action, "text": text}
 
 
-def advance_peer_clock(monkeypatch):
+def add_landmark(seat, name, x, **fields):
+    admin, _, card, _, path, run, _ = seat
+    response = admin.post(
+        "/api/v2/commands",
+        json={
+            "world_id": card["world_id"],
+            "branch_id": path.split("/")[6],
+            "run_id": run,
+            "command_type": "tabletop.entity.spawn",
+            "parameters": {
+                "entity_id": str(uuid.uuid4()),
+                "name": name,
+                "entity_type": "LANDMARK",
+                "public_state": {"x": x, "y": 0, **fields},
+            },
+            "idempotency_key": "map:" + uuid.uuid4().hex,
+        },
+    )
+    assert response.status_code == 200, response.get_json()
+
+
+def travel_choice(menu, name):
+    place = next(d for d in menu["scene"]["destinations"] if d["name"] == name)
+    return {
+        "op": "act",
+        "turn": menu["turn"],
+        "action": place["steps"][0],
+        "destination": place["key"],
+    }
+
+
+def test_travel_requires_visible_destination_and_real_steps(tmp_path, monkeypatch):
+    monkeypatch.setenv("TTDM_A2A_PUBLIC_URL", ORIGIN)
+    app = _app(monkeypatch, tmp_path)
+    admin, player, card, path, run, _, _ = setup_scene(app)
+    game = player.get("/api/v2/games?view=player").get_json()["items"][0]
+    seat = admin, player, card, game, path, run, None
+    add_landmark(seat, "Dock", 2)
+    add_landmark(seat, "Hidden", 2, invisible=True)
+    add_landmark(seat, "Distant", 80)
+    add_landmark(seat, "Upstairs", 1, z=1)
+    token = connect(seat)
+    client = app.test_client()
+    observe = {"op": "observe"}
+    menu = call(client, token, observe)
+    assert [r["name"] for r in menu["scene"]["destinations"]] == ["Dock"]
+    first = travel_choice(menu, "Dock")
+    for invalid in (
+        {"destination": "route-100"},
+        {"action": "Try to take one step west"},
+        {"destination": {"x": 2, "y": 0}},
+        {"destination": "Dock"},
+    ):
+        assert "error" in rpc(client, token, {**first, **invalid}).get_json()
+    spoken = {**normal_speech(menu, "I'll go to the dock."), "destination": first["destination"]}
+    assert call(client, token, spoken)["accepted"]
+    for x in (0, 1):
+        advance_peer_clock(monkeypatch, seconds=2 * (x + 1))
+        menu = call(client, token, observe)
+        own = next(p for p in menu["scene"]["surroundings"] if p["reference"] == "self")
+        assert own["position"]["x"] == x
+        assert menu["scene"]["destinations"][0]["continuing"]
+        step = travel_choice(menu, "Dock")
+        assert call(client, token, step)["accepted"]
+        assert call(client, token, step)["accepted"]
+    assert player.get(path + "/control?run_id=" + run).get_json()["control"]["step"] == 3
+
+
+def advance_peer_clock(monkeypatch, seconds=2):
     # A committed action starts a one-second controller interval.
     class NextTurn(datetime):
         @classmethod
         def now(cls, tz=None):
-            return super().now(tz) + timedelta(seconds=2)
+            return super().now(tz) + timedelta(seconds=seconds)
 
     monkeypatch.setattr("kernel.api.agent_play.datetime", NextTurn)
+    monkeypatch.setattr("kernel.control.datetime", NextTurn)
 
 
 def test_peer_can_start_and_continue_a_conversation_with_a_quiet_npc(tmp_path, monkeypatch):

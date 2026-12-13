@@ -33,6 +33,13 @@ action window after exhaustion. The handoff retains the enrollment key digest
 and advances the controller epoch under the game and branch locks. Only the
 host process requests continuation. A peer observation never renews its authority.
 
+An individual journey lives on a private proposal receipt. The agent play service
+recovers the last accepted decision for that exact body, binding and controller.
+The host can schedule each traveller independently with the shared expedition policy.
+It never needs a shared audience for split scenes. Host movement captions derive
+from accepted step results and fixed map markers. Player decisions use the separate
+observation for that body, without any host feed.
+
 An external player may initiate speech in visible company. The built-in runner keeps its
 own reply timing. Both paths submit the same typed speech command. Durable A2A authorization
 reads fresh control metadata without loading replay logs. A disposable turn view uses the
