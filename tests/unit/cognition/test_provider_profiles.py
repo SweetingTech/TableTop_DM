@@ -1,4 +1,5 @@
 import json
+from urllib.error import HTTPError
 
 import pytest
 
@@ -15,6 +16,8 @@ pytestmark = pytest.mark.unit
     ("kind", "model", "tuned"),
     [
         ("OPENROUTER", "meta/muse-spark-1.1", True),
+        ("OPENROUTER", "meta/muse-spark-1.3", True),
+        ("OPENROUTER", "meta/muse-ember-1.1:free", True),
         ("CUSTOM", "meta/muse-spark-1.1", False),
         ("OLLAMA", "meta/muse-spark-1.1", False),
         ("OPENROUTER", "another/model", False),
@@ -178,3 +181,57 @@ def test_credentials_require_separate_storage(monkeypatch, tmp_path, directory):
     monkeypatch.setenv("TTDM_PROVIDER_DIR", str(tmp_path / directory / "secrets"))
     with pytest.raises(ValueError):
         Providers(tmp_path / "artifacts", tmp_path / "static")
+
+
+@pytest.mark.parametrize("status", [402, 429, 503, 504])
+def test_openrouter_outage_changes_new_decisions_only(monkeypatch, tmp_path, status):
+    monkeypatch.setenv("TTDM_PROVIDER_DIR", str(tmp_path / "settings"))
+    monkeypatch.setenv("OPENROUTER_API_KEY", "hosted-test")
+    monkeypatch.setenv("TTDM_OPENROUTER_BASE_MODEL", "base")
+    monkeypatch.setenv("TTDM_OPENROUTER_DM_MODEL", "dm")
+    monkeypatch.setenv("TTDM_OLLAMA_FALLBACK_MODEL", "local")
+    monkeypatch.setenv("TTDM_PROVIDER_DOCKER", "1")
+    pool = Providers(tmp_path / "data", tmp_path / "static")
+    voice, planner = pool.characters()
+    dm = pool.operator(None)
+    assert voice.model_version == planner.model_version == "base"
+    assert dm.model_version == pool.author().model_version == "dm"
+    assert pool.store.list_profiles() == []
+    sent = []
+
+    class Outage:
+        def open(self, req, timeout):
+            sent.append(req.full_url)
+            assert req.get_header("Authorization") == "Bearer hosted-test"
+            raise HTTPError(req.full_url, status, "busy", {}, None)
+
+    monkeypatch.setattr("cognition.openai_compatible.build_opener", lambda handler: Outage())
+    with pytest.raises(ProviderRequestError):
+        voice._chat(b"{}", 1)
+    assert pool.operator(None).model_version == "dm"
+    with pytest.raises(ProviderRequestError):
+        dm._chat(b"{}", 1)
+    assert sent == ["https://openrouter.ai/api/v1/chat/completions"] * 2
+    for client in (*pool.characters(), pool.operator(None)):
+        assert client.model_version == "local"
+        assert client.base_url == "http://host.docker.internal:11434/v1"
+        assert client.runtime_kind == "LOCAL_LLM" and not client.api_key
+    assert pool.author().model_version == "dm"
+    assert dm.model_version == "dm" and planner.model_version == "base"
+    monkeypatch.setattr("kernel.api.provider_settings.time.monotonic", lambda: float("inf"))
+    assert pool.operator(None).model_version == "dm"
+    assert pool.characters()[0].model_version == "base"
+
+
+def test_env_routing_is_opt_in_and_dashboard_roles_win(monkeypatch, tmp_path):
+    monkeypatch.setenv("TTDM_PROVIDER_DIR", str(tmp_path / "settings"))
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    monkeypatch.delenv("TTDM_OPENROUTER_BASE_MODEL", raising=False)
+    monkeypatch.delenv("TTDM_OPENROUTER_DM_MODEL", raising=False)
+    pool = Providers(tmp_path / "data", tmp_path / "static")
+    assert pool.characters() == (None, None) and pool.operator(None) is None
+    monkeypatch.setenv("TTDM_OPENROUTER_BASE_MODEL", "base")
+    pool.store.save(ProfileInput(kind="OLLAMA", model="mine", name="Local", roles=["dialogue"]))
+    voice, planner = pool.characters()
+    assert voice.model_version == "mine" and voice.api_key == ""
+    assert planner.model_version == "base"

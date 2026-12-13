@@ -173,6 +173,7 @@ class OpenAICompatibleChat:
     runtime_kind: Literal["LOCAL_LLM", "HOSTED_LLM"] = "HOSTED_LLM"
     reasoning_effort: Literal["low"] | None = None
     supports_unique_items: bool = True
+    on_unavailable: Callable[[], None] | None = field(default=None, repr=False, compare=False)
 
     def __post_init__(self):
         address = urlsplit(self.base_url)
@@ -230,11 +231,16 @@ class OpenAICompatibleChat:
         except HTTPError as error:
             error.close()
             retryable = error.code in {429, 502, 503, 504}
+            if self.on_unavailable and (error.code in {402, 408, 429} or 500 <= error.code < 600):
+                self.on_unavailable()
+                retryable = True
             code = "provider_unavailable" if retryable else "provider_rejected"
             raise ProviderRequestError(
                 code, "provider request failed", retryable=retryable
             ) from None
         except (URLError, OSError):
+            if self.on_unavailable:
+                self.on_unavailable()
             raise ProviderRequestError(
                 "provider_unavailable", "provider unavailable", retryable=True
             ) from None

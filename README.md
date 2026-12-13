@@ -21,6 +21,8 @@ For a guided playthrough, see [Play the Last Lantern demo](docs/GUI_PLAYTEST_GUI
   Start with Ollama or LM Studio, or opt into OpenRouter or an OpenAI-compatible HTTPS service.
   Assign separate models for the AI DM, character creation, dialogue and character decisions.
   Visiting players such as Hermes and Iris keep their own models and API keys.
+  See [OpenRouter defaults, local recovery and artwork](docs/OPERATIONS.md#openrouter-defaults-and-artwork)
+  for host configuration and the optional image command.
 - In **Dungeon Master → AI players**, [add a player from a blank sheet](docs/HERMES_A2A.md#start-with-a-blank-seat).
   A connected agent creates and plays its own character. Alternatively, a configured model can
   author the character for the built-in runner. The game rolls HP and armor once and the

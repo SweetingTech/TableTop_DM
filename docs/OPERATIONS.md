@@ -22,10 +22,44 @@ there. A failed local request never selects an unassigned cloud profile. Keys in
 variables stay separate from the editor. Editing a profile keeps its key only when kind
 and endpoint are unchanged. Delete the profile to remove a saved key.
 
-For an OpenRouter profile with model ID `meta/muse-spark-1.1`, the app requests low
+### OpenRouter defaults and artwork
+
+In a private Compose `.env`, set `OPENROUTER_API_KEY` and any desired model IDs.
+The key alone leaves routing unchanged. Saved **AI providers** assignments take precedence
+over these defaults. If no assignment or OpenRouter default exists, the previous role-specific
+environment settings apply. Example settings for an installation that opts into hosted play
+are shown below. Replace the local model with one installed in Ollama on the Docker host.
+
+```ini
+TTDM_OPENROUTER_BASE_MODEL=meta/muse-ember-1.1:free
+TTDM_OPENROUTER_DM_MODEL=meta/muse-spark-1.3
+TTDM_OPENROUTER_IMAGE_MODEL=google/gemini-nano-banana-3
+TTDM_OLLAMA_FALLBACK_MODEL=gemma3:4b
+```
+
+The base model handles dialogue and character decisions. The DM model plans DM tasks and
+authors hosted character sheets. Recreate the app, runner and operator-runner after changing
+Compose settings. Hosted models receive player or DM context for their assigned tasks and
+may incur charges. Docker administrators can inspect service environment variables.
+Keep private files out of builds and version control. Never share rendered Compose output.
+
+With a fallback model configured, an OpenRouter connection error, HTTP 402, 408, 429 or
+server error switches **subsequent** decisions on that profile to the host's Ollama
+endpoint for 120 seconds in that process. The next selection then tries OpenRouter again.
+The first failed decision follows the existing retry or deterministic fallback policy.
+Provider tests and character reservations keep their requested model. The local endpoint
+receives no OpenRouter key. External A2A peers continue to run their own models.
+
+From the checkout, run `uv run python scripts/generate_image.py` and enter a description
+to request artwork. A blank prompt cancels. For scripting, pass `--prompt "A lantern on a pier"`.
+The host tool reads the root `.env` or process environment and sends only the selected
+model and the supplied prompt to OpenRouter's image endpoint. It saves the returned image in
+`.local-run/images/`. It does not read campaign state or start image requests during play.
+
+For OpenRouter Muse Spark 1.1, Spark 1.3 and Ember 1.1 Free, the app requests low
 reasoning effort and excludes reasoning from the reply. The probe allows 256 completion
-tokens, dialogue 512 and the other roles 1,024 each. Spark rejects the `uniqueItems`
-schema keyword. Only its outgoing character schema omits that keyword. The game still
+tokens, dialogue 512 and the other roles 1,024 each. Their outgoing character schemas
+omit the `uniqueItems` keyword for compatibility. The game still
 requires each ability exactly once. Other profiles keep their usual request format.
 
 ## AI player setup

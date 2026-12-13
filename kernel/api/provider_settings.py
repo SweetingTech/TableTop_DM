@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import threading
+import time
 import uuid
 from collections.abc import Callable
 from functools import partial
@@ -10,6 +12,7 @@ from pathlib import Path
 from typing import TypeVar
 
 from flask import Flask, jsonify, request
+from pydantic import SecretStr
 
 from cognition.agent_creation import configured_author
 from cognition.openai_compatible import (
@@ -19,7 +22,7 @@ from cognition.openai_compatible import (
     OpenAICompatibleOperator,
     _with_deadline,
 )
-from cognition.provider_settings import Profile, ProfileInput, ProviderStore
+from cognition.provider_settings import Profile, ProfileInput, ProviderStore, Role
 from identity.models import AuthenticatedUser
 from identity.service import IdentityService
 
@@ -27,10 +30,21 @@ API = "/api/v2/admin/ai-providers"
 _Chat = TypeVar("_Chat", bound=OpenAICompatibleChat)
 
 
-def _client(profile: Profile, chat: type[_Chat], tokens: int, *, probe: bool = False) -> _Chat:
+def _client(
+    profile: Profile,
+    chat: type[_Chat],
+    tokens: int,
+    *,
+    probe: bool = False,
+    on_unavailable: Callable[[], None] | None = None,
+) -> _Chat:
     # Spark counts reasoning against the completion limit. Even the short probe
     # can end with an empty message at 64 tokens. Keep other transports unchanged.
-    spark = profile.kind == "OPENROUTER" and profile.model == "meta/muse-spark-1.1"
+    spark = profile.kind == "OPENROUTER" and profile.model in {
+        "meta/muse-spark-1.1",
+        "meta/muse-spark-1.3",
+        "meta/muse-ember-1.1:free",
+    }
     if spark:
         tokens = 256 if probe else min(1024, tokens * 2)
     return chat(
@@ -44,6 +58,7 @@ def _client(profile: Profile, chat: type[_Chat], tokens: int, *, probe: bool = F
         json_mode=not probe,
         reasoning_effort="low" if spark else None,
         supports_unique_items=not spark,
+        on_unavailable=on_unavailable,
     )
 
 
@@ -58,9 +73,57 @@ class Providers:
         ):
             raise ValueError("Use a private absolute directory for provider settings")
         self.store = ProviderStore(directory)
+        self._lock = threading.Lock()
+        self._offline: dict[tuple[uuid.UUID, str], float] = {}
+
+    def _default(self, role: Role) -> Profile | None:
+        setting = "DM" if role in {"operator", "creation"} else "BASE"
+        model = os.getenv(f"TTDM_OPENROUTER_{setting}_MODEL", "").strip()
+        key = os.getenv("OPENROUTER_API_KEY", "").strip()
+        if not model or not key:
+            return None
+        return Profile(
+            id=uuid.uuid5(uuid.NAMESPACE_URL, f"ttdm:openrouter:{model}"),
+            name="OpenRouter default",
+            kind="OPENROUTER",
+            model=model,
+            base_url=self.store.presets["OPENROUTER"],
+            api_key=SecretStr(key),
+            roles=(role,),
+        )
+
+    def _route(self, row: Profile | None, chat: type[_Chat], tokens: int) -> _Chat | None:
+        if row is None:
+            return None
+        fallback = os.getenv("TTDM_OLLAMA_FALLBACK_MODEL", "").strip()
+        if row.kind != "OPENROUTER" or not fallback:
+            return _client(row, chat, tokens)
+        # Select before starting a decision so the original budget, model and
+        # runtime attribution remain accurate. Never replay an uncertain call.
+        identity = (row.id, row.model)
+        with self._lock:
+            offline = self._offline.get(identity, 0) > time.monotonic()
+        if offline:
+            return chat(
+                base_url=self.store.presets["OLLAMA"],
+                model_version=fallback,
+                runtime_kind="LOCAL_LLM",
+                token_parameter="max_tokens",
+                max_tokens=tokens,
+                timeout=30,
+            )
+
+        def unavailable() -> None:
+            now = time.monotonic()
+            with self._lock:
+                self._offline = {k: v for k, v in self._offline.items() if v > now}
+                self._offline[identity] = now + 120
+
+        return _client(row, chat, tokens, on_unavailable=unavailable)
 
     def author(self) -> OpenAICompatibleChat | None:
-        row = self.store.selected("creation")
+        # Character reservations pin a single author across retries.
+        row = self.store.selected("creation") or self._default("creation")
         return _client(row, OpenAICompatibleChat, 512) if row else configured_author()
 
     def characters(
@@ -68,21 +131,23 @@ class Providers:
     ) -> tuple[OpenAICompatibleDialogue | None, OpenAICompatibleDeliberation | None]:
         rows = self.store.assignments()
         return (
-            _client(rows["dialogue"], OpenAICompatibleDialogue, 256)
-            if "dialogue" in rows
-            else None,
-            _client(rows["deliberation"], OpenAICompatibleDeliberation, 512)
-            if "deliberation" in rows
-            else None,
+            self._route(
+                rows.get("dialogue") or self._default("dialogue"), OpenAICompatibleDialogue, 256
+            ),
+            self._route(
+                rows.get("deliberation") or self._default("deliberation"),
+                OpenAICompatibleDeliberation,
+                512,
+            ),
         )
 
     def operator(self, default: OpenAICompatibleOperator | None) -> OpenAICompatibleOperator | None:
         try:
-            row = self.store.selected("operator")
+            row = self.store.selected("operator") or self._default("operator")
         except ValueError:
             # Keep the worker alive. A damaged snapshot must not reroute requests.
             return None
-        return _client(row, OpenAICompatibleOperator, 1024) if row else default
+        return self._route(row, OpenAICompatibleOperator, 1024) or default
 
     def register(
         self,
