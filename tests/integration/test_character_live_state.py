@@ -36,6 +36,9 @@ def test_live_character_state_restarts_without_card_sync_or_read_mutations(
     assert view.headers["Cache-Control"] == "no-store"
     assert view.get_json()["source"] == "KERNEL"
     assert view.get_json()["body"]["hp"] == 9 and view.get_json()["body"]["mana"] == 6
+    body = view.get_json()["body"]
+    assert body["initiative_bonus"] == (body["ability_scores"]["dexterity"] - 10) // 2
+    assert next(s for s in body["spell_rules"] if s["spell_id"] == "MEND")["mana_cost"] == 2
     assert view.get_json()["body"]["branch_id"] == base["branch_id"]
     assert view.get_json()["card_version"] == card["card_version"]
     restored, client = player_after_restart(tmp_path, player)

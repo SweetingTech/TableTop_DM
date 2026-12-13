@@ -328,6 +328,9 @@ canonical world/body, exposes an allowlist of physical resource fields and never
 public-state keys, entity secrets or card backstory. No command, ledger event, outbox record or
 portal resource synchronization is produced. An unbound card is explicit AUTHORED; a missing bound
 body is unavailable rather than a stale-card fallback. Kernel commands continue owning live effects.
+The sheet derives initiative from live dexterity and uses the action rules for training,
+applied proficiency and learned spell values. Death-save counters exclude roll history,
+seed and command identifiers.
 
 The registered voluntary-action wrapper rejects zero-HP, defeated, dead, stunned, unconscious
 and paralyzed bodies. Ordinary sleep is distinct: captured CHARACTER_POLICY actions suspend

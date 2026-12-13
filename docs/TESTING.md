@@ -388,7 +388,11 @@ lane for `tests/integration/test_character_resource_ownership.py`.
 
 Character live-state tests cover actual healing and resource consumption, unchanged authored
 card/version, explicit unbound source, missing/cross-world/trial projection rejection, owner/world
-authorization, secret/unknown-field exclusion and no-store errors. Durable tests verify unchanged
+authorization, secret/unknown-field exclusion and no-store errors. They also check
+untrained equipment, negative modifiers, active death saves and exact agreement between
+the owner and delegated sheets after removing internal identifiers. A two-seat test
+checks distinct starting knowledge, rejection of a different seat's turn and continued
+play with an idle peer. Durable tests verify unchanged
 ledger/projection counts on reads, restart equality and current role revocation. Run
 `uv run python -m pytest tests/unit/kernel/test_character_live_state.py` and the integration lane
 for `tests/integration/test_character_live_state.py`.

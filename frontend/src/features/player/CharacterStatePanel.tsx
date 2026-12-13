@@ -4,6 +4,9 @@ import { LoadingState } from "../../components/ui/States";
 import type { CharacterRecord } from "./api";
 import { useCharacterState } from "./useCharacterState";
 
+const signed = (value: number) => value >= 0 ? `+${value}` : String(value);
+const displayName = (value: string) => value.replaceAll("_", " ");
+
 export function CharacterStatePanel({ character, onUpdate }: {
   character: CharacterRecord; onUpdate: (payload: Record<string, unknown>) => Promise<void>;
 }) {
@@ -27,20 +30,43 @@ export function CharacterStatePanel({ character, onUpdate }: {
         <div><span>Speed</span><strong>{body?.speed ?? character.speed}</strong></div>
         <div><span>Hit points</span><strong aria-label="Character hit points">{body ? `${body.hp}/${body.max_hp}` : `${character.current_hit_points}/${character.maximum_hit_points}`}</strong></div>
       </div>
-      {body ? <div className="stack-list">
-        <p>Health, status and equipment follow in-game actions.</p>
-        <p>Mana: <strong>{body.mana}</strong></p>
-        <p>Equipped weapon: <strong style={{ overflowWrap: "anywhere" }}>{body.equipped_weapon.replaceAll("_", " ")}</strong></p>
-        <p>Learned spells: {body.known_spells.length ? body.known_spells.map((spell) => spell.replaceAll("_", " ")).join(", ") : "None"}</p>
+      {body ? <div className="live-sheet">
+        <div className="sheet-hero">
+          <div><span>Mana</span><strong aria-label="Mana remaining">{body.mana}{body.max_mana != null ? `/${body.max_mana}` : ""}</strong></div>
+          <div><span>Gold</span><strong>{body.gold ?? "—"}</strong></div>
+          <div><span>Initiative</span><strong>{body.initiative_bonus != null ? signed(body.initiative_bonus) : "—"}</strong></div>
+          <div><span>Proficiency</span><strong>{body.training ? signed(body.training.proficiency_bonus) : "—"}</strong></div>
+        </div>
+        {body.death_saves ? <p className="sheet-recovery" role="status">
+          <strong>{body.death_saves.status === "DYING" ? "Dying" : "Stable"}</strong>
+          {" · Death saves "}{body.death_saves.successes} passed · {body.death_saves.failures} failed
+        </p> : null}
         <p>Conditions: {body.conditions.length ? body.conditions.join(", ") : "None"}</p>
-        {body.attack_bonus != null ? <p>Attack bonus: <strong>{body.attack_bonus >= 0 ? "+" : ""}{body.attack_bonus}</strong>
-          {body.damage_bonus != null ? <> · Damage bonus: <strong>{body.damage_bonus >= 0 ? "+" : ""}{body.damage_bonus}</strong></> : null}</p> : null}
-        <div aria-label="Inventory" style={{ maxHeight: "16rem", overflowY: "auto", overflowWrap: "anywhere" }}>
+        <div className="sheet-section">
+          <p>Equipped weapon · <strong>{displayName(body.equipped_weapon)}</strong></p>
+          {body.training ? <p>Weapon training · {body.training.trained_weapons.map(displayName).join(", ") || "None"}</p> : null}
+          {body.attack_bonus != null ? <p>Attack bonus: <strong>{signed(body.attack_bonus)}</strong>
+            {body.damage_bonus != null ? <> · Damage bonus: <strong>{signed(body.damage_bonus)}</strong></> : null}</p> : null}
+          {body.attack_reach != null ? <p>
+            {body.attack_ability ? `${body.attack_ability === "dexterity" ? "Dexterity" : "Strength"} · ` : ""}
+            Reach {body.attack_reach} · Applied proficiency {signed(body.proficiency_bonus ?? 0)}
+            {body.attack_disadvantage ? " · Disadvantage" : ""}
+          </p> : null}
+        </div>
+        <div className="sheet-section" aria-label="Learned spells">
+          <strong>Learned spells</strong>
+          {body.known_spells.length ? <ul>{body.known_spells.map(id => {
+            const rule = body.spell_rules?.find(item => item.spell_id === id);
+            return <li key={id}>{displayName(id)}{rule ?
+              ` · ${rule.mana_cost} mana · ${rule.effect === "HEAL" ? "Heal" : "Damage"} ${rule.power} · Reach ${rule.reach}` : ""}</li>;
+          })}</ul> : <p>None</p>}
+        </div>
+        <div className="sheet-section" aria-label="Inventory" style={{ maxHeight: "16rem", overflowY: "auto" }}>
           <strong>Inventory</strong>
           {inventory.length ? <ul>{inventory.map(([item, amount]) => <li key={item}>{item}: {amount}</li>)}</ul> : <p>Empty</p>}
         </div>
       </div> : null}
-      {body?.ability_scores ? <Abilities scores={body.ability_scores} label="Campaign abilities" />
+      {body?.ability_scores ? <Abilities scores={body.ability_scores} modifiers={body.ability_modifiers} label="Campaign abilities" />
         : authored ? <Abilities scores={character.ability_scores} label="Starting abilities" />
         : body ? <p>Ability scores are not configured for this body.</p> : null}
     </> : null}
@@ -52,11 +78,13 @@ export function CharacterStatePanel({ character, onUpdate }: {
 }
 
 const abilityNames = ["strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"];
-function Abilities({ scores, label }: { scores: Record<string, number>; label: string }) {
+function Abilities({ scores, modifiers, label }: {
+  scores: Record<string, number>; modifiers?: Record<string, number> | null; label: string;
+}) {
   return <div className="ability-grid" role="group" aria-label={label}>
     {abilityNames.map((ability) => {
       const score = scores[ability] ?? 10;
-      const modifier = Math.floor((score - 10) / 2);
+      const modifier = modifiers?.[ability] ?? Math.floor((score - 10) / 2);
       return <div key={ability}><span>{ability.slice(0, 3).toUpperCase()}</span>
         <strong>{score}</strong><small>{modifier >= 0 ? "+" : ""}{modifier}</small></div>;
     })}

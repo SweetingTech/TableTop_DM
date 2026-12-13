@@ -117,6 +117,15 @@ def test_peer_control_and_retry(tmp_path, monkeypatch):
     assert sheet["rules"] == "tabletop-action-rules-1.2.0"
     assert sheet["hp"] == character["current_hit_points"]
     assert sheet["ability_scores"] == character["ability_scores"]
+    live = player.get(
+        f"/api/v2/player/characters/{character['character_id']}/live-state"
+    ).get_json()["body"]
+    for key in ("world_id", "branch_id", "entity_id", "projection_version"):
+        assert key not in sheet
+        live.pop(key)
+    assert sheet == {"rules": "tabletop-action-rules-1.2.0", "level": character["level"], **live}
+    assert sheet["initiative_bonus"] == sheet["ability_modifiers"]["dexterity"]
+    assert [rule["spell_id"] for rule in sheet["spell_rules"]] == sheet["known_spells"]
     assert "entity_id" not in sheet and "projection_version" not in sheet
     for secret in ["SELF_PRIVATE_MAP", "DM_PRIVATE_TWIST", "secret_state", "a2a_key_hash"]:
         assert secret not in str(first)
@@ -145,6 +154,38 @@ def test_peer_control_and_retry(tmp_path, monkeypatch):
     assert takeover.status_code == 200
     assert rpc(peer, token, observe).status_code == 401
     assert rpc(peer, token, choice).status_code == 401
+
+
+def test_same_table_peers_have_separate_knowledge_and_turns(tmp_path, monkeypatch):
+    monkeypatch.setenv("TTDM_A2A_PUBLIC_URL", ORIGIN)
+    app = _app(monkeypatch, tmp_path)
+    first = setup_bound_character(app)
+    second = setup_bound_character(
+        app,
+        game=first[3],
+        authored_identity={
+            "backstory": "Apprenticed to the harbor pilot.",
+            "initial_known_facts": ["A spare key lies under the jetty."],
+        },
+    )
+    token_a, token_b = connect(first), connect(second)
+    client = app.test_client()
+    a = call(client, token_a, {"op": "observe"})
+    b = call(client, token_b, {"op": "observe"})
+    assert "ferry sails" in str(a) and "spare key" not in str(a)
+    assert "spare key" in str(b) and "ferry sails" not in str(b)
+    action = next(item for item in b["actions"] if "one step" in item)
+    assert (
+        "error"
+        in rpc(client, token_b, {"op": "act", "turn": a["turn"], "action": action}).get_json()
+    )
+    # Leave A disconnected. B can continue without spending A's budget.
+    assert call(client, token_b, {"op": "act", "turn": b["turn"], "action": action})["accepted"]
+    for seat, steps in ((first, 0), (second, 1)):
+        control = seat[1].get(seat[4] + "/control?run_id=" + seat[5]).get_json()["control"]
+        assert control["step"] == steps
+    resumed = call(client, token_a, {"op": "observe"})
+    assert "ferry sails" in str(resumed) and "spare key" not in str(resumed)
 
 
 def test_revoked_world_cannot_observe(tmp_path, monkeypatch):

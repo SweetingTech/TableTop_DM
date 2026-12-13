@@ -61,6 +61,51 @@ def test_live_state_reads_body_without_overwriting_authored_card(monkeypatch, tm
     assert "HIDDEN_CANONICAL_NOTE" not in str(view)
 
 
+def test_sheet_uses_live_training_and_only_current_save_counters(monkeypatch, tmp_path):
+    app = _app(monkeypatch, tmp_path)
+    _, _, card, _, _, _, base = setup_scene(app)
+    state = app.extensions["simulation"].states.get(uuid.UUID(base["branch_id"])).working_copy()
+    record = CharacterRecord.model_validate(card)
+    body = state.projections["tabletop.entities"][card["entity_id"]]
+    body.update(
+        ability_scores={"strength": 14, "dexterity": 7},
+        trained_weapons=[],
+        proficiency_bonus=4,
+        equipped_weapon="UNARMED",
+        gold=17,
+        reach=2,
+        known_spells=["MEND"],
+        max_mana=5,
+        conditions=["poisoned"],
+    )
+    view = project_character_state(record, state).body
+    assert view and view.initiative_bonus == -2 and view.gold == 17
+    assert view.training and view.training.proficiency_bonus == 4
+    assert view.training.trained_weapons == () and view.proficiency_bonus == 0
+    assert view.attack_bonus == 2 and view.attack_ability == "strength"
+    assert view.attack_disadvantage and view.attack_reach == 2
+    assert view.max_mana == 5 and [s.spell_id for s in view.spell_rules] == ["MEND"]
+
+    body.update(hp=0, equipped_weapon="UNKNOWN", known_spells=[])
+    state.projections.setdefault("tabletop.vitals", {})[card["entity_id"]] = {
+        "status": "DYING",
+        "successes": 1,
+        "failures": 2,
+        "seed": 98765,
+        "source_command_id": str(uuid.uuid4()),
+        "rolls": [4, 14, 5],
+    }
+    down = project_character_state(record, state).body
+    assert down and down.attack_reach is None and down.spell_rules == ()
+    assert down.death_saves and down.death_saves.model_dump() == {
+        "status": "DYING",
+        "successes": 1,
+        "failures": 2,
+    }
+    body["hp"] = 2
+    assert project_character_state(record, state).body.death_saves is None
+
+
 def test_unbound_card_is_explicit_authored_source(monkeypatch, tmp_path):
     app = _app(monkeypatch, tmp_path)
     admin, player, card, path, run, target, base = setup_scene(app)

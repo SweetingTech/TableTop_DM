@@ -32,6 +32,11 @@ def send(op):
     return json.loads(reply.split("\n",1)[1])
 menu=send({"op":"observe"})
 assert "SELF_PRIVATE_MAP" not in str(menu)
+sheet=menu["scene"]["sheet"]
+assert sheet["rules"] == "tabletop-action-rules-1.2.0"
+assert sheet["initiative_bonus"] == sheet["ability_modifiers"]["dexterity"]
+assert [spell["spell_id"] for spell in sheet["spell_rules"]] == sheet["known_spells"]
+assert "gold" in sheet and "training" in sheet and "entity_id" not in sheet
 move=next(a for a in menu["actions"] if "one step" in a)
 op={"op":"act","turn":menu["turn"],"action":move}
 assert send(op)["accepted"] and send(op)["accepted"]

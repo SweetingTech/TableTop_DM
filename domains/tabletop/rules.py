@@ -64,6 +64,12 @@ class BodyTraining(BaseModel):
     )
 
 
+def body_training(body: dict) -> BodyTraining:
+    return BodyTraining.model_validate(
+        {name: body[name] for name in ("proficiency_bonus", "trained_weapons") if name in body}
+    )
+
+
 def conditions(body: dict) -> frozenset[str]:
     return frozenset(str(value).casefold() for value in body.get("conditions", ())) | frozenset(
         row.condition for row in timed_conditions(body).values()
@@ -109,9 +115,7 @@ def attack_profile(body: dict) -> AttackProfile:
     attack_bonus, damage_bonus = body.get("attack_bonus", 0), body.get("damage_bonus", 0)
     if "ability_scores" in body:
         scores = AbilityScores.model_validate(body["ability_scores"])
-        training = BodyTraining.model_validate(
-            {name: body[name] for name in ("proficiency_bonus", "trained_weapons") if name in body}
-        )
+        training = body_training(body)
         ability = (
             "dexterity" if weapon.finesse and scores.dexterity > scores.strength else "strength"
         )

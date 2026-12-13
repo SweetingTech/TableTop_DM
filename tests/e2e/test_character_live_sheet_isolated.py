@@ -10,6 +10,7 @@ from werkzeug.serving import WSGIRequestHandler, make_server
 from kernel.api.app import create_app
 from tests.unit.kernel.test_speech_combat_behavior import setup_scene
 from tests.unit.kernel.test_tactical_choices import resources
+from tests.unit.kernel.test_world_time import api_command
 
 pytestmark = pytest.mark.e2e
 
@@ -25,6 +26,13 @@ def test_live_sheet_tracks_actions_without_overwriting_card(browser, monkeypatch
     monkeypatch.setenv("TTDM_OPERATOR_TOKEN", secrets.token_urlsafe(32))
     app = create_app(artifact_root=tmp_path / "app")
     admin, player, card, _, _, _, scope = setup_scene(app)
+    api_command(
+        admin,
+        scope,
+        "tabletop.resources.configure",
+        {"entity_id": card["entity_id"], "max_hp": 12, "max_mana": 8},
+        "sheet-limits",
+    )
     resources(app, admin, scope, card["entity_id"], hp=5, mana=8)
     card_path = f"/api/v2/player/characters/{card['character_id']}"
     server = make_server("127.0.0.1", 0, app, request_handler=_QuietRequests)
@@ -48,7 +56,11 @@ def test_live_sheet_tracks_actions_without_overwriting_card(browser, monkeypatch
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(base + "/v2/player", wait_until="networkidle")
         expect(page.get_by_label("Character hit points", exact=True)).to_have_text("5/12")
-        expect(page.get_by_text("Mana: 8", exact=True)).to_be_visible()
+        expect(page.get_by_label("Mana remaining", exact=True)).to_have_text("8/8")
+        expect(page.get_by_label("Learned spells")).to_contain_text(
+            "MEND · 2 mana · Heal 4 · Reach 2"
+        )
+        expect(page.get_by_text("Weapon training", exact=False)).to_be_visible()
         expect(page.get_by_role("button", name="Save status", exact=True)).to_have_count(0)
         expect(page.get_by_label("Current hit points", exact=True)).not_to_be_visible()
         page.get_by_label("Backstory", exact=True).fill(
@@ -72,7 +84,7 @@ def test_live_sheet_tracks_actions_without_overwriting_card(browser, monkeypatch
         expect(page.get_by_label("Character hit points", exact=True)).to_have_text(
             "9/12", timeout=9000
         )
-        expect(page.get_by_text("Mana: 6", exact=True)).to_be_visible()
+        expect(page.get_by_label("Mana remaining", exact=True)).to_have_text("6/8")
         expect(page.get_by_label("Backstory", exact=True)).to_have_value(
             "Unsubmitted identity draft survives polling."
         )

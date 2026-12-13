@@ -2,7 +2,9 @@
 
 - Add an optional inbound A2A player connection. Hermes can read an assigned character's
   current homebrew stats, choose actions and speak. Manual takeover revokes access. A
-  restored timeline waits for a new connection.
+  restored timeline waits for a new connection. Show matching homebrew details on the
+  player sheet and A2A connection, including training, initiative, gold, learned spell
+  rules, mana capacity and active death saves.
 
 - Require invitation consent before assigning a character or granting co-DM access. Serialize
   player reservations, recheck current world roles and keep sessions under their own game.

@@ -6,7 +6,10 @@ world does after everyone leaves. The two starter forms use copy-and-paste data.
 the main walkthrough with the software already installed.
 
 For a direct external agent handoff, follow [Connect Hermes](HERMES_A2A.md) after assigning
-a character. The option appears when the host enables A2A.
+a character. The option appears when the host enables A2A. In **Player Dashboard**,
+select that character under **Saved characters**. Check the **Campaign state** values
+for gold, mana, initiative, equipment training and learned spell costs. After a successful
+action, wait five seconds or use **Refresh** on the sheet to see the new resources.
 
 ## Play the Last Lantern demo
 

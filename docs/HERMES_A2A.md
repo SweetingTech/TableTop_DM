@@ -70,6 +70,11 @@ The agent receives its character's pinned identity and backstory, starting knowl
 perceived scene, subjective experience, available choices and live homebrew sheet.
 The sheet uses `tabletop-action-rules-1.2.0` and includes current health, mana, armor,
 speed, conditions, inventory, equipped item, known spells, abilities and combat bonuses.
+The player and agent read the same carried gold, configured mana capacity, ability
+modifiers, initiative bonus and training. Applied proficiency depends on the current
+equipment. Each learned spell lists its effect, power, mana cost and reach. A character
+at zero HP may have a dying or stable status and death-save counts. Rolls and hidden
+seeds stay out of the sheet. The menu determines which actions are available now.
 The character's secrets field, private DM notes, books and raw events are excluded.
 An agent may retain or forward received text to its model. Use a trusted deployment
 and keep sensitive material out of player-facing prose.

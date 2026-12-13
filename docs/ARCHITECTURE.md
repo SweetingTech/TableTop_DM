@@ -286,6 +286,8 @@ Character live-state reads project the canonical branch's physical body into a t
 they do not synchronize wounds/resources back into authored cards. HTTP composition checks card
 ownership, current world access and body inspection authority, then freezes the reference read
 or uses a fresh durable snapshot. Card identity/version and body projection/version remain distinct.
+The Player Dashboard and the delegated A2A view share a single homebrew sheet projection.
+Only the owning body's current resources and learned spell rules contribute to that sheet.
 
 Registered controlled commands share the `voluntary-body.1` capability/wakeup policy. Human
 wakeup is evaluated in an isolated awake copy and committed only with a successful result.
