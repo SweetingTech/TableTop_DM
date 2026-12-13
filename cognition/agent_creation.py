@@ -1,4 +1,4 @@
-"""Optional local character author. The host sets the model and endpoint."""
+"""Optional character author. The administrator sets the model and endpoint."""
 
 from __future__ import annotations
 
@@ -50,9 +50,13 @@ def author(provider: OpenAICompatibleChat, setup: Setup) -> Concept:
         )
         if structured:
             data = json.loads(payload)
+            schema = character_schema()
+            if not provider.supports_unique_items:
+                # Concept still enforces each ability exactly once on every response.
+                schema["properties"]["priorities"].pop("uniqueItems", None)
             data["response_format"] = {
                 "type": "json_schema",
-                "json_schema": {"name": "character", "strict": True, "schema": character_schema()},
+                "json_schema": {"name": "character", "strict": True, "schema": schema},
             }
             payload = json.dumps(data).encode()
         try:
@@ -67,9 +71,7 @@ def author(provider: OpenAICompatibleChat, setup: Setup) -> Concept:
                 # two-attempt bound, immutable dice and independent server checks.
                 structured = False
                 continue
-            raise ValueError(
-                "Local model unavailable. Retry this AI player to keep the rolls."
-            ) from None
+            raise ValueError("Model unavailable. Retry this AI player to keep the rolls.") from None
         try:
             return Concept.model_validate_json(content)
         except ValidationError as exc:

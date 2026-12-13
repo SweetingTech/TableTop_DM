@@ -69,7 +69,7 @@ export async function removeMember(gameId: string, userId: string): Promise<void
 export type AgentRequest = {
   request_id: string;
   display_name: string;
-  provider: "A2A" | "LOCAL";
+  provider: "A2A" | "LOCAL" | "HOSTED";
 };
 
 export type AgentSeat = AgentRequest & {
@@ -92,7 +92,7 @@ export type AgentSeat = AgentRequest & {
   };
 };
 
-export type AgentRoster = { origin: string; local_model: string; items: AgentSeat[] };
+export type AgentRoster = { origin: string; local_model: string; hosted_model?: string; items: AgentSeat[] };
 
 export function listAgentSeats(gameId: string) {
   return apiRequest<AgentRoster>(`/dm/games/${encodeURIComponent(gameId)}/ai-players`, { cache: "no-store" });

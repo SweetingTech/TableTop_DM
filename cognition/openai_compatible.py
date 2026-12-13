@@ -171,6 +171,8 @@ class OpenAICompatibleChat:
     json_mode: bool = True
     send_seed: bool = False
     runtime_kind: Literal["LOCAL_LLM", "HOSTED_LLM"] = "HOSTED_LLM"
+    reasoning_effort: Literal["low"] | None = None
+    supports_unique_items: bool = True
 
     def __post_init__(self):
         address = urlsplit(self.base_url)
@@ -204,6 +206,8 @@ class OpenAICompatibleChat:
         }
         if self.json_mode:
             payload["response_format"] = {"type": "json_object"}
+        if self.reasoning_effort is not None:
+            payload["reasoning"] = {"effort": self.reasoning_effort, "exclude": True}
         if self.send_seed:
             payload["seed"] = seed
         if temperature is not None:

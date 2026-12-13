@@ -1,5 +1,33 @@
 # Operations, storage, migrations, and security
 
+## Private AI provider settings
+
+Compose creates a separate `provider_data` volume at `/app/provider-settings`. The app
+writes it and only the character runner and operator runner mount it read-only. Rebuild
+the image and recreate these services together when upgrading. No schema migration is
+needed for profiles. For a native server set `TTDM_PROVIDER_DIR` to the same absolute
+private directory for all three processes, outside the checkout, static files and artifacts.
+If unset, the native editor is disabled. Use one application writer per installation.
+
+The local file stores keys in **plaintext**. The app writes owner-only files on POSIX.
+Restrict the parent directory to the service account on Windows. Protect the Docker host
+and any volume backups. Campaign backups exclude the credential volume. A full Docker
+volume reset removes it. Restore separately or enter new keys after recovery.
+Never commit profiles or put API keys in prompts, screenshots or player configuration.
+
+An administrator can [assign a profile](GUI_PLAYTEST_GUIDE.md#choose-models-in-the-dashboard)
+to any combination of the four roles. Assignments are installation-wide. Unassigned roles
+retain the existing environment configuration, including any hosted provider configured
+there. A failed local request never selects an unassigned cloud profile. Keys in environment
+variables stay separate from the editor. Editing a profile keeps its key only when kind
+and endpoint are unchanged. Delete the profile to remove a saved key.
+
+For an OpenRouter profile with model ID `meta/muse-spark-1.1`, the app requests low
+reasoning effort and excludes reasoning from the reply. The probe allows 256 completion
+tokens, dialogue 512 and the other roles 1,024 each. Spark rejects the `uniqueItems`
+schema keyword. Only its outgoing character schema omits that keyword. The game still
+requires each ability exactly once. Other profiles keep their usual request format.
+
 ## AI player setup
 
 Apply migration `039_agent_players.sql` using the existing owner migration service.
@@ -19,9 +47,10 @@ TTDM_A2A_PUBLIC_URL=http://127.0.0.1:8001
 
 Use port 8000 for the regular game. For LM Studio use its actual server port and
 loaded model ID. For a native app replace `host.docker.internal` with `127.0.0.1`.
-The author requires a local OpenAI-compatible chat endpoint with JSON object output
+The environment-configured author requires a local OpenAI-compatible endpoint with JSON output
 and no API key. It receives the public game brief, player label and rolls. It is
-independent of the AI DM configuration. Leave both author settings blank to disable.
+independent of the AI DM configuration. Leave both author settings blank and the
+**Character creation** role unassigned to disable the built-in author.
 Recreate the app after changing the environment. If the model is missing, compare
 `ollama list` and the service's active model directory with the installed model.
 Retry the same pending seat once the model is available.

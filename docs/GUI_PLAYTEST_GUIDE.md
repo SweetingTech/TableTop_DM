@@ -287,8 +287,8 @@ to test unattended route choices.
 
 ## 7. Optional local AI DM test
 
-If the game already has a model provider configured, go straight to the verification steps
-below. To set one up, use either local provider on the same PC as Docker Desktop.
+If you already have a provider, [verify a real task](#verify-a-real-task-from-the-ai-dm-screen).
+To start locally, run one of these servers on the same PC as Docker Desktop.
 
 | Provider | Start from Windows | Model list in the browser | URL for TableTop DM |
 | --- | --- | --- | --- |
@@ -299,6 +299,35 @@ Copy the exact model `id` from the browser list. LM Studio with an installed Gem
 a 16,384-token context, and JSON mode `0` completed a previous verified AI DM test. In LM
 Studio, the per-model settings under **My Models** let you set that context size before loading
 the model. Use the actual server port if you changed it. [LM Studio server](https://lmstudio.ai/docs/developer/core/server) · [LM Studio model settings](https://lmstudio.ai/docs/app/advanced/per-model) · [Ollama on Windows](https://docs.ollama.com/windows)
+
+### Choose models in the dashboard
+
+1. Sign in as administrator. Open **Admin Dashboard → AI providers**. Settings apply to all
+   worlds on this installation. Start with **Ollama** or **LM Studio**. Give the profile a name,
+   keep the suggested **Base URL** for Docker and enter the exact **Model** ID.
+2. For a hosted service, choose **OpenRouter** or **Custom OpenAI-compatible**. Use the
+   provider's HTTPS base URL and model ID. For [Muse Spark 1.1](https://openrouter.ai/meta/muse-spark-1.1)
+   select **OpenRouter** and enter `meta/muse-spark-1.1`. Put the key in **API key**. A hosted provider
+   may bill for requests and see campaign text. A DM task can include private instructions
+   and excerpts from your books. Only use a provider you trust with that material.
+3. Leave all roles unchecked and choose **Save provider**. In **Saved profiles**, select
+   **Test** for that profile and confirm **Send test request**. This sends a short sample
+   without game data. A successful reply verifies connectivity. Try a real task below
+   to check that the selected model handles structured instructions.
+4. Choose **Edit**. Check **AI DM**, **Character creation**, **Dialogue** or
+   **Character decisions**, then **Save provider**. A blank key keeps the old one at the
+   same endpoint. Save another profile to split roles between models. Changes apply to
+   future requests. Unchecking a role or deleting its profile restores the server setting.
+5. For an in-game player, choose **Dungeon Master → AI players**. **Configured model**
+   uses a local author. **Hosted model** sends the character brief to the hosted author.
+   The built-in runner plays these seats. For [Hermes or Iris](HERMES_A2A.md#start-with-a-blank-seat),
+   choose **Hermes or Iris (A2A)**. Give each peer its own player key privately. No provider
+   profile is required for an external player.
+
+### Optional environment configuration
+
+Use these advanced settings for an unassigned role, for example if the model requires
+a different token parameter or JSON mode. Skip to verification if you used the dashboard.
 
 1. In File Explorer, open the TableTop DM checkout. On the PC with the desktop launcher it is
    usually `D:\github\TableTop_DM`. Open its existing `.env` in Notepad. In Notepad's

@@ -1,10 +1,11 @@
-import { KeyRound, Trash2, UserPlus, Users } from "lucide-react";
+import { KeyRound, SlidersHorizontal, Trash2, UserPlus, Users } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useAppContext } from "../../app/AppContext";
 import { EmptyState, LoadingState } from "../../components/ui/States";
 import { PageHeader, Status } from "../../components/ui/Primitives";
 import { useAsyncResource } from "../../core/hooks/useAsyncResource";
 import type { CurrentUser } from "../auth/types";
+import { ProviderSettings } from "./ProviderSettings";
 import * as api from "./api";
 
 const emptyProfile = {
@@ -27,6 +28,7 @@ export default function AdminDashboardPage() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [showCreate, setShowCreate] = useState(false);
+  const [providersOpen, setProvidersOpen] = useState(false);
   const [auditOpen, setAuditOpen] = useState(false);
   const audit = useAsyncResource(() => auditOpen ? api.auditHistory() : Promise.resolve([]), [auditOpen, users]);
   function accountName(id: string | null) {
@@ -83,8 +85,12 @@ export default function AdminDashboardPage() {
     <div className="page admin-page">
       <PageHeader
         title="Admin Dashboard"
-        description="Manage accounts, access, passwords, and world-scoped tabletop roles."
-        actions={
+        description="Manage accounts, world roles, passwords and AI providers."
+        actions={<>
+          <button className="button" type="button" aria-expanded={providersOpen}
+            onClick={() => setProvidersOpen(open => !open)}>
+            <SlidersHorizontal size={16} />AI providers
+          </button>
           <button
             className="button primary"
             type="button"
@@ -93,7 +99,7 @@ export default function AdminDashboardPage() {
             <UserPlus size={16} />
             Add account
           </button>
-        }
+        </>}
       />
       {error || message ? (
         <div
@@ -121,6 +127,7 @@ export default function AdminDashboardPage() {
           <strong>{roleTotals.players}</strong>
         </div>
       </div>
+      {providersOpen && <ProviderSettings />}
       <section className="panel">
         <button type="button" className="button" aria-expanded={auditOpen}
           onClick={() => setAuditOpen(!auditOpen)}>Account history</button>

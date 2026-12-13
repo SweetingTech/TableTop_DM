@@ -1,5 +1,15 @@
 # Testing
 
+## AI provider settings
+
+Run `tests/unit/cognition/test_provider_settings.py`, `tests/unit/cognition/test_provider_profiles.py`
+and `tests/unit/kernel/test_provider_settings_api.py`. The agent creation integration
+suite checks that separately initialized workers see assignments and removal. Build the UI,
+then run `uv run python -m pytest -m e2e tests/e2e/test_provider_settings.py`. It uses a
+disposable administrator, mobile and desktop layouts and a synthetic hosted credential.
+The optional loopback model variables below enable a real connection test. No hosted
+account is needed. Keep browser traces private and out of version control.
+
 ## AI player creation
 
 Run `tests/unit/identity/test_agent_players.py` and `tests/unit/kernel/test_agent_creation.py`.

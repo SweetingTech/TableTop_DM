@@ -6,6 +6,7 @@ import pytest
 
 from cognition.openai_compatible import OpenAICompatibleChat
 from cognition.projector import WorldEventProjector
+from cognition.provider_settings import ProfileInput, ProviderStore
 from kernel.api.app import create_app
 from tests.integration.test_campaign_checkpoint_retention import manual_capture
 from tests.integration.test_campaign_revision_resume import activate_from
@@ -14,6 +15,40 @@ from tests.unit.kernel.test_agent_creation import CHOICE, body, host_table
 from tests.unit.kernel.test_agent_play import ORIGIN, call, rpc
 
 pytestmark = pytest.mark.integration
+
+
+def test_profile_changes_reach_both_runners_and_survive_restart(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    monkeypatch.setenv("DATABASE_URL", isolated_integration_stack.database_url)
+    monkeypatch.setenv("TTDM_OPERATOR_TOKEN", secrets.token_urlsafe(32))
+    monkeypatch.setenv("TTDM_OPERATOR_MODE", "off")
+    directory = tmp_path / "private"
+    monkeypatch.setenv("TTDM_PROVIDER_DIR", str(directory))
+    web = create_app(artifact_root=tmp_path / "artifacts")
+    worker = create_app(artifact_root=tmp_path / "artifacts")
+    runner = worker.extensions["operator_task_runner"]
+    assert runner.current_provider() is None
+    store = ProviderStore(directory)
+    row = store.save(
+        ProfileInput(
+            kind="OLLAMA",
+            name="Story",
+            model="test-author",
+            roles=["operator", "dialogue", "deliberation", "creation"],
+        )
+    )
+    assert runner.current_provider().model_version == "test-author"
+    assert runner.current_provider().runtime_kind == "LOCAL_LLM"
+    for app in (web, worker, create_app(artifact_root=tmp_path / "artifacts")):
+        voice, planner = app.extensions["character_decisions"].provider_reader()
+        assert voice.model_version == planner.model_version == "test-author"
+        assert (
+            app.extensions["operator_task_runner"].current_provider().model_version == "test-author"
+        )
+    store.delete(row.id)
+    assert runner.current_provider() is None
+    assert worker.extensions["character_decisions"].provider_reader() == (None, None)
 
 
 def test_create_across_restarts_and_retain_rolls(isolated_integration_stack, monkeypatch, tmp_path):

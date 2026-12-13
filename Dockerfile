@@ -24,7 +24,8 @@ RUN pip install --no-cache-dir uv \
 
 COPY --chown=tabletop:tabletop . .
 COPY --from=frontend-build --chown=tabletop:tabletop /src/static/v2/ /app/static/v2/
-RUN mkdir -p /app/artifacts && chown -R tabletop:tabletop /app/artifacts
+RUN mkdir -p /app/artifacts && chown -R tabletop:tabletop /app/artifacts \
+    && install -d -o tabletop -g tabletop -m 0700 /app/provider-settings
 
 USER tabletop
 EXPOSE 8000

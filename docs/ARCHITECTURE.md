@@ -1,5 +1,14 @@
 # Architecture and invariants
 
+## Model routing
+
+The provider store holds installation settings outside the campaign. The app replaces
+one private file atomically. The AI DM resolves its provider before planning and the
+character runner reads its dialogue and decision profiles together for each new decision.
+An in-flight request keeps its original client. Explicitly injected planners take precedence.
+Profile assignment never grants authority in a world. Visiting A2A peers submit their
+own proposals without invoking a game-configured character author.
+
 ## Independent AI players
 
 An AI seat owns one non-login identity and a distinct AGENT actor with a PLAYER grant

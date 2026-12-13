@@ -29,7 +29,7 @@ class Reservation(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     request_id: uuid.UUID
     display_name: str = Field(min_length=1, max_length=60)
-    provider: Literal["LOCAL", "A2A"]
+    provider: Literal["LOCAL", "HOSTED", "A2A"]
 
 
 class Setup(Reservation):
@@ -40,6 +40,7 @@ class Setup(Reservation):
     continuation_epoch: int
     seed: int
     model: str
+    author_fingerprint: str = ""
     token_hash: str | None = Field(repr=False)
     policy: str = POLICY
     prompt_version: str = PROMPT

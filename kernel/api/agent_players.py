@@ -14,6 +14,7 @@ from flask import Flask, jsonify, request
 from cognition.agent_creation import author, configured_author
 from cognition.control import ControllerRepository, HandoffRequest
 from cognition.dialogue_generation import fiction
+from cognition.openai_compatible import OpenAICompatibleChat
 from domains.tabletop.agent_creation import (
     POLICY,
     PROMPT,
@@ -46,6 +47,7 @@ class AgentPlayers:
         controllers: ControllerRepository,
         assign: Callable[[uuid.UUID, UserAccount, uuid.UUID, uuid.UUID, ControlScope], None],
         hydrate: Callable[[], None],
+        author_provider: Callable[[], OpenAICompatibleChat | None] = configured_author,
     ):
         self.portal = portal
         self.accounts = portal.identities
@@ -54,6 +56,7 @@ class AgentPlayers:
         self.controllers = controllers
         self.assign = assign
         self.hydrate = hydrate
+        self.author_provider = author_provider
 
     def register(
         self, app: Flask, current_user: Callable[[], UserAccount], automation: Callable[[], bool]
@@ -65,8 +68,11 @@ class AgentPlayers:
             host = current_user()
             game = self.portal._hosted(host, game_id)
             origin = public_origin()
-            provider = configured_author()
             if request.method != "POST":
+                try:
+                    provider = self.author_provider()
+                except ValueError:
+                    provider = None
                 items = []
                 for row in game.members:
                     if not row.accepted:
@@ -77,22 +83,32 @@ class AgentPlayers:
                 return (
                     jsonify(
                         origin=origin,
-                        local_model=provider.model_version if provider else "",
+                        local_model=provider.model_version
+                        if provider and provider.runtime_kind == "LOCAL_LLM"
+                        else "",
+                        hosted_model=provider.model_version
+                        if provider and provider.runtime_kind == "HOSTED_LLM"
+                        else "",
                         items=items,
                     ),
                     200,
                     {"Cache-Control": "no-store"},
                 )
             body = Reservation.model_validate(request.get_json(force=True))
-            if (body.provider == "LOCAL" and not provider) or (
-                body.provider == "A2A" and not origin
+            provider = None if body.provider == "A2A" else self.author_provider()
+            if (body.provider == "A2A" and not origin) or (
+                body.provider != "A2A"
+                and (provider is None or provider.runtime_kind != f"{body.provider}_LLM")
             ):
                 raise ValueError("enable the selected AI player provider on the host")
-            model = provider.model_version if body.provider == "LOCAL" and provider else "A2A"
-            user, setup, token = self.sim.read_reference(
-                lambda: self.reserve(game_id, host, body, model)
+            model = provider.model_version if provider else "A2A"
+            fingerprint = (
+                stable_hash([provider.runtime_kind, provider.base_url, model]) if provider else ""
             )
-            if setup.provider == "LOCAL" and provider:
+            user, setup, token = self.sim.read_reference(
+                lambda: self.reserve(game_id, host, body, model, fingerprint)
+            )
+            if provider:
                 # Retrying after a partial save must reuse the first authored card.
                 choice = None if self.repo.get_character(card_id(user)) else author(provider, setup)
                 self.finish(user, game_id, setup, choice)
@@ -131,7 +147,7 @@ class AgentPlayers:
             return None
 
     def reserve(
-        self, game_id: uuid.UUID, host: UserAccount, body: Reservation, model: str
+        self, game_id: uuid.UUID, host: UserAccount, body: Reservation, model: str, fingerprint: str
     ) -> tuple[uuid.UUID, Setup, str | None]:
         self.hydrate()
         user = uuid.uuid5(game_id, f"ttdm:agent:{body.request_id}")
@@ -146,6 +162,7 @@ class AgentPlayers:
                     or setup.display_name != body.display_name
                     or setup.provider != body.provider
                     or setup.model != model
+                    or (setup.author_fingerprint and setup.author_fingerprint != fingerprint)
                     or not any(m.user_id == user and m.accepted for m in game.members)
                 ):
                     raise ValueError("AI reservation changed or was removed")
@@ -192,6 +209,7 @@ class AgentPlayers:
                 scope=scope,
                 continuation_epoch=world.continuation_epoch,
                 model=model,
+                author_fingerprint=fingerprint,
                 seed=seed,
                 rolls=roll(seed),
                 token_hash=digest(token) if token else None,

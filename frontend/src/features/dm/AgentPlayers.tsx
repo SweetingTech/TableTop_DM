@@ -66,7 +66,9 @@ export function AgentPlayers({ gameId, roster, busy, onBusy, onChange }: {
   const [error, setError] = useState("");
   const retry = useRef<AgentRequest | null>(null);
   const { data, loading } = roster;
-  const provider = data?.origin && data.local_model ? chosen : data?.origin ? "A2A" : "LOCAL";
+  const configured = data?.local_model || data?.hosted_model;
+  const mode = data?.hosted_model ? "HOSTED" : "LOCAL";
+  const provider = data?.origin && chosen !== mode ? "A2A" : mode;
 
   async function save(input: AgentRequest) {
     onBusy(true);
@@ -93,7 +95,7 @@ export function AgentPlayers({ gameId, roster, busy, onBusy, onChange }: {
   function add(event: FormEvent) {
     event.preventDefault();
     const display_name = name.trim();
-    if (busy || grant || !display_name || !data || !(data.local_model || data.origin)) return;
+    if (busy || grant || !display_name || !data || !(configured || data.origin)) return;
     if (retry.current?.display_name !== display_name || retry.current.provider !== provider) {
       if (!crypto.randomUUID) {
         setError("Use localhost or HTTPS to create an AI player.");
@@ -143,33 +145,35 @@ export function AgentPlayers({ gameId, roster, busy, onBusy, onChange }: {
             onClick={() => void remove(seat)}>Remove</button>
         </div>
         {seat.character && <StartingSheet character={seat.character} />}
-        {seat.status === "WAITING" && (seat.provider === "LOCAL" ?
+        {seat.status === "WAITING" && (seat.provider !== "A2A" ?
           <div className="game-status-actions">
-            <button type="button" className="button" disabled={busy || !data.local_model}
+            <button type="button" className="button" disabled={busy || seat.provider !== mode || !configured}
               onClick={() => void save({ display_name: seat.display_name, request_id: seat.request_id,
                 provider: seat.provider })}>
               Retry character creation for {seat.display_name}
             </button>
-            {!data.local_model && <p>Enable the original character creation model to retry.</p>}
+            {(!configured || seat.provider !== mode) && <p>Enable the original character creation model to retry.</p>}
+            {seat.provider === "HOSTED" && <p>Retrying sends the character brief to a hosted model and may cost credits.</p>}
           </div> :
           <p>Waiting for the agent to create a character. If the key is lost, remove this unused seat and add it again.</p>
         )}
       </article>)}
-      {data.origin || data.local_model ?
+      {data.origin || configured ?
         <form className="management-form" onSubmit={add}>
           <label>AI player name<input required maxLength={60} placeholder="Iris" value={name} disabled={busy}
             onChange={event => setName(event.target.value)} /></label>
           <label>AI provider<select value={provider} disabled={busy}
-            onChange={event => setChosen(event.target.value === "LOCAL" ? "LOCAL" : "A2A")}>
+            onChange={event => setChosen(event.target.value === mode ? mode : "A2A")}>
             <option value="A2A" disabled={!data.origin}>Hermes or Iris (A2A)</option>
-            <option value="LOCAL" disabled={!data.local_model}>Configured model</option>
+            <option value={mode} disabled={!configured}>{mode === "HOSTED" ? "Hosted model" : "Configured model"}</option>
           </select></label>
           <button type="submit" className="button primary" disabled={busy || !name.trim() || Boolean(grant)}>
             <Plus size={14} />Add AI player
           </button>
           <div className="management-description">
             {provider === "A2A" ? "The agent connects with a private key, rolls a character and plays it."
-              : <><strong>{data.local_model}</strong> creates the character. The game’s autonomous runner plays it.</>}
+              : <><strong>{configured}</strong> creates the character. The game’s autonomous runner plays it.
+                {mode === "HOSTED" && " This sends the character brief to a hosted model and may cost credits."}</>}
             {grant && " Save and dismiss the current key before adding another seat."}
           </div>
         </form> :
