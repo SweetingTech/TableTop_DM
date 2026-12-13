@@ -97,6 +97,27 @@ def test_announcement_is_a_separate_choice_not_a_move():
     assert declared_destination(view, "I'll go to the quay.") is None
 
 
+def test_threat_requires_fresh_choice_but_does_not_trap_a_retreat_in_speech():
+    view = menu()
+    scene = view["scene"]
+    scene["sheet"] = {"hp": 12, "max_hp": 13, "unrelated": "private"}
+    scene["travel_interrupted"] = True
+    scene["action_targets"] = {"Take a defensive guard": "not-visible"}
+    view["actions"].append("Take a defensive guard")
+    view["speech_actions"] = ["Say greet in a normal voice"]
+    assert continuing(view) is None
+    context = travel_context(view)
+    assert context["health"] == {"hp": 12, "max_hp": 13}
+    assert context["targets"] == {"Take a defensive guard": "Unknown"}
+    assert context["current_trip"] == "Quay"
+    assert operation(view, "Take a defensive guard")["action"] == "Take a defensive guard"
+    assert operation(view, "say", "I'll go to the quay.")["action"] == view["speech_actions"][0]
+    trip = operation(view, "GO route-1", "Let's move.")
+    assert trip["action"] == EAST and "text" not in trip
+    scene["destinations"][0]["continuing"] = False
+    assert operation(view, "GO route-1", "Let's move.")["action"] == view["speech_actions"][0]
+
+
 def test_factual_narration_requires_committed_movement_at_that_place():
     result = {
         "entity_id": str(uuid.uuid4()),

@@ -44,6 +44,9 @@ request = operation(view, choice, words)
 ```
 
 Use a `GO route-…` choice with optional spoken words to make a commitment explicit.
+If danger interrupts travel the helper asks for a new decision. Choosing the same
+`GO` again commits an offered step, skipping any repeated announcement. Choose
+`say` to spend that turn talking, or a different available action to change plans.
 Only a narrow first-person statement such as “I'll walk to the quay” can also bind a
 plain speech choice to a uniquely named visible destination. The helper never executes
 directions from heard speech. The A2A service itself treats plain speech as testimony.

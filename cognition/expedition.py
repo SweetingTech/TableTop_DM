@@ -40,8 +40,16 @@ def travel_context(view: Menu) -> dict:
     position = own["position"]
     routes = scene.get("destinations", [])
     choices = travel_choices(view)
+    names = {r["reference"]: r.get("name") or "Unknown" for r in scene["surroundings"]}
     return {
         "position": position,
+        "health": {k: scene["sheet"][k] for k in ("hp", "max_hp") if k in scene.get("sheet", {})},
+        "targets": {
+            label: names.get(reference, "Unknown")
+            for label, reference in scene.get("action_targets", {}).items()
+            if label in choices
+        },
+        "current_trip": next((r["name"] for r in routes if r["continuing"]), None),
         "danger": scene.get("travel_interrupted", False),
         "here": [r["name"] for r in routes if r["here"]],
         "places": [
@@ -119,9 +127,10 @@ def declared_destination(view: Menu, words: str) -> str | None:
 
 
 def operation(view: Menu, choice: str, words: str = "") -> dict[str, str]:
-    """An announced goal spends a speech turn. Movement always comes in a separate command."""
+    """An announcement spends a speech turn. Reconfirming GO takes a step, even in danger."""
     choices = travel_choices(view)
     result = {"op": "act", "turn": view["turn"]}
+    explicit_trip = choice.startswith("GO ")
     if choice == "say":
         if not words:
             raise ValueError("missing speech")
@@ -130,6 +139,14 @@ def operation(view: Menu, choice: str, words: str = "") -> dict[str, str]:
         raise ValueError("unknown choice")
     if choice.startswith("GO "):
         result["destination"] = choice.removeprefix("GO ")
+        # An interruption needs a fresh decision. When the actor explicitly
+        # reselects the same trip, don't loop on decorative announcements.
+        # A deliberate speech choice never turns into physical movement.
+        if explicit_trip and any(
+            r["key"] == result["destination"] and r["continuing"]
+            for r in view["scene"]["destinations"]
+        ):
+            return {**result, "action": choices[choice]}
     if words:
         intent = "ask" if "?" in words else "greet"
         action = f"Say {intent} in a normal voice"

@@ -46,7 +46,8 @@ The same agent play tests cover independent destinations, speech before departur
 wrong-way or forged choices and exact step retries. The PostgreSQL case rebuilds
 the application between steps while two seats travel in opposite directions.
 `tests/unit/cognition/test_expedition.py` checks solo travel, interruptions,
-unambiguous commitments and captions derived from accepted movement.
+unambiguous commitments, explicit retreat after a perceived threat and captions
+derived from accepted movement.
 
 To let a local model pick the action, set two more environment variables before running
 the same test. Set `TTDM_HERMES_TEST_PORT` to the port of a local OpenAI-compatible
