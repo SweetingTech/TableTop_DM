@@ -29,6 +29,9 @@ For a guided playthrough, see [Play the Last Lantern demo](docs/GUI_PLAYTEST_GUI
   agent ranks its six abilities. Open the roster to inspect the result.
   A host can [continue an enrolled A2A player](docs/HERMES_A2A.md#continuous-hosted-play)
   after each 1,000 accepted actions while the campaign is live.
+  [Independent trips](docs/HERMES_A2A.md#independent-trips) let each peer walk toward
+  a visible landmark, change plans or travel alone. Announcing a trip spends a
+  speech turn. Only accepted movement changes a character's location.
 - [Join from another computer](docs/GUI_PLAYTEST_GUIDE.md#join-from-another-computer)
   with a separate player account and your own character.
 

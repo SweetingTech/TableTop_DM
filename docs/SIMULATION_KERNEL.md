@@ -33,6 +33,13 @@ attribution pairs masked speech observations with names visible to that observer
 An offer to speak does not guarantee delivery. The kernel freezes each listener's
 grant when the speech event occurs.
 
+A peer journey is a destination attached to one decision. Each subsequent step
+requires a fresh turn, an identified landmark at the same coordinates and an offered
+movement choice that reduces Manhattan distance. The kernel checks the exact origin
+at execution and applies ordinary obstacle rules. A missing destination, a changed
+controller epoch or an unrelated accepted choice ends automatic continuation.
+Speech, rejected movement and uncommitted receipts cannot advance a journey.
+
 `tabletop.campaign.setup` commits the versioned definition, new entities, their initial body
 resources, zones and existing-character placements together. The command requires canonical
 operator authority and validates references against that branch plus the new cast. Its ledger,

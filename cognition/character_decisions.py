@@ -20,6 +20,7 @@ from cognition.conversation import ReplySchedule
 from cognition.deliberation import DeliberationProvider
 from cognition.dialogue_generation import DialogueProvider, DialogueReceipt, generate_dialogue
 from cognition.engine import DecisionOutcome, DecisionRequest, LayeredDecisionEngine
+from cognition.journeys import Journey
 from cognition.models import Observation
 from cognition.openai_compatible import DELIBERATION_PROMPT
 from cognition.recovery import RecoveryConstraints, RecoveryReceipt
@@ -71,6 +72,7 @@ class CharacterProposalReceipt(BaseModel):
     choices: ChoiceProfile | None = None
     dialogue: DialogueReceipt | None = None
     plan: CharacterPlan | None = Field(default=None, exclude_if=lambda value: value is None)
+    journey: Journey | None = Field(default=None, exclude_if=lambda value: value is None)
     reply: ReplySchedule | None = Field(default=None, exclude_if=lambda value: value is None)
     recovery: RecoveryReceipt | None = Field(default=None, exclude_if=lambda value: value is None)
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))

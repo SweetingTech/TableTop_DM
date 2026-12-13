@@ -23,8 +23,10 @@ from cognition.character_decisions import (
     CharacterProposalScope,
     propose_for_character,
 )
+from cognition.choice_state import choice_frame
 from cognition.control import ControllerRepository, HandoffRequest
 from cognition.dialogue_generation import fiction
+from cognition.journeys import routes
 from cognition.runner import CharacterDecisionService
 from domains.tabletop.agent_creation import Concept, Create, Roll, character_schema
 from domains.tabletop.character_actions import peer_actions
@@ -65,6 +67,9 @@ class Play(BaseModel):
     turn: str = Field(default="", pattern=r"^[0-9a-f]{64}$")
     action: str = Field(default="", min_length=1, max_length=256)
     text: str = Field(default="", min_length=1, max_length=800)
+    destination: str | None = Field(
+        default=None, pattern=r"^route-[1-9][0-9]{0,6}$", exclude_if=lambda value: value is None
+    )
 
 
 def public_origin() -> str:
@@ -274,6 +279,17 @@ class AgentPlay:
                 ),
             }
             scene["story_opportunities"] = context.story_situation(context.actions)
+            paths = routes(context.scene, context.actions, None)
+            if paths:
+                frame = choice_frame(context.scene, context.observations)
+                if frame and frame.threats:
+                    scene["travel_interrupted"] = True
+                prior = self.decisions.previous_decision(
+                    source, state, proposal_scope, resolved.binding
+                )
+                if prior and prior.journey:
+                    paths = routes(context.scene, context.actions, prior.journey)
+                scene["destinations"] = [route.present(key) for key, route in paths.items()]
             turn = stable_hash(
                 {
                     "scope": scope.model_dump(mode="json"),
@@ -283,14 +299,20 @@ class AgentPlay:
                     "actions": [a.model_dump(mode="json") for a in context.actions],
                 }
             )
-            return resolved, {
-                "turn": turn,
-                "scene": scene,
-                "actions": [a.action for a in context.actions],
-                "speech_actions": [
-                    a.action for a in context.actions if a.command_type == "tabletop.dialogue.speak"
-                ],
-            }
+            return (
+                resolved,
+                {
+                    "turn": turn,
+                    "scene": scene,
+                    "actions": [a.action for a in context.actions],
+                    "speech_actions": [
+                        a.action
+                        for a in context.actions
+                        if a.command_type == "tabletop.dialogue.speak"
+                    ],
+                },
+                paths,
+            )
 
         if body.op == "observe":
             if body.model_fields_set != {"op"}:
@@ -341,12 +363,19 @@ class AgentPlay:
 
         def choose():
             nonlocal prepared
-            resolved, menu = current()
+            resolved, menu, paths = current()
             if body.turn != menu["turn"]:
                 raise ValueError
             selected = next((a for a in resolved.context.actions if a.action == body.action), None)
             if selected is None:
                 raise ValueError
+            journey = None
+            if body.destination is not None:
+                route = paths.get(body.destination)
+                if not route:
+                    raise ValueError
+                selected = route.select(selected)
+                journey = route.journey
             if selected.command_type == "tabletop.dialogue.speak":
                 if (
                     not body.text.strip()
@@ -388,9 +417,10 @@ class AgentPlay:
             )
             return receipt.model_copy(
                 update={
+                    "journey": journey,
                     "outcome": receipt.outcome.model_copy(
                         update={"trace": trace, "proposal": proposal}
-                    )
+                    ),
                 }
             )
 

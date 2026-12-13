@@ -62,6 +62,14 @@ after speaking. `scene.heard_speech` lists up to 16 recent in-character lines in
 Each contains `speaker` and `text`. Speaker names come from visible, identified bodies and
 fall back to `Unknown`. Delivery depends on hearing at the time of the utterance.
 
+When the observer identifies a same-zone, same-level landmark, the optional
+`scene.destinations` list supplies `key`, `name`, `x`, `y`, `here`, `continuing` and
+`steps`. Steps are a subset of the current movement actions. Submit the optional
+`destination` key with a speech action to announce a trip or with one of these steps.
+It is scoped to the observed turn. Omitting the key on an accepted action clears the
+intent. Refresh after a rejection or an interruption. No coordinates or remote
+character identifiers are accepted as travel commands.
+
 For durable command receipts, private inspection authorization is read from the current protected
 world grant after execution, using the same `sim.has_world_capability` primitive as RLS. A cached
 in-process DM grant cannot survive another API process's revocation. New responses and cached

@@ -97,13 +97,13 @@ class CharacterDecisionService:
         self.provider_reader = provider_reader
         self.fixed_deliberation = fixed_deliberation
 
-    def _previous_plan(
+    def previous_decision(
         self,
         source: SimulationApplication,
         controller: ControllerState,
         scope: CharacterProposalScope,
         binding: CharacterBinding,
-    ) -> tuple[CharacterPlan, uuid.UUID] | None:
+    ) -> CharacterProposalReceipt | None:
         if controller.step == 0:
             return None
         for record in reversed(source.command_history.get(controller.branch_id, [])):
@@ -126,11 +126,22 @@ class CharacterDecisionService:
                     prior is not None
                     and prior.binding_id == binding.binding_id
                     and prior.outcome.proposal.command_id == command.command_id
-                    and prior.plan is not None
                 ):
-                    return prior.plan, command.command_id
+                    return prior
                 break
         return None
+
+    def _previous_plan(
+        self,
+        source: SimulationApplication,
+        controller: ControllerState,
+        scope: CharacterProposalScope,
+        binding: CharacterBinding,
+    ) -> tuple[CharacterPlan, uuid.UUID] | None:
+        prior = self.previous_decision(source, controller, scope, binding)
+        if prior is None or prior.plan is None:
+            return None
+        return prior.plan, prior.outcome.proposal.command_id
 
     def resolve_turn(
         self,

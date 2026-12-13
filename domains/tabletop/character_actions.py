@@ -121,7 +121,7 @@ def peer_actions(
     Only extend a nonempty, already authorized menu. Never use unseen bodies to
     decide whether to offer an action. The emission determines who actually hears it.
     """
-    if not actions or any(a.command_type == "tabletop.dialogue.speak" for a in actions):
+    if not actions:
         return actions
     origin = next(
         (
@@ -134,14 +134,17 @@ def peer_actions(
     if origin and any(
         row.entity_id != scene.observer_entity_id
         and row.knowledge_state == "VISIBLE"
+        and row.apparent_type != "LANDMARK"
         and row.position is not None
         and row.position.zone_id == origin.zone_id
         and (row.health is None or row.health > 0)
         and row.status not in {"DEAD", "DEFEATED", "UNCONSCIOUS", "INCAPACITATED"}
         for row in scene.perceived_entities
     ):
+        if any(a.command_type == "tabletop.dialogue.speak" for a in actions):
+            return actions
         return actions + _speech_actions()
-    return actions
+    return tuple(a for a in actions if a.command_type != "tabletop.dialogue.speak")
 
 
 def character_action_candidates(

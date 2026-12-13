@@ -1,5 +1,9 @@
 # Changelog
 
+- A2A players can pursue individual landmarks across turns and application restarts.
+  The host policy handles solo travel and split parties, and renders movement from
+  accepted results. Ordinary speech remains separate from physical actions.
+
 - The enrolling host can continue an exhausted A2A player in a live campaign.
   The original key and character history survive the handoff. Manual pauses,
   removals and player-selected limits still apply.
