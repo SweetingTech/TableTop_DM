@@ -8,9 +8,18 @@ authority, restart, rewind and duplicate actions. Run the built UI with
 `uv run python -m pytest -m e2e tests/e2e/test_hermes_peer.py`. Set
 `TTDM_HERMES_SOURCE` to a trusted Hermes Agent checkout with its own `venv` to
 exercise the installed A2A client during that browser test. It uses an isolated profile
-and a deterministic menu selection. Without the variable, the browser test covers
-issuance and revocation only. Neither test invokes a model. See the
-[manual agent walkthrough](HERMES_A2A.md) for a model-driven session.
+and a deterministic menu selection by default. Without the variable, the browser test
+covers issuance and revocation only.
+
+To let a local model pick the action, set two more environment variables before running
+the same test. Set `TTDM_HERMES_TEST_PORT` to the port of a local OpenAI-compatible
+server and `TTDM_HERMES_TEST_MODEL` to a loaded model ID, for example `gemma3:4b`.
+The installed Hermes client reads its own sheet over A2A, uses its model helper at
+`http://127.0.0.1:<port>/v1` to select one action, then submits the choice twice.
+The test requires one committed step and revocation on takeover. An invalid model
+reply fails this test. The test supplies no provider credentials and disables automatic
+plugin installation in its disposable home. This checks one decision. See the
+[manual agent walkthrough](HERMES_A2A.md) for an ongoing session.
 
 Operator recovery tests exercise a truncated provider response, a fresh read after restart,
 the durable run budget, and a real shared-clock cooldown. They verify that resuming a
