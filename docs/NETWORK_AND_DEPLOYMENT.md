@@ -258,7 +258,7 @@ sequenceDiagram
     participant P as PostgreSQL
     participant F as Artifact volume
     A->>P: persist scenario/job checkpoint
-    A->>R: enqueue job identifier
+    A->>R: enqueue job identifier and attempt
     W->>R: reserve job
     W->>P: load snapshot/cohort metadata
     loop each trial
@@ -270,8 +270,10 @@ sequenceDiagram
     W->>P: mark job completed
 ```
 
-Redis transports work; it is not the evidence store. A restart reconstructs inspection history
-from PostgreSQL and immutable artifacts.
+The managed Scenario Lab sends queued launches through the existing `experiments` queue.
+Deploy the API and worker from the same build with the same database, Redis and shared
+artifact volume. A restart reconstructs inspection history from PostgreSQL and immutable
+artifacts. Inline requests run in the API process.
 
 ## Volumes and data paths
 

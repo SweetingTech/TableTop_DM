@@ -28,7 +28,9 @@ export async function launchScenario(scenario: ScenarioSummary, cohortSize: numb
   }
   const payload = await apiRequest<CohortReport | JobSummary | { job?: JobSummary; report?: CohortReport }>(
     `/scenarios/${encodeURIComponent(scenario.scenario_id)}/run`, {
-      method: "POST", body: JSON.stringify({ version: scenario.version, cohort_size: cohortSize, seeds }),
+      method: "POST", body: JSON.stringify({
+        version: scenario.version, cohort_size: cohortSize, seeds, queue: Boolean(scenario.queue_available),
+      }),
     });
   const job = "job_id" in payload ? payload : "job" in payload ? payload.job ?? null : null;
   const report = checkReport(scenario, "scenario_id" in payload ? payload : payload.report ?? job?.report);
@@ -37,7 +39,8 @@ export async function launchScenario(scenario: ScenarioSummary, cohortSize: numb
 }
 
 export async function loadJob(jobId: string): Promise<JobSummary> {
-  return apiRequest<JobSummary>(`/jobs/${jobId}`);
+  if (!/^[0-9a-f-]{36}$/i.test(jobId)) throw new Error("Invalid scenario job.");
+  return apiRequest<JobSummary>(`/jobs/${jobId}`, { cache: "no-store" });
 }
 
 export async function cancelJob(jobId: string): Promise<JobSummary> {

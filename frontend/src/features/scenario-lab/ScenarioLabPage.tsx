@@ -8,6 +8,8 @@ import { ApiError } from "../../core/api/client";
 import { cancelJob, checkReport, launchScenario, loadJob, loadScenarios, retryJob } from "./api";
 
 const scenarioKey = (item: { scenario_id: string; version: string }) => `${item.scenario_id}@${item.version}`;
+const activeJobKey = "ttdm.v2.scenario-job";
+const pending = (job: JobSummary) => ["QUEUED", "RUNNING"].includes(job.status);
 
 const ONBOARDING_STEPS = ["Welcome", "Learn controls", "Complete task", "Claim reward", "Choose path", "Onboarded"];
 const GENERIC_STEPS = ["Snapshot", "Sample", "Branch trials", "Verify", "Aggregate"];
@@ -23,22 +25,50 @@ export default function ScenarioLabPage() {
   const [runSource, setRunSource] = useState<DataSource>("live");
   const [runReason, setRunReason] = useState("");
   const [working, setWorking] = useState(false);
+  const [resumeId, setResumeId] = useState(() => sessionStorage.getItem(activeJobKey));
   const [error, setError] = useState("");
   const scenarios = resource.data?.data ?? [];
   const selectedScenario = scenarios.find((item) => scenarioKey(item) === scenarioId) ?? scenarios[0];
-  const locked = working || Boolean(job && !["COMPLETED", "FAILED", "CANCELLED", "STOPPED"].includes(job.status));
+  const locked = working || Boolean(job && pending(job)) || Boolean(resumeId && resource.data?.source === "live");
   const steps = selectedScenario?.scenario_id.includes("onboarding") ? ONBOARDING_STEPS : GENERIC_STEPS;
   const seeds = useMemo(() => seedText.split(",").map((item) => Number(item.trim())).filter(Number.isFinite), [seedText]);
 
   useEffect(() => {
-    if (!selectedScenario || !job || ["COMPLETED", "FAILED", "CANCELLED", "STOPPED"].includes(job.status)) return;
+    if (!resumeId || resource.data?.source !== "live") return;
+    const registry = resource.data.data;
+    let active = true;
+    loadJob(resumeId).then(next => {
+      if (!active) return;
+      const request = next.request;
+      const item = request && registry.find(row => scenarioKey(row) === scenarioKey(request));
+      if (!item || !request || next.job_id !== resumeId) throw new Error();
+      const verified = checkReport(item, next.report);
+      setScenarioId(scenarioKey(item)); setCohortSize(request.cohort_size); setSeedText(request.seeds.join(", "));
+      setJob(next); setReport(verified); setSelected(verified?.sample_trials[0] ?? null);
+      if (next.status === "FAILED") setError("Scenario failed. Review the definition or retry this job.");
+    }).catch(() => {
+      if (active) setError("The previous scenario job could not be restored. Check the connection.");
+    }).finally(() => { if (active) setResumeId(null); });
+    return () => { active = false; };
+  }, [resumeId, resource.data]);
+
+  useEffect(() => {
+    if (!job || !selectedScenario || !pending(job) || working) return;
+    sessionStorage.setItem(activeJobKey, job.job_id);
     let active = true;
     let timer: number;
     const poll = async () => {
       try {
         const next = await loadJob(job.job_id);
         if (!active) return;
-        const verified = checkReport(selectedScenario, next.report);
+        if (next.job_id !== job.job_id || (next.report && (
+          next.report.scenario_id !== selectedScenario.scenario_id ||
+          next.report.scenario_version !== selectedScenario.version))) {
+          setJob(null); sessionStorage.removeItem(activeJobKey);
+          setError("Job or scenario version changed. No report was loaded.");
+          return;
+        }
+        const verified = next.report ?? null;
         setJob(next); setReport(verified); setSelected(verified?.sample_trials[0] ?? null);
         setError(next.status === "FAILED" ? "Scenario run failed." : "");
       } catch (reason) {
@@ -49,13 +79,15 @@ export default function ScenarioLabPage() {
     };
     timer = window.setTimeout(poll, 1200);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [job, selectedScenario]);
+  }, [job, selectedScenario, working]);
 
   async function runScenario() {
     if (!selectedScenario || !seeds.length) return;
+    sessionStorage.removeItem(activeJobKey);
     setWorking(true); setError(""); setJob(null); setReport(null); setSelected(null);
     try {
       const result = await launchScenario(selectedScenario, cohortSize, seeds, resource.data?.source === "demo");
+      if (result.data.job?.status === "FAILED") setError("Scenario failed. Check the worker and retry this job.");
       setRunSource(result.source); setRunReason(result.reason ?? ""); setJob(result.data.job); setReport(result.data.report); setSelected(result.data.report?.sample_trials[0] ?? null);
     } catch (reason) {
       const failed = reason instanceof ApiError ? (reason.payload as { job?: JobSummary } | undefined)?.job : null;
@@ -67,12 +99,15 @@ export default function ScenarioLabPage() {
 
   async function stopJob() {
     if (!job) return;
+    setWorking(true);
     try { setJob(await cancelJob(job.job_id)); } catch (reason) { setError(reason instanceof Error ? reason.message : "Cancellation failed"); }
+    finally { setWorking(false); }
   }
 
   async function rerunJob() {
     if (!job) { await runScenario(); return; }
     if (!selectedScenario) return;
+    sessionStorage.setItem(activeJobKey, job.job_id);
     setWorking(true); setError(""); setReport(null); setSelected(null);
     try {
       const next = await retryJob(job.job_id);
@@ -99,11 +134,13 @@ export default function ScenarioLabPage() {
       <SourceNotice source={runSource === "demo" ? runSource : resource.data?.source ?? "live"} reason={runSource === "demo" ? runReason : resource.data?.reason} />
       <PageHeader title="Scenario Lab" description="Run and inspect registered branch-isolated experiment definitions across simulated players." actions={<><button className="button primary" type="button" onClick={runScenario} disabled={locked || !seeds.length || !Number.isInteger(cohortSize) || cohortSize < 1 || cohortSize > 1000}><Play size={15} fill="currentColor" />{working ? "Launching…" : report ? "Run again" : "Run scenario"}</button><button className="button" type="button" onClick={stopJob} disabled={!job || ["COMPLETED", "FAILED", "CANCELLED", "STOPPED"].includes(job.status)}><CircleStop size={15} />Stop</button><button className="button" type="button" onClick={rerunJob} disabled={working || !job || !["FAILED", "CANCELLED", "STOPPED"].includes(job.status)}><RotateCcw size={15} />Retry</button><button className="button" type="button" onClick={exportReport} disabled={!report}><Download size={15} />Export</button></>} />
       {error ? <div className="error-banner" role="alert">{error}</div> : null}
+      {job?.status === "RUNNING" && job.cancellation_requested ? <p role="status">Stopping at the next trial boundary…</p> : null}
       <div className="scenario-workspace">
         <div className="scenario-main">
           <section className="scenario-overview">
             <Panel title="Run cohort" className="scenario-config">
               <label>Scenario<select disabled={locked} value={scenarioKey(selectedScenario)} onChange={(event) => {
+                sessionStorage.removeItem(activeJobKey);
                 setScenarioId(event.target.value); setJob(null); setSelected(null); setReport(null); setError("");
               }}>{scenarios.map(item =>
                 <option key={scenarioKey(item)} value={scenarioKey(item)}>{item.name || item.scenario_id} · {item.version}</option>

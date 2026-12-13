@@ -42,6 +42,8 @@ class JobContext:
 
     def is_cancelled(self) -> bool:
         record = self._manager.get(self.job_id)
+        if self._manager.guard:
+            self._manager.guard(record)
         return record.cancellation_requested or record.status == "CANCELLED"
 
     def raise_if_cancelled(self) -> None:
@@ -52,7 +54,8 @@ class JobContext:
 class JobManager:
     """Thread-safe resumable lifecycle shared by local and queued runner adapters."""
 
-    def __init__(self) -> None:
+    def __init__(self, guard: Callable[[JobRecord], object] | None = None) -> None:
+        self.guard = guard
         self._records: dict[uuid.UUID, JobRecord] = {}
         self._runners: dict[uuid.UUID, ResumableJobRunner] = {}
         self._lock = threading.RLock()

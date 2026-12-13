@@ -687,9 +687,12 @@ horizon, stop conditions, runtime/model assignment, seeds, verifiers, and metric
 
 The lab creates an isolated branch per trial, executes typed proposals, records the trial ledger,
 normalizes verifier facts, reduces metrics, and builds a cohort report. Jobs checkpoint per trial,
-support cancel/retry, and restore completed inspection history after restart. A process interrupted
-while `RUNNING` restores as an explicit retryable failure rather than assuming side effects did or
-did not complete.
+support cancel/retry, and restore completed inspection history after restart. Inline jobs
+interrupted while `RUNNING` restore as retryable failures. For queued jobs, PostgreSQL
+stores the pinned request, attempt, progress and result. RQ delivers just the job ID and
+attempt to a worker. A PostgreSQL session lock identifies that worker for the attempt.
+An API restart leaves its work running. On inspection, a lost worker leaves a retryable
+failure or a cancellation. Only its recorded unfinished trial is marked interrupted.
 
 Calibration compares a synthetic report with versioned evidence. Review approves or rejects the
 proposal. Promotion registers an approved immutable version; selecting a runtime version remains

@@ -4,6 +4,8 @@ import uuid
 
 import pytest
 from playwright.sync_api import expect
+from redis import Redis
+from rq import Queue, SimpleWorker
 from werkzeug.serving import make_server
 
 from tests.e2e.test_roster_assignment_isolated import _QuietRequests
@@ -21,6 +23,11 @@ def test_launch_exact_versions_from_browser(
     browser,
 ):
     stack = isolated_integration_stack
+    monkeypatch.setenv("REDIS_URL", stack.redis_url)
+    monkeypatch.setenv("TTDM_ARTIFACT_ROOT", str(tmp_path))
+    connection = Redis.from_url(stack.redis_url)
+    queue = Queue("versions-" + uuid.uuid4().hex, connection=connection)
+    monkeypatch.setattr("experiments.scenario_queue.Queue", lambda *a, **kw: queue)
     app, (admin, _, card, _, _, _, _) = setup(stack, monkeypatch, tmp_path)
     checkpoint = snapshot(admin, card["world_id"])["snapshot_id"]
     key = "harbor-" + uuid.uuid4().hex[:8]
@@ -90,8 +97,20 @@ def test_launch_exact_versions_from_browser(
                 page.get_by_role("button", name="Run scenario", exact=True).press("Enter")
             response = submitted.value
             assert response.request.post_data_json["version"] == version
-            assert response.status == 201, response.json().get("error")
-            result = response.json()
+            assert response.status == 202, response.json().get("error")
+            job = response.json()["job"]
+            assert job["status"] == "QUEUED"
+            if not ids:
+                page.wait_for_function(
+                    "id => sessionStorage.getItem('ttdm.v2.scenario-job') === id", arg=job["job_id"]
+                )
+                page.reload(wait_until="networkidle")
+                expect(select).to_have_value(key + "@" + version)
+            worker = SimpleWorker(
+                [queue], connection=connection, name="browser-" + uuid.uuid4().hex
+            )
+            worker.work(burst=True, logging_level="WARNING")
+            result = admin.get("/api/v2/jobs/" + job["job_id"]).get_json()["result"]
             assert result["report"]["scenario_version"] == version
             assert result["report"]["canonical_world_unchanged"]
             ids.append(result["report_id"])
