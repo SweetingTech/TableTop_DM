@@ -11,11 +11,11 @@ import secrets
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 from urllib.parse import urlsplit
 
 from flask import Flask, jsonify, request
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
 from cognition.character_decisions import (
     CharacterContextPending,
@@ -25,13 +25,18 @@ from cognition.character_decisions import (
 from cognition.control import ControllerRepository, HandoffRequest
 from cognition.dialogue_generation import fiction
 from cognition.runner import CharacterDecisionService
+from domains.tabletop.agent_creation import Concept, Create, Roll, character_schema
 from domains.tabletop.character_state import project_character_state
 from domains.tabletop.portal import TabletopPortalService
 from domains.tabletop.rules import RULES_VERSION
 from identity.models import UserAccount
+from kernel.contracts import ActorKind
 from kernel.control import ControllerState, ControlScope
 from kernel.errors import KernelError
 from kernel.state import stable_hash
+
+if TYPE_CHECKING:
+    from kernel.api.agent_players import AgentPlayers
 
 
 class Connect(BaseModel):
@@ -80,6 +85,17 @@ def agent_card(origin: str) -> dict[str, Any]:
         "defaultOutputModes": ["text/plain"],
         "skills": [
             {
+                "id": "create",
+                "name": "Create your own character",
+                "tags": ["tabletop"],
+                "description": (
+                    'On a blank AI seat send {"op":"roll"} for your brief and permanent dice. '
+                    'Send {"op":"create","character":{...}} with every listed field. '
+                    "Rank all six priorities once, best to worst. Use short in-world sentences "
+                    "for backstory, motive and bond. Then observe and act with this same key."
+                ),
+            },
+            {
                 "id": "play",
                 "name": "Observe and act",
                 "tags": ["tabletop"],
@@ -88,7 +104,7 @@ def agent_card(origin: str) -> dict[str, Any]:
                     '"action":"<exact choice>"}. Add "text" for speech only. '
                     "Observe again after each action."
                 ),
-            }
+            },
         ],
     }
 
@@ -110,8 +126,10 @@ class AgentPlay:
         portal: TabletopPortalService,
         controllers: ControllerRepository,
         decisions: CharacterDecisionService,
+        agents: AgentPlayers,
     ):
         self.portal, self.controllers, self.decisions = portal, controllers, decisions
+        self.agents = agents
 
     def seat(self, scope: ControlScope, game_id: uuid.UUID, user_id: uuid.UUID) -> UserAccount:
         game = self.portal.repository.get_game(game_id)
@@ -173,6 +191,7 @@ class AgentPlay:
         if (
             not state
             or state.owner_actor_id != owner.actor_id
+            or (owner.agent_game_id and not self.agents.may_play(self.decisions.snapshot(), state))
             or not state.a2a_key_hash
             or not hmac.compare_digest(state.a2a_key_hash, digest(token))
             or not (
@@ -299,7 +318,7 @@ class AgentPlay:
                 binding=resolved.binding,
                 profile=resolved.profile,
                 controller=state,
-                stand_in=True,
+                stand_in=source.actors[state.owner_actor_id].kind is ActorKind.HUMAN,
             )
             trace = receipt.outcome.trace.model_copy(
                 update={
@@ -376,11 +395,12 @@ def register_agent_play(
     decisions: CharacterDecisionService,
     current_user: Callable[[], UserAccount],
     automation: Callable[[], bool],
+    agents: AgentPlayers,
 ) -> str:
     origin = public_origin()
     if not origin:
         return ""
-    service = AgentPlay(portal, controllers, decisions)
+    service = AgentPlay(portal, controllers, decisions, agents)
 
     @app.get("/.well-known/agent-card.json")
     def discover_agent():
@@ -426,18 +446,50 @@ def register_agent_play(
         try:
             if not auth.startswith("Bearer "):
                 raise PermissionError
-            state = service.authenticate(auth[7:])
+            try:
+                state = service.authenticate(auth[7:])
+            except (PermissionError, KeyError):
+                agents.peer(auth[7:])
+                state = None
         except (ValueError, KeyError, PermissionError, KernelError):
             return fail(-32001, "Player connection unavailable", 401)
         try:
             envelope = SendMessage.model_validate_json(request.get_data(cache=False))
             request_id = envelope.id
             message = envelope.params.message
-            operation = Play.model_validate_json(message.parts[0].text)
-        except ValidationError:
-            return fail(-32602, "Send one player observe or act message")
+            operation: Play | Roll | Create = TypeAdapter(Play | Roll | Create).validate_json(
+                message.parts[0].text
+            )
+        except ValidationError as exc:
+            fields = sorted(
+                {
+                    str(err["loc"][2])
+                    for err in exc.errors()
+                    if len(err["loc"]) >= 3
+                    and err["loc"][:2] == ("Create", "character")
+                    and err["loc"][2] in Concept.model_fields
+                }
+            )
+            if fields:
+                return fail(
+                    -32602, "Correct these character fields using roll: " + ", ".join(fields)
+                )
+            return fail(-32602, "Send one roll, create, observe or act message")
         try:
-            data = service.play(state, operation, auth[7:])
+            if isinstance(operation, Play):
+                if state is None:
+                    return fail(-32003, "Roll and create your character before observing.")
+                data = service.play(state, operation, auth[7:])
+            else:
+                user, game, setup = agents.peer(auth[7:])
+                if isinstance(operation, Roll):
+                    data = {
+                        "brief": setup.brief,
+                        "rolls": setup.rolls,
+                        "character_schema": character_schema(),
+                    }
+                else:
+                    data = agents.finish(user, game, setup, operation.character)
         except CharacterContextPending:
             return fail(-32002, "Observations are updating. Wait and try again.")
         except (ValueError, KeyError, PermissionError, KernelError):

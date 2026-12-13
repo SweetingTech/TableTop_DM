@@ -289,14 +289,18 @@ class CharacterRunner:
         controllers: ControllerRepository,
         decisions: CharacterDecisionService,
         snapshot: Callable[[], SimulationApplication],
+        may_play: Callable[[SimulationApplication, ControllerState], bool] | None = None,
     ) -> None:
         self.controllers, self.decisions, self.snapshot = controllers, decisions, snapshot
+        self.may_play = may_play
 
     def run_once(self) -> int:
         committed = 0
         for controller in self.controllers.due():
             try:
                 source = self.snapshot()
+                if self.may_play and not self.may_play(source, controller):
+                    continue
                 clock = (
                     source.states.get(controller.branch_id)
                     .projections.get("tabletop.clock", {})
@@ -320,7 +324,10 @@ class CharacterRunner:
                     controller,
                 )
                 try:
-                    self.snapshot().submit(receipt.outcome.proposal)
+                    current = self.snapshot()
+                    if self.may_play and not self.may_play(current, controller):
+                        continue
+                    current.submit(receipt.outcome.proposal)
                 except ActionRejectedAtRevision as error:
                     if error.revision <= receipt.projection_version:
                         raise

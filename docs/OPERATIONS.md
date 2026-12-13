@@ -1,11 +1,37 @@
 # Operations, storage, migrations, and security
 
+## AI player setup
+
+Apply migration `039_agent_players.sql` using the existing owner migration service.
+Update the application and runner together. Preserve the game and library volumes.
+The migration keeps human password rules and adds credential-free AI owners linked
+to one game. Use **Remove** on the roster to end an AI seat and **Complete** or archive
+games with retained agent records. Back up the database before upgrading.
+
+The optional local character author runs through the app. For Docker Desktop with
+Ollama on the same computer these are example app settings.
+
+```dotenv
+TTDM_AI_PLAYER_BASE_URL=http://host.docker.internal:11434/v1
+TTDM_AI_PLAYER_MODEL=gemma3:4b
+TTDM_A2A_PUBLIC_URL=http://127.0.0.1:8001
+```
+
+Use port 8000 for the regular game. For LM Studio use its actual server port and
+loaded model ID. For a native app replace `host.docker.internal` with `127.0.0.1`.
+The author requires a local OpenAI-compatible chat endpoint with JSON object output
+and no API key. It receives the public game brief, player label and rolls. It is
+independent of the AI DM configuration. Leave both author settings blank to disable.
+Recreate the app after changing the environment. If the model is missing, compare
+`ollama list` and the service's active model directory with the installed model.
+Retry the same pending seat once the model is available.
+
 ## Optional Hermes connection
 
 Leave `TTDM_A2A_PUBLIC_URL` unset to disable issuance and messaging. To enable it,
 follow [the operator and player steps](HERMES_A2A.md). Deploy the updated application
 and character runner together. An older runner does not recognize delegated controllers.
-The grant digest uses the existing controller JSON. No migration or volume reset is needed.
+Human delegation uses the existing controller JSON for its grant digest.
 For rollback, take control of each delegated character or pause it before disabling the
 setting. Disabling the listener alone preserves existing grants for subsequent restarts.
 Revoke compromised keys with **Take control**, then remove them from Hermes.
@@ -15,7 +41,7 @@ for each world. The grant uses the existing world capability tables. The applica
 after restart. Revoking it removes the service actor's ability to run further operator tools.
 Grant timeline operations explicitly for worlds where the service may restore or correct history.
 
-Apply migrations through `038_reference_library.sql` before starting `python main.py operator-runner`
+Apply migrations through `039_agent_players.sql` before starting `python main.py operator-runner`
 with the same PostgreSQL runtime configuration as the API. The runner processes the current
 world grant and recovers expired leases. Inspect the world's operator task endpoint for receipts,
 prerequisites, delegated child IDs, failures and cancellation status.
@@ -472,7 +498,7 @@ that creates their branch. Existing and archived branch state remains owned by t
 Durable readiness includes:
 
 - PostgreSQL runtime connection;
-- migration history through the latest packaged migration, currently `038_reference_library.sql`;
+- migration history through the latest packaged migration, currently `039_agent_players.sql`;
 - Redis authentication and ping;
 - Qdrant HTTP readiness;
 - active durable storage mode.
@@ -575,7 +601,7 @@ and serialized successor checks. Runtime can read permitted revisions but cannot
 them directly. The migration does not auto-create personas for old characters; retry their roster
 assignment to create a missing initial binding. Existing bindings are never silently replaced.
 
-Apply all migrations through 038 before starting this application version. Verify schema upgrades
+Apply all migrations through 039 before starting this application version. Verify schema upgrades
 with an isolated restore using the procedure below.
 Unbound card deletion explicitly erases its private authored history. Bound revisions and bindings
 are retained; retire the saved card instead of deleting evidence beneath a running identity.

@@ -27,6 +27,38 @@ action, wait five seconds or use **Refresh** on the sheet to see the new resourc
    click **Upload PDF**. When the document says **READY**, search and open the page citation.
    The indexer chunks the text in the background. Scanned pages need OCR first.
 
+## Join from another computer
+
+1. Use the same installation on both machines. The Last Lantern demo uses port 8001
+   and the regular game uses 8000. Their accounts, game lists and saves are separate.
+2. If the host already allows your SSH login, open PowerShell on the second computer.
+   Replace `USER` and `HOST` with the host OS account and the host's LAN name or address.
+   For the regular installation replace both occurrences of 8001 with 8000.
+
+   ```powershell
+   ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8001:127.0.0.1:8001 USER@HOST
+   ```
+
+   Verify the host key on first use. Leave that window open. A quiet window after sign-in
+   is normal. Open [the tunneled demo](http://127.0.0.1:8001/v2) or
+   [the tunneled regular game](http://127.0.0.1:8000/v2). Closing SSH stops this connection.
+3. On the host, choose **Admin Dashboard → Add account**. Grant **Player** in the
+   game's world under **World roles** and save. Use a separate browser profile for the DM.
+4. On the second computer sign in with the new game account. Replace the temporary password.
+   Choose **Player Dashboard → Build character**, then **Save character**.
+5. In **Dungeon Master**, select the same game. Count existing characters and pending
+   invitations. Use **Add one seat** if needed. Select the new account, choose **Player**
+   and **Invite**. On the second computer choose **Player Dashboard → My games →
+   Check invitations → Accept invitation**.
+6. The host selects **Refresh roster**, the joined player and their **Playable character**,
+   then **Update member**. Start the game if needed. The player opens **Game Console**
+   and chooses their character under **Embodied viewpoint**. Check **You are playing**
+   and speak to a nearby character. Confirm only one copy of the line appears.
+
+For a table with one human and two AI players, leave three places available. Follow
+[Start with a blank seat](HERMES_A2A.md#start-with-a-blank-seat) once per agent.
+Another hosted game in the same world still shares that world's simulation.
+
 ## 1. Open the game and make a test world
 
 1. Open **Docker Desktop** and wait for it to finish starting.

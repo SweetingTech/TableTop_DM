@@ -55,6 +55,7 @@ REQUIRED_MEMBERS = (
     "infra/sql/migrations/036_campaign_planning_reservations.sql",
     "infra/sql/migrations/037_story_choice_evidence.sql",
     "infra/sql/migrations/038_reference_library.sql",
+    "infra/sql/migrations/039_agent_players.sql",
     "static/v2/index.html",
 )
 
@@ -137,6 +138,7 @@ require([item.version for item in discover(DEFAULT_MIGRATIONS_DIR)] == [
     "036_campaign_planning_reservations.sql",
     "037_story_choice_evidence.sql",
     "038_reference_library.sql",
+    "039_agent_players.sql",
 ], "wheel migration discovery differs from the runtime contract")
 app = create_app(artifact_root=Path("artifacts"))
 client = app.test_client()

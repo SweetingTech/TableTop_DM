@@ -115,6 +115,8 @@ services:
     environment:
       <<: *runtime-environment
       TTDM_A2A_PUBLIC_URL: ${TTDM_A2A_PUBLIC_URL:-}
+      TTDM_AI_PLAYER_BASE_URL: ${TTDM_AI_PLAYER_BASE_URL:-}
+      TTDM_AI_PLAYER_MODEL: ${TTDM_AI_PLAYER_MODEL:-}
     ports:
       - "${APP_BIND_ADDRESS:-127.0.0.1}:${PORT:-8000}:8000"
     volumes:

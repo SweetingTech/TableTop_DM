@@ -15,7 +15,9 @@ import { Link } from "react-router-dom";
 import { useAppContext } from "../../app/AppContext";
 import { EmptyState, LoadingState } from "../../components/ui/States";
 import { PageHeader, Status } from "../../components/ui/Primitives";
+import { ApiError } from "../../core/api/client";
 import { useAsyncResource } from "../../core/hooks/useAsyncResource";
+import { AgentPlayers } from "./AgentPlayers";
 import { SessionEditor } from "./SessionEditor";
 import { TableInvitations } from "./TableInvitations";
 import type { HostedGame } from "../player/api";
@@ -32,6 +34,7 @@ export default function DungeonMasterPage() {
   const [loadedId, setLoadedId] = useState("");
   const [showCreate, setShowCreate] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [agentBusy, setAgentBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
@@ -63,6 +66,12 @@ export default function DungeonMasterPage() {
       setError("");
     } catch (reason) {
       if (request !== latest.current) return;
+      // Keep the one-time key and drafts if a refresh loses its connection.
+      if (selectedId && selectedId === loadedId && reason instanceof ApiError &&
+          (reason.status === 0 || reason.status >= 500)) {
+        setError("Unable to refresh the roster. Showing the last loaded game.");
+        return;
+      }
       setLoadedId("");
       setSessions([]);
       setEligible([]);
@@ -105,6 +114,7 @@ export default function DungeonMasterPage() {
           <button
             className="button primary"
             type="button"
+            disabled={agentBusy}
             onClick={() => setShowCreate((value) => !value)}
           >
             <Plus size={15} />
@@ -146,6 +156,7 @@ export default function DungeonMasterPage() {
       {showCreate ? (
         <CreateGame
           key={activeWorldId}
+          disabled={agentBusy}
           worlds={worlds.filter((world) =>
             activeWorldId ? world.world_id === activeWorldId : true,
           )}
@@ -165,7 +176,7 @@ export default function DungeonMasterPage() {
             <div>
               <span className="section-kicker">Campaigns</span>
               <h2>Hosted games</h2>
-              <button type="button" className="button" disabled={loading} onClick={() => void reload()}>Refresh roster</button>
+              <button type="button" className="button" disabled={loading || agentBusy} onClick={() => void reload()}>Refresh roster</button>
             </div>
             <BookOpen size={18} />
           </div>
@@ -178,6 +189,7 @@ export default function DungeonMasterPage() {
                   type="button"
                   className={`selection-row ${selectedId === game.game_id ? "selected" : ""}`}
                   key={game.game_id}
+                  disabled={agentBusy}
                   onClick={() => { latest.current++; setSelectedId(game.game_id); }}
                 >
                   <span className="entity-sigil">
@@ -209,6 +221,8 @@ export default function DungeonMasterPage() {
               onReload={reload}
               sessions={sessions}
               eligible={eligible}
+              agentBusy={agentBusy}
+              onAgentBusy={setAgentBusy}
               onOperation={operation}
             />
           ) : (
@@ -225,10 +239,12 @@ export default function DungeonMasterPage() {
 
 function CreateGame({
   worlds,
+  disabled,
   onSave,
   onCancel,
 }: {
   worlds: { world_id: string; name: string }[];
+  disabled: boolean;
   onSave: (payload: Record<string, unknown>) => Promise<void>;
   onCancel: () => void;
 }) {
@@ -282,7 +298,7 @@ function CreateGame({
         <div className="form-actions">
           <button
             className="button primary"
-            disabled={!worldId || !name}
+            disabled={disabled || !worldId || !name}
             type="submit"
           >
             Create game
@@ -302,14 +318,21 @@ function GameCommand({
   eligible,
   onOperation,
   onReload,
+  agentBusy,
+  onAgentBusy,
 }: {
   game: HostedGame;
   sessions: HostedSession[];
   eligible: api.RosterUser[];
   onReload: () => Promise<void>;
+  agentBusy: boolean;
+  onAgentBusy: (busy: boolean) => void;
   onOperation: (work: () => Promise<unknown>, success: string) => Promise<void>;
 }) {
   const [editing, setEditing] = useState("");
+  const agents = useAsyncResource(() => api.listAgentSeats(game.game_id), [game]);
+  const members = game.members.filter(member =>
+    !agents.data?.items.some(seat => seat.user_id === member.user_id));
   return (
     <div className="dm-game-command">
       <div className="panel-heading">
@@ -366,11 +389,17 @@ function GameCommand({
             <span className="section-kicker">Roster</span>
             <h3>Players in game</h3>
           </div>
-          <Users size={17} />
+          <button type="button" className="button" disabled={agentBusy || game.max_players >= 20}
+            onClick={() => void onOperation(
+              () => api.updateGame(game.game_id, { max_players: game.max_players + 1 }),
+              "Player limit increased.",
+            )}>
+            <Users size={17} /> Add one seat ({game.max_players}/20)
+          </button>
         </div>
-        {game.members.length ? (
+        {members.length ? (
           <div className="stack-list">
-            {game.members.map((member) => (
+            {members.map((member) => (
               <article className="stack-row" key={member.user_id}>
                 <span className="row-icon">
                   <Users size={15} />
@@ -393,12 +422,14 @@ function GameCommand({
           </div>
         ) : (
           <EmptyState
-            title="No players yet"
+            title={agents.data?.items.length ? "No human players yet" : "No players yet"}
             detail="Invite a player or co-DM with a role in this world."
           />
         )}
         <RosterEditor key={game.game_id} game={game} eligible={eligible} onOperation={onOperation} />
       </section>
+      <AgentPlayers gameId={game.game_id} roster={agents} busy={agentBusy}
+        onBusy={onAgentBusy} onChange={onReload} />
       <section className="dm-section">
         <div className="section-title">
           <div>

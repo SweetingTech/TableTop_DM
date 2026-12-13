@@ -1,8 +1,18 @@
 # Architecture and invariants
 
+## Independent AI players
+
+An AI seat owns one non-login identity and a distinct AGENT actor with a PLAYER grant
+in the hosted world. A reservation pins the sponsoring manager, run, branch, continuation,
+public brief, choice policy and dice. The game lock serializes capacity and first card
+creation. Model inference runs between those short transactions. The card archive writes
+as the owner. The authorized host binds the deterministic body and persona through the
+ordinary roster workflow. Activation uses the existing controller handoff. The external
+peer and native runner cannot both select turns for the same seat.
+
 ## External player control
 
-An [inbound A2A peer](HERMES_A2A.md) delegates through an existing player seat. A browser
+For [delegation of an existing player seat](HERMES_A2A.md), a browser
 session must match the active player account, world role, character and assigned body.
 The private controller stores a SHA-256 digest of the scoped random bearer. The ordinary
 runner skips these assignments even while the peer is offline. A2A uses the same

@@ -35,6 +35,7 @@ class UserAccount(BaseModel):
     actor_id: uuid.UUID
     username: str
     profile: UserProfile
+    agent_game_id: uuid.UUID | None = Field(default=None, exclude_if=lambda value: value is None)
     global_roles: frozenset[str] = frozenset()
     world_roles: tuple[WorldRoleGrant, ...] = ()
     password_change_required: bool = False

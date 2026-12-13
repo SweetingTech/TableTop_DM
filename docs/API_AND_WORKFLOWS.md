@@ -1,5 +1,21 @@
 # API and user workflows
 
+## Hosted AI players
+
+Signed-in game managers use `GET /api/v2/dm/games/{game_id}/ai-players` for the
+available providers and the roster's starting sheets. POST to the same route with
+`request_id` (a stable UUID), `display_name` and `provider` (`A2A` or `LOCAL`).
+The operator compatibility header cannot provision these players. A new A2A
+reservation returns its bearer once. A local request invokes the configured author,
+validates its choices and starts a native controller. Retry a pending local request
+with the original settings and UUID. Reusing the ID with different settings fails.
+The game must be LIVE for autonomous play.
+
+New peers use [roll and create](HERMES_A2A.md#start-with-a-blank-seat) before observe
+and act. Invalid creation fields can be corrected with the same dice. Agent ownership,
+seeds, keys, model settings and turn authority are all server-controlled. The existing
+member DELETE operation revokes the seat. Repeating the request cannot revive it.
+
 ## Optional A2A player
 
 With [A2A enabled](HERMES_A2A.md), a signed-in owner sends a POST to

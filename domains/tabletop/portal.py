@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, computed_field
 from domains.tabletop.character_history import CharacterCardContent, CharacterCardRevision
 from domains.tabletop.character_identity import IDENTITY_SHEET_KEY, CharacterIdentity
 from identity.models import UserAccount
-from identity.repository import IdentityRepository
+from identity.repository import IdentityRepository, InMemoryIdentityRepository
 from identity.service import IdentityService
 from kernel.database import transaction, unit_of_work
 
@@ -752,6 +752,8 @@ class TabletopPortalService:
     def __init__(self, repository: PortalRepository, identities: IdentityRepository) -> None:
         self.repository = repository
         self.identities = identities
+        if isinstance(identities, InMemoryIdentityRepository):
+            identities.bind_agent_games(repository.get_game)
 
     def list_characters(self, actor: UserAccount) -> tuple[CharacterRecord, ...]:
         self._require_player(actor)
@@ -767,6 +769,8 @@ class TabletopPortalService:
         account = self.identities.get_account(user_id)
         if account is None or not account.is_active:
             raise KeyError(user_id)
+        if account.agent_game_id:
+            raise PermissionError("use the AI player roster")
         if "PLAYER" not in account.roles_for(game.world_id):
             raise PermissionError("current world role required")
         return tuple(
@@ -775,8 +779,17 @@ class TabletopPortalService:
             if character.world_id in {None, game.world_id}
         )
 
-    def create_character(self, actor: UserAccount, payload: dict[str, Any]) -> CharacterRecord:
+    def create_character(
+        self, actor: UserAccount, payload: dict[str, Any], *, agent_card_id: uuid.UUID | None = None
+    ) -> CharacterRecord:
         self._require_player(actor)
+        if (agent_card_id is not None) != (actor.agent_game_id is not None):
+            raise PermissionError("agent characters require a reserved seat")
+        if agent_card_id is not None and (
+            not payload.get("world_id")
+            or "PLAYER" not in actor.roles_for(uuid.UUID(str(payload["world_id"])))
+        ):
+            raise PermissionError("AI player belongs to a different world")
         method = str(payload.get("creation_method", "BUILT")).upper()
         seed = int(payload.get("seed", random.SystemRandom().randrange(1, 2**31)))
         generated = self._generated(seed) if method == "GENERATED" else {}
@@ -786,7 +799,7 @@ class TabletopPortalService:
         current = int(values.get("current_hit_points", maximum))
         now = datetime.now().astimezone()
         character = CharacterRecord(
-            character_id=uuid.uuid4(),
+            character_id=agent_card_id or uuid.uuid4(),
             owner_user_id=actor.user_id,
             world_id=uuid.UUID(str(values["world_id"])) if values.get("world_id") else None,
             name=str(values.get("name") or generated.get("name") or "Unnamed Adventurer").strip(),
@@ -814,6 +827,8 @@ class TabletopPortalService:
         self, actor: UserAccount, character_id: uuid.UUID, payload: dict[str, Any]
     ) -> CharacterRecord:
         existing = self._character(character_id)
+        if self.identities.agent_setup(existing.owner_user_id) is not None:
+            raise PermissionError("agent creation records are immutable")
         if not actor.is_admin and existing.owner_user_id != actor.user_id:
             raise PermissionError("only the character owner can edit this character")
         if existing.entity_id is not None:
@@ -862,6 +877,8 @@ class TabletopPortalService:
 
     def delete_character(self, actor: UserAccount, character_id: uuid.UUID) -> None:
         existing = self._character(character_id)
+        if self.identities.agent_setup(existing.owner_user_id) is not None:
+            raise PermissionError("agent creation records are immutable")
         if not actor.is_admin and existing.owner_user_id != actor.user_id:
             raise PermissionError("only the character owner can delete this character")
         self.repository.delete_character(character_id, actor_id=actor.actor_id)
@@ -1068,6 +1085,8 @@ class TabletopPortalService:
             game = self._hosted(actor, game_id)
             if any(row.character_id for row in game.members):
                 raise ValueError("remove character assignments before deleting a game")
+            if self.identities.has_game_agents(game_id):
+                raise ValueError("archive games with AI players to retain their rolls")
             self.repository.delete_game(game_id)
 
     def set_member(
@@ -1079,7 +1098,12 @@ class TabletopPortalService:
             return self.repository.get_game(game_id) or game
 
     def prepare_member(
-        self, actor: UserAccount, game_id: uuid.UUID, payload: dict[str, Any]
+        self,
+        actor: UserAccount,
+        game_id: uuid.UUID,
+        payload: dict[str, Any],
+        *,
+        agent_setup: bool = False,
     ) -> tuple[HostedGame, GameMember, CharacterRecord | None]:
         """Validate a prospective seat without publishing a partially bound character."""
         game = self._hosted(actor, game_id)
@@ -1088,6 +1112,11 @@ class TabletopPortalService:
         account = self.identities.get_account(user_id)
         if account is None or not account.is_active:
             raise KeyError(user_id)
+        if agent_setup:
+            if account.agent_game_id != game_id or not self._plays(account, game):
+                raise PermissionError("active AI seat required")
+        elif account.agent_game_id is not None:
+            raise PermissionError("use the AI player setup for this seat")
         membership_role = str(payload.get("membership_role", "PLAYER")).upper()
         required = "DM" if membership_role == "CO_DM" else "PLAYER"
         if required not in account.roles_for(game.world_id):

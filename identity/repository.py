@@ -1,15 +1,21 @@
 # ruff: noqa: E501 -- SQL statements retain one-to-one column/value alignment.
 from __future__ import annotations
 
+import copy
+import json
 import uuid
 from collections import defaultdict
+from collections.abc import Callable
 from datetime import UTC, datetime
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 import psycopg2.extras
 
 from identity.models import CredentialRecord, UserAccount, UserProfile, WorldRoleGrant
 from kernel.database import transaction
+
+if TYPE_CHECKING:
+    from domains.tabletop.portal import HostedGame
 
 ADMIN_CAPABILITIES = frozenset(
     {
@@ -77,11 +83,48 @@ def kernel_authority(
     return frozenset(roles), frozenset(capabilities)
 
 
+def _agent_setup(setup: dict[str, Any]) -> dict[str, Any]:
+    """Freeze a JSON object independently of the caller and reject non-JSON data."""
+    if not isinstance(setup, dict):
+        raise ValueError("agent setup must be an object")
+    try:
+        return json.loads(json.dumps(setup, allow_nan=False))
+    except (ValueError, TypeError):
+        raise ValueError("invalid agent setup") from None
+
+
+def _existing_agent(
+    account: UserAccount, game_id: uuid.UUID, world_id: uuid.UUID, display_name: str
+) -> UserAccount:
+    if (
+        account.agent_game_id != game_id
+        or account.profile.display_name != display_name
+        or account.world_roles != (WorldRoleGrant(world_id=world_id, roles=frozenset({"PLAYER"})),)
+        or account.global_roles
+        or not account.is_active
+    ):
+        raise ValueError("agent seat identity does not match")
+    return account
+
+
 class IdentityRepository(Protocol):
     def ensure_bootstrap(self, password_hash: str) -> UserAccount: ...
     def get_credentials(self, username: str) -> CredentialRecord | None: ...
     def get_account(self, user_id: uuid.UUID) -> UserAccount | None: ...
     def list_accounts(self) -> tuple[UserAccount, ...]: ...
+    def has_game_agents(self, game_id: uuid.UUID) -> bool: ...
+    def agent_user_id(self, actor_id: uuid.UUID) -> uuid.UUID | None: ...
+    def agent_setup(self, user_id: uuid.UUID) -> dict[str, Any] | None: ...
+    def create_agent(
+        self,
+        *,
+        user_id: uuid.UUID,
+        game_id: uuid.UUID,
+        world_id: uuid.UUID,
+        display_name: str,
+        actor_user_id: uuid.UUID,
+        setup: dict[str, Any],
+    ) -> UserAccount: ...
     def create_user(
         self, username: str, password_hash: str, profile: UserProfile, *, created_by: uuid.UUID
     ) -> UserAccount: ...
@@ -140,6 +183,8 @@ class InMemoryIdentityRepository:
     def __init__(self, *, bootstrap_actor_id: uuid.UUID | None = None) -> None:
         self._bootstrap_actor_id = bootstrap_actor_id
         self._credentials: dict[uuid.UUID, CredentialRecord] = {}
+        self._agents: dict[uuid.UUID, tuple[UserAccount, dict[str, Any]]] = {}
+        self._read_game: Callable[[uuid.UUID], HostedGame | None] | None = None
         self._usernames: dict[str, uuid.UUID] = {}
         self._sessions: dict[str, tuple[uuid.UUID, uuid.UUID, datetime, datetime | None]] = {}
         self._audit: list[dict[str, Any]] = []
@@ -167,8 +212,78 @@ class InMemoryIdentityRepository:
         return self._credentials.get(identity) if identity else None
 
     def get_account(self, user_id: uuid.UUID) -> UserAccount | None:
+        if user_id in self._agents:
+            return self._agents[user_id][0]
         record = self._credentials.get(user_id)
         return record.account if record else None
+
+    def bind_agent_games(self, read_game: Callable[[uuid.UUID], HostedGame | None]) -> None:
+        self._read_game = read_game
+
+    def has_game_agents(self, game_id: uuid.UUID) -> bool:
+        return any(agent.agent_game_id == game_id for agent, _ in self._agents.values())
+
+    def agent_user_id(self, actor_id: uuid.UUID) -> uuid.UUID | None:
+        return next(
+            (a.user_id for a, _ in tuple(self._agents.values()) if a.actor_id == actor_id), None
+        )
+
+    def agent_setup(self, user_id: uuid.UUID) -> dict[str, Any] | None:
+        entry = self._agents.get(user_id)
+        return copy.deepcopy(entry[1]) if entry else None
+
+    def create_agent(
+        self,
+        *,
+        user_id: uuid.UUID,
+        game_id: uuid.UUID,
+        world_id: uuid.UUID,
+        display_name: str,
+        actor_user_id: uuid.UUID,
+        setup: dict[str, Any],
+    ) -> UserAccount:
+        # The caller holds the same game_write lock used by all seat reservations.
+        game = self._read_game(game_id) if self._read_game else None
+        actor = self.get_account(actor_user_id)
+        member = game.member(actor_user_id) if game else None
+        if (
+            not game
+            or game.game_id != game_id
+            or game.world_id != world_id
+            or not actor
+            or not actor.is_active
+            or actor.agent_game_id is not None
+            or not (
+                actor.is_admin
+                or (
+                    "DM" in actor.roles_for(world_id)
+                    and (
+                        actor.user_id == game.host_user_id
+                        or (member and member.accepted and member.membership_role == "CO_DM")
+                    )
+                )
+            )
+        ):
+            raise PermissionError("current game manager required")
+        existing = self.get_account(user_id)
+        if existing:
+            return _existing_agent(existing, game_id, world_id, display_name)
+        username = f"agent-{user_id.hex}"
+        if not display_name.strip() or username in self._usernames:
+            raise ValueError("agent identity unavailable")
+        account = UserAccount(
+            user_id=user_id,
+            actor_id=uuid.uuid4(),
+            username=username,
+            profile=UserProfile(display_name=display_name),
+            world_roles=(WorldRoleGrant(world_id=world_id, roles=frozenset({"PLAYER"})),),
+            agent_game_id=game_id,
+            created_at=datetime.now(UTC),
+        )
+        self._agents[user_id] = (account, _agent_setup(setup))
+        self._usernames[username] = user_id
+        self._record(actor_user_id, user_id, "identity.agent_created", {"game_id": str(game_id)})
+        return account
 
     def list_accounts(self) -> tuple[UserAccount, ...]:
         return tuple(
@@ -295,6 +410,7 @@ class InMemoryIdentityRepository:
         user_agent: str | None,
         remote_address: str | None,
     ) -> tuple[uuid.UUID, datetime]:
+        self._required(user_id)
         session_id = uuid.uuid4()
         self._sessions[token_hash] = (session_id, user_id, expires_at, None)
         return session_id, expires_at
@@ -309,7 +425,7 @@ class InMemoryIdentityRepository:
         if revoked_at is not None or expires_at <= datetime.now(UTC):
             return None
         account = self.get_account(user_id)
-        if account is None or not account.is_active:
+        if account is None or not account.is_active or account.agent_game_id is not None:
             return None
         return account, session_id, expires_at
 
@@ -353,6 +469,8 @@ class InMemoryIdentityRepository:
         return tuple(reversed(self._audit[-limit:]))
 
     def _required(self, user_id: uuid.UUID) -> CredentialRecord:
+        if user_id in self._agents:
+            raise PermissionError("human account required")
         record = self._credentials.get(user_id)
         if record is None:
             raise KeyError(user_id)
@@ -385,7 +503,7 @@ class PostgresIdentityRepository:
         with transaction(dsn=self._dsn) as connection:
             with connection.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cursor:
                 cursor.execute(
-                    "SELECT id FROM identity.users WHERE deleted_at IS NULL ORDER BY created_at LIMIT 1"
+                    "SELECT id FROM identity.users WHERE deleted_at IS NULL AND password_hash IS NOT NULL ORDER BY created_at LIMIT 1"
                 )
                 row = cursor.fetchone()
                 if row is None:
@@ -435,7 +553,7 @@ class PostgresIdentityRepository:
         with transaction(dsn=self._dsn) as connection:
             with connection.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cursor:
                 cursor.execute(
-                    "SELECT id, password_hash, failed_login_count, locked_until FROM identity.users WHERE lower(username)=lower(%s) AND deleted_at IS NULL",
+                    "SELECT id, password_hash, failed_login_count, locked_until FROM identity.users WHERE lower(username)=lower(%s) AND deleted_at IS NULL AND password_hash IS NOT NULL",
                     (username,),
                 )
                 row = cursor.fetchone()
@@ -456,7 +574,9 @@ class PostgresIdentityRepository:
             with connection.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cursor:
                 cursor.execute(
                     """
-                    SELECT u.*, p.display_name, p.legal_name, p.email, p.date_of_birth, p.pronouns,
+                    SELECT u.id, u.actor_id, u.username, u.password_change_required, u.is_active,
+                           u.last_login_at, u.created_at, to_jsonb(u)->>'agent_game_id' AS agent_game_id,
+                           p.display_name, p.legal_name, p.email, p.date_of_birth, p.pronouns,
                            p.timezone, p.locale, p.bio, p.avatar_uri
                     FROM identity.users u
                     JOIN identity.user_profiles p ON p.user_id = u.id
@@ -485,7 +605,7 @@ class PostgresIdentityRepository:
         with transaction(dsn=self._dsn) as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
-                    "SELECT id FROM identity.users WHERE deleted_at IS NULL ORDER BY lower(username)"
+                    "SELECT id FROM identity.users WHERE deleted_at IS NULL AND password_hash IS NOT NULL ORDER BY lower(username)"
                 )
                 identities = [uuid.UUID(str(row[0])) for row in cursor.fetchall()]
         return tuple(
@@ -493,6 +613,114 @@ class PostgresIdentityRepository:
             for identity in identities
             if (account := self.get_account(identity)) is not None
         )
+
+    @staticmethod
+    def _require_human(cursor, user_id: uuid.UUID) -> None:
+        cursor.execute(
+            "SELECT password_hash IS NOT NULL FROM identity.users WHERE id=%s AND deleted_at IS NULL",
+            (str(user_id),),
+        )
+        row = cursor.fetchone()
+        if row is None:
+            raise KeyError(user_id)
+        if not row[0]:
+            raise PermissionError("human account required")
+
+    def agent_user_id(self, actor_id: uuid.UUID) -> uuid.UUID | None:
+        with transaction(dsn=self._dsn) as connection, connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT id FROM identity.users WHERE actor_id=%s AND agent_game_id IS NOT NULL",
+                (str(actor_id),),
+            )
+            row = cursor.fetchone()
+            return uuid.UUID(str(row[0])) if row else None
+
+    def has_game_agents(self, game_id: uuid.UUID) -> bool:
+        with transaction(dsn=self._dsn) as connection, connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT 1 FROM identity.users WHERE agent_game_id=%s LIMIT 1", (str(game_id),)
+            )
+            return cursor.fetchone() is not None
+
+    def agent_setup(self, user_id: uuid.UUID) -> dict[str, Any] | None:
+        with transaction(dsn=self._dsn) as connection, connection.cursor() as cursor:
+            # A pre-039 user always has a credential. Legacy upgrade paths can still
+            # edit their human-owned cards before the new columns exist.
+            cursor.execute(
+                "SELECT to_jsonb(u)->'agent_setup' FROM identity.users u "
+                "WHERE u.id=%s AND u.password_hash IS NULL",
+                (str(user_id),),
+            )
+            row = cursor.fetchone()
+            return row[0] if row else None
+
+    def create_agent(
+        self,
+        *,
+        user_id: uuid.UUID,
+        game_id: uuid.UUID,
+        world_id: uuid.UUID,
+        display_name: str,
+        actor_user_id: uuid.UUID,
+        setup: dict[str, Any],
+    ) -> UserAccount:
+        actor = self.get_account(actor_user_id)
+        if not actor or not actor.is_active or actor.agent_game_id is not None:
+            raise PermissionError("current game manager required")
+        if not display_name.strip():
+            raise ValueError("agent identity unavailable")
+        profile = UserProfile(display_name=display_name)
+        try:
+            with (
+                transaction(actor_id=actor.actor_id, dsn=self._dsn) as connection,
+                connection.cursor() as cursor,
+            ):
+                cursor.execute(
+                    "SELECT id FROM tabletop.games WHERE id=%s AND world_id=%s "
+                    "AND identity.manages_agent_game(id) FOR UPDATE",
+                    (str(game_id), str(world_id)),
+                )
+                if cursor.fetchone() is None:
+                    raise PermissionError("current game manager required")
+                existing = self.get_account(user_id)
+                if existing:
+                    return _existing_agent(existing, game_id, world_id, display_name)
+                actor_id = uuid.uuid4()
+                cursor.execute(
+                    "INSERT INTO sim.actors(id, actor_kind, display_name) VALUES (%s, 'AGENT', %s)",
+                    (str(actor_id), display_name),
+                )
+                cursor.execute(
+                    "INSERT INTO identity.users(id,actor_id,username,agent_game_id,agent_setup) "
+                    "VALUES (%s,%s,%s,%s,%s)",
+                    (
+                        str(user_id),
+                        str(actor_id),
+                        f"agent-{user_id.hex}",
+                        str(game_id),
+                        psycopg2.extras.Json(_agent_setup(setup)),
+                    ),
+                )
+                self._save_profile(cursor, user_id, profile)
+                cursor.execute(
+                    "INSERT INTO identity.world_roles(world_id,user_id,role,granted_by) "
+                    "VALUES (%s,%s,'PLAYER',%s)",
+                    (str(world_id), str(user_id), str(actor_user_id)),
+                )
+                self._sync_authority(cursor, user_id, actor_id, world_id=world_id)
+                self._audit(
+                    cursor,
+                    actor_user_id,
+                    user_id,
+                    "identity.agent_created",
+                    {"game_id": str(game_id)},
+                )
+        except psycopg2.IntegrityError:
+            raise ValueError("agent identity unavailable") from None
+        account = self.get_account(user_id)
+        if account is None:
+            raise RuntimeError("agent identity unavailable")
+        return account
 
     def create_user(
         self, username: str, password_hash: str, profile: UserProfile, *, created_by: uuid.UUID
@@ -533,6 +761,7 @@ class PostgresIdentityRepository:
     ) -> UserAccount:
         with transaction(dsn=self._dsn) as connection:
             with connection.cursor() as cursor:
+                self._require_human(cursor, user_id)
                 if username is not None:
                     cursor.execute(
                         "UPDATE identity.users SET username=%s, updated_at=now() WHERE id=%s",
@@ -570,6 +799,7 @@ class PostgresIdentityRepository:
     ) -> None:
         with transaction(dsn=self._dsn) as connection:
             with connection.cursor() as cursor:
+                self._require_human(cursor, user_id)
                 cursor.execute(
                     "UPDATE identity.users SET password_hash=%s, password_change_required=%s, failed_login_count=0, locked_until=NULL, updated_at=now() WHERE id=%s",
                     (password_hash, require_change, str(user_id)),
@@ -592,6 +822,7 @@ class PostgresIdentityRepository:
     ) -> UserAccount:
         with transaction(dsn=self._dsn) as connection:
             with connection.cursor() as cursor:
+                self._require_human(cursor, user_id)
                 cursor.execute(
                     "DELETE FROM identity.global_roles WHERE user_id=%s", (str(user_id),)
                 )
@@ -627,6 +858,7 @@ class PostgresIdentityRepository:
     ) -> UserAccount:
         with transaction(dsn=self._dsn) as connection:
             with connection.cursor() as cursor:
+                self._require_human(cursor, user_id)
                 cursor.execute(
                     "DELETE FROM identity.world_roles WHERE user_id=%s AND world_id=%s",
                     (str(user_id), str(world_id)),
@@ -665,6 +897,7 @@ class PostgresIdentityRepository:
         session_id = uuid.uuid4()
         with transaction(dsn=self._dsn) as connection:
             with connection.cursor() as cursor:
+                self._require_human(cursor, user_id)
                 cursor.execute(
                     "INSERT INTO identity.sessions(id,user_id,token_hash,user_agent,remote_address,expires_at) VALUES (%s,%s,%s,%s,%s,%s)",
                     (
@@ -689,6 +922,7 @@ class PostgresIdentityRepository:
                     FROM identity.users u
                     WHERE s.token_hash=%s AND s.user_id=u.id AND s.revoked_at IS NULL
                       AND s.expires_at>now() AND u.is_active AND u.deleted_at IS NULL
+                      AND u.password_hash IS NOT NULL
                     RETURNING s.user_id, s.id, s.expires_at
                     """,
                     (token_hash,),
@@ -736,6 +970,7 @@ class PostgresIdentityRepository:
     def delete_user(self, user_id: uuid.UUID, *, actor_user_id: uuid.UUID) -> None:
         with transaction(dsn=self._dsn) as connection:
             with connection.cursor() as cursor:
+                self._require_human(cursor, user_id)
                 cursor.execute(
                     "SELECT username, actor_id FROM identity.users WHERE id=%s", (str(user_id),)
                 )
@@ -797,6 +1032,7 @@ class PostgresIdentityRepository:
         return UserAccount(
             user_id=uuid.UUID(str(row["id"])),
             actor_id=uuid.UUID(str(row["actor_id"])),
+            agent_game_id=uuid.UUID(str(row["agent_game_id"])) if row["agent_game_id"] else None,
             username=str(row["username"]),
             profile=UserProfile(
                 display_name=str(row["display_name"]),

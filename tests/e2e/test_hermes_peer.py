@@ -10,7 +10,9 @@ import pytest
 from playwright.sync_api import expect
 from werkzeug.serving import make_server
 
+from cognition.agent_creation import INSTRUCTIONS
 from tests.e2e.test_roster_assignment_isolated import _QuietRequests
+from tests.unit.kernel.test_agent_creation import body, host_table
 from tests.unit.kernel.test_agent_play import rpc
 from tests.unit.kernel.test_character_binding_api import _app, setup_bound_character
 
@@ -30,6 +32,26 @@ def send(op):
     reply=tools.a2a_call({"agent":"table","context_id":"harbor","message":json.dumps(op)})
     assert reply.startswith("[table") and "context harbor" in reply
     return json.loads(reply.split("\n",1)[1])
+if "TTDM_HERMES_CREATE" in os.environ:
+    from agent.auxiliary_client import call_llm
+    data=send({"op":"roll"})
+    assert data==send({"op":"roll"})
+    schema=data.pop("character_schema")
+    response=call_llm(provider="custom", model=os.environ["TTDM_HERMES_TEST_MODEL"],
+        base_url="http://127.0.0.1:"+os.environ["TTDM_HERMES_TEST_PORT"]+"/v1",
+        api_key="local-only", temperature=0, max_tokens=512, timeout=30,
+        extra_body={"response_format":{"type":"json_schema",
+            "json_schema":{"name":"character","strict":True,"schema":schema}}},
+        messages=[
+            {"role":"system","content":os.environ["TTDM_HERMES_CREATE"]},
+            {"role":"user","content":json.dumps(data)}])
+    concept=json.loads(response.choices[0].message.content)
+    op={"op":"create","character":concept}
+    created=send(op)
+    assert created==send(op) and created["status"]=="READY"
+    assert created["character"]["rolls"]==data["rolls"]
+    assert created["character"]["name"]==concept["name"]
+    assert created["character"]["ability_scores"][concept["priorities"][0]]==15
 menu=send({"op":"observe"})
 assert "SELF_PRIVATE_MAP" not in str(menu)
 sheet=menu["scene"]["sheet"]
@@ -63,7 +85,7 @@ assert send(op)["accepted"] and send(op)["accepted"]
 """
 
 
-def hermes_client(source, origin, token):
+def hermes_client(source, origin, token, *, create=False):
     root = Path(source).resolve(strict=True)
     python = root / "venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     with tempfile.TemporaryDirectory() as home:
@@ -84,6 +106,8 @@ def hermes_client(source, origin, token):
             assert 0 < int(port) <= 65535
             env["TTDM_HERMES_TEST_PORT"] = str(int(port))
             env["TTDM_HERMES_TEST_MODEL"] = os.environ["TTDM_HERMES_TEST_MODEL"]
+            if create:
+                env["TTDM_HERMES_CREATE"] = INSTRUCTIONS
         result = subprocess.run(
             [str(python), "-I", "-B", "-c", CLIENT, str(root), origin],
             cwd=home,
@@ -97,6 +121,32 @@ def hermes_client(source, origin, token):
             pytest.fail(
                 "Hermes client failed: " + result.stderr.replace(token, "[redacted]")[-600:]
             )
+
+
+def test_hermes_creates_and_plays_with_live_local_model(monkeypatch, tmp_path):
+    if not os.getenv("TTDM_HERMES_TEST_PORT"):
+        pytest.skip("requires an installed Hermes client and local model")
+    server = make_server("127.0.0.1", 0, lambda *_: [], request_handler=_QuietRequests)
+    origin = f"http://127.0.0.1:{server.server_port}"
+    monkeypatch.setenv("TTDM_A2A_PUBLIC_URL", origin)
+    app = _app(monkeypatch, tmp_path)
+    world = str(app.extensions["demo_ids"]["world_id"])
+    _, dm, _, path = host_table(app, world)
+    endpoint = path + "/ai-players"
+    token = dm.post(endpoint, json=body("Test peer")).get_json()["token"]
+    server.app = app
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        hermes_client(os.environ["TTDM_HERMES_SOURCE"], origin, token, create=True)
+        seats = dm.get(endpoint).get_json()["items"]
+        assert len(seats) == 1 and seats[0]["status"] == "READY"
+        states = list(app.extensions["simulation"].controller_states.values())
+        assert len(states) == 1 and states[0].step == 1
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
 
 
 def test_browser_handoff_and_revoke(browser, monkeypatch, tmp_path):

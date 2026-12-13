@@ -134,6 +134,15 @@ class PostgresRevisionResume:
             return "PAUSED"
         if desired == "AUTONOMOUS" and state.step >= state.max_steps:
             return "PAUSED"
+        # An AI enrollment authorizes exactly the original branch and run. Its
+        # immutable creation grant cannot authorize a new timeline after restore.
+        if desired == "AUTONOMOUS":
+            cursor.execute(
+                "SELECT 1 FROM identity.users WHERE actor_id=%s AND password_hash IS NULL",
+                (str(state.owner_actor_id),),
+            )
+            if cursor.fetchone():
+                return "PAUSED"
         cursor.execute(
             """SELECT c.capability,a.actor_kind FROM sim.actor_capabilities c
                JOIN sim.actors a ON a.id=c.actor_id AND a.is_active

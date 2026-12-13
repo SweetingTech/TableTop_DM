@@ -1,5 +1,18 @@
 # Testing
 
+## AI player creation
+
+Run `tests/unit/identity/test_agent_players.py` and `tests/unit/kernel/test_agent_creation.py`.
+Use the disposable integration stack for `tests/integration/test_agent_identity.py`
+and `tests/integration/test_agent_creation.py`. They cover upgrade from 038, non-login
+constraints, retries, roll persistence, controller ownership, restart and rewind.
+Build the UI and run `uv run python -m pytest -m e2e tests/e2e/test_agent_creation.py`.
+The browser exercises a peer with a fixture concept. To also exercise a real local
+author, set `TTDM_LIVE_CREATION_BASE_URL` to `http://127.0.0.1:11434/v1` and
+`TTDM_LIVE_CREATION_MODEL` to an installed model. The live Hermes settings below
+also enable an isolated peer that requests its own rolls, uses its model to create a
+character, retries the submission and commits one model-selected action.
+
 ## Hermes player connection
 
 Run `tests/unit/kernel/test_agent_play.py` and the disposable PostgreSQL
@@ -49,7 +62,7 @@ with PostgreSQL and Redis. The cases distinguish ready HTTP from an overdue cloc
 that the operator reports an observed provider error and recovery without returning private data.
 `tests/integration/test_campaign_run_limits.py` verifies the upgrade from migration 035, run-scoped
 planning reservations, concurrent budget use, append-only enforcement, and final verification
-retry after a worker restart. The wheel verifier includes migration 038.
+retry after a worker restart. The wheel verifier includes migration 039.
 
 `tests/integration/test_campaign_story.py` exercises both autonomous routes, the consequences
 of walking away, typed model proposals, and learning from accepted human actions after a restart.

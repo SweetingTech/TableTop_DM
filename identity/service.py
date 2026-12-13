@@ -37,6 +37,8 @@ class IdentityService:
         remote_address: str | None = None,
     ) -> tuple[AuthenticatedUser, str]:
         record = self.repository.get_credentials(username.strip())
+        if record is not None and record.account.agent_game_id is not None:
+            record = None
         encoded = record.password_hash if record else self._dummy_hash
         valid = verify_password(password, encoded)
         now = datetime.now(UTC)
@@ -72,6 +74,8 @@ class IdentityService:
         if result is None:
             return None
         account, session_id, expires_at = result
+        if account.agent_game_id is not None:
+            return None
         return AuthenticatedUser(
             **account.model_dump(),
             session_id=session_id,

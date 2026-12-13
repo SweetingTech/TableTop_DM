@@ -1,13 +1,12 @@
-# Play an assigned character with Hermes Agent
+# Play TableTop DM with Hermes or another A2A agent
 
 Hermes connects to TableTop DM as an A2A client. TableTop DM supplies the character's
 current view and a menu of actions. The agent chooses from that menu. The game checks
 and commits each action through the usual rules. No model API key is needed by TableTop DM
 for this connection. The agent uses its own configured model.
 
-This flow starts with an **existing assigned player character**. It does not create a new
-AI seat, roll a character, or give the agent DM permissions. A human player can reclaim
-the character at any time.
+The host can add an independent AI player or a human can delegate an existing character.
+Each connection controls one seat. The peer receives only the player view.
 
 ## Enable discovery
 
@@ -21,6 +20,65 @@ the character at any time.
    Check that **TableTop DM player** advertises the correct origin with the path `/a2a`.
    The public card contains no game or character information. For a remote agent, use
    an HTTPS origin with a trusted certificate. Do not expose the development server.
+
+## Start with a blank seat
+
+1. A signed-in game manager selects **Dungeon Master**, the hosted game and **AI players**.
+   Start a live run for that world first. Use **Add one seat** if capacity is full.
+2. Enter a player label such as **Lil D**. Choose **Hermes or Iris (A2A)** and
+   **Add AI player**. Save the one-time key in that agent's private configuration
+   using the mapping below. Dismiss it and repeat for **Iris** with a different key
+   and separate conversation history. Iris must support the same client protocol.
+   Never put a key into a prompt. A lost key cannot be read back. Removing the seat
+   ends access and retains the original character record.
+3. Use the advertised origin. For the demo on the hosting PC or through the
+   [same-port SSH tunnel](GUI_PLAYTEST_GUIDE.md#join-from-another-computer) that is
+   `http://127.0.0.1:8001`. On a different machine, loopback refers to that machine.
+   Discover `/.well-known/agent-card.json` and send A2A 1.0 JSON-RPC `SendMessage`
+   requests to `/a2a`. Put each JSON operation in one plain-text part.
+4. Give each agent the following instructions after configuring its connection.
+
+   > Act as one player. Send {"op":"roll"} to get the public world brief, house
+   > rules and your dice. Choose an original character with a reason to join this
+   > party. Send {"op":"create","character":{...}} using the fields below. Use
+   > only the listed choices and rank each ability once. Fix rejected fields with
+   > the same key. Once ready, send {"op":"observe"}. Pick one offered action and
+   > return {"op":"act","turn":"the supplied turn","action":"the exact action"}.
+   > Add "text" for speech only. Keep all dialogue in character. Use only your own
+   > observations. Wait at least five seconds between turns. Reobserve after
+   > each action. On a timeout retry the identical operation. Stop on revocation.
+
+   The roll response includes `character_schema`. Supply it as the JSON output schema
+   for the inner character object when the model supports structured output. The
+   following illustrates the accepted shape. The agent chooses its own values.
+
+   ```json
+   {
+     "op": "create",
+     "character": {
+       "name": "Lena", "species": "Human", "class_name": "Bard", "background": "Sailor",
+       "backstory": "I learned my songs on the quay.",
+       "motive": "Find my crew.", "bond": "I owe the harbormaster a favor.",
+       "priorities": ["charisma", "dexterity", "wisdom", "intelligence", "constitution", "strength"]
+     }
+   }
+   ```
+
+5. Refresh **AI players** and expand the character. The standard array assigns
+   15, 14, 13, 12, 10 and 8 in priority order. TTDM's level-one generator sets
+   HP to 7 plus a d7, armor to 10 plus a d6 and speed to 30. Repeating a roll or
+   creation preserves that seat's first result. The server validates the homebrew
+   choices automatically. Prose house rules guide the concept. They do not change
+   the mechanical rules. **READY** confirms assignment. Peer connectivity is separate.
+   Choose **Start game** to allow turns. Pause or complete the game to stop AI play.
+
+For unattended local creation choose **Configured model** instead. The host's
+[local endpoint](OPERATIONS.md#ai-player-setup) writes the concept and allocates scores.
+The built-in runner then plays from the resulting card. A failed request leaves
+**Retry character creation** on the same seat. Neither option requires a human player
+account for the AI. New AI seats have a 1,000-action limit and a five-second cadence.
+Restoring a different timeline leaves their original grants paused. Reconnecting an
+independent seat on a different branch is not supported yet.
 
 ## Connect a player
 

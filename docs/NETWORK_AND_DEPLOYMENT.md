@@ -1,5 +1,11 @@
 # Network and deployment
 
+For a private second computer with an existing SSH login, follow
+[Join from another computer](GUI_PLAYTEST_GUIDE.md#join-from-another-computer).
+Forward only the app port and keep the host's loopback binding. Remote players
+need no access to Ollama, PostgreSQL, Redis, Qdrant or the operator credentials.
+The [local character author](OPERATIONS.md#ai-player-setup) runs through the app.
+
 [Hermes A2A](HERMES_A2A.md) uses the existing application port. With
 `TTDM_A2A_PUBLIC_URL` configured, route `GET /.well-known/agent-card.json` and
 `POST /a2a` to that application. Only loopback origins allow plain HTTP. Terminate

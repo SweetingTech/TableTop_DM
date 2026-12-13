@@ -66,6 +66,45 @@ export async function removeMember(gameId: string, userId: string): Promise<void
   await apiRequest<void>(`/dm/games/${gameId}/members/${userId}`, { method: "DELETE" });
 }
 
+export type AgentRequest = {
+  request_id: string;
+  display_name: string;
+  provider: "A2A" | "LOCAL";
+};
+
+export type AgentSeat = AgentRequest & {
+  user_id: string;
+  model: string;
+  status: "WAITING" | "READY" | "PAUSED";
+  character: null | {
+    name: string;
+    species: string;
+    class_name: string;
+    background: string;
+    level: number;
+    ability_scores: Record<string, number>;
+    maximum_hit_points: number;
+    armor_class: number;
+    backstory: string;
+    motive: string;
+    bond: string;
+    rolls: { hp_die: number; armor_die: number };
+  };
+};
+
+export type AgentRoster = { origin: string; local_model: string; items: AgentSeat[] };
+
+export function listAgentSeats(gameId: string) {
+  return apiRequest<AgentRoster>(`/dm/games/${encodeURIComponent(gameId)}/ai-players`, { cache: "no-store" });
+}
+
+export function addAgentSeat(gameId: string, input: AgentRequest) {
+  return apiRequest<{ origin: string; token?: string; seat: AgentSeat }>(
+    `/dm/games/${encodeURIComponent(gameId)}/ai-players`,
+    { method: "POST", cache: "no-store", body: JSON.stringify(input) },
+  );
+}
+
 export async function listSessions(gameId: string, view: "player" | "dm" = "dm"): Promise<HostedSession[]> {
   return unpackItems(await apiRequest<HostedSession[] | { items?: HostedSession[] }>(`/games/${gameId}/sessions?view=${view}`));
 }

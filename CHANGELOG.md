@@ -1,5 +1,11 @@
 # Changelog
 
+- Add AI players directly to hosted games. The local author and A2A players share
+  the homebrew creation rules and permanent rolls. Hosts can increase capacity by one,
+  review the starting sheet and remove a seat. Migration 039 isolates non-login owners.
+- Prevent background scenario trials from restoring revoked permissions or marking
+  another process's running inline job as failed.
+
 - Add an optional inbound A2A player connection. Hermes can read an assigned character's
   current homebrew stats, choose actions and speak. Manual takeover revokes access. A
   restored timeline waits for a new connection. Show matching homebrew details on the

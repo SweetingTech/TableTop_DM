@@ -133,6 +133,7 @@ from identity.repository import (
 from identity.service import AuthenticationError, IdentityService
 from infra.migrate import DEFAULT_MIGRATIONS_DIR, discover
 from kernel.api.agent_play import control_view, register_agent_play
+from kernel.api.agent_players import AgentPlayers
 from kernel.api.campaign_checkpoints import (
     register_checkpoint_capture,
     register_checkpoint_holds,
@@ -1021,9 +1022,6 @@ def create_app(
     )
     app.extensions["controllers"] = controllers
     app.extensions["character_decisions"] = live_decisions
-    app.extensions["character_runner"] = CharacterRunner(
-        controllers, live_decisions, controller_snapshot
-    )
     populations: dict[uuid.UUID, dict[str, Any]] = {}
     population_lifecycles: dict[uuid.UUID, PopulationLifecycle] = {}
     population_repository = PostgresPopulationRepository(database_dsn) if database_dsn else None
@@ -1298,10 +1296,6 @@ def create_app(
         """
         return bool(getattr(g, "operator_compatibility", False))
 
-    agent_origin = register_agent_play(
-        app, portal, controllers, live_decisions, current_user, automation_boundary
-    )
-
     def requested_actor_id(supplied: uuid.UUID | None) -> uuid.UUID:
         """Resolve the actor a request will act or read as.
 
@@ -1325,7 +1319,7 @@ def create_app(
             simulation.actors[account.actor_id] = Actor(
                 actor_id=account.actor_id,
                 display_name=account.profile.display_name,
-                kind=ActorKind.HUMAN,
+                kind=ActorKind.AGENT if account.agent_game_id else ActorKind.HUMAN,
             )
         for world_id in tuple(simulation.worlds):
             roles, capabilities = kernel_authority(
@@ -1752,9 +1746,13 @@ def create_app(
         persona_version_id: uuid.UUID | None = None,
         replaces_binding_id: uuid.UUID | None = None,
         initial_only: bool = False,
+        assigning_host: UserAccount | None = None,
     ):
-        require_world_access(world_id)
-        actor_id = current_actor_id()
+        if assigning_host is None:
+            require_world_access(world_id)
+        else:
+            IdentityService.require_world_role(assigning_host, world_id, "DM")
+        actor_id = assigning_host.actor_id if assigning_host else current_actor_id()
         require_scene_access(
             simulation,
             world_id=world_id,
@@ -1781,7 +1779,7 @@ def create_app(
         if (character.world_id, character.entity_id) != (world_id, entity_id):
             raise ValueError("character is not associated with this world and body")
         if (
-            character.owner_user_id != current_user().user_id
+            character.owner_user_id != (assigning_host or current_user()).user_id
             and "mind.write.all" not in authority.capabilities
         ):
             raise PermissionError("only the owner or world DM can bind this character")
@@ -2003,15 +2001,23 @@ def create_app(
 
     @app.put("/api/v2/dm/games/<uuid:game_id>/members")
     def dm_game_member(game_id: uuid.UUID):
-        return simulation.read_reference(lambda: update_game_member(game_id))
+        body = GameMemberRequest.model_validate(request.get_json(force=True))
+        return simulation.read_reference(lambda: update_game_member(game_id, current_user(), body))
 
-    def update_game_member(game_id: uuid.UUID):
+    def update_game_member(
+        game_id: uuid.UUID,
+        account_actor: UserAccount,
+        body: GameMemberRequest,
+        *,
+        agent_scope: ControlScope | None = None,
+    ):
         if durable_control is not None:
             durable_control.hydrate(simulation)
-        body = GameMemberRequest.model_validate(request.get_json(force=True))
-        account_actor = current_user()
         game, member, character = portal.prepare_member(
-            account_actor, game_id, body.model_dump(mode="json")
+            account_actor,
+            game_id,
+            body.model_dump(mode="json"),
+            agent_setup=agent_scope is not None,
         )
         entity_id = None
         starting_resources = (
@@ -2028,6 +2034,7 @@ def create_app(
                     if run.world_id == game.world_id
                     and run.branch_id == world.canonical_branch_id
                     and run.kind is RunKind.LIVE
+                    and (agent_scope is None or run.run_id == agent_scope.run_id)
                     and run.status in {"ACTIVE", "RUNNING", "PAUSED", "QUEUED"}
                 ),
                 None,
@@ -2091,6 +2098,7 @@ def create_app(
                 binding_run.run_id,
                 entity_id,
                 initial_only=True,
+                assigning_host=account_actor if agent_scope else None,
             )
         finalize_member(
             simulation,
@@ -2104,6 +2112,29 @@ def create_app(
             dsn=database_dsn,
         )
         return _json(portal.repository.get_game(game_id) or game)
+
+    def assign_agent(game_id, host, user_id, character_id, scope):
+        update_game_member(
+            game_id,
+            host,
+            GameMemberRequest(user_id=user_id, character_id=character_id),
+            agent_scope=scope,
+        )
+
+    agents = AgentPlayers(
+        portal,
+        simulation,
+        controllers,
+        assign_agent,
+        lambda: durable_control.hydrate(simulation) if durable_control else None,
+    )
+    agents.register(app, current_user, automation_boundary)
+    app.extensions["character_runner"] = CharacterRunner(
+        controllers, live_decisions, controller_snapshot, agents.may_play
+    )
+    agent_origin = register_agent_play(
+        app, portal, controllers, live_decisions, current_user, automation_boundary, agents
+    )
 
     @app.delete("/api/v2/dm/games/<uuid:game_id>/members/<uuid:user_id>")
     def dm_game_member_delete(game_id: uuid.UUID, user_id: uuid.UUID):

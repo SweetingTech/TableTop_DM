@@ -17,6 +17,13 @@ For a guided playthrough, see [Play the Last Lantern demo](docs/GUI_PLAYTEST_GUI
 
 ## What works today
 
+- In **Dungeon Master → AI players**, [add a player from a blank sheet](docs/HERMES_A2A.md#start-with-a-blank-seat).
+  A connected agent creates and plays its own character. Alternatively, a local model can
+  author the character for the built-in runner. The game rolls HP and armor once and the
+  agent ranks its six abilities. Open the roster to inspect the result.
+- [Join from another computer](docs/GUI_PLAYTEST_GUIDE.md#join-from-another-computer)
+  with a separate player account and your own character.
+
 - Scenario Lab runs the version you select and identifies it in the resulting report.
   On the managed stack, the worker runs trials in the background. Reload the tab to
   follow the job, stop it, or retry a failed attempt. See the

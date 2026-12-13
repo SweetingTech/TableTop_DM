@@ -1,5 +1,13 @@
 # Simulation-kernel contract
 
+AI creation dice are private, immutable character-builder inputs. A server seed
+feeds the same generator used by the portal. The submitted priority permutation
+allocates the fixed array. Neither the model nor the client supplies totals or a
+canonical delta. Retries reuse the stored rolls, character ID and spawn key.
+The ordinary typed spawn and controller commands establish play. A revision cannot
+reuse the prior AI enrollment grant. A human stand-in and an independently owned
+agent have distinct actor kinds and decision provenance.
+
 An A2A decision carries one controller epoch, step and observed turn. The turn covers
 the pinned binding, player-visible situation, live sheet and server-owned choices.
 The client selects a choice by name and may supply a bounded line for a speech action.
