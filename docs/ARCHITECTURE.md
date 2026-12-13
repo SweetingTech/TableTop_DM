@@ -1,5 +1,15 @@
 # Architecture and invariants
 
+## External player control
+
+An [inbound A2A peer](HERMES_A2A.md) delegates through an existing player seat. A browser
+session must match the active player account, world role, character and assigned body.
+The private controller stores a SHA-256 digest of the scoped random bearer. The ordinary
+runner skips these assignments even while the peer is offline. A2A uses the same
+projected experience, pinned identity and action generation as that runner. The agent
+receives an allowlisted live sheet and player knowledge. DM services and model credentials
+remain separate. An epoch change or a restored timeline requires a new grant.
+
 ## System shape
 
 A campaign starts with a versioned definition in the canonical branch projection. The setup

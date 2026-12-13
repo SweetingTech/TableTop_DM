@@ -1,5 +1,12 @@
 # Network and deployment
 
+[Hermes A2A](HERMES_A2A.md) uses the existing application port. With
+`TTDM_A2A_PUBLIC_URL` configured, route `GET /.well-known/agent-card.json` and
+`POST /a2a` to that application. Only loopback origins allow plain HTTP. Terminate
+TLS for remote agents, preserve the Authorization header, limit request rates and
+exclude credentials and message bodies from logs. The advertised origin is fixed in
+configuration. The application never initiates a connection to the agent.
+
 The managed stack starts `operator-runner` after applying migrations through 038. The worker connects to the
 existing PostgreSQL service and its configured, optional model endpoint. Operator task status
 uses the authenticated API on its existing port.

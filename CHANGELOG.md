@@ -1,5 +1,9 @@
 # Changelog
 
+- Add an optional inbound A2A player connection. Hermes can read an assigned character's
+  current homebrew stats, choose actions and speak. Manual takeover revokes access. A
+  restored timeline waits for a new connection.
+
 - Require invitation consent before assigning a character or granting co-DM access. Serialize
   player reservations, recheck current world roles and keep sessions under their own game.
   Add public and private session editing, account history and a phone-sized world switcher.

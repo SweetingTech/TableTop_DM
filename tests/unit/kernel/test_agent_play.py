@@ -1,0 +1,162 @@
+import json
+import uuid
+
+import pytest
+
+from kernel.api.agent_play import public_origin
+from tests.unit.kernel.test_character_binding_api import _app, setup_bound_character
+from tests.unit.kernel.test_speech_combat_behavior import prompt, setup_scene
+
+pytestmark = pytest.mark.unit
+
+ORIGIN = "http://127.0.0.1:8093"
+CARD = "/.well-known/agent-card.json"
+
+
+def connect(seat, limit=3):
+    admin, player, _, game, path, run, _ = seat
+    grant = path + "/control/a2a"
+    body = {"game_id": game["game_id"], "run_id": run, "expected_epoch": 0, "max_steps": limit}
+    assert admin.post(grant, json=body).status_code == 403
+    assert player.post(grant, json={**body, "game_id": str(uuid.uuid4())}).status_code == 403
+    assert (
+        player.post(
+            path + "/control",
+            json={
+                "run_id": run,
+                "mode": "AUTONOMOUS",
+                "idempotency_key": "forged",
+                "expected_epoch": 0,
+                "a2a_key_hash": "0" * 64,
+            },
+        ).status_code
+        == 403
+    )
+    response = player.post(grant, json=body)
+    assert response.status_code == 201
+    assert "no-store" in response.headers["Cache-Control"]
+    assert player.post(grant, json=body).status_code == 409
+    raw = player.get(path + "/control?run_id=" + run).get_data(as_text=True)
+    token = response.get_json()["token"]
+    assert token not in raw and "a2a_key_hash" not in raw
+    assert json.loads(raw)["control"]["driver"] == "A2A"
+    return token
+
+
+def rpc(client, token, operation):
+    return client.post(
+        "/a2a",
+        headers={"Authorization": "Bearer " + token, "A2A-Version": "1.0"},
+        json={
+            "jsonrpc": "2.0",
+            "id": uuid.uuid4().hex,
+            "method": "SendMessage",
+            "params": {
+                "message": {
+                    "messageId": uuid.uuid4().hex,
+                    "role": "ROLE_USER",
+                    "contextId": "game",
+                    "parts": [{"text": json.dumps(operation), "mediaType": "text/plain"}],
+                }
+            },
+        },
+    )
+
+
+def call(client, token, op):
+    response = rpc(client, token, op)
+    assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "no-store"
+    result = response.get_json()
+    assert "result" in result, result.get("error")
+    message = result["result"]["message"]
+    assert message["contextId"] == "game" and message["role"] == "ROLE_AGENT"
+    return json.loads(message["parts"][0]["text"])
+
+
+def test_disabled_and_pinned_origin(tmp_path, monkeypatch):
+    monkeypatch.delenv("TTDM_A2A_PUBLIC_URL", raising=False)
+    app = _app(monkeypatch, tmp_path)
+    assert app.test_client().get(CARD).status_code == 404
+    for url in (
+        "http://other.example",
+        "https://name:password@host",
+        "https://host/path",
+        "https://host?token=test",
+    ):
+        monkeypatch.setenv("TTDM_A2A_PUBLIC_URL", url)
+        with pytest.raises(ValueError):
+            public_origin()
+
+
+def test_peer_control_and_retry(tmp_path, monkeypatch):
+    monkeypatch.setenv("TTDM_A2A_PUBLIC_URL", ORIGIN)
+    app = _app(monkeypatch, tmp_path)
+    peer = app.test_client()
+    card = peer.get(CARD, headers={"Host": "other.example"}).get_json()
+    assert card["supportedInterfaces"][0]["url"] == ORIGIN + "/a2a"
+    admin, player, character, path, run, target, base = setup_scene(app)
+    game = player.get("/api/v2/games?view=player").get_json()["items"][0]
+    seat = admin, player, character, game, path, run, None
+    prompt(admin, base, target, "nearby")
+    assert (
+        admin.post(
+            f"/api/v2/dm/games/{game['game_id']}/sessions",
+            json={"title": "Evening", "dm_notes": "DM_PRIVATE_TWIST"},
+        ).status_code
+        == 201
+    )
+    token = connect(seat)
+    assert app.extensions["character_runner"].run_once() == 0
+    observe = {"op": "observe"}
+    for invalid in ("", "fake", token[:-1] + "!", uuid.uuid4().hex + token[32:]):
+        assert rpc(peer, invalid, observe).status_code == 401
+    first = call(peer, token, observe)
+    assert "Raised by sailors" in str(first)
+    sheet = first["scene"]["sheet"]
+    assert sheet["rules"] == "tabletop-action-rules-1.2.0"
+    assert sheet["hp"] == character["current_hit_points"]
+    assert sheet["ability_scores"] == character["ability_scores"]
+    assert "entity_id" not in sheet and "projection_version" not in sheet
+    for secret in ["SELF_PRIVATE_MAP", "DM_PRIVATE_TWIST", "secret_state", "a2a_key_hash"]:
+        assert secret not in str(first)
+    choice = {
+        "op": "act",
+        "turn": first["turn"],
+        "action": first["speech_actions"][0],
+        "text": "Meet me at the quay.",
+    }
+    for unsafe in (
+        {"command": "grant"},
+        {"turn": "1" * 64},
+        {"action": "admin"},
+        {"text": " "},
+        {"entity_id": str(uuid.uuid4())},
+    ):
+        assert "error" in rpc(peer, token, {**choice, **unsafe}).get_json()
+    assert call(peer, token, choice)["accepted"]
+    assert call(peer, token, choice)["accepted"]
+    assert player.get(path + "/control?run_id=" + run).get_json()["control"]["step"] == 1
+    assert "error" in rpc(peer, token, {**choice, "text": "Different"}).get_json()
+    takeover = player.post(
+        path + "/control",
+        json={"run_id": run, "mode": "HUMAN", "idempotency_key": "take", "expected_epoch": 1},
+    )
+    assert takeover.status_code == 200
+    assert rpc(peer, token, observe).status_code == 401
+    assert rpc(peer, token, choice).status_code == 401
+
+
+def test_revoked_world_cannot_observe(tmp_path, monkeypatch):
+    monkeypatch.setenv("TTDM_A2A_PUBLIC_URL", ORIGIN)
+    app = _app(monkeypatch, tmp_path)
+    seat = setup_bound_character(app)
+    admin, _, card, _, _, _, user = seat
+    token = connect(seat)
+    assert (
+        admin.put(
+            f"/api/v2/admin/users/{user}/worlds/{card['world_id']}/roles", json={"roles": []}
+        ).status_code
+        == 200
+    )
+    assert rpc(app.test_client(), token, {"op": "observe"}).status_code == 401

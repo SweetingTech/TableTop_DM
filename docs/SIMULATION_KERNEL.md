@@ -1,5 +1,13 @@
 # Simulation-kernel contract
 
+An A2A decision carries one controller epoch, step and observed turn. The turn covers
+the pinned binding, player-visible situation, live sheet and server-owned choices.
+The client selects a choice by name and may supply a bounded line for a speech action.
+The server resolves its parameters and persists the decision under the character executor.
+Retry identity includes the turn and choice, independent of transport message IDs. At the
+step limit the server can acknowledge an exact committed choice without restarting play.
+Rewind removes the grant and leaves the restored controller paused.
+
 `tabletop.campaign.setup` commits the versioned definition, new entities, their initial body
 resources, zones and existing-character placements together. The command requires canonical
 operator authority and validates references against that branch plus the new cast. Its ledger,

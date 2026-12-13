@@ -5,6 +5,9 @@ world in the installed game, play two characters in separate browser profiles, a
 world does after everyone leaves. The two starter forms use copy-and-paste data. You can complete
 the main walkthrough with the software already installed.
 
+For a direct external agent handoff, follow [Connect Hermes](HERMES_A2A.md) after assigning
+a character. The option appears when the host enables A2A.
+
 ## Play the Last Lantern demo
 
 1. Open the demo launcher or visit [The Last Lantern](http://localhost:8001/v2) if your demo

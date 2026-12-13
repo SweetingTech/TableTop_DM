@@ -10,6 +10,7 @@ export type ControllerState = {
   disconnect_after_seconds?: number;
   presence_deadline_at?: string;
   handoff_reason?: "DISCONNECT_TIMEOUT";
+  driver?: "A2A";
 };
 export type ControllerScope = { world: string; branch: string; run: string; entity: string };
 export type ViewpointTimeline = {
@@ -46,8 +47,14 @@ export function loadStandInProfile(scope: ControllerScope, signal?: AbortSignal)
   );
 }
 export async function loadController(scope: ControllerScope, signal?: AbortSignal) {
-  return apiRequest<{ control: ControllerState | null; disconnect_policy: string }>(
+  return apiRequest<{ control: ControllerState | null; disconnect_policy: string; a2a_origin?: string }>(
     controlPath(scope) + `?run_id=${encodeURIComponent(scope.run)}`, { signal, cache: "no-store" });
+}
+export function connectAgent(scope: ControllerScope, gameId: string, epoch: number, maxSteps: number) {
+  return apiRequest<{ token: string; origin: string; epoch: number }>(controlPath(scope) + "/a2a", {
+    method: "POST", cache: "no-store",
+    body: JSON.stringify({ game_id: gameId, run_id: scope.run, expected_epoch: epoch, max_steps: maxSteps }),
+  });
 }
 export async function handoffController(scope: ControllerScope, mode: ControlMode, epoch: number,
                                       maxSteps: number, idempotencyKey: string,

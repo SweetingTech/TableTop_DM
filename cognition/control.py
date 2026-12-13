@@ -26,6 +26,7 @@ REPLAN_LIMIT = 3
 
 class HandoffRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    a2a_key_hash: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$", repr=False)
     run_id: uuid.UUID
     expected_epoch: int = Field(ge=0)
     mode: ControlMode
@@ -96,6 +97,8 @@ def next_controller(
     epoch = previous.epoch if previous else 0
     if request.expected_epoch != epoch:
         raise ControlConflict("controller changed; reload before handing off")
+    if request.a2a_key_hash and (actor_id != owner or request.mode != "AUTONOMOUS"):
+        raise PermissionError("agent connections require the character owner")
     timeout = previous.disconnect_after_seconds if previous else None
     if "disconnect_after_seconds" in request.model_fields_set:
         if actor_id != owner or request.mode != "HUMAN":
@@ -105,6 +108,7 @@ def next_controller(
         **scope.model_dump(),
         owner_actor_id=owner,
         executor_actor_id=execution_actor(scope),
+        a2a_key_hash=request.a2a_key_hash,
         epoch=epoch + 1,
         mode=request.mode,
         max_steps=previous.max_steps
@@ -365,6 +369,7 @@ class InMemoryControllers:
             row
             for _, row in sorted(self.rows.items(), key=lambda pair: str(pair[0]))
             if row.mode == "AUTONOMOUS"
+            and not row.a2a_key_hash
             and not self.simulation.checkpoint_holds.held(row.world_id, row.branch_id)
             and row.next_due <= datetime.now(UTC)
             and self.simulation.runs[row.run_id].status in {"ACTIVE", "RUNNING"}

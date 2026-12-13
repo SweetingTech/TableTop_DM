@@ -1,5 +1,17 @@
 # Testing
 
+## Hermes player connection
+
+Run `tests/unit/kernel/test_agent_play.py` and the disposable PostgreSQL
+`tests/integration/test_agent_play.py` for discovery, privacy, step limits, current
+authority, restart, rewind and duplicate actions. Run the built UI with
+`uv run python -m pytest -m e2e tests/e2e/test_hermes_peer.py`. Set
+`TTDM_HERMES_SOURCE` to a trusted Hermes Agent checkout with its own `venv` to
+exercise the installed A2A client during that browser test. It uses an isolated profile
+and a deterministic menu selection. Without the variable, the browser test covers
+issuance and revocation only. Neither test invokes a model. See the
+[manual agent walkthrough](HERMES_A2A.md) for a model-driven session.
+
 Operator recovery tests exercise a truncated provider response, a fresh read after restart,
 the durable run budget, and a real shared-clock cooldown. They verify that resuming a
 temporarily blocked move keeps earlier receipts and commits each move once.

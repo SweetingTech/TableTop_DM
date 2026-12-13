@@ -1,5 +1,19 @@
 # API and user workflows
 
+## Optional A2A player
+
+With [A2A enabled](HERMES_A2A.md), a signed-in owner sends a POST to
+`/api/v2/worlds/{world}/branches/{branch}/entities/{body}/control/a2a` with
+`game_id`, `run_id`, `expected_epoch` and `max_steps` (1–1000, default 20).
+The 201 response carries the one-time bearer display, origin and new epoch. The regular
+control read reports `driver: A2A` on a delegation and never returns the key or its digest.
+Agent Card discovery is public. Only the delegated bearer authenticates `POST /a2a`.
+Send one A2A 1.0 JSON-RPC `SendMessage` with a plain text JSON operation, up to 16 KiB
+for the envelope. Use `{"op":"observe"}` to obtain the turn, scene and menu. Return
+`{"op":"act","turn":"…","action":"…"}` with optional `text` required only for speech.
+Transport context IDs carry no authority. Retry pending projections after a delay.
+Observe again on a stale choice. Take control through the usual handoff endpoint.
+
 For durable command receipts, private inspection authorization is read from the current protected
 world grant after execution, using the same `sim.has_world_capability` primitive as RLS. A cached
 in-process DM grant cannot survive another API process's revocation. New responses and cached

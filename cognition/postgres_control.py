@@ -366,6 +366,7 @@ class PostgresControllers:
                 cursor.execute("""SELECT c.payload FROM cognition.controller_assignments c
                     JOIN sim.runs r ON (r.world_id,r.branch_id,r.id)=(c.world_id,c.branch_id,c.run_id)
                     WHERE c.payload->>'mode'='AUTONOMOUS'
+                      AND c.payload->>'a2a_key_hash' IS NULL
                       AND (c.payload->>'next_due')::timestamptz<=now()
                       AND r.status IN ('RUNNING','ACTIVE')
                       AND NOT EXISTS (SELECT 1 FROM sim.campaign_checkpoint_holds h

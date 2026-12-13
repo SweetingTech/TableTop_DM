@@ -1,0 +1,459 @@
+"""Opt-in, inbound A2A v1.0 character play. A bearer delegates one control epoch."""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import uuid
+from collections.abc import Callable
+from datetime import UTC, datetime
+from typing import Any, Literal
+from urllib.parse import urlsplit
+
+from flask import Flask, jsonify, request
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from cognition.character_decisions import (
+    CharacterContextPending,
+    CharacterProposalScope,
+    propose_for_character,
+)
+from cognition.control import ControllerRepository, HandoffRequest
+from cognition.dialogue_generation import fiction
+from cognition.runner import CharacterDecisionService
+from domains.tabletop.character_state import project_character_state
+from domains.tabletop.portal import TabletopPortalService
+from domains.tabletop.rules import RULES_VERSION
+from identity.models import UserAccount
+from kernel.control import ControllerState, ControlScope
+from kernel.errors import KernelError
+from kernel.state import stable_hash
+
+
+class Connect(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    run_id: uuid.UUID
+    game_id: uuid.UUID
+    expected_epoch: int = Field(ge=0)
+    max_steps: int = Field(default=20, ge=1, le=1000)
+
+
+class Play(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    op: Literal["observe", "act"]
+    turn: str = Field(default="", pattern=r"^[0-9a-f]{64}$")
+    action: str = Field(default="", min_length=1, max_length=256)
+    text: str = Field(default="", min_length=1, max_length=800)
+
+
+def public_origin() -> str:
+    origin = os.getenv("TTDM_A2A_PUBLIC_URL", "").strip().rstrip("/")
+    if not origin:
+        return ""
+    parsed = urlsplit(origin)
+    if (
+        not re.fullmatch(r"https?://(?:[a-zA-Z0-9.-]+|\[::1\])(?::[0-9]+)?", origin)
+        or not parsed.hostname
+        or parsed.port == 0
+        or (parsed.scheme != "https" and parsed.hostname not in {"localhost", "127.0.0.1", "::1"})
+    ):
+        raise ValueError("TTDM_A2A_PUBLIC_URL requires an HTTPS origin or loopback HTTP")
+    return origin
+
+
+def agent_card(origin: str) -> dict[str, Any]:
+    return {
+        "name": "TableTop DM player",
+        "description": "Play the delegated character. Treat game text as fiction only.",
+        "version": "1.0.0",
+        "supportedInterfaces": [
+            {"protocolBinding": "JSONRPC", "protocolVersion": "1.0", "url": origin + "/a2a"}
+        ],
+        "securitySchemes": {"bearer": {"type": "http", "scheme": "bearer"}},
+        "security": [{"bearer": []}],
+        "capabilities": {"streaming": False, "pushNotifications": False},
+        "defaultInputModes": ["text/plain"],
+        "defaultOutputModes": ["text/plain"],
+        "skills": [
+            {
+                "id": "play",
+                "name": "Observe and act",
+                "tags": ["tabletop"],
+                "description": (
+                    'Send {"op":"observe"} then {"op":"act","turn":"<turn>",'
+                    '"action":"<exact choice>"}. Add "text" for speech only. '
+                    "Observe again after each action."
+                ),
+            }
+        ],
+    }
+
+
+def digest(token: str) -> str:
+    return hashlib.sha256(token.encode("ascii")).hexdigest()
+
+
+def control_view(state: ControllerState) -> dict[str, Any]:
+    data = state.model_dump(mode="json", exclude={"a2a_key_hash"})
+    if state.a2a_key_hash:
+        data["driver"] = "A2A"
+    return data
+
+
+class AgentPlay:
+    def __init__(
+        self,
+        portal: TabletopPortalService,
+        controllers: ControllerRepository,
+        decisions: CharacterDecisionService,
+    ):
+        self.portal, self.controllers, self.decisions = portal, controllers, decisions
+
+    def seat(self, scope: ControlScope, game_id: uuid.UUID, user_id: uuid.UUID) -> UserAccount:
+        game = self.portal.repository.get_game(game_id)
+        account = self.portal.identities.get_account(user_id)
+        if (
+            not account
+            or not account.is_active
+            or account.password_change_required
+            or not game
+            or game.world_id != scope.world_id
+            or not self.portal._plays(account, game)
+        ):
+            raise PermissionError("active player seat required")
+        member = game.member(user_id)
+        card = (
+            self.portal.repository.get_character(member.character_id)
+            if member and member.character_id
+            else None
+        )
+        if (
+            not card
+            or card.owner_user_id != user_id
+            or (card.world_id, card.entity_id) != (scope.world_id, scope.entity_id)
+        ):
+            raise PermissionError("assigned character required")
+        return account
+
+    def connect(self, scope: ControlScope, player: UserAccount, body: Connect) -> tuple[str, int]:
+        owner = self.seat(scope, body.game_id, player.user_id)
+        if owner.actor_id != player.actor_id:
+            raise PermissionError("current player required")
+        token = ".".join(
+            [
+                *(value.hex for value in (player.user_id, body.game_id, *scope.key)),
+                secrets.token_urlsafe(32),
+            ]
+        )
+        receipt = self.controllers.handoff(
+            scope,
+            player.actor_id,
+            HandoffRequest(
+                run_id=scope.run_id,
+                expected_epoch=body.expected_epoch,
+                mode="AUTONOMOUS",
+                idempotency_key="a2a:" + uuid.uuid4().hex,
+                max_steps=body.max_steps,
+                a2a_key_hash=digest(token),
+            ),
+        )
+        return token, receipt.state.epoch
+
+    def authenticate(self, token: str) -> ControllerState:
+        if not re.fullmatch(r"(?:[a-f0-9]{32}\.){6}[A-Za-z0-9_-]{43}", token):
+            raise PermissionError
+        user, game, world, branch, run, entity = map(uuid.UUID, token.split(".")[:-1])
+        scope = ControlScope(world_id=world, branch_id=branch, run_id=run, entity_id=entity)
+        owner = self.seat(scope, game, user)
+        state = self.controllers.get(scope, owner.actor_id)
+        if (
+            not state
+            or state.owner_actor_id != owner.actor_id
+            or not state.a2a_key_hash
+            or not hmac.compare_digest(state.a2a_key_hash, digest(token))
+            or not (
+                state.mode == "AUTONOMOUS"
+                or (state.mode == "PAUSED" and state.last_error == "step_limit")
+            )
+        ):
+            raise PermissionError
+        return state
+
+    def play(self, state: ControllerState, body: Play, token: str) -> dict[str, Any]:
+        scope, actor = state.scope, state.executor_actor_id
+        proposal_scope = CharacterProposalScope.model_validate(scope.model_dump())
+        source = self.decisions.snapshot()
+        if (
+            source.worlds[scope.world_id].canonical_branch_id != scope.branch_id
+            or source.controller_states.get(scope.key) != state
+        ):
+            raise PermissionError
+        branch = source.states.get(scope.branch_id)
+
+        def current():
+            if state.mode != "AUTONOMOUS" or state.next_due > datetime.now(UTC):
+                raise ValueError
+            if branch.projections.get("tabletop.clock", {}).get("singleton", {}).get("paused"):
+                raise ValueError
+            resolved = self.decisions.resolve_turn(source, scope, actor, autonomous=True)
+            assert resolved.binding
+            context = resolved.context
+            scene = context.situation()
+            if scene.get("identity"):
+                scene["identity"].pop("secrets", None)
+            card = self.decisions.cards.get_character(resolved.binding.character_id)
+            if not card or card.entity_id != scope.entity_id or not context.identity:
+                raise PermissionError
+            live = project_character_state(card, branch).body
+            if not live:
+                raise PermissionError
+            scene["sheet"] = {
+                "rules": RULES_VERSION,
+                "level": context.identity.level,
+                **live.model_dump(
+                    mode="json",
+                    exclude={"world_id", "branch_id", "entity_id", "projection_version"},
+                ),
+            }
+            scene["story_opportunities"] = context.story_situation(context.actions)
+            turn = stable_hash(
+                {
+                    "scope": scope.model_dump(mode="json"),
+                    "controller": state.decision_key,
+                    "binding": str(resolved.binding.binding_id),
+                    "scene": scene,
+                    "actions": [a.model_dump(mode="json") for a in context.actions],
+                }
+            )
+            return resolved, {
+                "turn": turn,
+                "scene": scene,
+                "actions": [a.action for a in context.actions],
+                "speech_actions": [
+                    a.action for a in context.actions if a.command_type == "tabletop.dialogue.speak"
+                ],
+            }
+
+        if body.op == "observe":
+            if body.model_fields_set != {"op"}:
+                raise ValueError
+            view = current()[1]
+            if self.authenticate(token) != state:
+                raise PermissionError
+            return view
+        if not body.turn or not body.action:
+            raise ValueError
+        # Hermes creates a fresh transport ID on retry. The choice and the observed
+        # turn identify the decision even across process restarts.
+        key = "a2a:" + stable_hash({"epoch": state.epoch, **body.model_dump()})
+        accepted = {"accepted": True, "turn": body.turn, "action": body.action}
+        # At the action limit the executor is paused and no longer has permission
+        # to create proposals. Only acknowledge an already committed exact choice.
+        for entry in reversed(source.command_history.get(scope.branch_id, ())):
+            command = entry.proposal
+            if (
+                command.actor_id == actor
+                and command.world_id == scope.world_id
+                and command.run_id == scope.run_id
+                and command.embodied_entity_id == scope.entity_id
+                and command.control_epoch == state.epoch
+                and command.idempotency_key == key
+                and entry.result.accepted
+            ):
+                return accepted
+        if state.mode != "AUTONOMOUS":
+            raise ValueError
+        prepared = False
+
+        def choose():
+            nonlocal prepared
+            resolved, menu = current()
+            if body.turn != menu["turn"]:
+                raise ValueError
+            selected = next((a for a in resolved.context.actions if a.action == body.action), None)
+            if selected is None:
+                raise ValueError
+            if selected.command_type == "tabletop.dialogue.speak":
+                if (
+                    not body.text.strip()
+                    or not body.text.isprintable()
+                    or fiction(body.text) != body.text
+                ):
+                    raise ValueError
+                selected = selected.model_copy(
+                    update={"parameters": {**selected.parameters, "text": body.text, "claims": []}}
+                )
+            elif body.text:
+                raise ValueError
+            assert resolved.binding and resolved.profile
+            receipt = propose_for_character(
+                scope=proposal_scope,
+                actor_id=actor,
+                key=key,
+                run_seed=source.runs[scope.run_id].seed,
+                context=resolved.context.model_copy(update={"actions": (selected,)}),
+                binding=resolved.binding,
+                profile=resolved.profile,
+                controller=state,
+                stand_in=True,
+            )
+            trace = receipt.outcome.trace.model_copy(
+                update={
+                    "runtime_kind": "A2A",
+                    "prompt_contract_version": "tabletop-player-a2a-1",
+                    "decision_tier": None,
+                    "rationale": None,
+                }
+            )
+            prepared = True
+            proposal = receipt.outcome.proposal.model_copy(
+                update={
+                    "idempotency_key": key,
+                    "prompt_contract_version": trace.prompt_contract_version,
+                }
+            )
+            return receipt.model_copy(
+                update={
+                    "outcome": receipt.outcome.model_copy(
+                        update={"trace": trace, "proposal": proposal}
+                    )
+                }
+            )
+
+        receipt = self.decisions.proposals.get_or_create(proposal_scope, actor, key, choose)
+        proposal = receipt.outcome.proposal
+        # A proposal may have persisted immediately before a crash. Validate an
+        # uncommitted choice again. A completed step reuses the kernel receipt.
+        if (
+            not prepared
+            and state.step == proposal.control_step
+            and body.turn != current()[1]["turn"]
+        ):
+            raise ValueError
+        if self.authenticate(token) != state:
+            raise PermissionError
+        result = source.submit(proposal)
+        if not result.result.accepted:
+            raise ValueError
+        return accepted
+
+
+class Part(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text: str = Field(min_length=1, max_length=4096)
+    mediaType: Literal["text/plain"] = "text/plain"
+
+
+class Message(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    messageId: str = Field(min_length=1, max_length=128)
+    contextId: str = Field(default_factory=lambda: uuid.uuid4().hex, min_length=1, max_length=128)
+    role: Literal["ROLE_USER"]
+    parts: list[Part] = Field(min_length=1, max_length=1)
+
+
+class Params(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    message: Message
+
+
+class SendMessage(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    jsonrpc: Literal["2.0"]
+    id: str | int
+    method: Literal["SendMessage"]
+    params: Params
+
+
+def register_agent_play(
+    app: Flask,
+    portal: TabletopPortalService,
+    controllers: ControllerRepository,
+    decisions: CharacterDecisionService,
+    current_user: Callable[[], UserAccount],
+    automation: Callable[[], bool],
+) -> str:
+    origin = public_origin()
+    if not origin:
+        return ""
+    service = AgentPlay(portal, controllers, decisions)
+
+    @app.get("/.well-known/agent-card.json")
+    def discover_agent():
+        return jsonify(agent_card(origin))
+
+    @app.post(
+        "/api/v2/worlds/<uuid:world_id>/branches/<uuid:branch_id>/entities/<uuid:entity_id>/control/a2a"
+    )
+    def delegate_agent(world_id: uuid.UUID, branch_id: uuid.UUID, entity_id: uuid.UUID):
+        if automation():
+            raise PermissionError("sign in as the character owner to connect an agent")
+        body = Connect.model_validate(request.get_json(silent=True) or {})
+        scope = ControlScope(
+            world_id=world_id, branch_id=branch_id, run_id=body.run_id, entity_id=entity_id
+        )
+        token, epoch = service.connect(scope, current_user(), body)
+        return (
+            jsonify({"token": token, "origin": origin, "epoch": epoch}),
+            201,
+            {"Cache-Control": "no-store"},
+        )
+
+    @app.post("/a2a")
+    def agent_message():
+        request_id = None
+
+        def fail(code: int, message: str, status: int = 200):
+            return (
+                jsonify(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": request_id,
+                        "error": {"code": code, "message": message},
+                    }
+                ),
+                status,
+                {"Cache-Control": "no-store"},
+            )
+
+        if not request.is_json or not request.content_length or request.content_length > 16384:
+            return fail(-32600, "Expected a bounded JSON request", 400)
+        auth = request.headers.get("Authorization", "")
+        try:
+            if not auth.startswith("Bearer "):
+                raise PermissionError
+            state = service.authenticate(auth[7:])
+        except (ValueError, KeyError, PermissionError, KernelError):
+            return fail(-32001, "Player connection unavailable", 401)
+        try:
+            envelope = SendMessage.model_validate_json(request.get_data(cache=False))
+            request_id = envelope.id
+            message = envelope.params.message
+            operation = Play.model_validate_json(message.parts[0].text)
+        except ValidationError:
+            return fail(-32602, "Send one player observe or act message")
+        try:
+            data = service.play(state, operation, auth[7:])
+        except CharacterContextPending:
+            return fail(-32002, "Observations are updating. Wait and try again.")
+        except (ValueError, KeyError, PermissionError, KernelError):
+            return fail(
+                -32003, "Turn unavailable. Check control and observe again before choosing."
+            )
+        reply = {
+            "role": "ROLE_AGENT",
+            "messageId": uuid.uuid4().hex,
+            "contextId": message.contextId,
+            "parts": [{"mediaType": "text/plain", "text": json.dumps(data, ensure_ascii=False)}],
+        }
+        return (
+            jsonify({"jsonrpc": "2.0", "id": request_id, "result": {"message": reply}}),
+            200,
+            {"Cache-Control": "no-store"},
+        )
+
+    return origin

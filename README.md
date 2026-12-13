@@ -22,6 +22,8 @@ For a guided playthrough, see [Play the Last Lantern demo](docs/GUI_PLAYTEST_GUI
   and share public session notes while keeping DM notes private.
 - Explicit character handoff lets a configured runner act while a player is away. The operator
   can choose OpenAI-compatible endpoints for model-assisted decisions and generated dialogue.
+- [Connect Hermes Agent directly over A2A](docs/HERMES_A2A.md) to play an assigned
+  character from its own perspective. The player sets an action limit and can take control back.
 - When committed events invalidate a queued action, the runner can rebuild the character's
   context and choose again within a bounded retry budget.
 - A critically injured character can withdraw from a perceived attacker and reassess whether

@@ -1,5 +1,15 @@
 # Operations, storage, migrations, and security
 
+## Optional Hermes connection
+
+Leave `TTDM_A2A_PUBLIC_URL` unset to disable issuance and messaging. To enable it,
+follow [the operator and player steps](HERMES_A2A.md). Deploy the updated application
+and character runner together. An older runner does not recognize delegated controllers.
+The grant digest uses the existing controller JSON. No migration or volume reset is needed.
+For rollback, take control of each delegated character or pause it before disabling the
+setting. Disabling the listener alone preserves existing grants for subsequent restarts.
+Revoke compromised keys with **Take control**, then remove them from Hermes.
+
 Provision the [campaign DM actor](API_AND_WORKFLOWS.md#campaign-operator-principal) separately
 for each world. The grant uses the existing world capability tables. The application loads it
 after restart. Revoking it removes the service actor's ability to run further operator tools.
