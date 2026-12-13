@@ -1,5 +1,9 @@
 # Changelog
 
+- A DM can admit late arrivals into an installed campaign with
+  [one checked command](docs/API_AND_WORKFLOWS.md#admit-late-arrivals). Players keep
+  their existing sheets, controllers and history.
+
 - Support Muse Spark 1.1 through OpenRouter for connection tests, character creation,
   AI DM planning and character requests. Keep ability validation in the game.
 

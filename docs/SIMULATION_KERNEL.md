@@ -27,6 +27,12 @@ operator authority and validates references against that branch plus the new cas
 event and outbox share the same atomic write. The event is operator-only and grants no sensory
 observations. Replay applies the recorded deltas, including the private definition.
 
+`tabletop.campaign.arrive` requires a canonical operator with `action.propose`,
+`world.read.all`, `entity.control` and commit authority. It checks the installed campaign,
+current default-zone origins and distinct free destinations before committing a batch.
+The same placement logic updates the position and body projections together. The player's
+previous movement remains in the ledger and the operator event grants no sensory access.
+
 Faction plans record the controlled leader and scheduled time. The clock rechecks leadership,
 territory, location and physical availability before debiting the faction's treasury. A successful
 gather transfers stock into faction holdings. Clock receipts record processed plans and record

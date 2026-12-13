@@ -4,7 +4,7 @@ from copy import deepcopy
 
 import pytest
 
-from domains.tabletop.campaign.setup import DEFINITION, SETUP
+from domains.tabletop.campaign.setup import ARRIVE, DEFINITION, POSITIONS, SETUP
 from kernel.database import transaction
 from tests.integration.test_campaign_corrections import state_at, submit
 from tests.integration.test_relationship_snapshot_repairs import fresh_client
@@ -53,3 +53,38 @@ def test_setup_commits_world_cast_and_operator_receipt_once_across_restart(
     replay = operator.get(f"/api/v2/branches/{scope['branch_id']}/replay")
     assert replay.status_code == 200 and replay.get_json()["verified"]
     assert replay.get_json()["state_hash"] == receipt["state_hash"]
+
+
+def test_arrival_preserves_the_installed_campaign_and_player_view_after_restart(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    app, (admin, player, card, path, _, _, scope) = prepare(
+        isolated_integration_stack, monkeypatch, tmp_path
+    )
+    hero = card["entity_id"]
+    world = starting_world(hero)
+    row = world["placements"].pop()
+    assert submit(admin, scope, SETUP, {"definition": world}, "setup").status_code == 200
+    before = state_at(app, scope)
+    position = before.projections[POSITIONS][hero]
+    row["expected_origin"] = {key: position[key] for key in ("x", "y", "z")}
+    request = {"campaign_id": world["campaign_id"], "arrivals": [row]}
+    assert submit(player, scope, ARRIVE, request, "player").status_code == 403
+    invalid = {**request, "arrivals": [row, {**row, "x": 12}]}
+    assert submit(admin, scope, ARRIVE, invalid, "duplicate").status_code == 400
+    assert state_at(app, scope).state_hash == before.state_hash
+    assert "Mira" not in player.get(f"{path}/scene").get_data(as_text=True)
+    accepted = submit(admin, scope, ARRIVE, request, "admit")
+    assert accepted.status_code == 200, accepted.get_json()
+    restarted, operator = fresh_client(tmp_path)
+    retry = submit(operator, scope, ARRIVE, request, "admit")
+    assert retry.get_json() == accepted.get_json()
+    assert submit(operator, scope, ARRIVE, request, "again").status_code == 400
+    after = state_at(restarted, scope)
+    assert after.projections[DEFINITION] == before.projections[DEFINITION]
+    assert after.projections[POSITIONS][hero]["zone_id"] == row["zone_id"]
+    scene = player.get(f"{path}/scene")
+    assert scene.status_code == 200 and "Mira" in scene.get_data(as_text=True)
+    assert "Secret toll dispute" not in scene.get_data(as_text=True)
+    replay = operator.get(f"/api/v2/branches/{scope['branch_id']}/replay").get_json()
+    assert replay["verified"] and replay["state_hash"] == accepted.get_json()["state_hash"]

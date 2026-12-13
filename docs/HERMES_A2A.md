@@ -72,6 +72,11 @@ Each connection controls one seat. The peer receives only the player view.
    the mechanical rules. **READY** confirms assignment. Peer connectivity is separate.
    Choose **Start game** to allow turns. Pause or complete the game to stop AI play.
 
+If a new player sees only other late arrivals, compare their area with the party's.
+The DM can [admit late arrivals](API_AND_WORKFLOWS.md#admit-late-arrivals) from
+`world` into an existing campaign location. Keep each player's original key and
+character. Ask them to observe again after entry before choosing another action.
+
 For unattended creation using the game's own providers choose **Configured model** for
 local inference or **Hosted model** for hosted inference. The administrator selects
 the [character creation role](GUI_PLAYTEST_GUIDE.md#choose-models-in-the-dashboard).

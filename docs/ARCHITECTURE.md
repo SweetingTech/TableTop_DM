@@ -37,6 +37,11 @@ installs authored zones and uses the ordinary entity handler for resident bodies
 characters keep their resources and controllers when placed. Faction goals, divine motives,
 conflict setup and authored relationships are operator data, separate from witnessed memories.
 
+Late arrivals keep their existing bodies. A DM may place previously unplaced player
+characters from the default area into a declared campaign location. The placement leaves
+the original definition, controllers and prior observations intact. Each player receives
+the new surroundings through ordinary scene projection.
+
 Factions track live membership, leadership, goals, treasury, and intelligence separately from
 their starting definition. Controlled leaders submit scoped plans and the authorized world clock
 resolves them at their due boundaries. Scouting observes local stock and gathering spends from
