@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict
 from cognition.openai_compatible import OpenAICompatibleChat
 from identity.models import AuthenticatedUser
 from identity.service import IdentityService
-from kernel.api.provider_settings import Providers
+from kernel.api.provider_settings import LOCAL_REF, Providers
 from kernel.lantern.director import run
 from kernel.lantern.game import CAST, begin, fresh, path, provision
 from kernel.lantern.records import read_scene
@@ -72,9 +72,12 @@ def public(s: Data) -> Data:
     }
 
 
-def valid_models(models: dict[str, str], profiles: set[str]) -> bool:
+def valid_models(models: dict[str, str], profiles: set[str], *, router: bool = False) -> bool:
     return set(models) == {"DM", *CAST} and all(
-        model in profiles or model == "rules" or (model == "peer" and name != "DM")
+        model in profiles
+        or model == "rules"
+        or (model == "peer" and name != "DM")
+        or (router and Providers.router_ref(model))
         for name, model in models.items()
     )
 
@@ -89,8 +92,7 @@ class Host:
         self.worker: threading.Thread | None = None
 
     def model(self, ref: str) -> OpenAICompatibleChat:
-        profile = self.providers.store.get(UUID(ref))
-        chat = self.providers._route(profile, OpenAICompatibleChat, 480)
+        chat = self.providers.lantern(ref)
         if not chat:
             raise HostError("Choose an available provider profile.")
         return chat
@@ -155,7 +157,10 @@ class Host:
                     if s and s["phase"] not in ("Completed", "Retired"):
                         raise HostError("This table is still active.")
                     profiles = {str(p["id"]) for p in self.providers.store.list_profiles()}
-                    if not valid_models(op.models, profiles):
+                    choices = self.providers.lantern_options()
+                    if choices["local"]:
+                        profiles.add(LOCAL_REF)
+                    if not valid_models(op.models, profiles, router=bool(choices["router"])):
                         raise HostError("Choose an available controller for every role.")
                     s = fresh(str(user.user_id), str(user.actor_id), op.models)
                     s["free"] = op.free
@@ -249,6 +254,8 @@ def register_lantern(
                 else None
             )
             result = host.handle(user, op, request.cookies["ttdm_session"])
+            if "token" not in result:
+                result["environment"] = providers.lantern_options()
             response = jsonify(result)
             response.headers["Cache-Control"] = "no-store"
             return response

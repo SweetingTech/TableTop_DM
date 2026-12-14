@@ -14,7 +14,8 @@
 .lantern .lantern-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 4px 0 14px; }
 .lantern-picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 12px; margin-bottom: 18px; }
 .lantern-picks label, .lantern-grant label { display: grid; min-width: 0; gap: 6px; color: var(--gold); }
-.lantern select, .lantern-grant input { width: 100%; min-width: 0; padding: 9px; background: var(--bg); color: var(--text); border: 1px solid var(--line-strong); border-radius: 6px; }
+.lantern-picks > div { min-width: 0; }
+.lantern select, .lantern-grant input, .lantern-picks input { width: 100%; min-width: 0; padding: 9px; background: var(--bg); color: var(--text); border: 1px solid var(--line-strong); border-radius: 6px; }
 .lantern input[type=checkbox] { width: auto; vertical-align: middle; }
 .lantern-stage { display: grid; grid-template-columns: minmax(190px, 1fr) minmax(0, 3fr); gap: 22px; }
 .lantern-seat, .lantern-feed li { padding: 9px 0; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.45; }

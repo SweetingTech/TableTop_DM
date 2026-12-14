@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import os
+import re
 import threading
 import time
 import uuid
 from collections.abc import Callable
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import TypeVar
@@ -27,6 +29,9 @@ from identity.models import AuthenticatedUser
 from identity.service import IdentityService
 
 API = "/api/v2/admin/ai-providers"
+ROUTER_REF = "openrouter:"
+LOCAL_REF = "env:ollama"
+MODEL_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*(?::[A-Za-z0-9_-]+)?")
 _Chat = TypeVar("_Chat", bound=OpenAICompatibleChat)
 
 
@@ -79,6 +84,9 @@ class Providers:
     def _default(self, role: Role) -> Profile | None:
         setting = "DM" if role in {"operator", "creation"} else "BASE"
         model = os.getenv(f"TTDM_OPENROUTER_{setting}_MODEL", "").strip()
+        return self._router_profile(model, (role,))
+
+    def _router_profile(self, model: str, roles: tuple[Role, ...]) -> Profile | None:
         key = os.getenv("OPENROUTER_API_KEY", "").strip()
         if not model or not key:
             return None
@@ -89,7 +97,64 @@ class Providers:
             model=model,
             base_url=self.store.presets["OPENROUTER"],
             api_key=SecretStr(key),
-            roles=(role,),
+            roles=roles,
+        )
+
+    def lantern_options(self) -> dict[str, str | bool]:
+        """Only public routing information. No stored credentials or editable endpoints."""
+        router = bool(os.getenv("OPENROUTER_API_KEY", "").strip())
+        local = os.getenv("TTDM_OLLAMA_FALLBACK_MODEL", "").strip()
+
+        def default(setting: str) -> str:
+            model = os.getenv(f"TTDM_OPENROUTER_{setting}_MODEL", "").strip()
+            if router and self.router_ref(ROUTER_REF + model):
+                return ROUTER_REF + model
+            return LOCAL_REF if local else "rules"
+
+        return dict(router=router, local=local, dm=default("DM"), player=default("BASE"))
+
+    @staticmethod
+    def router_ref(ref: str) -> bool:
+        model = ref.removeprefix(ROUTER_REF)
+        return (
+            ref.startswith(ROUTER_REF)
+            and len(model) <= 120
+            and MODEL_ID.fullmatch(model) is not None
+            and not model.lower().startswith("sk-")
+        )
+
+    def lantern(self, ref: str) -> OpenAICompatibleChat | None:
+        if ref == LOCAL_REF:
+            return self._local(OpenAICompatibleChat, 480)
+        if self.router_ref(ref):
+            row = self._router_profile(ref.removeprefix(ROUTER_REF), ())
+            if row is None:
+                return self._local(OpenAICompatibleChat, 480)
+        else:
+            row = self.store.get(uuid.UUID(ref))
+        client = self._route(row, OpenAICompatibleChat, 480)
+        if client and row and row.kind == "OPENROUTER" and client.runtime_kind == "HOSTED_LLM":
+            # Leave room for the response after the reasoning tokens.
+            if row.model in {
+                "nvidia/nemotron-3-nano-30b-a3b",
+                "openai/gpt-oss-20b",
+                "qwen/qwen3.7-flash",
+                "z-ai/glm-5.3-flash",
+            }:
+                return replace(client, reasoning_effort="low", max_tokens=960)
+        return client
+
+    def _local(self, chat: type[_Chat], tokens: int) -> _Chat | None:
+        model = os.getenv("TTDM_OLLAMA_FALLBACK_MODEL", "").strip()
+        if not model:
+            return None
+        return chat(
+            base_url=self.store.presets["OLLAMA"],
+            model_version=model,
+            runtime_kind="LOCAL_LLM",
+            token_parameter="max_tokens",
+            max_tokens=tokens,
+            timeout=30,
         )
 
     def _route(self, row: Profile | None, chat: type[_Chat], tokens: int) -> _Chat | None:
@@ -104,14 +169,7 @@ class Providers:
         with self._lock:
             offline = self._offline.get(identity, 0) > time.monotonic()
         if offline:
-            return chat(
-                base_url=self.store.presets["OLLAMA"],
-                model_version=fallback,
-                runtime_kind="LOCAL_LLM",
-                token_parameter="max_tokens",
-                max_tokens=tokens,
-                timeout=30,
-            )
+            return self._local(chat, tokens)
 
         def unavailable() -> None:
             now = time.monotonic()

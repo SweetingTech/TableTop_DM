@@ -9,18 +9,35 @@ import {
 import "./lantern.css";
 
 const company = ["DM", "Nera", "Torren", "Lark", "Serev", "Cinder", "Vesper"];
+const router = "openrouter:";
+const mixed: Record<string,string> = {
+  "Nera": "deepseek/deepseek-v4-flash",
+  "Torren": "z-ai/glm-5.3-flash",
+  "Lark": "qwen/qwen3-30b-a3b-instruct-2507",
+  "Serev": "nvidia/nemotron-3-nano-30b-a3b",
+  "Cinder": "openai/gpt-oss-20b",
+  "Vesper": "meta/muse-ember-1.1:free"
+};
 
 export function Lantern() {
   const profiles = useAsyncResource(loadProviders, []);
-  const [models, setModels] = useState<Record<string,string>>(
-    () => Object.fromEntries(company.map(name => [name, "rules"])),
-  );
+  const [choices, setChoices] = useState<Record<string,string>>({});
+  const [custom, setCustom] = useState<Record<string,string>>({});
   const [free, setFree] = useState(false);
   const [table, setTable] = useState<LanternState>();
   const [busy, setBusy] = useState(false);
   const [fault, setFault] = useState("");
   const [offline, setOffline] = useState("");
   const [grant, setGrant] = useState<{ name: string; token: string }>();
+  const env = table?.environment;
+  const selected = (name: string) => choices[name] ?? (name === "DM" ? env?.dm : env?.player) ?? "rules";
+  const models = Object.fromEntries(company.map(name => [
+    name, selected(name) === "custom" ? router + (custom[name] ?? "").trim() : selected(name),
+  ]));
+  const routerModels = [...new Set([env?.dm, env?.player, ...Object.values(mixed).map(id => router + id)]
+    .filter((value): value is string => !!value?.startsWith(router)))];
+  const invalid = company.some(name => selected(name) === "custom" &&
+    !/^[a-z\d][a-z\d._-]*\/[a-z\d][a-z\d._-]*(?::[a-z\d_-]+)?$/i.test((custom[name] ?? "").trim()));
 
   useEffect(() => {
     if (busy) return;
@@ -68,7 +85,9 @@ export function Lantern() {
   const ready = phase === "Ready";
   const preparing = phase === "Preparing";
   const modelName = (key: string) => key === "rules" ? "Rules" : key === "peer" ?
-    "Independent A2A" : profiles.data?.items.find(p => p.id === key)?.model || "Saved profile";
+    "Independent A2A" : key === "env:ollama" ? "Ollama · " + env?.local :
+    key.startsWith(router) ? "OpenRouter · " + key.slice(router.length) :
+    profiles.data?.items.find(p => p.id === key)?.model || "Saved profile";
   return <section aria-label="The Last Lantern" className="panel lantern">
     <div className="lantern-bar">
       <h2><Flame size={22} aria-hidden /> The Last Lantern</h2>
@@ -108,8 +127,11 @@ export function Lantern() {
           <h3>Company</h3>
           {Object.entries(table.models ?? {}).sort(([a], [b]) => company.indexOf(a)-company.indexOf(b)).map(([name, model]) => {
             const hero = table.roster?.find(p => p.name === name);
+            const last = table.audit?.[name];
             return <div key={name} className="lantern-seat"><div><strong>{name}</strong> {hero && <span>{hero.hp} HP · ({hero.x}, {hero.y})</span>}</div>
-              <small>{modelName(model)}</small></div>;
+              <small>{modelName(model)}</small>
+              {last && <div><small>Last decision · {last.runtime === "LOCAL_LLM" ? "Local" : "Hosted"} · {last.model}</small></div>}
+            </div>;
           })}
         </div>
         <div>
@@ -129,20 +151,45 @@ export function Lantern() {
       {setup && <fieldset disabled={busy || !!offline}>
         <h3>{phase ? "Prepare another table" : "Six travellers · one night in the harbor"}</h3>
         <p>Rules use built-in choices and spend no credits. Pick saved AI providers for live decisions, or let visiting agents bring their own models. Remote providers may charge per turn.</p>
+        {env?.router && <p>OpenRouter uses the key on this computer.
+          {env.local && <> If unavailable, the director switches to Ollama · {env.local}.</>}</p>}
+        <div className="lantern-bar">
+          <button className="button" onClick={() => setChoices({})}>Use defaults</button>
+          {env?.router && <button className="button" onClick={() => {
+            const updated = {...choices};
+            for (const [name,id] of Object.entries(mixed)) {
+              if (selected(name) !== "peer") updated[name] = router + id;
+            }
+            setChoices(updated);
+          }}>Use six different models</button>}
+          <button className="button" onClick={() => setChoices(Object.fromEntries(
+            company.map(name => [name, "rules"]),
+          ))}>Rules for everyone</button>
+        </div>
         {profiles.error && <p role="alert">{profiles.error}</p>}
         <div className="lantern-picks">
-          {company.map(name => <label key={name}>{name}
-            <select value={models[name]} onChange={e => setModels({...models, [name]: e.target.value})}>
+          {company.map(name => <div key={name}><label>{name}
+            <select aria-label={name} value={selected(name)} onChange={e => setChoices({...choices, [name]: e.target.value})}>
               <option value="rules">Rules · no model</option>
               {name !== "DM" && <option value="peer">Independent A2A</option>}
+              {env?.router && <optgroup label="OpenRouter · installation key">
+                {routerModels.map(id => <option key={id} value={id}>{id.slice(router.length)}</option>)}
+                <option value="custom">Other OpenRouter model…</option>
+              </optgroup>}
+              {env?.local && <option value="env:ollama">Ollama · {env.local}</option>}
               {profiles.data?.items.map(p => <option key={p.id} value={p.id}>{p.name} · {p.model}</option>)}
-            </select></label>)}
+            </select></label>
+            {selected(name) === "custom" && <label>OpenRouter model for {name}
+              <input maxLength={120} placeholder="provider/model" autoComplete="off" value={custom[name] ?? ""}
+                onChange={e => setCustom({...custom,[name]: e.target.value})} /></label>}
+          </div>)}
         </div>
         <div className="lantern-bar">
           <button className="button" onClick={profiles.reload}>Refresh providers</button>
           <label><input type="checkbox" checked={free} onChange={e => setFree(e.target.checked)}/> Explore until I call the meeting</label>
-          <button className="button primary" onClick={() => control("new")}>Prepare six players <ChevronRight size={15}/></button>
+          <button className="button primary" disabled={invalid} onClick={() => control("new")}>Prepare six players <ChevronRight size={15}/></button>
         </div>
+        {invalid && <p role="alert">Enter each custom model as provider/model.</p>}
         <p>{free ? "Pause during exploration to call the causeway meeting." :
           "Guided outing from Mira’s inn to East Causeway and back. The director checks all six arrivals before closing."}</p>
       </fieldset>}

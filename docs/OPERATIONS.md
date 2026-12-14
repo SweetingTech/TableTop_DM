@@ -4,6 +4,9 @@
 
 Run `python scripts/manage.py start --lantern` to opt in for this launch. The manager
 sets `TTDM_LANTERN_ENABLED=1` and supplies a loopback `TTDM_A2A_PUBLIC_URL` if unset.
+For a desktop launcher that calls ordinary `start`, keep both settings in the host's
+private `.env` to preserve this choice across recreations. For the default local port,
+use `TTDM_LANTERN_ENABLED=1` and `TTDM_A2A_PUBLIC_URL=http://127.0.0.1:8000`.
 The [director](LAST_LANTERN.md) requires the single threaded-capable Compose application
 process and its internal port 8000. Use one app writer. No migration is required.
 
@@ -57,10 +60,18 @@ Compose settings. Hosted models receive player or DM context for their assigned 
 may incur charges. Docker administrators can inspect service environment variables.
 Keep private files out of builds and version control. Never share rendered Compose output.
 
-With a fallback model configured, an OpenRouter connection error, HTTP 402, 408, 429 or
+In **Last Lantern**, the DM and player selectors default to their respective
+OpenRouter models when the key and model IDs are configured. You can also choose
+another OpenRouter model with the same server key. **Rules for everyone** disables
+model calls for that table. Changing defaults leaves prepared tables on their
+selected references. See the [mixed party guide](LAST_LANTERN.md#play-with-live-models).
+
+With a fallback model configured, an OpenRouter connection error, HTTP 401, 402, 403, 408, 429 or
 server error switches **subsequent** decisions on that profile to the host's Ollama
 endpoint for 120 seconds in that process. The next selection then tries OpenRouter again.
-The first failed decision follows the existing retry or deterministic fallback policy.
+The director also handles invalid hosted choices this way. It reads fresh state
+before asking the local model to decide. Other workflows retain their existing
+retry or deterministic fallback policy for the first failed decision.
 Provider tests and character reservations keep their requested model. The local endpoint
 receives no OpenRouter key. External A2A peers continue to run their own models.
 

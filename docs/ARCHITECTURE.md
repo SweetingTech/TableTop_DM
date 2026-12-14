@@ -10,6 +10,13 @@ proposal uses only its own A2A observation and the public outing goal. NPC speec
 context uses direct perceptions. The supervisor schedules one decision at a time
 while the existing world worker progresses separately.
 
+The director pins controller references when the table is prepared. The server
+resolves OpenRouter IDs against its fixed provider endpoint and keeps the host's
+key out of table state. A local retry reads a fresh observation. The per-seat audit
+counts valid model choices, which can still be rejected by the kernel. On recovery
+the director checks committed welcome, challenge and verdict receipts before
+requesting another decision for the same scene.
+
 ## Model routing
 
 The provider store holds installation settings outside the campaign. The app replaces

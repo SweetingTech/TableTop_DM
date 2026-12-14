@@ -16,7 +16,9 @@ model offline. See [Library uploads and lookup](docs/API_AND_WORKFLOWS.md#privat
 For a fresh [six-player Last Lantern game](docs/LAST_LANTERN.md), start Docker and run
 `python scripts/manage.py start --lantern`. Open **Admin Dashboard → Last Lantern**,
 choose controllers, then select **Prepare six players** and **Start game**.
-The default guided outing needs no model or API key.
+The director uses your [OpenRouter settings](docs/OPERATIONS.md#openrouter-defaults-and-artwork)
+automatically. Choose **Use six different models** for a mixed party or
+**Rules for everyone** to play without API charges.
 
 ## What works today
 

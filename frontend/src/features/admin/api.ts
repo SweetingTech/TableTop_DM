@@ -21,6 +21,8 @@ const providers = "/admin/ai-providers";
 export type LanternAction = "new" | "prepare" | "start" | "pause" | "rally" | "retire";
 export type LanternState = {
   enabled: boolean;
+  environment?: {router: boolean; dm: string; player: string; local: string};
+  audit?: Record<string,{model: string; runtime: "HOSTED_LLM" | "LOCAL_LLM"}>;
   running: boolean;
   pending: string[];
   id?: string;

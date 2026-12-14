@@ -124,15 +124,34 @@ def choose(
         return fallback
     client = models(ref)
     seed = int(hashlib.sha256(f"{s['id']}|{s['turn']}|{who}".encode()).hexdigest()[:7], 16)
+    try:
+        decision = propose(client, context.get("name", who), context, options, seed)
+    except ValueError as exc:
+        # This also covers a retired model, malformed JSON or a choice that
+        # failed validation. Local saturation is independent of provider health.
+        if not client.on_unavailable or (
+            isinstance(exc, ProviderRequestError)
+            and exc.code in {"provider_busy", "provider_worker_unavailable"}
+        ):
+            raise
+        # Re-observe before a local decision. Do not replay the request or
+        # consume the shared failure budget for six different hosted routes.
+        client.on_unavailable()
+        s["errors"][who] = "OpenRouter returned no usable decision. Switching to local Ollama."
+        raise Pending() from None
+    s["errors"].pop(who, None)
+    previous = s.get("audit", {}).get(who, {})
     s.setdefault("audit", {})[who] = dict(
         model=client.model_version,
         seed=seed,
         profile=ref,
         runtime=client.runtime_kind,
+        hosted=previous.get("hosted", 0) + int(client.runtime_kind == "HOSTED_LLM"),
+        local=previous.get("local", 0) + int(client.runtime_kind == "LOCAL_LLM"),
         prompt="lantern-1",
         policy="outing-1",
     )
-    return propose(client, context.get("name", who), context, options, seed)
+    return decision
 
 
 def validate(scene: Scene) -> None:
@@ -360,6 +379,24 @@ def step(
     validate(scene)
     phase = s["phase"]
     if stop.is_set():
+        return
+    # A process can stop between a kernel commit and the private checkpoint.
+    # Resume from the actual command, including the original verdict and cutoff.
+    beat = {"Hearth": "welcome", "Challenge": "challenge", "Verdict": "verdict"}.get(phase)
+    if beat and beat in scene.beats:
+        seq, kind = scene.beats[beat]
+        if beat not in s["history"]:
+            s["history"].append(beat)
+        if beat == "welcome":
+            s.setdefault("start", seq - 1)
+            advance(s, scene, "Introductions", "Mira welcomes the travellers.")
+        elif beat == "challenge":
+            advance(s, scene, "Response", "Rusk awaits a reply.")
+        else:
+            s.update(
+                resolved=seq, outcome="exchange" if kind == "tabletop.combat.attack" else "settled"
+            )
+            advance(s, scene, "Return", "Return to the Last Lantern.")
         return
     if phase == "Hearth":
         s["start"] = scene.high

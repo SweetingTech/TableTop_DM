@@ -36,6 +36,17 @@ def test_portable_lantern_outing(browser):
 
         click("Last Lantern")
         expect(panel.get_by_role("combobox")).to_have_count(7)
+        options = initial["environment"]
+        assert [p.input_value() for p in panel.get_by_role("combobox").all()] == [
+            options["dm"],
+            *([options["player"]] * 6),
+        ]
+        if options["router"]:
+            click("Use six different models")
+            seats = [p.input_value() for p in panel.get_by_role("combobox").all()]
+            assert len(set(seats[1:])) == 6 and all(v.startswith("openrouter:") for v in seats[1:])
+            assert seats[0] == options["dm"]
+        click("Rules for everyone")
         assert all(p.input_value() == "rules" for p in panel.get_by_role("combobox").all())
         page.set_viewport_size({"width": 390, "height": 844})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

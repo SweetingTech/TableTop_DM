@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from uuid import UUID
 
 from cognition.outing import Challenge, Outing, Record, Resolution, Site, Traveller, plan_encounter
@@ -27,6 +27,7 @@ class Scene:
     game_status: str
     session_status: str
     paused: bool
+    beats: dict[str, tuple[int, str]] = field(default_factory=dict)
 
     @property
     def high(self) -> int:
@@ -92,7 +93,7 @@ def read_scene(s: Data, dsn: str) -> Scene:
              AND c.result#>>'{result,volume}' IN ('NORMAL','LOUD','SHOUT')
              THEN c.result#>'{result,text}'
           WHEN c.command_type='tabletop.party.respond' THEN c.result#>'{result,kind}' END,
-          c.committed_at
+          c.committed_at,c.idempotency_key,c.actor_id::text
           FROM sim.command_log c WHERE c.world_id=%s AND c.branch_id=%s AND c.run_id=%s
           AND c.embodied_entity_id=ANY(%s::uuid[]) AND c.result->>'accepted'='true'
           ORDER BY c.seq_id""",
@@ -122,7 +123,12 @@ def read_scene(s: Data, dsn: str) -> Scene:
     records = []
     lines = []
     known: dict[str, list[str]] = {FOE: [], "Mira": []}
-    for seq, actor, kind, detail, when in events:
+    beats = {}
+    for seq, actor, kind, detail, when, command_key, controller in events:
+        if controller == s["actor"] and actor in (ids[FOE], ids["Mira"]):
+            for beat in ("welcome", "challenge", "verdict"):
+                if command_key == f"lantern:{s['id']}:{beat}":
+                    beats[beat] = (seq, kind)
         place = None
         attack = None
         label = kind.removeprefix("tabletop.").replace(".", " ")
@@ -170,5 +176,14 @@ def read_scene(s: Data, dsn: str) -> Scene:
         strikes_left=int(not any(r.attack for r in records)),
     )
     return Scene(
-        players, records, lines, known, clock["seconds"], plan, status, session, clock["paused"]
+        players,
+        records,
+        lines,
+        known,
+        clock["seconds"],
+        plan,
+        status,
+        session,
+        clock["paused"],
+        beats,
     )

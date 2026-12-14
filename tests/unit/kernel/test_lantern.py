@@ -4,16 +4,18 @@ import json
 import os
 from threading import Event
 from unittest.mock import Mock
+from urllib.error import HTTPError
 from uuid import uuid4
 
 import pytest
 
 from cognition.outing import Record, Site, Traveller
 from kernel.api.lantern import API, Control, Host, valid_models, write_private
-from kernel.lantern.director import check_host, options_for, propose, step
+from kernel.api.provider_settings import Providers
+from kernel.lantern.director import check_host, choose, options_for, propose, step
 from kernel.lantern.game import CAST, INN, SITES, fresh
 from kernel.lantern.records import Scene
-from kernel.lantern.transport import HostError
+from kernel.lantern.transport import HostError, Pending
 from tests.unit.kernel.test_hosted_access import account
 from tests.unit.kernel.test_provider_settings_api import signed_in
 
@@ -213,3 +215,127 @@ def test_paused_session_cannot_finish_even_when_everyone_is_home(table):
         step(table, api, lambda: scene, Mock(), Mock(), Event())
     api.call.assert_not_called()
     assert table["phase"] == "Return"
+
+
+@pytest.fixture
+def routes(tmp_path, monkeypatch):
+    monkeypatch.setenv("TTDM_PROVIDER_DIR", str(tmp_path / "profiles"))
+    monkeypatch.setenv("TTDM_OPENROUTER_DM_MODEL", "meta/muse-spark-1.3")
+    monkeypatch.setenv("TTDM_OPENROUTER_BASE_MODEL", "meta/muse-ember-1.1:free")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "private-test-only")
+    monkeypatch.setenv("TTDM_OLLAMA_FALLBACK_MODEL", "local")
+    return Providers(tmp_path / "out", tmp_path / "static")
+
+
+def test_defaults_and_six_model_overrides_do_not_copy_the_key(routes, monkeypatch, table):
+    refs = {n: "openrouter:vendor/" + n.lower() for n in CAST}
+    config = routes.lantern_options()
+    assert config == dict(
+        dm="openrouter:meta/muse-spark-1.3",
+        player="openrouter:meta/muse-ember-1.1:free",
+        local="local",
+        router=True,
+    )
+    table["models"] = {**refs, "DM": config["dm"]}
+    assert valid_models(table["models"], set(), router=True)
+    assert not valid_models(table["models"], set())
+    clients = [routes.lantern(v) for v in refs.values()]
+    assert len({c.model_version for c in clients}) == 6
+    assert all(
+        c.base_url == "https://openrouter.ai/api/v1" and c.api_key == "private-test-only"
+        for c in clients
+    )
+    assert "private-test-only" not in json.dumps([config, table])
+    assert routes.store.list_profiles() == []
+    assert not routes.lantern("env:ollama").api_key
+    monkeypatch.delenv("OPENROUTER_API_KEY")
+    assert routes.lantern_options()["dm"] == "env:ollama"
+    assert routes.lantern(config["player"]).runtime_kind == "LOCAL_LLM"
+    monkeypatch.delenv("TTDM_OLLAMA_FALLBACK_MODEL")
+    assert routes.lantern_options() == dict(dm="rules", player="rules", local="", router=False)
+    assert routes.lantern(config["player"]) is None
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "https://example.org",
+        "vendor/../../model",
+        "vendor/foo?key=x",
+        "vendor/",
+        "vendor/" + ("x" * 121),
+        "sk-key/test",
+        "foo/bar\n",
+    ],
+)
+def test_installation_key_only_accepts_model_identifiers(value):
+    assert not Providers.router_ref("openrouter:" + value)
+
+
+@pytest.mark.parametrize("status", [401, 402, 403, 404, 429, 503])
+def test_openrouter_outage_requires_fresh_decision_without_key_leak(
+    routes, monkeypatch, table, status
+):
+    sent = []
+
+    class Transport:
+        def open(self, request, timeout):
+            sent.append(request.full_url)
+            if request.full_url.startswith("https://openrouter.ai/"):
+                assert request.get_header("Authorization") == "Bearer private-test-only"
+                raise HTTPError(request.full_url, status, "failure", {}, None)
+            assert not request.get_header("Authorization")
+            response = Mock()
+            response.read.return_value = json.dumps(
+                dict(
+                    choices=[
+                        dict(message=dict(content=json.dumps(dict(action="say", text="Welcome."))))
+                    ]
+                )
+            ).encode()
+            from contextlib import nullcontext
+
+            return nullcontext(response)
+
+    monkeypatch.setattr("cognition.openai_compatible.build_opener", lambda _: Transport())
+    table["models"]["DM"] = routes.lantern_options()["dm"]
+
+    def decide():
+        return choose(table, "DM", {}, ["say"], ("say", "default"), routes.lantern)
+
+    with pytest.raises(Pending):
+        decide()
+    assert "audit" not in table and len(sent) == (2 if status == 404 else 1)
+    assert routes.lantern("openrouter:vendor/other").runtime_kind == "HOSTED_LLM"
+    assert decide() == ("say", "Welcome.")
+    assert table["audit"]["DM"]["local"] == 1
+    assert "private-test-only" not in json.dumps(table)
+    monkeypatch.setattr("kernel.api.provider_settings.time.monotonic", lambda: float("inf"))
+    assert routes.lantern(table["models"]["DM"]).runtime_kind == "HOSTED_LLM"
+
+
+def test_bad_reply_preserves_control_and_local_errors_remain_bounded(routes, table, monkeypatch):
+    table["models"]["Nera"] = "openrouter:vendor/hosted"
+    monkeypatch.setattr(
+        "cognition.openai_compatible.OpenAICompatibleChat._chat",
+        lambda *args: ('{"action":"impossible"}', None),
+    )
+    with pytest.raises(Pending):
+        choose(table, "Nera", {}, ["say"], ("say", ""), routes.lantern)
+    with pytest.raises(ValueError, match="choice unavailable"):
+        choose(table, "Nera", {}, ["say"], ("say", ""), routes.lantern)
+    assert "audit" not in table
+
+
+@pytest.mark.parametrize(
+    ("kind", "expected"), [("combat.attack", "exchange"), ("dialogue.speak", "settled")]
+)
+def test_recover_committed_verdict_before_asking_again(table, kind, expected):
+    table.update(phase="Verdict", outcome="settled")
+    scene = home_scene()
+    scene.beats["verdict"] = (10, "tabletop." + kind)
+    api, model = Mock(), Mock()
+    step(table, api, lambda: scene, model, Mock(), Event())
+    assert table["phase"] == "Return" and table["outcome"] == expected and table["resolved"] == 10
+    api.command.assert_not_called()
+    model.assert_not_called()

@@ -9,10 +9,10 @@ save, transcripts, account credentials and models stay on the original machine.
 
 1. Install Git, Python 3.11 or later and Docker with Compose v2. Start Docker Desktop.
    Allow the first build to download dependencies. The container builds the web app.
-2. In a terminal, clone the branch containing the feature. After it merges, clone main.
+2. In a terminal, clone the repository and start the director.
 
    ```powershell
-   git clone --branch codex/37-portable-last-lantern https://github.com/SweetingTech/TableTop_DM.git
+   git clone https://github.com/SweetingTech/TableTop_DM.git
    cd TableTop_DM
    python scripts/manage.py start --lantern
    ```
@@ -20,9 +20,9 @@ save, transcripts, account credentials and models stay on the original machine.
 3. Open [Admin Dashboard](http://127.0.0.1:8000/v2/admin). On a **new** install use
    the [initial administrator](../README.md#quick-start) and change the password.
    On an existing install use its administrator. Reopen **Admin Dashboard** after login.
-4. Select **Last Lantern**. For the first run keep all seven selectors on **Rules · no model**
-   and leave **Explore until I call the meeting** unchecked. This is the built-in guided
-   test. It works with local models switched off and consumes no API credits.
+4. Select **Last Lantern**. For a free guided test, click **Rules for everyone** and
+   leave **Explore until I call the meeting** unchecked. For a live game, [choose your
+   models](#play-with-live-models) first. Hosted decisions can spend API credits.
 5. Click **Prepare six players** once. When the table says **Ready**, click **Start game**.
    Watch the session feed, health, positions and world clock. The host runs in the server.
    Keep Docker running. The header's world selector is separate from this dedicated table.
@@ -37,27 +37,34 @@ save, transcripts, account credentials and models stay on the original machine.
 
 ## Play with live models
 
-Go to **Admin Dashboard → AI providers** and [save and test profiles](GUI_PLAYTEST_GUIDE.md#choose-models-in-the-dashboard).
-Start Ollama or LM Studio with a chat model, or configure a hosted provider with your own
-credentials. Profiles may be saved without taking over global roles. Select **Refresh providers**
-in Last Lantern before preparing the table. Pick a profile for the DM and separately for
-each locally managed character. The same profile may serve several roles. For a setup like
-the original playtest use the following assignments.
+**Use defaults** reads the host's [private settings](OPERATIONS.md#openrouter-defaults-and-artwork).
+With an OpenRouter key and valid model IDs in `.env`, the DM uses the DM model and
+all six players use the base model. You only need to configure the key once on each
+host. A role without a configured hosted default starts on the configured Ollama
+model, or Rules if neither is configured.
 
-| Role | Character | Suggested controller |
+For six different players, click **Use six different models** before preparing the table.
+This keeps your DM and any independent players. Review the model IDs in each selector.
+You can enter a different OpenRouter model ID such as `openai/gpt-oss-20b` using
+the same key. To use LM Studio or a separate account, [save and test a profile](GUI_PLAYTEST_GUIDE.md#choose-models-in-the-dashboard)
+in **AI providers**, then go back to Last Lantern and select that profile.
+
+| Role | Character | Mixed preset |
 | --- | --- | --- |
-| DM | Mira and Rusk | An instruction-following chat model |
-| Nera | Human cleric, former assassin | DeepSeek |
-| Torren | Gnome cleric looking for a smith | GLM |
-| Lark | Dwarf fighter and performer | Qwen |
-| Serev | Human wizard with a paladin's vow | Nemotron |
-| Cinder | Tiefling rogue, survivor of a burned bridge | Lil D via independent A2A |
-| Vesper | Elf ranger mapping the harbor | Iris via independent A2A |
+| DM | Mira and Rusk | Current DM selection |
+| Nera | Human cleric, former assassin | `deepseek/deepseek-v4-flash` |
+| Torren | Gnome cleric looking for a smith | `z-ai/glm-5.3-flash` |
+| Lark | Dwarf fighter and performer | `qwen/qwen3-30b-a3b-instruct-2507` |
+| Serev | Human wizard with a paladin's vow | `nvidia/nemotron-3-nano-30b-a3b` |
+| Cinder | Tiefling rogue, survivor of a burned bridge | `openai/gpt-oss-20b` |
+| Vesper | Elf ranger mapping the harbor | `meta/muse-ember-1.1:free` |
 
-Model names above are suggestions. No paid provider is selected automatically. The model
-sees its role's context and proposes an action from its current menu. Replies can cost
-money even if invalid. The director limits repeated errors and stops for the host to
-inspect. Fix the existing profile, then resume. A model may choose to wait.
+Under **Company**, **Last decision** shows which model actually returned a usable
+choice. If OpenRouter is unavailable or returns an unusable choice, the director
+checks the scene again and uses the configured local model. Keep Ollama running with
+that model installed. After two minutes the next decision can try OpenRouter again.
+Invalid replies can still cost money. Repeated errors can stop the director. Restore
+the provider, then resume the same game. A player may also choose to wait.
 
 ### Bring an independent player
 
