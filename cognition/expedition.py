@@ -24,7 +24,18 @@ def travel_choices(view: Menu) -> dict[str, str]:
                 choices["GO " + route["key"]] = step
                 break
     for action in actions:
-        if action.startswith(("Try a basic melee", "Take a defensive guard", "Try an arcane bolt")):
+        if action.startswith(
+            (
+                "Try a basic melee",
+                "Take a defensive guard",
+                "Try an arcane bolt",
+                "Try to mend",
+                "Form a travelling party",
+                "Invite nearby traveller",
+                "Accept party invitation",
+                "Decline party invitation",
+            )
+        ):
             choices[action] = action
     for offer in view["scene"].get("story_opportunities", []):
         for action in [*(choice["action"] for choice in offer["choices"]), offer.get("walk_away")]:
@@ -51,6 +62,9 @@ def travel_context(view: Menu) -> dict:
         },
         "current_trip": next((r["name"] for r in routes if r["continuing"]), None),
         "danger": scene.get("travel_interrupted", False),
+        "witnessed_attacks_on_companions": scene.get("threats_to_companions", []),
+        "invitations": scene.get("party_invitations", []),
+        "parties": scene.get("party_plans", []),
         "here": [r["name"] for r in routes if r["here"]],
         "places": [
             {"action": "GO " + r["key"], "name": r["name"], "x": r["x"], "y": r["y"]}

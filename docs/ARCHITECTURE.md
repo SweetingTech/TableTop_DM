@@ -11,6 +11,17 @@ own proposals without invoking a game-configured character author.
 
 ## Independent AI players
 
+Session closure uses the portal game lock for both the session write and the lobby
+transition. A replay of the same completion cannot stop a later session. A2A
+authentication checks the hosted status for delegated seats as well as enrolled
+agents. The external host owns the decision to finish after a return. The hosted
+session persists the notes and time, and the world remains available.
+
+An outing host can select nearby social challenges using the DM's allowed state.
+An NPC needs its own sight line. The character menu uses the individual's masked
+attack evidence and actual party membership. A peer can decline an invitation,
+walk away or decide to aid a companion. No invitation grants control of a body.
+
 An AI seat owns one non-login identity and a distinct AGENT actor with a PLAYER grant
 in the hosted world. A reservation pins the sponsoring manager, run, branch, continuation,
 public brief, choice policy and dice. The game lock serializes capacity and first card

@@ -1183,6 +1183,32 @@ class TabletopPortalService:
             self._hosted(actor, game_id)
             return self._write_session(game_id, payload, session_id)
 
+    def finish_session(
+        self, actor: UserAccount, game_id: uuid.UUID, session_id: uuid.UUID, notes: dict[str, str]
+    ) -> HostedSession:
+        """Close one live table and its notes under the same lock. Never end the campaign."""
+        with self.repository.game_write(game_id, actor.actor_id):
+            game = self._hosted(actor, game_id)
+            sessions = self.repository.list_sessions(game_id)
+            row = next((s for s in sessions if s.session_id == session_id), None)
+            if row is None:
+                raise KeyError(session_id)
+            if set(notes) - {"public_notes", "dm_notes"}:
+                raise ValueError("only session notes can accompany closure")
+            if row.status == "COMPLETED" and row.ended_at:
+                if any(getattr(row, key) != value for key, value in notes.items()):
+                    raise ValueError("completed session has different notes")
+                return row  # A late retry must not close the next session.
+            if game.status != "LIVE" or row.status != "LIVE" or not row.started_at:
+                raise ValueError("a live game and session are required")
+            if any(s.status == "LIVE" and s.session_id != session_id for s in sessions):
+                raise ValueError("another session is live")
+            finished = self._write_session(game_id, {**notes, "status": "COMPLETED"}, session_id)
+            self.repository.save_game(
+                game.model_copy(update={"status": "LOBBY", "updated_at": datetime.now(UTC)})
+            )
+            return finished
+
     def _write_session(
         self, game_id: uuid.UUID, payload: dict[str, Any], session_id: uuid.UUID | None
     ) -> HostedSession:

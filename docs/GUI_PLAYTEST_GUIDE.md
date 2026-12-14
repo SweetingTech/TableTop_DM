@@ -27,6 +27,25 @@ action, wait five seconds or use **Refresh** on the sheet to see the new resourc
    click **Upload PDF**. When the document says **READY**, search and open the page citation.
    The indexer chunks the text in the background. Scanned pages need OCR first.
 
+## Review a finished session
+
+1. Sign in as the game manager. Open **Dungeon Master**, select the game and scroll
+   to **Sessions**. If an outing is running, leave its host running too. Refresh
+   the page after the last arrival. Expect a **Completed** session and **Lobby** game.
+2. Select **Download DM sheet** for the completed row. Open the text download to
+   see the session times, public recap and private review. Only the host can supply
+   play statistics. A manually recorded session includes its saved notes.
+3. Compare the arrival records and HP with the feed. Check who chose a route,
+   who actually witnessed the encounter, and whether intervention was possible.
+   Use **Edit session** to add observations to the private DM notes. Keep the
+   downloaded copy private. Players can read the public part in **Session notes**.
+4. To play again, create a new session and start the game and session. Use a
+   fresh outing objective in any external host. The old sheet stays available.
+
+For a manual ending, use **End session** on the live row while the game is live.
+This closes the session immediately. The game-level **Complete** button ends the
+whole game. An independently running world clock has its own controls.
+
 ## Join from another computer
 
 1. Use the same installation on both machines. The Last Lantern demo uses port 8001

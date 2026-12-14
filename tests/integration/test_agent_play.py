@@ -102,6 +102,36 @@ def test_peer_conversation_survives_restart_and_retry(
     assert [row["text"] for row in overheard] == [question["text"], reply["text"]]
 
 
+def test_finish_closes_delegated_play_once_across_restart(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    monkeypatch.setenv("TTDM_A2A_PUBLIC_URL", ORIGIN)
+    stack = isolated_integration_stack
+    app, seat = setup(stack, monkeypatch, tmp_path)
+    admin, player, _, game, *_ = seat
+    token = connect(seat)
+    root = f"/api/v2/dm/games/{game['game_id']}"
+    assert admin.patch(root, json={"status": "LIVE"}).status_code == 200
+    live = admin.post(root + "/sessions", json={"status": "LIVE", "title": "Return"}).get_json()
+    finish = root + f"/sessions/{live['session_id']}/finish"
+    notes = {"dm_notes": "Private assessment", "public_notes": "Back at the inn"}
+    assert player.post(finish, json=notes).status_code == 403
+    call(app.test_client(), token, {"op": "observe"})
+    result = admin.post(finish, json=notes)
+    assert result.status_code == 200
+    done = result.get_json()
+    assert done["ended_at"] and done["started_at"] and done["status"] == "COMPLETED"
+    again = create_app(artifact_root=tmp_path).test_client()
+    again.environ_base.update(admin.environ_base)
+    assert "error" in rpc(again, token, {"op": "observe"}).get_json()
+    public = player.get(f"/api/v2/games/{game['game_id']}/sessions").get_json()["items"][0]
+    assert public["dm_notes"] is None and public["public_notes"] == notes["public_notes"]
+    assert again.patch(root, json={"status": "LIVE"}).status_code == 200
+    assert again.post(finish, json=notes).get_json() == done
+    assert again.post(finish, json={"public_notes": "Rewrite"}).status_code >= 400
+    call(app.test_client(), token, {"op": "observe"})
+
+
 def test_peer_restart_replay_and_limit(isolated_integration_stack, monkeypatch, tmp_path):
     monkeypatch.setenv("TTDM_A2A_PUBLIC_URL", ORIGIN)
     stack = isolated_integration_stack

@@ -1,5 +1,13 @@
 # Simulation-kernel contract
 
+The travelling-party host policy only proposes registered party, movement, speech
+and combat actions. A companion threat requires both identities from the same
+observation. A sound without an identified assailant cannot reveal one. The
+aggressor must still be visible and on the observer's floor for a response.
+The outing review verifies a post-encounter movement receipt and current position
+for each pinned body on the same run. It never changes the character projections.
+Completing a hosted session is a portal operation separate from ending a run.
+
 Changing a provider affects future requests. A saved proposal or receipt keeps its
 original provenance. A new built-in character reservation pins its model and a digest
 of its endpoint and runtime kind. A retry after a provider switch cannot send the

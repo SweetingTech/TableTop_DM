@@ -1,5 +1,16 @@
 # Testing
 
+## Hosted outings
+
+Run `uv run python -m pytest tests/unit/cognition/test_outing.py tests/unit/cognition/test_character_actions.py tests/unit/kernel/test_agent_play.py`
+for encounter eligibility, masked ally threats, invitation consent and verified arrivals.
+With the integration stack enabled, run `tests/integration/test_agent_play.py`
+to verify closure, redaction, peer denial and idempotent retry across restart.
+Run the built UI with `tests/e2e/test_human_play_closeout.py` to check the DM
+download, private note boundary and mobile layout. For a live check, record a
+new session range, inspect the last accepted step for every member and verify
+the lobby and sheet after the director exits.
+
 ## AI provider settings
 
 Run `tests/unit/cognition/test_provider_settings.py`, `tests/unit/cognition/test_provider_profiles.py`

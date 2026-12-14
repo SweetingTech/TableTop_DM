@@ -6,7 +6,7 @@ import pytest
 
 from kernel.api.agent_play import public_origin
 from tests.unit.kernel.test_character_binding_api import _app, setup_bound_character
-from tests.unit.kernel.test_speech_combat_behavior import prompt, setup_scene
+from tests.unit.kernel.test_speech_combat_behavior import prompt, provoke, setup_scene
 
 pytestmark = pytest.mark.unit
 
@@ -110,6 +110,56 @@ def travel_choice(menu, name):
         "action": place["steps"][0],
         "destination": place["key"],
     }
+
+
+def test_travelling_party_requires_an_invitation_and_consent(tmp_path, monkeypatch):
+    monkeypatch.setenv("TTDM_A2A_PUBLIC_URL", ORIGIN)
+    app = _app(monkeypatch, tmp_path)
+    first = setup_bound_character(app)
+    second = setup_bound_character(app, game=first[3])
+    one, two = connect(first), connect(second)
+    client = app.test_client()
+
+    def act(token, prefix):
+        menu = call(client, token, {"op": "observe"})
+        action = next(a for a in menu["actions"] if a.startswith(prefix))
+        assert call(client, token, {"op": "act", "turn": menu["turn"], "action": action})[
+            "accepted"
+        ]
+
+    act(one, "Form a travelling party")
+    advance_peer_clock(monkeypatch)
+    act(one, "Invite nearby traveller")
+    own = call(client, two, {"op": "observe"})
+    assert not own["scene"].get("party_plans")
+    assert "Decline party invitation 1" in own["actions"]
+    act(two, "Accept party invitation")
+    advance_peer_clock(monkeypatch, 5)
+    assert call(client, two, {"op": "observe"})["scene"]["party_plans"]
+    # The invitee can react to an identified attack on the founder. No landmark,
+    # player-directed hit or shared access to the founder's feed is required.
+    admin, _, card, _, path, run, _ = first
+    base = {"world_id": card["world_id"], "branch_id": path.split("/")[6], "run_id": run}
+    created = admin.post(
+        f"/api/v2/worlds/{card['world_id']}/entities",
+        json={
+            "world_id": card["world_id"],
+            "branch_id": base["branch_id"],
+            "controller_actor_id": str(app.extensions["demo_ids"]["actor_id"]),
+            "name": "Challenger",
+            "entity_type": "NPC",
+            "public_state": {"x": 1, "y": 0, "hp": 8, "damage_bonus": -10},
+        },
+    )
+    assert created.status_code == 201
+    npc = created.get_json()["entity_id"]
+    provoke(admin, base, npc, card, "challenge-party")
+    witness = call(client, two, {"op": "observe"})
+    assert witness["scene"]["threats_to_companions"] == ["Challenger"]
+    assert witness["scene"]["travel_interrupted"]
+    assert "Take a defensive guard" in witness["actions"]
+    act(two, "Try a basic melee attack")
+    assert npc not in str(witness)
 
 
 def test_travel_requires_visible_destination_and_real_steps(tmp_path, monkeypatch):

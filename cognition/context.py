@@ -206,7 +206,8 @@ class CharacterContext(BaseModel):
         }
         action_targets = {}
         for action in self.actions:
-            target = perceived_references.get(str(action.parameters.get("target_id")))
+            key = "invitee_id" if action.command_type == "tabletop.party.invite" else "target_id"
+            target = perceived_references.get(str(action.parameters.get(key)))
             if target is not None:
                 action_targets[action.action] = target
         invitations = actionable_party_invitations(self.scene)
