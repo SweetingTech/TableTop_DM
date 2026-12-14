@@ -496,6 +496,12 @@ class InvitationResponse(BaseModel):
     character_id: uuid.UUID | None = None
 
 
+class SessionFinishRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    public_notes: str = Field(default="", max_length=16000)
+    dm_notes: str = Field(default="", max_length=16000)
+
+
 class GameSessionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -2192,6 +2198,15 @@ def create_app(
         return _json(
             portal.save_session(
                 current_user(), game_id, body.model_dump(exclude_unset=True), session_id
+            )
+        )
+
+    @app.post("/api/v2/dm/games/<uuid:game_id>/sessions/<uuid:session_id>/finish")
+    def finish_hosted_session(game_id: uuid.UUID, session_id: uuid.UUID):
+        notes = SessionFinishRequest.model_validate(request.get_json(force=True))
+        return _json(
+            portal.finish_session(
+                current_user(), game_id, session_id, notes.model_dump(exclude_unset=True)
             )
         )
 

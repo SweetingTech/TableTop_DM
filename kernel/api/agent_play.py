@@ -158,6 +158,11 @@ class AgentPlay:
             or not account.is_active
             or account.password_change_required
             or not game
+            or game.status in {"PAUSED", "COMPLETED", "ARCHIVED"}
+            or (
+                game.status == "LOBBY"
+                and any(s.ended_at for s in self.portal.repository.list_sessions(game_id))
+            )
             or game.world_id != scope.world_id
             or not self.portal._plays(account, game)
         ):
@@ -280,10 +285,17 @@ class AgentPlay:
             }
             scene["story_opportunities"] = context.story_situation(context.actions)
             paths = routes(context.scene, context.actions, None)
+            frame = choice_frame(context.scene, context.observations)
+            if frame and frame.threats:
+                scene["travel_interrupted"] = True
+                witnesses = [
+                    names.get(str(t.entity_id), "Unknown")
+                    for t in frame.threats
+                    if t.attacked_companion
+                ]
+                if witnesses:
+                    scene["threats_to_companions"] = witnesses
             if paths:
-                frame = choice_frame(context.scene, context.observations)
-                if frame and frame.threats:
-                    scene["travel_interrupted"] = True
                 prior = self.decisions.previous_decision(
                     source, state, proposal_scope, resolved.binding
                 )

@@ -42,6 +42,25 @@ for example `{"epoch":2}`. Retry a lost response with the original expected epoc
 The peer keeps its existing connection and must observe a fresh turn. Manual
 pauses and human delegations cannot renew here.
 
+## Ending a hosted session
+
+A game manager can send `POST /api/v2/dm/games/{game_id}/sessions/{session_id}/finish`
+with an empty JSON object or optional `public_notes` and `dm_notes` (up to 16,000
+characters each). Omitted fields keep their saved values. The game and the selected
+session must be live, with no second session live. The response includes the saved
+end timestamp. Identical retries return the completed row, even if another game
+session has started. Different notes on a retry are rejected.
+
+This manager action saves the session as `COMPLETED` and the game as `LOBBY` in one
+transaction. The session's ordinary edit form remains available for corrections.
+Only an outing host performs automatic arrival verification before sending this
+request. A manual DM can end a session early. External agents stop receiving turns
+for the closed table. World-clock simulation remains independent.
+
+The manager view of `GET /api/v2/games/{game_id}/sessions` includes private notes.
+The player view redacts them. **Download DM sheet** uses the already authorized
+session row and creates a plain text file in the browser.
+
 ## Optional A2A player
 
 With [A2A enabled](HERMES_A2A.md), a signed-in owner sends a POST to

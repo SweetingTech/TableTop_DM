@@ -6,8 +6,9 @@ import uuid
 import pytest
 
 from cognition.context import CharacterContext
+from cognition.models import Observation
 from domains.tabletop.character_actions import character_action_candidates
-from domains.tabletop.parties import InvitationView
+from domains.tabletop.parties import InvitationView, PartyView
 from domains.tabletop.spatial import MoveRequest
 from domains.tabletop.spatial.scene import PerceivedEntity, PerceivedScene, SceneCoordinate
 from kernel.contracts import Actor, ActorKind, BranchKind
@@ -47,6 +48,70 @@ def _fixture():
         controlled_entity_ids=frozenset({entity}),
     )
     return scene, actor
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "attack",
+        "spell",
+        "masked",
+        "sound",
+        "stranger",
+        "hidden",
+        "different_floor",
+        "outsider",
+        "fellow",
+        "heal",
+    ],
+)
+def test_protect_only_identified_witnessed_companions(case):
+    scene, actor = _fixture()
+    body = scene.perceived_entities[0]
+    ally, other = uuid.uuid4(), uuid.uuid4()
+    opponent = body.model_copy(
+        update={
+            "entity_id": other,
+            "name": "Stranger",
+            "position": SceneCoordinate(x=3, y=3, z=int(case == "different_floor")),
+        }
+    )
+    party = PartyView(
+        party_id=uuid.uuid4(),
+        leader_id=body.entity_id,
+        name="Watch",
+        goal="Guard each other",
+        member_ids=(body.entity_id, ally, other) if case == "fellow" else (body.entity_id, ally),
+    )
+    scene = scene.model_copy(
+        update={
+            "parties": (party,),
+            "perceived_entities": (body,) if case == "hidden" else (body, opponent),
+        }
+    )
+    payload = {
+        "target_id": str(uuid.uuid4() if case == "stranger" else ally),
+        "attacker_id": str(other),
+    }
+    if case in {"heal", "spell"}:
+        payload["caster_id"] = payload.pop("attacker_id")
+        payload["effect"] = "HEAL" if case == "heal" else "DAMAGE"
+    if case == "masked":
+        del payload["target_id"]
+    if case == "sound":
+        del payload["attacker_id"]
+    observed = Observation(
+        observer_entity_id=ally if case == "outsider" else body.entity_id,
+        source_event_id=uuid.uuid4(),
+        perceived_payload=payload,
+        confidence=1,
+    )
+    menu = character_action_candidates(
+        scene, actor=actor, branch_kind=BranchKind.CANONICAL, observations=(observed,)
+    )
+    assert [
+        a.parameters["target_id"] for a in menu if a.command_type == "tabletop.combat.attack"
+    ] == ([str(other)] if case in {"attack", "spell"} else [])
 
 
 def test_catalog_is_deterministic_typed_and_contains_only_in_world_action_labels():

@@ -172,6 +172,20 @@ def test_two_cookie_clients_invite_act_resynchronize_switch_and_survive_restart(
         dm.get_by_label("Session status").select_option("LIVE")
         dm.get_by_role("button", name="Save session").click()
         expect(dm.get_by_role("button", name="Add session")).to_be_visible()
+        dm.locator(".session-list").get_by_role("button", name="End session").click()
+        sheet = dm.get_by_role("button", name="Download DM sheet")
+        expect(sheet).to_be_visible()
+        with dm.expect_download() as download:
+            sheet.click()
+        report = download.value.path().read_text(encoding="utf-8")
+        assert "COMPLETED" in report and "Meet at the eastern pier." in report
+        assert "A secret is buried below the dock." in report
+        dm.locator(".session-list").screenshot(path=str(tmp_path / "session-sheet.png"))
+        dm.set_viewport_size({"width": 390, "height": 844})
+        expect(sheet).to_be_visible()
+        assert dm.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        dm.locator(".session-list").screenshot(path=str(tmp_path / "session-sheet-mobile.png"))
+        dm.set_viewport_size({"width": 1440, "height": 1000})
         for user, card in ((first, a_card), (second, b_card)):
             dm.locator("label").filter(has_text="Eligible user").locator("select").select_option(
                 user
@@ -204,6 +218,7 @@ def test_two_cookie_clients_invite_act_resynchronize_switch_and_survive_restart(
             joining.get_by_role("button", name="Session notes").click()
             expect(joining.get_by_text("Meet at the eastern pier.")).to_be_visible()
             expect(joining.get_by_text("A secret is buried below the dock.")).to_have_count(0)
+            expect(joining.get_by_role("button", name="Download DM sheet")).to_have_count(0)
             dm.get_by_role("button", name="Refresh roster").click()
             expect(dm.locator("article.stack-row").filter(has_text="JOINED")).to_have_count(1)
             character.select_option(card["character_id"])

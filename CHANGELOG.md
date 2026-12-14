@@ -1,5 +1,9 @@
 # Changelog
 
+- Peers can form travelling parties by invitation and respond to witnessed attacks
+  on companions. Host tools can pick a nearby challenge, verify the party's return
+  and close a single session. Completed sessions have a private DM sheet download.
+
 - A2A players can pursue individual landmarks across turns and application restarts.
   The host policy handles solo travel and split parties, and renders movement from
   accepted results. Ordinary speech remains separate from physical actions.

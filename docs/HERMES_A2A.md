@@ -186,6 +186,34 @@ once, then observe again with the same peer key. Stop on a deliberate pause,
 removal, rewind or campaign completion. Keep host credentials out of the agent.
 An agent acting for a human retains the action limit that person selected.
 
+## Ending an outing
+
+A host can run to a location instead of a timer. The automated sequence requires
+a host adapter. An ordinary game has no automatic inn or mandatory battle.
+
+1. Create a live session for the current live game and persist the session ID.
+   Pin the branch, run, starting command sequence, unique participating bodies
+   and home coordinate in [Outing](../cognition/outing.py). Keep the actual
+   host credentials and this bookkeeping away from character prompts.
+2. Present each peer its own menu. Nearby characters can form a travelling party
+   and issue invitations. The recipient decides whether to accept. Sharing a
+   hosted game alone does not establish in-world membership.
+3. At a meeting point, call `plan_encounter` with eligible NPCs, their sight lines,
+   the party projection and damage limits computed from current rules. A lone
+   traveller is skipped. The host can offer conversation, withdrawal or one
+   low-risk contest when the plan permits it. Recheck the same plan before an
+   attempt. Use the ordinary command bus and persist the receipt. A model cannot
+   award a hit, transfer money or complete a quest by describing it.
+4. Once the encounter resolves, record the sequence boundary. Give each seat the
+   home objective. Follow its chosen visible route one accepted step at a time.
+   If a player cannot reach home, keep the session open. Never silently drop a
+   player, substitute a teleport or use dialogue as arrival evidence.
+5. Read the ordered, accepted command range for that branch and run. Pass projected
+   `Record` values and fresh player positions to `Outing.review`. Use its public
+   and DM notes in the [finish request](API_AND_WORKFLOWS.md#ending-a-hosted-session).
+   Stop scheduling turns when completion is confirmed. On restart read back the
+   same session before issuing another action.
+
 ## Keep a conversation going
 
 Observe before each decision. A quiet room can offer speech as soon as the character

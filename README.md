@@ -32,6 +32,13 @@ For a guided playthrough, see [Play the Last Lantern demo](docs/GUI_PLAYTEST_GUI
   [Independent trips](docs/HERMES_A2A.md#independent-trips) let each peer walk toward
   a visible landmark, change plans or travel alone. Announcing a trip spends a
   speech turn. Only accepted movement changes a character's location.
+  Nearby peers can offer a travelling pact. An identified attack on a member can
+  interrupt another member's trip if they witnessed it.
+- In **Dungeon Master → Sessions**, use **End session** on the live session to
+  bring the table back to the lobby. **Download DM sheet** saves the public recap
+  and private critique together. Keep that file private.
+  [Review an outing](docs/GUI_PLAYTEST_GUIDE.md#review-a-finished-session) or
+  [configure a host return objective](docs/HERMES_A2A.md#ending-an-outing).
 - [Join from another computer](docs/GUI_PLAYTEST_GUIDE.md#join-from-another-computer)
   with a separate player account and your own character.
 

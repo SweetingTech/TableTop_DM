@@ -12,7 +12,7 @@ from domains.tabletop.combat import AttackRequest
 from domains.tabletop.combat import command_definition as attack_definition
 from domains.tabletop.dialogue import SpeechRequest
 from domains.tabletop.magic.tactical import InvokeRequest
-from domains.tabletop.parties import RespondToInvitation
+from domains.tabletop.parties import CreateParty, InviteMember, RespondToInvitation
 from domains.tabletop.party_coordination import FollowPlan
 from domains.tabletop.rules import DEFAULT_SPELLS
 from domains.tabletop.spatial import MoveRequest, command_definition
@@ -24,7 +24,7 @@ from domains.tabletop.spatial.scene import (
 from kernel.contracts import Actor, BranchKind
 from persona.models import CompiledPersona
 
-ACTION_CATALOG_VERSION = "tabletop-character-actions-1.8.0"
+ACTION_CATALOG_VERSION = "tabletop-character-actions-1.9.0"
 _DIRECTIONS = (("north", 0, -1), ("east", 1, 0), ("south", 0, 1), ("west", -1, 0))
 
 
@@ -131,16 +131,53 @@ def peer_actions(
         ),
         None,
     )
-    if origin and any(
-        row.entity_id != scene.observer_entity_id
+    company = [
+        row
+        for row in scene.perceived_entities
+        if origin
+        and row.entity_id != scene.observer_entity_id
         and row.knowledge_state == "VISIBLE"
         and row.apparent_type != "LANDMARK"
         and row.position is not None
         and row.position.zone_id == origin.zone_id
         and (row.health is None or row.health > 0)
         and row.status not in {"DEAD", "DEFEATED", "UNCONSCIOUS", "INCAPACITATED"}
-        for row in scene.perceived_entities
-    ):
+    ]
+    if origin and company:
+        nearby = sorted(
+            (
+                row.entity_id
+                for row in company
+                if row.position
+                and row.position.z == origin.z
+                and max(abs(row.position.x - origin.x), abs(row.position.y - origin.y)) <= 1
+            ),
+            key=str,
+        )
+        if nearby and not scene.parties and not actionable_party_invitations(scene):
+            actions += (
+                DecisionAction(
+                    action="Form a travelling party",
+                    command_type="tabletop.party.create",
+                    parameters=CreateParty(
+                        name="Fellow travellers", goal="Keep each other safe on the road."
+                    ).model_dump(mode="json"),
+                ),
+            )
+        for number, party in enumerate(scene.parties, 1):
+            if scene.observer_entity_id not in party.member_ids:
+                continue
+            for index, other in enumerate(nearby, 1):
+                if other not in party.member_ids:
+                    actions += (
+                        DecisionAction(
+                            action=f"Invite nearby traveller {index} to party {number}",
+                            command_type="tabletop.party.invite",
+                            parameters=InviteMember(
+                                party_id=party.party_id, invitee_id=other
+                            ).model_dump(mode="json"),
+                        ),
+                    )
         if any(a.command_type == "tabletop.dialogue.speak" for a in actions):
             return actions
         return actions + _speech_actions()

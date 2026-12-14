@@ -116,3 +116,9 @@ export async function createSession(gameId: string, input: Record<string, unknow
 export async function updateSession(gameId: string, sessionId: string, input: Record<string, unknown>): Promise<HostedSession> {
   return apiRequest<HostedSession>(`/dm/games/${gameId}/sessions/${sessionId}`, { method: "PATCH", body: JSON.stringify(input) });
 }
+
+export async function finishSession(gameId: string, sessionId: string): Promise<HostedSession> {
+  return apiRequest<HostedSession>(`/dm/games/${gameId}/sessions/${sessionId}/finish`, {
+    method: "POST", body: "{}",
+  });
+}

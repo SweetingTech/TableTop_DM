@@ -68,6 +68,7 @@ class KnownThreat(BaseModel):
     entity_id: uuid.UUID
     distance: int = Field(ge=0)
     wounded: bool
+    attacked_companion: bool = Field(default=False, exclude_if=lambda value: not value)
 
 
 class ChoiceFrame(BaseModel):
@@ -106,11 +107,22 @@ def choice_frame(
     if spatial is None or body is None or body.position is None:
         return None
     attacks: dict[uuid.UUID, int] = {}
+    companions = {
+        member
+        for party in scene.parties
+        if body.entity_id in party.member_ids
+        for member in party.member_ids
+        if member != body.entity_id
+    }
+    witnessed: set[uuid.UUID] = set()
+    companion_ids = {str(member) for member in companions}
     helpers: set[uuid.UUID] = set()
     own_speech = -1
     other_speech = own_speech
     # The trusted resolver supplies canonical source-event order, including clock ties.
     for index, observation in enumerate(observations):
+        if observation.observer_entity_id != body.entity_id:
+            continue
         payload = observation.perceived_payload
         attacker_id = payload.get("attacker_id") or (
             payload.get("caster_id") if payload.get("effect") == "DAMAGE" else None
@@ -125,11 +137,16 @@ def choice_frame(
                 helpers.add(uuid.UUID(str(payload["caster_id"])))
             except ValueError:
                 pass
-        if str(payload.get("target_id")) == str(body.entity_id) and attacker_id:
+        target = str(payload.get("target_id"))
+        if attacker_id and (target == str(body.entity_id) or target in companion_ids):
             try:
                 attacker = uuid.UUID(str(attacker_id))
             except ValueError:
                 continue
+            if target in companion_ids:
+                if attacker in companions or attacker == body.entity_id:
+                    continue
+                witnessed.add(attacker)
             attacks[attacker] = index
         if payload.get("speaker_entity_id") and isinstance(payload.get("text"), str):
             if str(payload["speaker_entity_id"]) == str(body.entity_id):
@@ -147,6 +164,7 @@ def choice_frame(
             or row.position is None
             or row.knowledge_state != "VISIBLE"
             or row.position.zone_id != body.position.zone_id
+            or row.position.z != body.position.z
         ):
             continue
         distance = max(abs(row.position.x - body.position.x), abs(row.position.y - body.position.y))
@@ -157,6 +175,7 @@ def choice_frame(
                 threats.append(
                     KnownThreat(
                         entity_id=row.entity_id,
+                        attacked_companion=row.entity_id in witnessed,
                         distance=distance,
                         wounded=bool(
                             row.health is not None

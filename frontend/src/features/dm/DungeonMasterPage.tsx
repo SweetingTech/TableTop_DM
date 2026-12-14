@@ -453,34 +453,30 @@ function GameCommand({
                 <Status value={session.status} />
                 <div className="session-actions">
                   <button type="button" onClick={() => setEditing(session.session_id)}>Edit session</button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void onOperation(
-                        () =>
-                          api.updateSession(game.game_id, session.session_id, {
-                            status: "LIVE",
-                          }),
-                        "Session started.",
-                      )
-                    }
-                  >
-                    Start
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void onOperation(
-                        () =>
-                          api.updateSession(game.game_id, session.session_id, {
-                            status: "COMPLETED",
-                          }),
-                        "Session completed.",
-                      )
-                    }
-                  >
-                    Complete
-                  </button>
+                  {session.status === "COMPLETED" ? (
+                    <button type="button" onClick={() => downloadSheet(game.name, session)}>
+                      Download DM sheet
+                    </button>
+                  ) : (
+                    <>
+                      {session.status !== "LIVE" && (
+                        <button type="button" onClick={() =>
+                          void onOperation(
+                            () => api.updateSession(game.game_id, session.session_id, { status: "LIVE" }),
+                            "Session started.",
+                          )
+                        }>Start</button>
+                      )}
+                      <button type="button" onClick={() =>
+                        void onOperation(
+                          () => game.status === "LIVE" && session.status === "LIVE"
+                            ? api.finishSession(game.game_id, session.session_id)
+                            : api.updateSession(game.game_id, session.session_id, { status: "COMPLETED" }),
+                          "Session completed.",
+                        )
+                      }>End session</button>
+                    </>
+                  )}
                 </div>
               </article>
             ))}
@@ -498,6 +494,22 @@ function GameCommand({
       </section>
     </div>
   );
+}
+
+function downloadSheet(game: string, session: HostedSession) {
+  const sheet = [
+    game, session.title, session.status,
+    `Started  ${session.started_at ?? "Unrecorded"}`,
+    `Ended    ${session.ended_at ?? "Unrecorded"}`,
+    "", "Public recap", session.public_notes || "No public notes.",
+    "", "Private DM review", session.dm_notes || "No private notes.",
+  ].join("\n");
+  const url = URL.createObjectURL(new Blob([sheet], { type: "text/plain;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `session-${session.session_id}.txt`;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function RosterEditor({ game, eligible, onOperation }: {
