@@ -1,0 +1,76 @@
+"""Opt-in, no-model end-to-end outing on a disposable loopback installation."""
+
+import os
+from urllib.parse import urlsplit
+
+import pytest
+from playwright.sync_api import expect
+
+from kernel.lantern.game import CAST
+from tests.e2e.conftest import BASE_URL
+
+pytestmark = pytest.mark.e2e
+
+
+def test_portable_lantern_outing(browser):
+    if os.getenv("TTDM_LANTERN_E2E") != "1":
+        pytest.skip("requires a disposable Last Lantern installation")
+    assert urlsplit(BASE_URL).hostname == "127.0.0.1"
+    url = BASE_URL + "/api/v2/admin/lantern"
+    with browser.new_context(viewport={"width": 1280, "height": 830}) as context:
+        login = context.request.post(
+            BASE_URL + "/api/v2/auth/login",
+            data={"username": "admin", "password": os.environ["TTDM_LANTERN_TEST_PASSWORD"]},
+        )
+        assert login.ok
+        initial = context.request.get(url).json()
+        assert initial["enabled"] and initial.get("phase") in (None, "Completed", "Retired")
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(BASE_URL + "/v2/admin")
+        panel = page.get_by_role("region", name="The Last Lantern")
+
+        def click(label):
+            page.get_by_role("button", name=label, exact=True).click(timeout=90_000)
+
+        click("Last Lantern")
+        expect(panel.get_by_role("combobox")).to_have_count(7)
+        assert all(p.input_value() == "rules" for p in panel.get_by_role("combobox").all())
+        page.set_viewport_size({"width": 390, "height": 844})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        click("Prepare six players")
+        click("Start game")
+        expect(panel.get_by_role("list", name="Session feed")).to_be_visible(timeout=60_000)
+        click("Pause game")
+        expect(panel.get_by_role("button", name="Resume game")).to_be_visible(timeout=60_000)
+        before = context.request.get(url).json()
+        assert not before["running"] and len(before["roster"]) == 6
+        page.reload()
+        click("Last Lantern")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.set_viewport_size({"width": 1280, "height": 830})
+        click("Resume game")
+        sheet = panel.get_by_text("Session sheet", exact=True)
+        expect(sheet).to_be_visible(timeout=540_000)
+        sheet.click()
+        expect(panel.get_by_text("Download sheet", exact=True)).to_be_visible()
+        final = context.request.get(url).json()
+        assert final["id"] == before["id"] and final["phase"] == "Completed"
+        assert {p["name"] for p in final["roster"]} == set(CAST)
+        assert all((p["x"], p["y"]) == (0, 0) for p in final["roster"])
+        assert "All 6 travellers returned" in final["sheet"]
+        assert final["sheet"].count("arrival #") == 6
+        feed = final["feed"]
+        assert [e["id"] for e in feed] == sorted({e["id"] for e in feed})
+        assert all(
+            any(
+                e["name"] == n
+                and "East Causeway" in e["text"]
+                and e["kind"] == "tabletop.spatial.move"
+                for e in feed
+            )
+            for n in CAST
+        )
+        assert sum(e["name"] == "Mira" for e in feed) == 1
+        assert not errors

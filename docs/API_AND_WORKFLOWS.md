@@ -1,5 +1,17 @@
 # API and user workflows
 
+## Last Lantern
+
+`GET /api/v2/admin/lantern` returns availability and the signed-in host's current
+table. POST accepts `action` and the current `table` ID, empty on first use. For `new`,
+send `models` with DM plus all [six player names](LAST_LANTERN.md) mapped to saved
+profile IDs, `rules`, or player-only `peer`. Optional `free` enables exploration.
+`prepare` retries preparation. `claim` requires a pending external `seat` and returns
+its token once. `start` starts or resumes, `pause` pauses the game, `rally` resumes
+from stopped exploration into the outing, and `retire` releases a stopped director
+without completing the game. Administrator browser sessions only. The ordinary
+status response and feed never contain grants.
+
 ## AI providers
 
 A signed-in administrator with a completed password change can use

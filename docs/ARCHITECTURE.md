@@ -1,5 +1,15 @@
 # Architecture and invariants
 
+## Six-player host
+
+The optional [Last Lantern director](LAST_LANTERN.md) runs one background thread per
+hosting administrator. A private atomic checkpoint tracks preparation, stage and
+seat grants. PostgreSQL remains authoritative. The DM projection reads the pinned
+world, branch, run, game and command receipts in a repeatable read. Each player
+proposal uses only its own A2A observation and the public outing goal. NPC speech
+context uses direct perceptions. The supervisor schedules one decision at a time
+while the existing world worker progresses separately.
+
 ## Model routing
 
 The provider store holds installation settings outside the campaign. The app replaces

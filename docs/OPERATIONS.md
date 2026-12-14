@@ -1,5 +1,19 @@
 # Operations, storage, migrations, and security
 
+## Last Lantern host
+
+Run `python scripts/manage.py start --lantern` to opt in for this launch. The manager
+sets `TTDM_LANTERN_ENABLED=1` and supplies a loopback `TTDM_A2A_PUBLIC_URL` if unset.
+The [director](LAST_LANTERN.md) requires the single threaded-capable Compose application
+process and its internal port 8000. Use one app writer. No migration is required.
+
+Protect the `provider_data` volume. Its private `lantern/` subdirectory holds per-host
+checkpoints, party feed, profile IDs and bearer grants needed for autonomous seats.
+The signed-in administrator's cookie exists only in process memory. Back up this
+volume privately with PostgreSQL. Never copy its contents into a checkout or ticket.
+After restart the host must sign in and choose resume. Personal playtest folders are
+excluded from the Docker build.
+
 ## Private AI provider settings
 
 Compose creates a separate `provider_data` volume at `/app/provider-settings`. The app

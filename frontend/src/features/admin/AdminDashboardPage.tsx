@@ -6,6 +6,7 @@ import { PageHeader, Status } from "../../components/ui/Primitives";
 import { useAsyncResource } from "../../core/hooks/useAsyncResource";
 import type { CurrentUser } from "../auth/types";
 import { ProviderSettings } from "./ProviderSettings";
+import { Lantern } from "./Lantern";
 import * as api from "./api";
 
 const emptyProfile = {
@@ -29,6 +30,7 @@ export default function AdminDashboardPage() {
   const [message, setMessage] = useState("");
   const [showCreate, setShowCreate] = useState(false);
   const [providersOpen, setProvidersOpen] = useState(false);
+  const [lanternOpen, setLanternOpen] = useState(false);
   const [auditOpen, setAuditOpen] = useState(false);
   const audit = useAsyncResource(() => auditOpen ? api.auditHistory() : Promise.resolve([]), [auditOpen, users]);
   function accountName(id: string | null) {
@@ -87,6 +89,8 @@ export default function AdminDashboardPage() {
         title="Admin Dashboard"
         description="Manage accounts, world roles, passwords and AI providers."
         actions={<>
+          <button className="button" type="button" aria-expanded={lanternOpen}
+            onClick={() => setLanternOpen(open => !open)}>Last Lantern</button>
           <button className="button" type="button" aria-expanded={providersOpen}
             onClick={() => setProvidersOpen(open => !open)}>
             <SlidersHorizontal size={16} />AI providers
@@ -101,6 +105,7 @@ export default function AdminDashboardPage() {
           </button>
         </>}
       />
+      {lanternOpen && <Lantern />}
       {error || message ? (
         <div
           className={`toast ${error ? "error" : "success"}`}

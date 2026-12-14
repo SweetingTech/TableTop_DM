@@ -1,5 +1,10 @@
 # Simulation-kernel contract
 
+The [Last Lantern host](LAST_LANTERN.md) uses the manager's normal API for setup,
+NPC commands and session control. Seat operations use distinct A2A grants, offered
+actions and fresh turn references. Its local checkpoint is advisory. The final
+sheet checks the floor from each accepted movement delta and each current position.
+
 The travelling-party host policy only proposes registered party, movement, speech
 and combat actions. A companion threat requires both identities from the same
 observation. A sound without an identified assailant cannot reveal one. The

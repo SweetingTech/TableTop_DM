@@ -115,6 +115,7 @@ services:
     environment:
       <<: *runtime-environment
       TTDM_A2A_PUBLIC_URL: ${TTDM_A2A_PUBLIC_URL:-}
+      TTDM_LANTERN_ENABLED: ${TTDM_LANTERN_ENABLED:-0}
       TTDM_AI_PLAYER_BASE_URL: ${TTDM_AI_PLAYER_BASE_URL:-}
       TTDM_AI_PLAYER_MODEL: ${TTDM_AI_PLAYER_MODEL:-}
       TTDM_PROVIDER_DIR: /app/provider-settings

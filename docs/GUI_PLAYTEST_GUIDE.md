@@ -13,6 +13,9 @@ action, wait five seconds or use **Refresh** on the sheet to see the new resourc
 
 ## Play the Last Lantern demo
 
+For a new installation use the [six-player director](LAST_LANTERN.md). The following
+steps apply only to the separately provisioned older demo on port 8001.
+
 1. Open the demo launcher or visit [The Last Lantern](http://localhost:8001/v2) if your demo
    project is already running. Use its demo player sign-in. This project has its own saved
    world, separate from the regular installation.

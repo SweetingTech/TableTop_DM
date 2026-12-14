@@ -1,0 +1,31 @@
+.lantern {
+  min-width: 0;
+  padding: clamp(14px, 2vw, 24px);
+  overflow-wrap: anywhere;
+  background: linear-gradient(120deg, #242823, var(--surface) 45%);
+  border-color: var(--line-warm);
+}
+.lantern h2 { display: flex; gap: 8px; align-items: center; margin: 0; color: var(--gold-strong); font: 24px var(--serif); }
+.lantern h3, .lantern summary { margin: 14px 0; font: 18px var(--serif); color: var(--text-strong); }
+.lantern summary { cursor: pointer; }
+.lantern p, .lantern-bar, .lantern small { color: var(--muted); font-size: 13px; line-height: 1.6; }
+.lantern [role=alert] { color: var(--red); }
+.lantern fieldset { padding: 0; margin: 0; border: 0; min-width: 0; }
+.lantern .lantern-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 4px 0 14px; }
+.lantern-picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 12px; margin-bottom: 18px; }
+.lantern-picks label, .lantern-grant label { display: grid; min-width: 0; gap: 6px; color: var(--gold); }
+.lantern select, .lantern-grant input { width: 100%; min-width: 0; padding: 9px; background: var(--bg); color: var(--text); border: 1px solid var(--line-strong); border-radius: 6px; }
+.lantern input[type=checkbox] { width: auto; vertical-align: middle; }
+.lantern-stage { display: grid; grid-template-columns: minmax(190px, 1fr) minmax(0, 3fr); gap: 22px; }
+.lantern-seat, .lantern-feed li { padding: 9px 0; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.45; }
+.lantern-seat span { float: right; color: var(--teal); font-size: 12px; }
+.lantern-feed { padding: 0 10px 0 0; max-height: 440px; overflow: auto; }
+.lantern-feed li { display: flex; gap: 12px; }
+.lantern-feed strong { color: var(--gold); margin-right: 5px; }
+.lantern-feed time { min-width: 8.5em; font: 11px/1.8 var(--mono); color: var(--muted); }
+.lantern pre { white-space: pre-wrap; }
+@media (max-width: 760px) {
+  .lantern-stage { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .lantern-feed li { display: block; }
+  .lantern-stage > div:first-child { order: 2; }
+}
