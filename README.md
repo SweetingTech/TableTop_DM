@@ -13,7 +13,12 @@ on their card, backstory, and observed play history.
 The Campaign console's **Library** accepts private PDFs for the active world. Search the
 DM Books or Lore section and open the cited page. The local index works with the language
 model offline. See [Library uploads and lookup](docs/API_AND_WORKFLOWS.md#private-campaign-library).
-For a guided playthrough, see [Play the Last Lantern demo](docs/GUI_PLAYTEST_GUIDE.md#play-the-last-lantern-demo).
+For a fresh [six-player Last Lantern game](docs/LAST_LANTERN.md), start Docker and run
+`python scripts/manage.py start --lantern`. Open **Admin Dashboard → Last Lantern**,
+choose controllers, then select **Prepare six players** and **Start game**.
+The director uses your [OpenRouter settings](docs/OPERATIONS.md#openrouter-defaults-and-artwork)
+automatically. Choose **Use six different models** for a mixed party or
+**Rules for everyone** to play without API charges.
 
 ## What works today
 

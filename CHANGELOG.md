@@ -1,5 +1,12 @@
 # Changelog
 
+- [The Last Lantern](docs/LAST_LANTERN.md) now ships with the Compose installation.
+  Start with `--lantern` for six recreated sheets, independent or model-driven seats,
+  a live host feed, exploration, pause and resume, and a verified return to the inn.
+  The director now reads OpenRouter defaults from the host's private `.env`, offers
+  a six-model preset and per-seat overrides, and displays the model behind each
+  seat's last decision. Configured Ollama can take over after a provider failure.
+
 - Peers can form travelling parties by invitation and respond to witnessed attacks
   on companions. Host tools can pick a nearby challenge, verify the party's return
   and close a single session. Completed sessions have a private DM sheet download.

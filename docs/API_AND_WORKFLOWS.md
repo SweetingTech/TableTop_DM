@@ -1,5 +1,22 @@
 # API and user workflows
 
+## Last Lantern
+
+`GET /api/v2/admin/lantern` returns availability and the signed-in host's current
+table. POST accepts `action` and the current `table` ID, empty on first use. For `new`,
+send `models` with DM plus all [six player names](LAST_LANTERN.md) mapped to saved
+profile IDs, `rules`, player-only `peer`, `env:ollama` when configured, or
+`openrouter:vendor/model` when the server has a key. The optional model suffix
+such as `:free` is part of the ID. The host validates all seven selections.
+The `environment` object includes the `router` availability flag, local model name
+and default `dm` and `player` references. Per-seat `audit` entries identify the last
+usable model response, runtime and hosted/local counts. Optional `free` enables exploration.
+`prepare` retries preparation. `claim` requires a pending external `seat` and returns
+its token once. `start` starts or resumes, `pause` pauses the game, `rally` resumes
+from stopped exploration into the outing, and `retire` releases a stopped director
+without completing the game. Administrator browser sessions only. The ordinary
+status response and feed never contain grants.
+
 ## AI providers
 
 A signed-in administrator with a completed password change can use

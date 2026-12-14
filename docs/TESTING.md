@@ -1,5 +1,23 @@
 # Testing
 
+## Portable Last Lantern
+
+Run `uv run python -m pytest tests/unit/kernel/test_lantern.py`. For the browser test,
+use a **disposable** Compose install started with `--lantern` and change the initial
+administrator password. Set `TTDM_BASE_URL` to its numeric loopback origin,
+`TTDM_LANTERN_E2E=1` and `TTDM_LANTERN_TEST_PASSWORD` in the test process only.
+Run `uv run python -m pytest tests/e2e/test_lantern.py` with Chromium installed.
+This creates a new world and checks the no-model trip, pause, reload, resume,
+mobile layout, six causeway visits, six fresh returns and the completed sheet.
+
+For an optional live check on an isolated installation, configure the host's
+[OpenRouter and Ollama defaults](OPERATIONS.md#openrouter-defaults-and-artwork).
+This can spend credits. With no saved profiles, verify the DM and player defaults,
+click **Use six different models** and start a guided game. Check **Last decision**
+for each seat and verify six return receipts in the sheet. A completed trip alone
+does not establish which models answered. Use the provider failure tests in
+`tests/unit/kernel/test_lantern.py` for offline recovery coverage.
+
 ## Hosted outings
 
 Run `uv run python -m pytest tests/unit/cognition/test_outing.py tests/unit/cognition/test_character_actions.py tests/unit/kernel/test_agent_play.py`

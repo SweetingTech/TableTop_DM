@@ -18,6 +18,40 @@ export type ProviderSettingsData = {
 };
 
 const providers = "/admin/ai-providers";
+export type LanternAction = "new" | "prepare" | "start" | "pause" | "rally" | "retire";
+export type LanternState = {
+  enabled: boolean;
+  environment?: {router: boolean; dm: string; player: string; local: string};
+  audit?: Record<string,{model: string; runtime: "HOSTED_LLM" | "LOCAL_LLM"}>;
+  running: boolean;
+  pending: string[];
+  id?: string;
+  phase?: string;
+  status?: string;
+  seconds?: number;
+  models?: Record<string, string>;
+  errors?: Record<string, string>;
+  roster?: { name: string; hp: number; x: number; y: number }[];
+  feed?: { id: number; name: string; at: string; text: string; kind: string }[];
+  sheet?: string;
+};
+const lantern = "/admin/lantern";
+
+export function getLantern(signal: AbortSignal) {
+  return apiRequest<LanternState>(lantern, { cache: "no-store", signal });
+}
+
+export function controlLantern(action: LanternAction, table = "", models?: Record<string,string>, free?: boolean) {
+  return apiRequest<LanternState>(lantern, {
+    method: "POST", cache: "no-store", body: JSON.stringify({action, table, models, free}),
+  });
+}
+
+export function collectKey(table: string, seat: string) {
+  return apiRequest<{ token: string }>(lantern, {
+    method: "POST", cache: "no-store", body: JSON.stringify({action: "claim", table, seat}),
+  });
+}
 const providerPath = (id: string) => `${providers}/${encodeURIComponent(id)}`;
 
 export function loadProviders() {

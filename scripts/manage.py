@@ -184,6 +184,15 @@ def wait_ready(url: str, timeout: float) -> dict:
 
 
 def start(args: argparse.Namespace) -> None:
+    if getattr(args, "lantern", False):
+        ensure_env()
+        settings = _read_env(ENV_FILE)
+        port = int(os.environ.get("PORT") or settings.get("PORT") or 8000)
+        origin = f"http://127.0.0.1:{port}"
+        os.environ["TTDM_LANTERN_ENABLED"] = "1"
+        if not (os.environ.get("TTDM_A2A_PUBLIC_URL") or settings.get("TTDM_A2A_PUBLIC_URL")):
+            os.environ["TTDM_A2A_PUBLIC_URL"] = origin
+        args.ready_url = origin + "/readyz"
     resolved_compose = COMPOSE_FILE.resolve()
     if ROOT not in resolved_compose.parents:
         raise RuntimeError(f"refusing to use compose file outside workspace: {resolved_compose}")
@@ -198,6 +207,11 @@ def start(args: argparse.Namespace) -> None:
     compose(*up)
     payload = wait_ready(args.ready_url, args.timeout)
     print(json.dumps(payload, indent=2, sort_keys=True))
+    if getattr(args, "lantern", False):
+        print(
+            f"Open {origin}/v2/ and sign in as an administrator. "
+            "Choose Admin Dashboard > Last Lantern."
+        )
 
 
 def stop(args: argparse.Namespace) -> None:
@@ -227,6 +241,9 @@ def parse_args() -> argparse.Namespace:
         "--reset", action="store_true", help="delete this stack's data volumes first"
     )
     start_parser.add_argument("--no-build", action="store_true")
+    start_parser.add_argument(
+        "--lantern", action="store_true", help="enable the six-player Last Lantern host and A2A"
+    )
     start_parser.add_argument("--timeout", type=float, default=180)
     start_parser.add_argument("--ready-url", default="http://127.0.0.1:8000/readyz")
     start_parser.set_defaults(handler=start)

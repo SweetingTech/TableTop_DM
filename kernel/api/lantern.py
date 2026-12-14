@@ -1,0 +1,265 @@
+"""Opt-in, single-host Last Lantern control panel for the local Compose app."""
+
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import threading
+from collections.abc import Callable
+from pathlib import Path
+from uuid import UUID
+
+from flask import Flask, jsonify, request
+from pydantic import BaseModel, ConfigDict
+
+from cognition.openai_compatible import OpenAICompatibleChat
+from identity.models import AuthenticatedUser
+from identity.service import IdentityService
+from kernel.api.provider_settings import LOCAL_REF, Providers
+from kernel.lantern.director import run
+from kernel.lantern.game import CAST, begin, fresh, path, provision
+from kernel.lantern.records import read_scene
+from kernel.lantern.transport import Data, HostError, Table
+
+API = "/api/v2/admin/lantern"
+
+
+class Control(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    action: str
+    models: dict[str, str] = {}
+    seat: str = ""
+    table: str = ""
+    free: bool = False
+
+
+def write_private(file: Path, data: Data) -> None:
+    with tempfile.NamedTemporaryFile("w", dir=file.parent, delete=False, encoding="utf8") as f:
+        tmp = Path(f.name)
+        try:
+            json.dump(data, f)
+            f.flush()
+            os.fsync(f.fileno())
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            raise
+    try:
+        os.replace(tmp, file)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def public(s: Data) -> Data:
+    return {
+        key: s[key]
+        for key in (
+            "id",
+            "game",
+            "scope",
+            "phase",
+            "status",
+            "models",
+            "free",
+            "roster",
+            "feed",
+            "seconds",
+            "errors",
+            "sheet",
+            "audit",
+        )
+        if key in s
+    }
+
+
+def valid_models(models: dict[str, str], profiles: set[str], *, router: bool = False) -> bool:
+    return set(models) == {"DM", *CAST} and all(
+        model in profiles
+        or model == "rules"
+        or (model == "peer" and name != "DM")
+        or (router and Providers.router_ref(model))
+        for name, model in models.items()
+    )
+
+
+class Host:
+    def __init__(self, file: Path, dsn: str, providers: Providers):
+        self.file = file
+        self.dsn = dsn
+        self.providers = providers
+        self.lock = threading.Lock()
+        self.cancel = threading.Event()
+        self.worker: threading.Thread | None = None
+
+    def model(self, ref: str) -> OpenAICompatibleChat:
+        chat = self.providers.lantern(ref)
+        if not chat:
+            raise HostError("Choose an available provider profile.")
+        return chat
+
+    def work(self, s: Data, cookie: str, action: str) -> None:
+        api = Table(cookie)
+
+        def save() -> None:
+            write_private(self.file, s)
+
+        try:
+            if action == "prepare":
+                provision(api, s, save)
+                return
+            if s["phase"] == "Ready":
+                begin(api, s, save)
+            else:
+                scene = read_scene(s, self.dsn)
+                if scene.session_status == "COMPLETED":
+                    s.update(phase="Completed", status="Session completed.")
+                    save()
+                    return
+                if scene.session_status != "LIVE" or scene.game_status not in ("LIVE", "PAUSED"):
+                    raise HostError("The original session is no longer live.")
+                if scene.game_status == "PAUSED":
+                    api.call("PATCH", path(s), {"status": "LIVE"})
+            run(s, api, lambda: read_scene(s, self.dsn), self.model, save, self.cancel)
+            if self.cancel.is_set() and s["phase"] != "Completed":
+                s["status"] = "Director paused. Resume to continue."
+                save()
+        except HostError as e:
+            s["status"] = str(e)
+            save()
+        except Exception as e:
+            # Never persist an exception message, session cookie or provider response.
+            s["status"] = (
+                "Director stopped safely (" + type(e).__name__ + "). Check the stack and resume."
+            )
+            save()
+
+    def handle(self, user: AuthenticatedUser, op: Control | None, cookie: str) -> Data:
+        with self.lock:
+            running = bool(self.worker and self.worker.is_alive())
+            s = json.loads(self.file.read_text(encoding="utf8")) if self.file.exists() else {}
+            action = op.action if op else ""
+            if op and op.table != s.get("id", ""):
+                raise HostError("Refresh the table before changing it.")
+            if (
+                op
+                and action == "pause"
+                and s.get("session")
+                and s["phase"] not in ("Completed", "Retired")
+            ):
+                self.cancel.set()
+                # Freeze remote seats as well. The finish endpoint fences a completed session.
+                if read_scene(s, self.dsn).game_status == "LIVE":
+                    Table(cookie).call("PATCH", path(s), {"status": "PAUSED"})
+            elif op:
+                if running:
+                    raise HostError("Wait for the current operation to finish.")
+                if action == "new":
+                    if s and s["phase"] not in ("Completed", "Retired"):
+                        raise HostError("This table is still active.")
+                    profiles = {str(p["id"]) for p in self.providers.store.list_profiles()}
+                    choices = self.providers.lantern_options()
+                    if choices["local"]:
+                        profiles.add(LOCAL_REF)
+                    if not valid_models(op.models, profiles, router=bool(choices["router"])):
+                        raise HostError("Choose an available controller for every role.")
+                    s = fresh(str(user.user_id), str(user.actor_id), op.models)
+                    s["free"] = op.free
+                    write_private(self.file, s)
+                    action = "prepare"
+                elif action == "retire" and s and s["phase"] not in ("Completed", "Retired"):
+                    if s.get("game"):
+                        Table(cookie).call("PATCH", path(s), {"status": "PAUSED"})
+                    s.update(
+                        phase="Retired",
+                        status="Director retired. World history preserved.",
+                        seats={},
+                    )
+                    write_private(self.file, s)
+                    return dict(enabled=True, running=False, pending=[], **public(s))
+                elif action == "claim" and s.get("phase") == "Ready":
+                    if s["models"].get(op.seat) != "peer" or not s["seats"][op.seat].get("key"):
+                        raise HostError("This seat has no unclaimed external key.")
+                    key = s["seats"][op.seat].pop("key")
+                    write_private(self.file, s)
+                    return {"token": key}
+                elif action == "prepare" and s.get("phase") == "Preparing":
+                    pass
+                elif action == "rally" and s.get("phase") == "Explore":
+                    s.update(phase="Outward", status="Meet on the East Causeway.")
+                    write_private(self.file, s)
+                elif action == "start" and s.get("phase") not in (
+                    None,
+                    "Preparing",
+                    "Completed",
+                    "Retired",
+                ):
+                    if outstanding(s):
+                        raise HostError("Collect the independent agents’ keys first.")
+                else:
+                    raise HostError("This control is unavailable for the current table.")
+                self.cancel.clear()
+                self.worker = threading.Thread(
+                    target=self.work, args=(s, cookie, action), daemon=True
+                )
+                # Return a detached view before the worker starts mutating its copy.
+                response = {
+                    "enabled": True,
+                    "running": True,
+                    "pending": outstanding(s),
+                    **public(s),
+                }
+                self.worker.start()
+                return response
+            return dict(enabled=True, running=running, pending=outstanding(s), **public(s))
+
+
+def outstanding(s: Data) -> list[str]:
+    return [n for n, v in s.get("seats", {}).items() if s["models"][n] == "peer" and v.get("key")]
+
+
+def register_lantern(
+    app: Flask,
+    dsn: str | None,
+    origin: str,
+    providers: Providers,
+    current_user: Callable[[], AuthenticatedUser],
+    automation: Callable[[], bool],
+) -> None:
+    enabled = bool(
+        dsn and origin and providers.store.enabled and os.getenv("TTDM_LANTERN_ENABLED") == "1"
+    )
+    hosts: dict[UUID, Host] = {}
+    lock = threading.Lock()
+
+    @app.route(API, methods=["GET", "POST"])
+    def lantern():
+        if automation():
+            raise PermissionError("Sign in as the hosting administrator.")
+        user = current_user()
+        IdentityService.require_admin(user)
+        if not enabled or not dsn:
+            return jsonify(enabled=False), 405 if request.method == "POST" else 200
+        try:
+            directory = Path(os.environ["TTDM_PROVIDER_DIR"]) / "lantern"
+            if directory.is_symlink():
+                raise OSError
+            directory.mkdir(mode=0o700, exist_ok=True)
+            with lock:
+                host = hosts.setdefault(
+                    user.user_id, Host(directory / (user.user_id.hex + ".json"), dsn, providers)
+                )
+            op = (
+                Control.model_validate(request.get_json(silent=True))
+                if request.method == "POST"
+                else None
+            )
+            result = host.handle(user, op, request.cookies["ttdm_session"])
+            if "token" not in result:
+                result["environment"] = providers.lantern_options()
+            response = jsonify(result)
+            response.headers["Cache-Control"] = "no-store"
+            return response
+        except HostError as e:
+            return jsonify(error=str(e)), 409
+        except (KeyError, OSError, ValueError):
+            return jsonify(error="lantern_control_unavailable"), 400

@@ -231,7 +231,9 @@ class OpenAICompatibleChat:
         except HTTPError as error:
             error.close()
             retryable = error.code in {429, 502, 503, 504}
-            if self.on_unavailable and (error.code in {402, 408, 429} or 500 <= error.code < 600):
+            if self.on_unavailable and (
+                error.code in {401, 402, 403, 408, 429} or 500 <= error.code < 600
+            ):
                 self.on_unavailable()
                 retryable = True
             code = "provider_unavailable" if retryable else "provider_rejected"

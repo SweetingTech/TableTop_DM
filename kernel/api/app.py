@@ -139,6 +139,7 @@ from kernel.api.campaign_checkpoints import (
     register_checkpoint_holds,
     register_checkpoint_schedules,
 )
+from kernel.api.lantern import register_lantern
 from kernel.api.provider_settings import Providers
 from kernel.api.roster import finalize_member
 from kernel.application import RunRecord, SimulationApplication
@@ -2159,6 +2160,7 @@ def create_app(
         agents,
         peer_snapshot=peer_snapshot,
     )
+    register_lantern(app, database_dsn, agent_origin, providers, current_user, automation_boundary)
 
     @app.delete("/api/v2/dm/games/<uuid:game_id>/members/<uuid:user_id>")
     def dm_game_member_delete(game_id: uuid.UUID, user_id: uuid.UUID):

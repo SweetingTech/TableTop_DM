@@ -1,5 +1,9 @@
 # Network and deployment
 
+The [six-player host](LAST_LANTERN.md) runs inside the Compose app and uses its internal
+loopback port 8000. The `--lantern` option advertises the published loopback port for
+A2A unless you configured an explicit origin. Keep database and model ports private.
+
 For a private second computer with an existing SSH login, follow
 [Join from another computer](GUI_PLAYTEST_GUIDE.md#join-from-another-computer).
 Forward only the app port and keep the host's loopback binding. Remote players
