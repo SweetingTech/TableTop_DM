@@ -233,6 +233,7 @@ test-results-e2e/
 # Per-machine agent configuration and runtime state
 .claude/
 .local-run/
+/test runs/
 
 # V2 frontend local dependencies and TypeScript build metadata
 frontend/node_modules/
