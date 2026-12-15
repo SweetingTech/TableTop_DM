@@ -35,6 +35,32 @@ save, transcripts, account credentials and models stay on the original machine.
    250 feed entries. The session record and private DM notes stay with the game in
    **Dungeon Master → Sessions**. **Prepare six players** after completion creates a new world.
 
+## Continue a finished adventure
+
+1. Sign in as the original host. Open **Admin Dashboard → Last Lantern**.
+2. After the six return, check **Session sheet**. Click **Continue adventure**.
+   The director immediately starts another session in the same harbor. The six
+   keep their sheets, HP, positions, controller assignments, memories and party
+   memberships. Hosted models may incur charges again. No reroll or second welcome occurs.
+3. Watch **Session 2** and the live feed. **Previous session sheet** shows the
+   prior ending. **Replay** and **Ledger** cover both sessions. All completed
+   session notes remain in **Dungeon Master → Sessions**.
+4. Use **Pause game** to stop. Choose **Resume game** to explore further or
+   **Call the causeway meeting** for the closing outing. Free exploration lets
+   players choose their own actions. The demo DM speaks at scripted story beats.
+   It does not invent a new quest or automatically call that meeting in free play.
+
+To revisit an earlier table, pause the current game first. Under **Saved tables**,
+choose **Load table**, check the date and roster, then continue or resume. Loading
+alone starts no model calls. The current save stays available. Preparing another table
+after completion also saves the finished game. **Replay only** means the earlier
+director did not retain a playable save or the host retired it. An exported transcript
+cannot restore control of a character.
+
+For a regular hosted game, open **Dungeon Master → Sessions** and select
+**Continue game** beside the latest finished session while the game is in the lobby.
+This starts the new session. Use the Last Lantern panel to run its dedicated director.
+
 ## Play with live models
 
 **Use defaults** reads the host's [private settings](OPERATIONS.md#openrouter-defaults-and-artwork).

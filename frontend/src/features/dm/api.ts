@@ -122,3 +122,9 @@ export async function finishSession(gameId: string, sessionId: string): Promise<
     method: "POST", body: "{}",
   });
 }
+
+export async function continueSession(gameId: string, sessionId: string): Promise<HostedSession> {
+  return apiRequest<HostedSession>(`/dm/games/${gameId}/sessions/${sessionId}/continue`, {
+    method: "POST", body: "{}",
+  });
+}

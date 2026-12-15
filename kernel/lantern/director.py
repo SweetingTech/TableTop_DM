@@ -14,7 +14,7 @@ from cognition.dialogue_generation import fiction
 from cognition.expedition import continuing, travel_choices, travel_context
 from cognition.openai_compatible import OpenAICompatibleChat, ProviderRequestError, _with_deadline
 from cognition.outing import Site
-from kernel.lantern.game import CAST, EAST, FOE, INN, SITES, identity, path
+from kernel.lantern.game import CAST, EAST, FOE, INN, SITES, beat_key, identity, path
 from kernel.lantern.intent import player_operation, remember
 from kernel.lantern.records import Scene
 from kernel.lantern.replay import Ledger
@@ -225,14 +225,18 @@ def announce(
             ):
                 raise Pending()
             api.command(
-                s, "combat.attack", beat, {"target_id": str(current.challenge.target)}, actor
+                s,
+                "combat.attack",
+                beat_key(s, beat),
+                {"target_id": str(current.challenge.target)},
+                actor,
             )
             s["outcome"] = "exchange"
         else:
             api.command(
                 s,
                 "dialogue.speak",
-                beat,
+                beat_key(s, beat),
                 dict(text=line, volume="NORMAL", language="common", claims=[]),
                 actor,
             )
@@ -436,7 +440,10 @@ def refresh(s: Data, scene: Scene, ledger: Ledger | None = None) -> None:
         roster=scene.roster(),
         known_beats=scene.beats,
         recent_heard={k: v[-6:] for k, v in scene.heard.items()},
-        had_attack=bool(s.get("had_attack") or any(r.attack for r in scene.records)),
+        had_attack=bool(
+            s.get("had_attack")
+            or any(r.attack and r.sequence > s.get("start", 0) for r in scene.records)
+        ),
     )
 
 
@@ -454,6 +461,11 @@ def step(
     validate(scene)
     phase = s["phase"]
     if stop.is_set():
+        return
+    # First-night introductions and party formation are not recurring obligations.
+    # An existing invitation can still be pending, and reissuing it is rejected.
+    if phase == "Company" and s.get("chapter", 1) > 1:
+        advance(s, scene, "Challenge", "The travellers meet again at the causeway.")
         return
     # A process can stop between a kernel commit and the private checkpoint.
     # Resume from the actual command, including the original verdict and cutoff.

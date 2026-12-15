@@ -18,7 +18,7 @@ export type ProviderSettingsData = {
 };
 
 const providers = "/admin/ai-providers";
-export type LanternAction = "new" | "prepare" | "start" | "pause" | "rally" | "retire";
+export type LanternAction = "new" | "prepare" | "start" | "pause" | "rally" | "retire" | "continue" | "restore";
 export type Traveller = { name: string; hp: number; x: number; y: number };
 export type Receipt = {id: number; at: string; name: string; text: string; kind: string;
   position?: {x:number; y:number}};
@@ -33,6 +33,9 @@ export type LanternState = {
   running: boolean;
   pending: string[];
   id?: string;
+  session?: string;
+  chapter?: number;
+  previous_sheet?: string;
   phase?: string;
   status?: string;
   seconds?: number;
@@ -42,7 +45,7 @@ export type LanternState = {
   feed?: Receipt[];
   sites?: Record<string,number[]>;
   entries?:number;
-  archives?:{id:string; created:string; entries:number; phase:string}[];
+  archives?:{id:string; created:string; entries:number; phase:string; saved?:boolean}[];
   memory?:{recent:number; notes:{first:number; last:number; phase:string; counts:string; highlights:string[]}[]};
   sheet?: string;
 };
@@ -62,9 +65,10 @@ export function getLantern(signal: AbortSignal) {
   return apiRequest<LanternState>(lantern, { cache: "no-store", signal });
 }
 
-export function controlLantern(action: LanternAction, table = "", models?: Record<string,string>, free?: boolean) {
+export function controlLantern(action: LanternAction, table = "", models?: Record<string,string>, free?: boolean,
+  session?: string, target?: string) {
   return apiRequest<LanternState>(lantern, {
-    method: "POST", cache: "no-store", body: JSON.stringify({action, table, models, free}),
+    method: "POST", cache: "no-store", body: JSON.stringify({action, table, models, free, session, target}),
   });
 }
 

@@ -5,6 +5,11 @@ NPC commands and session control. Seat operations use distinct A2A grants, offer
 actions and fresh turn references. Its local checkpoint is advisory. The final
 sheet checks the floor from each accepted movement delta and each current position.
 
+Continuing play retains the existing canonical world, branch and run. The new
+outing starts at the current receipt sequence. Its encounter commands use the
+successor session ID in their retry keys, so an earlier verdict or arrival
+cannot close the new outing. Each character still requires its original grant.
+
 The harbor chart uses roster coordinates and committed movement results. Replaying
 an earlier frame changes only the host's view. Saying a destination spends a speech
 turn and may establish a trip using the current observation's offered route key.

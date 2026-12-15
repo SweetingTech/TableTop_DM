@@ -11,7 +11,7 @@ from domains.tabletop.rules import attack_profile, capable
 from domains.tabletop.spatial.perception import GridSpatialPerceptionResolver
 from kernel.contracts import BranchKind
 from kernel.database import transaction
-from kernel.lantern.game import CAST, FOE, INN, SITES, identity
+from kernel.lantern.game import CAST, FOE, INN, SITES, beat_key, identity
 from kernel.lantern.transport import Data, HostError
 from kernel.state import BranchState
 
@@ -143,7 +143,7 @@ def read_scene(s: Data, dsn: str, *, incremental: bool = False) -> Scene:
     for seq, actor, kind, detail, when, command_key, controller in events:
         if controller == s["actor"] and actor in (ids[FOE], ids["Mira"]):
             for beat in ("welcome", "challenge", "verdict"):
-                if command_key == f"lantern:{s['id']}:{beat}":
+                if command_key == f"lantern:{s['id']}:{beat_key(s, beat)}":
                     beats[beat] = (seq, kind)
         place = None
         attack = None
@@ -194,7 +194,8 @@ def read_scene(s: Data, dsn: str, *, incremental: bool = False) -> Scene:
         damage_limits={npc.entity: damage},
         safe_site=Site(s["zone"], *SITES[INN]),
         strikes_left=int(
-            not (previous and s.get("had_attack")) and not any(r.attack for r in records)
+            not (previous and s.get("had_attack"))
+            and not any(r.attack and r.sequence > s.get("start", 0) for r in records)
         ),
     )
     return Scene(

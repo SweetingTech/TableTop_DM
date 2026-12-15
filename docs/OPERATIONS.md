@@ -25,6 +25,11 @@ app's Python runtime. No extra model, network service or PostgreSQL migration
 is required for notes or search. A missing current index can be rebuilt from the
 original receipts on resume. Backups retain the original phase labels and archived tables.
 
+Preserve private `.save` files in the same directory. When switching tables the
+director parks the earlier checkpoint there, including the original seat grants.
+Never share these files as replays. An older recording with no private checkpoint
+can still be viewed. The transcript alone cannot reconnect the six controllers.
+
 ## Private AI provider settings
 
 Compose creates a separate `provider_data` volume at `/app/provider-settings`. The app

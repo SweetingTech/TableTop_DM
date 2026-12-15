@@ -13,6 +13,10 @@ This creates a new world and checks the no-model trip, pause, reload, resume,
 mobile map expansion, six causeway visits, six fresh returns and the completed sheet.
 It checks the context panel, transcript search, and that seeking from opening to
 final frame and back leaves the server's completed game unchanged.
+The same browser test continues the adventure, waits for autonomous activity,
+checks that a stale request fails, closes a second outing, then switches back
+from a disposable table. The session test in `tests/integration/test_agent_play.py`
+checks the previous notes, agent access and safe retries after application restart.
 
 For an optional live check on an isolated installation, configure the host's
 [OpenRouter and Ollama defaults](OPERATIONS.md#openrouter-defaults-and-artwork).

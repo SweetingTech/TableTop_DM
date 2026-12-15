@@ -6,6 +6,8 @@ A2A unless you configured an explicit origin. Keep database and model ports priv
 
 The live harbor map, rolling context and transcript reader use that same authenticated
 app origin. They require no second spectator port. Search runs on the host.
+Session continuation and saved-table switching also use the signed-in host's
+existing connection. Private saves stay on the server inside the provider volume.
 When you select a remote model, its prompts can include short excerpts from the
 character's own history, subject to the same perception limits as current speech.
 

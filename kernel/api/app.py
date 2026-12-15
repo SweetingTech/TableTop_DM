@@ -2212,6 +2212,10 @@ def create_app(
             )
         )
 
+    @app.post("/api/v2/dm/games/<uuid:game_id>/sessions/<uuid:session_id>/continue")
+    def continue_hosted_session(game_id: uuid.UUID, session_id: uuid.UUID):
+        return _json(portal.continue_session(current_user(), game_id, session_id))
+
     @app.get("/healthz")
     @app.get("/api/v2/health/live")
     def live():

@@ -126,10 +126,23 @@ def test_finish_closes_delegated_play_once_across_restart(
     assert "error" in rpc(again, token, {"op": "observe"}).get_json()
     public = player.get(f"/api/v2/games/{game['game_id']}/sessions").get_json()["items"][0]
     assert public["dm_notes"] is None and public["public_notes"] == notes["public_notes"]
-    assert again.patch(root, json={"status": "LIVE"}).status_code == 200
+    continuation = finish.removesuffix("finish") + "continue"
+    assert player.post(continuation, json={}).status_code == 403
+    successor = again.post(continuation, json={}).get_json()
+    assert successor["status"] == "LIVE" and successor["session_id"] != done["session_id"]
+    assert not successor["public_notes"] and not successor["dm_notes"]
+    restarted = create_app(artifact_root=tmp_path).test_client()
+    restarted.environ_base.update(admin.environ_base)
+    assert restarted.post(continuation, json={}).get_json() == successor
+    sessions = restarted.get(f"/api/v2/games/{game['game_id']}/sessions").get_json()["items"]
+    assert len(sessions) == 2 and done in sessions and successor in sessions
     assert again.post(finish, json=notes).get_json() == done
     assert again.post(finish, json={"public_notes": "Rewrite"}).status_code >= 400
     call(app.test_client(), token, {"op": "observe"})
+    second_finish = root + f"/sessions/{successor['session_id']}/finish"
+    assert restarted.post(second_finish, json={}).status_code == 200
+    assert restarted.post(continuation, json={}).status_code >= 400
+    assert "error" in rpc(restarted, token, {"op": "observe"}).get_json()
 
 
 def test_peer_restart_replay_and_limit(isolated_integration_stack, monkeypatch, tmp_path):

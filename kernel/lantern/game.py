@@ -133,6 +133,11 @@ def path(s: Data) -> str:
     return "/dm/games/" + s["game"]
 
 
+def beat_key(s: Data, beat: str) -> str:
+    # Retain legacy keys on the original outing, even after an application upgrade.
+    return f"{s['session']}:{beat}" if s.get("chapter", 1) > 1 else beat
+
+
 def provision(api: Table, s: Data, save: Callable[[], None]) -> None:
     # Journal each reservation before creating its sheet. Retries use the same seat and dice.
     if "scope" not in s:

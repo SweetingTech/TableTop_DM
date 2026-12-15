@@ -120,4 +120,45 @@ def test_portable_lantern_outing(browser):
         after = context.request.get(url).json()
         assert not after["running"] and after["phase"] == "Completed"
         assert after["roster"] == final["roster"] and after["feed"] == feed
+        # Only the explicit control starts new play. No test code chooses a player action.
+        click("Continue adventure")
+        expect(panel.get_by_text("Previous session sheet", exact=True)).to_be_visible()
+        expect(panel.get_by_role("button", name="Pause game")).to_be_visible()
+        for _ in range(90):
+            next_state = context.request.get(url).json()
+            if next_state["entries"] > final["entries"]:
+                break
+            page.wait_for_timeout(1000)
+        assert next_state["entries"] > final["entries"]
+        assert next_state["phase"] == "Explore" and next_state["chapter"] == 2
+        assert next_state["session"] != final["session"]
+        assert next_state["previous_sheet"] == final["sheet"]
+        for key in ("game", "id", "scope", "models"):
+            assert next_state[key] == final[key]
+        click("Pause game")
+        expect(panel.get_by_role("button", name="Resume game")).to_be_visible(timeout=60_000)
+        stale = dict(action="continue", table=final["id"], session=final["session"])
+        assert context.request.post(url, data=stale).status == 409
+        click("Call the causeway meeting")
+        expect(sheet).to_be_visible(timeout=540_000)
+        second = context.request.get(url).json()
+        assert second["phase"] == "Completed" and second["sheet"].count("arrival #") == 6
+        assert second["sheet"] != final["sheet"]
+        assert all((p["x"], p["y"]) == (0, 0) for p in second["roster"])
+        assert sum(e["name"] == "Mira" for e in second["feed"]) == 1
+        old = context.request.get(url, params={"replay": final["id"], "cursor": 0}).json()
+        assert old["total"] == second["entries"]
+        assert old["events"][0]["id"] == feed[0]["id"]
+        # A fresh table must not destroy the playable save for the first.
+        click("Rules for everyone")
+        click("Prepare six players")
+        expect(panel.get_by_role("button", name="Start game")).to_be_visible(timeout=90_000)
+        page.once("dialog", lambda dialog: dialog.accept())
+        click("Retire director")
+        panel.get_by_text("Saved tables", exact=True).click()
+        panel.get_by_role("button", name="Load table", exact=True).first.click()
+        expect(panel.get_by_role("button", name="Continue adventure")).to_be_visible()
+        restored = context.request.get(url).json()
+        assert not restored["running"] and restored["session"] == second["session"]
+        assert restored["sheet"] == second["sheet"] and restored["feed"] == second["feed"]
         assert not errors
