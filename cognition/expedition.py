@@ -34,6 +34,8 @@ def travel_choices(view: Menu) -> dict[str, str]:
                 "Invite nearby traveller",
                 "Accept party invitation",
                 "Decline party invitation",
+                "Accept quest ",
+                "Claim quest ",
             )
         ):
             choices[action] = action
@@ -86,6 +88,14 @@ def travel_context(view: Menu) -> dict:
         ],
         "heard": scene.get("heard_speech", [])[-8:],
         "opportunities": scene.get("story_opportunities", []),
+        "your_tasks": [
+            task for task in own.get("quests", []) if task["status"] in ("ACTIVE", "READY")
+        ],
+        "nearby_offers": [
+            {"from": row.get("name"), **offer}
+            for row in scene["surroundings"]
+            for offer in row.get("quest_offers", [])
+        ][:16],
     }
 
 

@@ -11,13 +11,14 @@ from datetime import datetime
 from functools import partial
 
 from cognition.dialogue_generation import fiction
-from cognition.expedition import continuing, travel_choices, travel_context
+from cognition.expedition import after_rejection, continuing, travel_choices, travel_context
 from cognition.openai_compatible import OpenAICompatibleChat, ProviderRequestError, _with_deadline
 from cognition.outing import Site
 from kernel.lantern.game import CAST, EAST, FOE, INN, SITES, beat_key, identity, path
-from kernel.lantern.intent import player_operation, remember
+from kernel.lantern.intent import player_operation, remember, repeated
 from kernel.lantern.records import Scene
 from kernel.lantern.replay import Ledger
+from kernel.lantern.story import assignment, brief, pacing, possibilities, speaker
 from kernel.lantern.transport import Data, HostError, Pending, Table
 
 Reader = Callable[[], Scene]
@@ -50,7 +51,7 @@ def propose(
     speech_only = choices in (["say"], ["STAND_DOWN"])
     if context.get("announce_trip"):
         guide += (
-            ". Prefer GO with the exact route key and empty text to travel immediately. "
+            ". When travelling use GO with the exact route key and empty text. "
             "Only announce a trip if someone nearby needs to know. Use a short first-person "
             "commitment ending with the exact place name. Avoid generic travel updates. "
             "Spend speech on new information, a personal reaction, or a useful question."
@@ -132,6 +133,22 @@ def propose(
     return choice, words.strip()
 
 
+def alternate(s: Data, who: str) -> str | None:
+    """No new accounts, model endpoints, local-to-cloud escalation or peer impersonation."""
+    primary = s["models"][who]
+    if not primary.startswith("openrouter:"):
+        return None
+    for ref in ("openrouter:qwen/qwen3-30b-a3b-instruct-2507", "openrouter:z-ai/glm-5.3-flash"):
+        if ref != primary and ref in s["models"].values():
+            return ref
+    return None
+
+
+def switch(s: Data, who: str, backup: str) -> None:
+    s.setdefault("recovery", {})[who] = dict(ref=backup, until=s["turn"] + 72)
+    s["errors"][who] = "Changing model on the next fresh observation."
+
+
 def choose(
     s: Data, who: str, context: Data, options: list[str], fallback: tuple[str, str], models: Models
 ) -> tuple[str, str]:
@@ -140,6 +157,10 @@ def choose(
         if fallback[0] not in options:
             return "WAIT", ""
         return fallback
+    backup = alternate(s, who)
+    recovery = s.get("recovery", {}).get(who, {})
+    if backup and recovery.get("ref") == backup and s["turn"] < recovery["until"]:
+        ref = backup
     client = models(ref)
     seed = int(hashlib.sha256(f"{s['id']}|{s['turn']}|{who}".encode()).hexdigest()[:7], 16)
     try:
@@ -147,14 +168,33 @@ def choose(
     except ValueError as exc:
         # This also covers a retired model, malformed JSON or a choice that
         # failed validation. Local saturation is independent of provider health.
-        if not client.on_unavailable or (
-            isinstance(exc, ProviderRequestError)
-            and exc.code in {"provider_busy", "provider_worker_unavailable"}
+        code = exc.code if isinstance(exc, ProviderRequestError) else "invalid_decision"
+        if code in {"provider_busy", "provider_worker_unavailable"}:
+            raise
+        # Account or network outages already trip the router's local fallback.
+        # Bad output, truncation and a local model that can't handle this seat
+        # get a different model on the next observation, never the same request.
+        if (
+            backup
+            and ref != backup
+            and (code != "provider_unavailable" or client.runtime_kind == "LOCAL_LLM")
         ):
+            switch(s, who, backup)
+            raise Pending() from None
+        if not client.on_unavailable:
             raise
         # Re-observe before a local decision. Do not replay the request or
         # consume the shared failure budget for six different hosted routes.
-        client.on_unavailable()
+        if ref == backup:
+            # Do not trip the circuit breaker of the seat that owns this backup
+            # merely because the guest's prompt was too demanding.
+            s.get("recovery", {}).pop(who, None)
+            primary = models(s["models"][who])
+            if not primary.on_unavailable:
+                raise
+            primary.on_unavailable()
+        else:
+            client.on_unavailable()
         s["errors"][who] = "OpenRouter returned no usable decision. Switching to local Ollama."
         raise Pending() from None
     s["errors"].pop(who, None)
@@ -166,8 +206,12 @@ def choose(
         runtime=client.runtime_kind,
         hosted=previous.get("hosted", 0) + int(client.runtime_kind == "HOSTED_LLM"),
         local=previous.get("local", 0) + int(client.runtime_kind == "LOCAL_LLM"),
-        prompt="lantern-3",
-        policy="outing-2",
+        fallback=ref != s["models"][who]
+        or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
+        switches=previous.get("switches", 0)
+        + int(bool(previous) and previous.get("model") != client.model_version),
+        prompt="lantern-4",
+        policy="outing-3",
     )
     return decision
 
@@ -175,6 +219,90 @@ def choose(
 def validate(scene: Scene) -> None:
     if scene.paused or scene.session_status != "LIVE" or scene.game_status != "LIVE":
         raise HostError("The game, session or world clock is paused or closed.")
+
+
+def direct(
+    s: Data,
+    scene: Scene,
+    api: Table,
+    read: Reader,
+    models: Models,
+    save: Callable[[], None],
+    stop: threading.Event,
+) -> None:
+    """One DM decision at a time. Never consume the next player's turn."""
+    last = s.get("direction", {})
+    reason = pacing(s, scene)
+    if reason and not s.get("pending_cue"):
+        name = speaker(scene, last.get("speaker", ""))
+        if not name:
+            return
+        leads = possibilities(scene)
+        context = brief(scene, name, reason, leads, last)
+        default = next(iter(leads), "WAIT")
+        try:
+            choice, words = choose(s, "DM", context, [*leads, "say", "WAIT"], (default, ""), models)
+        except (Pending, ValueError, TimeoutError):
+            s["errors"].setdefault("DM", "The director will reconsider after the next round.")
+            s["direction"] = {**last, "turn": s["turn"]}
+            return
+        if stop.is_set():
+            raise Pending()
+        now = read()
+        validate(now)
+        if now.quests != scene.quests or now.high != scene.high or not now.players[name].ready:
+            return
+        lines = last.get("lines", {})
+        info = dict(
+            turn=s["turn"],
+            through=scene.high,
+            speaker=name,
+            tasks=scene.quests,
+            reason=reason,
+            lines=lines,
+            decisions=last.get("decisions", 0) + 1,
+        )
+        if choice == "WAIT" or (choice == "say" and repeated(words, lines.get(name, []))):
+            s["direction"] = info
+            return
+        quest = None
+        if choice in leads:
+            if choice not in possibilities(now):
+                return
+            lead = leads[choice]
+            quest = lead.offer(s)
+            words = (
+                f"{lead.clue} Ask Mira at the hearth or Rusk at East Causeway about "
+                f"{lead.title} — check {lead.first} or {lead.second} if you're interested."
+            )
+        # Preserve exact parameters and idempotency keys across a mid-cue restart.
+        s["pending_cue"] = dict(info=info, quest=quest, words=words, key=choice)
+        save()
+    cue = s.get("pending_cue")
+    if not cue or stop.is_set():
+        return
+    info = cue["info"]
+    name = info["speaker"]
+    check_host(api, s)
+    if stop.is_set():
+        raise Pending()
+    if quest := cue["quest"]:
+        if quest["title"] not in scene.quests:
+            api.command(s, "quest.configure", "lead-" + cue["key"], quest)
+            info["tasks"] = {**scene.quests, quest["title"]: "OFFERED"}
+    if stop.is_set():
+        raise Pending()
+    if scene.players[name].ready:
+        api.command(
+            s,
+            "dialogue.speak",
+            beat_key(s, f"cue-{info['turn']}"),
+            dict(text=cue["words"], volume="LOUD", language="common", claims=[]),
+            identity(s, name),
+        )
+        info["lines"][name] = [*info["lines"].get(name, []), cue["words"]][-4:]
+    s["direction"] = info
+    del s["pending_cue"]
 
 
 def advance(s: Data, scene: Scene, phase: str, status: str) -> None:
@@ -333,9 +461,23 @@ def options_for(view: Data, phase: str, name: str) -> tuple[list[str], str, tupl
         return (
             opts,
             "Pursue your own motives in the harbor. Follow through on what you said. "
+            "When you want work, approach Rusk at East Causeway or Mira at Last Lantern Hearth. "
+            "Accept or Claim using the exact offered action, not a spoken promise. "
+            "You may refuse, leave, choose another lead or wait. "
             "Choose a concrete offered action when possible. Seek fresh leads instead of "
             "shuttling between the same places. Speak only to add something new.",
-            (next((k for k in choices if k.startswith("GO ")), "WAIT"), ""),
+            (
+                next(
+                    (
+                        k
+                        for prefix in ("Claim quest ", "Accept quest ", "GO ")
+                        for k in choices
+                        if k.startswith(prefix)
+                    ),
+                    "WAIT",
+                ),
+                "",
+            ),
         )
     if phase == "Response":
         return (
@@ -368,6 +510,11 @@ def turn(
     card = view["scene"]["identity"]
     if card["name"] != name:
         raise HostError("The bound character changed.")
+    # An unconfirmed move may already have landed. Never replay it. Give the
+    # next observation at that same origin one chance to try another step.
+    blocked = seat.pop("blocked", None)
+    if blocked and travel_context(view)["position"] == blocked["origin"]:
+        view = after_rejection(view, {blocked["step"]})
     options, goal, default = options_for(view, s["phase"], name)
     exploring = s["phase"] == "Explore"
     if exploring and seat.get("act_next") and any(o not in ("say", "WAIT") for o in options):
@@ -375,9 +522,17 @@ def turn(
     if options == ["WAIT"]:
         return False
     context = travel_context(view)
+    if exploring:
+        goal = assignment(context) + " " + goal
     if context["here"] and context["here"] != seat.get("at"):
         seat["visited"] = [*seat.get("visited", []), *context["here"]][-6:]
     seat["at"] = context["here"]
+    visits = seat.get("visited", [])
+    if exploring and len(visits) - len(set(visits)) >= 2 and not context["your_tasks"]:
+        goal = (
+            "You've retraced familiar ground without a task. Consider asking a contact "
+            "for work, taking a different path or following a new clue. "
+        ) + goal
     context.update(
         name=name,
         goal=goal,
@@ -391,6 +546,11 @@ def turn(
         },
     )
     trip = continuing(view)
+    if exploring and (
+        any(o.startswith("Claim quest ") for o in options)
+        or (context["nearby_offers"] and not context["your_tasks"])
+    ):
+        trip = None
     if trip and trip in options:
         action, words = trip, ""
     else:
@@ -419,7 +579,12 @@ def turn(
     check_host(api, s)
     if stop.is_set():
         raise Pending()
-    result = api.peer(seat["key"], payload)
+    try:
+        result = api.peer(seat["key"], payload)
+    except Pending:
+        if exploring and payload["action"].startswith("Try to take one step "):
+            seat["blocked"] = dict(origin=context["position"], step=payload["action"])
+        raise
     if (
         result.get("turn") != view["turn"]
         or result.get("action") != payload["action"]
@@ -568,6 +733,9 @@ def step(
                 advance(s, scene, "Completed", recap)
             return
     elif phase == "Explore":
+        direct(s, scene, api, read, models, save, stop)
+        if stop.is_set():
+            return
         waiting = list(CAST)
     else:
         stages = {
@@ -609,15 +777,21 @@ def step(
             s["markers"][str(len(s["markers"]))] = name
     except Pending:
         return
-    except (ValueError, KeyError, TimeoutError):
+    except (ValueError, TimeoutError):
         s["errors"][name] = "Provider or choice unavailable. Retrying on a later turn."
         counts = s.setdefault("failure_counts", {})
         counts[name] = counts.get(name, 0) + 1
         if counts[name] >= 4:
+            if phase == "Explore":
+                # One broken provider cannot hold all other seats hostage.
+                s["errors"][name] = "Decision unavailable. Retrying independently."
+                counts[name] = 0
+                return
             s["errors"][name] = "Check the selected provider and resume."
             counts[name] = 0
             raise HostError(f"{name} could not choose an available action.") from None
-        raise
+        if phase != "Explore":
+            raise
 
 
 def run(

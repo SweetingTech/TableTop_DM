@@ -7,6 +7,7 @@ from uuid import UUID
 
 from cognition.outing import Challenge, Outing, Record, Resolution, Site, Traveller, plan_encounter
 from domains.tabletop.combat import AttackResult
+from domains.tabletop.quests.contracts import QUESTS
 from domains.tabletop.rules import attack_profile, capable
 from domains.tabletop.spatial.perception import GridSpatialPerceptionResolver
 from kernel.contracts import BranchKind
@@ -30,6 +31,8 @@ class Scene:
     beats: dict[str, tuple[int, str]] = field(default_factory=dict)
     witnesses: dict[int, set[str]] = field(default_factory=dict)
     previous: int = 0
+    quests: dict[str, str] = field(default_factory=dict)
+    purse: int = 0
 
     @property
     def high(self) -> int:
@@ -98,6 +101,8 @@ def read_scene(s: Data, dsn: str, *, incremental: bool = False) -> Scene:
                WHERE d->>'projection'='tabletop.spatial.positions' AND d->>'operation'='SET'
                AND d->>'entity_id'=c.embodied_entity_id::text LIMIT 1))
           WHEN c.command_type='tabletop.combat.attack' THEN c.result->'result'
+          WHEN c.command_type IN ('tabletop.quest.accept','tabletop.quest.claim')
+             THEN c.result#>'{result,title}'
           WHEN c.command_type='tabletop.dialogue.speak'
              AND c.result#>>'{result,volume}' IN ('NORMAL','LOUD','SHOUT')
              THEN c.result#>'{result,text}'
@@ -167,6 +172,8 @@ def read_scene(s: Data, dsn: str, *, incremental: bool = False) -> Scene:
             label = f"Rolled {attack.attack_roll} against {target} · {attack.damage} damage"
         elif kind == "tabletop.party.respond":
             label = "Joined the party" if detail == "JOINED" else "Declined the invitation"
+        elif kind in ("tabletop.quest.accept", "tabletop.quest.claim"):
+            label = ("Accepted · " if kind.endswith(".accept") else "Claimed reward · ") + detail
         records.append(Record(seq, UUID(actor), kind, place, attack))
         lines.append(dict(id=seq, at=when.isoformat(), name=names[actor], text=label, kind=kind))
         if place and place.zone == s["zone"] and place.z == 0:
@@ -211,4 +218,10 @@ def read_scene(s: Data, dsn: str, *, incremental: bool = False) -> Scene:
         beats,
         witnesses,
         previous,
+        {
+            q["title"]: q["status"]
+            for q in raw.get(QUESTS, {}).values()
+            if q["giver_id"] == ids["Mira"] and q["run_id"] == run
+        },
+        int(bodies[ids["Mira"]].get("gold", 0)),
     )

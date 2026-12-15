@@ -248,7 +248,7 @@ class AgentPlay:
             resolved = self.decisions.resolve_turn(source, scope, actor, autonomous=True)
             context = resolved.context
             context = context.model_copy(
-                update={"actions": peer_actions(context.scene, context.actions)}
+                update={"actions": peer_actions(context.scene, context.actions, state=branch)}
             )
             resolved = replace(resolved, context=context)
             assert resolved.binding

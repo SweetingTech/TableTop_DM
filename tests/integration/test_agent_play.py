@@ -23,6 +23,83 @@ from tests.unit.kernel.test_character_binding_api import setup_bound_character
 pytestmark = pytest.mark.integration
 
 
+def test_peer_quest_tracks_contact_progress_and_reward_across_restart(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    monkeypatch.setenv("TTDM_A2A_PUBLIC_URL", ORIGIN)
+    stack = isolated_integration_stack
+    app, first = setup(stack, monkeypatch, tmp_path)
+    admin, _, card, _, path, run, _ = first
+    giver = str(uuid.uuid4())
+
+    def command(kind, parameters):
+        response = admin.post(
+            "/api/v2/commands",
+            json=dict(
+                world_id=card["world_id"],
+                branch_id=path.split("/")[6],
+                run_id=run,
+                command_type="tabletop." + kind,
+                parameters=parameters,
+                idempotency_key="test:" + kind,
+            ),
+        )
+        assert response.status_code == 200, response.get_json()
+        assert response.get_json()["result"]["accepted"]
+
+    command(
+        "entity.spawn",
+        dict(
+            entity_id=giver,
+            name="Clerk",
+            entity_type="NPC",
+            public_state=dict(x=-1, y=0, hp=8, max_hp=8, gold=1),
+        ),
+    )
+    command(
+        "quest.configure",
+        dict(
+            giver_id=giver,
+            title="Scout the bay",
+            description="Look east",
+            objectives=[dict(kind="MOVE", description="Walk east", x=1, y=0)],
+            reward_gold=1,
+        ),
+    )
+    token = connect(first, 8)
+    projector = WorldEventProjector(stack.database_url)
+    client = app.test_client()
+
+    def observe():
+        projector.run_once(limit=1000)
+        return call(client, token, {"op": "observe"})
+
+    def take(menu, prefix):
+        action = next(a for a in menu["actions"] if a.startswith(prefix))
+        op = dict(op="act", turn=menu["turn"], action=action)
+        receipt = call(client, token, op)
+        assert receipt["accepted"]
+        time.sleep(1.05)
+        return op, receipt
+
+    menu = observe()
+    assert giver not in str(menu)
+    take(menu, "Accept quest ")
+    assigned = observe()
+    assert not any(a.startswith(("Claim quest ", "Accept quest ")) for a in assigned["actions"])
+    take(assigned, "Try to take one step east")
+    away = observe()
+    assert not any(a.startswith("Claim quest ") for a in away["actions"])
+    take(away, "Try to take one step west")
+    op, receipt = take(observe(), "Claim quest ")
+    client = create_app(artifact_root=tmp_path).test_client()
+    assert call(client, token, op) == receipt
+    final = observe()
+    assert not any(a.startswith("Claim quest ") for a in final["actions"])
+    own = next(r for r in final["scene"]["surroundings"] if r["reference"] == "self")
+    assert own["quests"][0]["status"] == "CLAIMED"
+
+
 def test_independent_journeys_resume_after_restart(
     isolated_integration_stack, monkeypatch, tmp_path
 ):

@@ -103,6 +103,8 @@ export function Lantern() {
     {table && !table.enabled && <p>Start the local stack with <code>python scripts/manage.py start --lantern</code> and refresh this page.</p>}
     {table?.enabled && <>
       {phase && <p role="status">{table.running ? "Running" : setup ? "Stopped" : "At rest"} · {table.status}</p>}
+      {table.running && table.pause_at && <p>Automatic pause at <time dateTime={table.pause_at}>
+        {new Date(table.pause_at).toLocaleTimeString()}</time></p>}
       {Object.entries(table.errors ?? {}).map(([name, message]) =>
         <p role="alert" key={name}>{name} · {message}</p>)}
       {phase === "Completed" && table.session && <fieldset className="lantern-bar" disabled={busy || !!offline || table.running}>
@@ -116,7 +118,10 @@ export function Lantern() {
           {preparing ? <button className="button" onClick={() => control("prepare")}>Retry preparation</button> :
             <button className="button primary" disabled={!!table.pending.length} onClick={() => control("start")}>
               <Play size={15}/>{ready ? "Start game" : "Resume game"}</button>}
-          {phase === "Explore" && <button className="button" onClick={() => control("rally")}>Call the causeway meeting</button>}
+          {phase === "Explore" && <>
+            <button className="button" onClick={() => control("hour")}>Play for one hour</button>
+            <button className="button" onClick={() => control("rally")}>Call the causeway meeting</button>
+          </>}
           {table.pending.map(name => <button key={name} className="button"
             onClick={() => control("claim", name)}>Reveal {name} key once</button>)}
           <button className="button" onClick={() => control("retire")}>Retire director</button>
@@ -151,7 +156,7 @@ export function Lantern() {
             const last = table.audit?.[name];
             return <div key={name} className="lantern-seat"><div><strong>{name}</strong> {hero && <span>{hero.hp} HP · ({hero.x}, {hero.y})</span>}</div>
               <small>{modelName(model)}</small>
-              {last && <div><small>Last decision · {last.runtime === "LOCAL_LLM" ? "Local" : "Hosted"} · {last.model}</small></div>}
+              {last && <div><small>Last decision · {last.runtime === "LOCAL_LLM" ? "Local" : "Hosted"} · {last.model}{last.fallback && " · Backup"}</small></div>}
             </div>;
           })}
         </div>

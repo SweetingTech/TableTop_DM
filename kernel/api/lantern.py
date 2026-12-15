@@ -7,6 +7,7 @@ import os
 import tempfile
 import threading
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import UUID
 
@@ -24,6 +25,7 @@ from kernel.lantern.replay import Ledger
 from kernel.lantern.transport import Data, HostError, Table
 
 API = "/api/v2/admin/lantern"
+HOUR = 3600
 
 
 class Control(BaseModel):
@@ -72,6 +74,7 @@ def public(s: Data) -> Data:
             "scope",
             "phase",
             "status",
+            "pause_at",
             "models",
             "free",
             "roster",
@@ -145,10 +148,37 @@ class Host:
                     raise HostError("The original session is no longer live.")
                 if scene.game_status == "PAUSED":
                     api.call("PATCH", path(s), {"status": "LIVE"})
-            run(s, api, read, self.model, save, self.cancel, ledger)
+            expired = threading.Event()
+            timer = None
+            s.pop("pause_at", None)
+            if action == "hour":
+
+                def expire() -> None:
+                    expired.set()
+                    self.cancel.set()
+
+                s["pause_at"] = (datetime.now(UTC) + timedelta(seconds=HOUR)).isoformat()
+                timer = threading.Timer(HOUR, expire)
+                timer.daemon = True
+                timer.start()
+            try:
+                run(s, api, read, self.model, save, self.cancel, ledger)
+            finally:
+                if timer:
+                    timer.cancel()
+                    timer.join()
+                    s.pop("pause_at", None)
+                    # Quiesce even if play stopped early. The timer can never
+                    # cancel a later worker or a different session.
+                    if s["phase"] != "Completed" and read().game_status == "LIVE":
+                        api.call("PATCH", path(s), {"status": "PAUSED"})
             if self.cancel.is_set() and s["phase"] != "Completed":
                 refresh(s, read(), ledger)
-                s["status"] = "Director paused. Resume to continue."
+                s["status"] = (
+                    "One hour played. Game paused. Resume to continue."
+                    if expired.is_set()
+                    else "Director paused. Resume to continue."
+                )
                 save()
         except HostError as e:
             s["status"] = str(e)
@@ -308,6 +338,9 @@ class Host:
                 elif action == "rally" and s.get("phase") == "Explore":
                     s.update(phase="Outward", status="Meet on the East Causeway.")
                     write_private(self.file, s)
+                elif action == "hour" and s.get("phase") == "Explore" and op.session:
+                    if outstanding(s):
+                        raise HostError("Collect the independent agents’ keys first.")
                 elif action == "start" and s.get("phase") not in (
                     None,
                     "Preparing",

@@ -5,6 +5,12 @@ NPC commands and session control. Seat operations use distinct A2A grants, offer
 actions and fresh turn references. Its local checkpoint is advisory. The final
 sheet checks the floor from each accepted movement delta and each current position.
 
+An exploration clue is optional. The host submits a configured quest and NPC
+speech through separate authorized commands. Only the observing player can
+choose an offered acceptance or claim on their fresh menu. The quest handler
+rechecks contact, ownership, evidence and payout. Follow-up leads depend on the
+committed claim. The host's pacing notes and the model's dialogue cannot qualify.
+
 Continuing play retains the existing canonical world, branch and run. The new
 outing starts at the current receipt sequence. Its encounter commands use the
 successor session ID in their retry keys, so an earlier verdict or arrival

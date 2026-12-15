@@ -10,6 +10,13 @@ proposal uses its own A2A observation, personal memories and the outing goal. NP
 context uses direct perceptions. The supervisor schedules one decision at a time
 while the existing world worker progresses separately.
 
+In exploration, pacing uses the recent accepted path of each traveller, a turn
+counter and changes in the host's quest projection. A DM turn does not advance
+the seat rotation. The host journals any pending offer and speech before sending
+their commands, with separate retry keys. The NPC only receives posted rumors
+and its own heard lines. The model can also keep quiet. A server timer signals
+the current worker to stop, and the worker closes that timer before another run.
+
 The Last Lantern ledger is a per-host, per-table SQLite projection. It consumes new
 accepted receipts in sequence, stores the board at each action and indexes words
 with FTS5. A replay read never acquires control of a seat. The director saves its
