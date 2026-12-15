@@ -17,9 +17,10 @@ from cognition.openai_compatible import OpenAICompatibleChat
 from identity.models import AuthenticatedUser
 from identity.service import IdentityService
 from kernel.api.provider_settings import LOCAL_REF, Providers
-from kernel.lantern.director import run
-from kernel.lantern.game import CAST, begin, fresh, path, provision
+from kernel.lantern.director import refresh, run
+from kernel.lantern.game import CAST, SITES, begin, fresh, path, provision
 from kernel.lantern.records import read_scene
+from kernel.lantern.replay import Ledger
 from kernel.lantern.transport import Data, HostError, Table
 
 API = "/api/v2/admin/lantern"
@@ -32,6 +33,13 @@ class Control(BaseModel):
     seat: str = ""
     table: str = ""
     free: bool = False
+
+
+class Search(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    table: str
+    query: str
+    before: int = 0
 
 
 def write_private(file: Path, data: Data) -> None:
@@ -67,6 +75,11 @@ def public(s: Data) -> Data:
             "errors",
             "sheet",
             "audit",
+            "memory",
+            "entries",
+            "archives",
+            "created",
+            "sites",
         )
         if key in s
     }
@@ -99,6 +112,11 @@ class Host:
 
     def work(self, s: Data, cookie: str, action: str) -> None:
         api = Table(cookie)
+        ledger = Ledger(self.file, s["id"])
+        s.setdefault("sites", SITES)
+
+        def read():
+            return read_scene(s, self.dsn, incremental=ledger.file.is_file())
 
         def save() -> None:
             write_private(self.file, s)
@@ -106,12 +124,15 @@ class Host:
         try:
             if action == "prepare":
                 provision(api, s, save)
+                refresh(s, read(), ledger)
+                save()
                 return
             if s["phase"] == "Ready":
                 begin(api, s, save)
             else:
-                scene = read_scene(s, self.dsn)
+                scene = read()
                 if scene.session_status == "COMPLETED":
+                    refresh(s, scene, ledger)
                     s.update(phase="Completed", status="Session completed.")
                     save()
                     return
@@ -119,8 +140,9 @@ class Host:
                     raise HostError("The original session is no longer live.")
                 if scene.game_status == "PAUSED":
                     api.call("PATCH", path(s), {"status": "LIVE"})
-            run(s, api, lambda: read_scene(s, self.dsn), self.model, save, self.cancel)
+            run(s, api, read, self.model, save, self.cancel, ledger)
             if self.cancel.is_set() and s["phase"] != "Completed":
+                refresh(s, read(), ledger)
                 s["status"] = "Director paused. Resume to continue."
                 save()
         except HostError as e:
@@ -132,6 +154,15 @@ class Host:
                 "Director stopped safely (" + type(e).__name__ + "). Check the stack and resume."
             )
             save()
+
+    def transcript(self, table: str, *, search: str | None = None, cursor: int = 0) -> Data:
+        if not self.file.is_file():
+            raise HostError("Unknown table.")
+        s = json.loads(self.file.read_text(encoding="utf8"))
+        if table != s.get("id") and not any(a["id"] == table for a in s.get("archives", [])):
+            raise HostError("Unknown table.")
+        ledger = Ledger(self.file, table)
+        return ledger.page(cursor) if search is None else ledger.search(search, cursor)
 
     def handle(self, user: AuthenticatedUser, op: Control | None, cookie: str) -> Data:
         with self.lock:
@@ -148,7 +179,7 @@ class Host:
             ):
                 self.cancel.set()
                 # Freeze remote seats as well. The finish endpoint fences a completed session.
-                if read_scene(s, self.dsn).game_status == "LIVE":
+                if read_scene(s, self.dsn, incremental=True).game_status == "LIVE":
                     Table(cookie).call("PATCH", path(s), {"status": "PAUSED"})
             elif op:
                 if running:
@@ -162,7 +193,11 @@ class Host:
                         profiles.add(LOCAL_REF)
                     if not valid_models(op.models, profiles, router=bool(choices["router"])):
                         raise HostError("Choose an available controller for every role.")
+                    archives = list(s.get("archives", []))
+                    if s.get("indexed"):
+                        archives.insert(0, {k: s[k] for k in ("id", "created", "entries", "phase")})
                     s = fresh(str(user.user_id), str(user.actor_id), op.models)
+                    s["archives"] = archives
                     s["free"] = op.free
                     write_private(self.file, s)
                     action = "prepare"
@@ -231,6 +266,7 @@ def register_lantern(
     hosts: dict[UUID, Host] = {}
     lock = threading.Lock()
 
+    @app.post(API + "/search")
     @app.route(API, methods=["GET", "POST"])
     def lantern():
         if automation():
@@ -248,14 +284,22 @@ def register_lantern(
                 host = hosts.setdefault(
                     user.user_id, Host(directory / (user.user_id.hex + ".json"), dsn, providers)
                 )
-            op = (
-                Control.model_validate(request.get_json(silent=True))
-                if request.method == "POST"
-                else None
-            )
-            result = host.handle(user, op, request.cookies["ttdm_session"])
-            if "token" not in result:
-                result["environment"] = providers.lantern_options()
+            if request.path.endswith("/search"):
+                query = Search.model_validate(request.get_json(silent=True))
+                result = host.transcript(query.table, search=query.query, cursor=query.before)
+            elif request.method == "GET" and "replay" in request.args:
+                result = host.transcript(
+                    request.args["replay"], cursor=int(request.args.get("cursor", "0"))
+                )
+            else:
+                op = (
+                    Control.model_validate(request.get_json(silent=True))
+                    if request.method == "POST"
+                    else None
+                )
+                result = host.handle(user, op, request.cookies["ttdm_session"])
+                if "token" not in result:
+                    result["environment"] = providers.lantern_options()
             response = jsonify(result)
             response.headers["Cache-Control"] = "no-store"
             return response

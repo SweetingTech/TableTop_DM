@@ -2,13 +2,17 @@
 
 ## Portable Last Lantern
 
-Run `uv run python -m pytest tests/unit/kernel/test_lantern.py`. For the browser test,
+Run `uv run python -m pytest tests/unit/kernel/test_lantern.py tests/unit/kernel/test_lantern_ledger.py tests/unit/cognition/test_expedition.py`.
+This covers announcement follow-through, duplicate speech, interruption, a transcript
+longer than the feed, scoped recall, private archives, replay and restart. For the browser test,
 use a **disposable** Compose install started with `--lantern` and change the initial
 administrator password. Set `TTDM_BASE_URL` to its numeric loopback origin,
 `TTDM_LANTERN_E2E=1` and `TTDM_LANTERN_TEST_PASSWORD` in the test process only.
 Run `uv run python -m pytest tests/e2e/test_lantern.py` with Chromium installed.
 This creates a new world and checks the no-model trip, pause, reload, resume,
-mobile layout, six causeway visits, six fresh returns and the completed sheet.
+mobile map expansion, six causeway visits, six fresh returns and the completed sheet.
+It checks the context panel, transcript search, and that seeking from opening to
+final frame and back leaves the server's completed game unchanged.
 
 For an optional live check on an isolated installation, configure the host's
 [OpenRouter and Ollama defaults](OPERATIONS.md#openrouter-defaults-and-artwork).

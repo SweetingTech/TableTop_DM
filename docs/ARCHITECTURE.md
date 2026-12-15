@@ -6,9 +6,18 @@ The optional [Last Lantern director](LAST_LANTERN.md) runs one background thread
 hosting administrator. A private atomic checkpoint tracks preparation, stage and
 seat grants. PostgreSQL remains authoritative. The DM projection reads the pinned
 world, branch, run, game and command receipts in a repeatable read. Each player
-proposal uses only its own A2A observation and the public outing goal. NPC speech
+proposal uses its own A2A observation, personal memories and the outing goal. NPC speech
 context uses direct perceptions. The supervisor schedules one decision at a time
 while the existing world worker progresses separately.
+
+The Last Lantern ledger is a per-host, per-table SQLite projection. It consumes new
+accepted receipts in sequence, stores the board at each action and indexes words
+with FTS5. A replay read never acquires control of a seat. The director saves its
+high-water mark only after indexing, so a crash between the index commit and the
+checkpoint can safely read the same rows again. The closing sheet independently
+reviews the original PostgreSQL receipts. Host summaries are separate from a model's
+personal recap. The latter contains only that actor's own travel and directly heard
+or self-authored public speech from the same table.
 
 The director pins controller references when the table is prepared. The server
 resolves OpenRouter IDs against its fixed provider endpoint and keeps the host's

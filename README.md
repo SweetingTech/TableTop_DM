@@ -20,6 +20,10 @@ The director uses your [OpenRouter settings](docs/OPERATIONS.md#openrouter-defau
 automatically. Choose **Use six different models** for a mixed party or
 **Rules for everyone** to play without API charges.
 
+Use **Expand map** to follow the party live. **Context** keeps current play beside
+summaries, **Ledger** searches the recorded transcript, and **Replay** moves through
+past positions without affecting the game. See [watching an outing](docs/LAST_LANTERN.md#watch-and-review).
+
 ## What works today
 
 - **Admin Dashboard → AI providers** lets you [choose the game's models](docs/GUI_PLAYTEST_GUIDE.md#choose-models-in-the-dashboard).

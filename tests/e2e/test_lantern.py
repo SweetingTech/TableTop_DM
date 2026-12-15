@@ -35,22 +35,29 @@ def test_portable_lantern_outing(browser):
             page.get_by_role("button", name=label, exact=True).click(timeout=90_000)
 
         click("Last Lantern")
-        expect(panel.get_by_role("combobox")).to_have_count(7)
+        controllers = panel.locator("fieldset").get_by_role("combobox")
+        expect(controllers).to_have_count(7)
         options = initial["environment"]
-        assert [p.input_value() for p in panel.get_by_role("combobox").all()] == [
+        assert [p.input_value() for p in controllers.all()] == [
             options["dm"],
             *([options["player"]] * 6),
         ]
         if options["router"]:
             click("Use six different models")
-            seats = [p.input_value() for p in panel.get_by_role("combobox").all()]
+            seats = [p.input_value() for p in controllers.all()]
             assert len(set(seats[1:])) == 6 and all(v.startswith("openrouter:") for v in seats[1:])
             assert seats[0] == options["dm"]
         click("Rules for everyone")
-        assert all(p.input_value() == "rules" for p in panel.get_by_role("combobox").all())
+        assert all(p.input_value() == "rules" for p in controllers.all())
         page.set_viewport_size({"width": 390, "height": 844})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         click("Prepare six players")
+        expect(panel.get_by_role("button", name="Start game")).to_be_visible(timeout=90_000)
+        click("Expand map")
+        chart = page.get_by_label("Harbor map", exact=True)
+        expect(chart).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        click("Exit full screen")
         click("Start game")
         expect(panel.get_by_role("list", name="Session feed")).to_be_visible(timeout=60_000)
         click("Pause game")
@@ -84,4 +91,33 @@ def test_portable_lantern_outing(browser):
             for n in CAST
         )
         assert sum(e["name"] == "Mira" for e in feed) == 1
+
+        click("Context")
+        expect(panel.get_by_role("heading", name="Right now", exact=True)).to_be_visible()
+        click("Ledger")
+        search = panel.get_by_label("Search transcript", exact=True)
+        welcome = next(e["text"] for e in feed if e["name"] == "Mira")
+        search.fill("Mira")
+        expect(panel.get_by_text(welcome, exact=False).first).to_be_visible()
+        search.fill("impossible-search-phrase")
+        expect(panel.get_by_text(welcome, exact=False)).to_have_count(0)
+
+        click("Replay")
+        slider = panel.get_by_role("slider", name="Replay position")
+        roster = panel.get_by_role("group", name="Company roster")
+        expect(slider).to_have_value("0")
+        expect(roster).to_contain_text(str(CAST["Nera"][-1]))
+        slider.press("End")
+        expect(roster).to_contain_text("(0, 0)")
+        expect(roster).not_to_contain_text(str(CAST["Nera"][-1]))
+        slider.press("Home")
+        expect(roster).to_contain_text(str(CAST["Nera"][-1]))
+        click("Live")
+        expect(slider).not_to_be_visible()
+        expect(roster).to_contain_text("(0, 0)")
+        expect(chart).to_be_visible()
+        # Scrubbing is purely a read. It cannot restart the director or move any seat.
+        after = context.request.get(url).json()
+        assert not after["running"] and after["phase"] == "Completed"
+        assert after["roster"] == final["roster"] and after["feed"] == feed
         assert not errors

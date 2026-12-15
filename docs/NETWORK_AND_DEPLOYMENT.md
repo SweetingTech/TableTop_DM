@@ -4,6 +4,11 @@ The [six-player host](LAST_LANTERN.md) runs inside the Compose app and uses its 
 loopback port 8000. The `--lantern` option advertises the published loopback port for
 A2A unless you configured an explicit origin. Keep database and model ports private.
 
+The live harbor map, rolling context and transcript reader use that same authenticated
+app origin. They require no second spectator port. Search runs on the host.
+When you select a remote model, its prompts can include short excerpts from the
+character's own history, subject to the same perception limits as current speech.
+
 For a private second computer with an existing SSH login, follow
 [Join from another computer](GUI_PLAYTEST_GUIDE.md#join-from-another-computer).
 Forward only the app port and keep the host's loopback binding. Remote players

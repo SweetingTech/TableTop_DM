@@ -12,8 +12,9 @@ import pytest
 from cognition.outing import Record, Site, Traveller
 from kernel.api.lantern import API, Control, Host, valid_models, write_private
 from kernel.api.provider_settings import Providers
-from kernel.lantern.director import check_host, choose, options_for, propose, step
+from kernel.lantern.director import check_host, choose, options_for, propose, step, turn
 from kernel.lantern.game import CAST, INN, SITES, fresh
+from kernel.lantern.intent import commitment, player_operation, remember
 from kernel.lantern.records import Scene
 from kernel.lantern.transport import HostError, Pending
 from tests.unit.kernel.test_hosted_access import account
@@ -167,6 +168,164 @@ def test_out_of_sight_meeting_uses_currently_offered_steps():
     assert options_for(view, "Outward", "Lark")[0] == ["GO route-a", "WAIT"]
     view["actions"] = []
     assert options_for(view, "Outward", "Lark")[0] == ["WAIT"]
+
+
+def explore(table):
+    east = "Try to take one step east"
+    table.update(
+        phase="Explore",
+        seats={"Nera": {"key": "grant"}, "Torren": {"recent_lines": ["unseen"]}},
+        feed=[{"text": "secret host view"}],
+    )
+    table["models"]["Nera"] = "hosted"
+    view = dict(
+        turn="first",
+        actions=[east],
+        speech_actions=["Say greet in a normal voice"],
+        scene=dict(
+            identity=dict(name="Nera", motives=["Find the crew"]),
+            surroundings=[dict(reference="self", position=dict(area="one", x=0, y=0))],
+            destinations=[
+                dict(
+                    key="route-1",
+                    name="East Causeway",
+                    x=5,
+                    y=-1,
+                    steps=[east],
+                    continuing=False,
+                    here=False,
+                )
+            ],
+            heard_speech=[dict(speaker="Cinder", text="I'll visit the East Causeway.")],
+        ),
+    )
+    api = Mock()
+    api.call.return_value = dict(
+        user=dict(
+            user_id=table["owner"],
+            actor_id=table["actor"],
+            is_admin=True,
+            password_change_required=False,
+        )
+    )
+    api.peer.side_effect = lambda _, op: (
+        view
+        if op["op"] == "observe"
+        else dict(turn=view["turn"], action=op["action"], accepted=True)
+    )
+    return view, api
+
+
+@pytest.mark.parametrize("action", ["say", "GO route-1"])
+def test_spoken_trip_uses_fresh_key_after_restart(table, action):
+    view, api = explore(table)
+    client = Mock(timeout=1, model_version="test", runtime_kind="HOSTED_LLM")
+    client._payload.return_value = b"{}"
+    client._chat.return_value = (
+        json.dumps(dict(action=action, text="I’ll check the East Causeway.")),
+        None,
+    )
+    recall = Mock(return_value=[{"text": "crew"}])
+    assert turn(table, api, "Nera", lambda _: client, Event(), recall)
+    proposal = api.peer.call_args.args[1]
+    assert proposal["action"] == view["speech_actions"][0]
+    assert proposal["destination"] == "route-1" and proposal["text"].startswith("I’ll")
+    assert recall.call_args.args[0] == "Nera"
+    assert "Find the crew" in recall.call_args.args[1]
+    prompt = client._payload.call_args.args[1]
+    assert "secret host view" not in prompt and "unseen" not in prompt
+    assert json.loads(prompt)["scene"]["older_memories"] == [{"text": "crew"}]
+    view["turn"] = "next"
+    view["scene"]["destinations"][0].update(key="route-4", continuing=True)
+    restored = json.loads(json.dumps(table))
+    assert turn(restored, api, "Nera", lambda _: client, Event(), recall)
+    assert api.peer.call_args.args[1] == dict(
+        op="act", turn="next", destination="route-4", action=view["actions"][0]
+    )
+    assert client._chat.call_count == recall.call_count == 1
+    assert not restored["seats"]["Nera"].get("act_next")
+
+
+def test_speech_needs_action_but_threat_or_missing_route_can_wait(table, monkeypatch):
+    view, api = explore(table)
+    decide = Mock(return_value=("say", "We can ask a warden."))
+    monkeypatch.setattr("kernel.lantern.director.choose", decide)
+    assert turn(table, api, "Nera", Mock(), Event())
+    assert "destination" not in api.peer.call_args.args[1]  # Cinder's promise belongs to Cinder.
+    decide.return_value = ("WAIT", "")
+    view["scene"]["destinations"][0]["continuing"] = True
+    view["scene"]["travel_interrupted"] = True
+    assert not turn(table, api, "Nera", Mock(), Event())
+    assert "say" not in decide.call_args.args[3] and "WAIT" in decide.call_args.args[3]
+    assert decide.call_args.args[2]["your_last_lines"] == ["We can ask a warden."]
+    view["scene"].update(travel_interrupted=False, destinations=[])
+    assert not turn(table, api, "Nera", Mock(), Event())
+    assert decide.call_args.args[3] == ["MOVE east", "WAIT"]
+    assert api.peer.call_args.args[1] == {"op": "observe"}
+
+
+def test_repeated_promises_blocked_without_assuming_ambiguous_destinations(table):
+    view, _ = explore(table)
+    seat = table["seats"]["Nera"]
+    remember(seat, {"text": "I'll visit the East Causeway!"})
+    remember(seat, {"action": "Try to take one step east"})
+    assert (
+        player_operation(view, seat, "say", "I will visit the east causeway.", exploring=True)
+        is None
+    )
+    assert seat["act_next"]
+    assert (
+        player_operation(view, seat, "GO route-1", "I'll visit the East Causeway!", exploring=True)[
+            "action"
+        ]
+        == view["actions"][0]
+    )
+    for line in (
+        "Check the East Causeway.",
+        "I won't check the East Causeway.",
+        "I’ll visit the East Causeway?",
+        "I’ll visit the East Causeway if he agrees.",
+        "I’m going to an unknown place.",
+        "Lark says I’ll visit the East Causeway.",
+    ):
+        assert commitment(view, line) is None
+    assert commitment(view, "I’m heading to the East Causeway.") == "GO route-1"
+    # Asking for passage is a travel plan, never proof of admission.
+    assert commitment(view, "I’ll seek passage at East Causeway") == "GO route-1"
+    assert commitment(view, "I’ll seek passage at East Causeway if it opens") is None
+    view["scene"]["destinations"] *= 2
+    assert commitment(view, "I’m heading to the East Causeway.") is None
+
+
+def test_fresh_go_ignores_ambiguous_text_and_does_not_parrot_a_heard_line(table):
+    view, _ = explore(table)
+    seat = table["seats"]["Nera"]
+    view["scene"]["heard_speech"].append(dict(speaker="Serev", text="I'll visit East Causeway."))
+    # A short echo from the live outing. Honor GO but drop the redundant speech.
+    assert player_operation(
+        view, seat, "GO route-1", "I’ll visit East Causeway.", exploring=True
+    ) == dict(op="act", turn=view["turn"], destination="route-1", action=view["actions"][0])
+    words = "Has anyone seen the crew around here?"
+    view["scene"]["heard_speech"].append(dict(speaker="Vesper", text=words))
+    assert player_operation(view, seat, "say", words, exploring=True) is None
+    seat.clear()
+    for line in ("I’ll check the Market Arch.", "I’m going to wait.", words, ""):
+        payload = player_operation(view, seat, "GO route-1", line, exploring=True)
+        assert payload == dict(
+            op="act", turn=view["turn"], destination="route-1", action=view["actions"][0]
+        )
+
+
+@pytest.mark.parametrize(
+    "turn_id,action", [("other", "Say greet in a normal voice"), ("first", "other")]
+)
+def test_stale_receipt_never_becomes_a_spoken_memory(table, monkeypatch, turn_id, action):
+    view, api = explore(table)
+    monkeypatch.setattr("kernel.lantern.director.choose", Mock(return_value=("say", "Hello.")))
+    api.peer.side_effect = [view, dict(accepted=True, turn=turn_id, action=action)]
+    with pytest.raises(Pending):
+        turn(table, api, "Nera", Mock(), Event())
+    assert "recent_lines" not in table["seats"]["Nera"]
 
 
 def home_scene():

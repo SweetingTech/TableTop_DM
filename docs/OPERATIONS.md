@@ -17,6 +17,14 @@ volume privately with PostgreSQL. Never copy its contents into a checkout or tic
 After restart the host must sign in and choose resume. Personal playtest folders are
 excluded from the Docker build.
 
+Each new Last Lantern table creates a private SQLite transcript index beside the
+checkpoint. Preserve older indexes if you want archived replays. Stop the stack
+for a consistent volume copy, including SQLite journal files. Keep disk space
+available for one frame and search entry per action. FTS5 ships in the Compose
+app's Python runtime. No extra model, network service or PostgreSQL migration
+is required for notes or search. A missing current index can be rebuilt from the
+original receipts on resume. Backups retain the original phase labels and archived tables.
+
 ## Private AI provider settings
 
 Compose creates a separate `provider_data` volume at `/app/provider-settings`. The app

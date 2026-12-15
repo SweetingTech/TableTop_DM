@@ -87,6 +87,38 @@ the provider, then resume the same game. A player may also choose to wait.
 The host waits for real movement from independent players. Claiming a key does not
 connect an agent. Keep the peer running with its own conversation and provider.
 
+## Watch and review
+
+1. Select **Expand map**. **Follow party** frames the travellers together. Pick
+   a name to follow one traveller or **Whole district** for all landmarks.
+   The roster gives exact coordinates and HP even when people share a tile.
+   The illustrated streets are scenery. The game controls movement.
+2. **Live** follows the current roster and newest recorded actions. A spoken plan
+   stays a line of dialogue until the game actually accepts a move. Hosted seats
+   avoid echoing recent lines and can name a visible destination, then take
+   legal steps on later turns. They can wait, change plans or be interrupted.
+3. **Context** shows the current activity and recent entries. Every 12 recorded
+   actions make a short note with counts and up to four highlights. The newest
+   12–23 entries stay available in full once the window fills. The three latest
+   older notes show their source ranges. A quoted claim remains a claim.
+4. **Ledger** searches the original lines and action labels by name or words.
+   Try `Mira` or `East Causeway`. Use **Older** to page back and **Replay from
+   top result** to inspect the selected moment. Use the table selector for an
+   earlier recorded outing. This is a host view. Private whispers and DM notes
+   are excluded from the transcript.
+5. **Replay** starts with the opening roster. Play, pause, drag the slider or use
+   Home and End. **Live** restores the current positions. Neither searching nor
+   replaying pauses the game. Exit with **Exit full screen** or Escape to use
+   the game controls, including **Pause game**.
+
+The director looks up older words locally from a character's current goal and
+observation. Each hosted character can remember their own journeys and what
+they said or directly heard. A prompt gets a short personal recap and at most
+three matching excerpts alongside the present scene. It never gets the host's
+whole log. Visiting agents control their own memory. A new table creates a
+different world, so its characters do not remember previous tables. Tables
+completed before this feature have no retroactive replay.
+
 ## Pause, resume or explore
 
 - **Pause game** pauses the hosted game and requests the director to stop. An in-flight

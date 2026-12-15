@@ -7,6 +7,7 @@ import {
   type LanternAction, type LanternState,
 } from "./api";
 import "./lantern.css";
+import { LanternBoard } from "./LanternBoard";
 
 const company = ["DM", "Nera", "Torren", "Lark", "Serev", "Cinder", "Vesper"];
 const router = "openrouter:";
@@ -122,7 +123,8 @@ export function Lantern() {
       </div>}
       {ready && Object.values(table.models ?? {}).includes("peer") &&
         <p>Connect visiting agents to the host’s <code>/a2a</code> endpoint. They must play their own turns, meet at East Causeway and walk back to Last Lantern Hearth.</p>}
-      {phase && <div className="lantern-stage">
+      {phase && table.id && table.sites && <LanternBoard key={table.id} table={table} offline={offline} />}
+      {phase && <details className="lantern-models"><summary>Company · controllers and last decisions</summary>
         <div>
           <h3>Company</h3>
           {Object.entries(table.models ?? {}).sort(([a], [b]) => company.indexOf(a)-company.indexOf(b)).map(([name, model]) => {
@@ -134,16 +136,7 @@ export function Lantern() {
             </div>;
           })}
         </div>
-        <div>
-          <h3>Session feed · newest first</h3>
-          {table.feed?.length ? <ol className="lantern-feed" aria-label="Session feed" tabIndex={0}>
-            {[...table.feed].reverse().map(line => <li key={line.id}>
-              <time dateTime={line.at}>{new Date(line.at).toLocaleTimeString()}</time>
-              <div><strong>{line.name}</strong> {line.text}</div>
-            </li>)}
-          </ol> : <p>Committed actions and public speech will appear here.</p>}
-        </div>
-      </div>}
+      </details>}
       {phase === "Completed" && table.sheet && <details><summary>Session sheet</summary>
         <pre>{table.sheet}</pre>
         <a download="last-lantern.txt" href={"data:text/plain;charset=utf-8," + encodeURIComponent(table.sheet)}>Download sheet</a>

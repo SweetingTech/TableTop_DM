@@ -2,6 +2,19 @@
 
 ## Last Lantern
 
+The hosting administrator can read the current map, roster, latest 250 feed
+entries, total entry count, rolling notes and prior table IDs. All transcript
+routes require the same browser session and opt-in as the host controls.
+
+- `GET /api/v2/admin/lantern?replay=TABLE&cursor=N` reads the opening roster,
+  sites, total count and a page of up to 48 frames around N. Zero selects the
+  opening. Frame numbers start at one. Each frame also carries its original
+  command sequence, time, speaker or actor, label and roster.
+- `POST /api/v2/admin/lantern/search` accepts `table`, `query` (up to 160
+  characters) and optional `before` (exclusive frame number). An empty query
+  lists entries. Search uses all word prefixes, newest first, with up to 48
+  matches and a `more` flag. Searches are reads. Terms stay out of URLs.
+
 `GET /api/v2/admin/lantern` returns availability and the signed-in host's current
 table. POST accepts `action` and the current `table` ID, empty on first use. For `new`,
 send `models` with DM plus all [six player names](LAST_LANTERN.md) mapped to saved
