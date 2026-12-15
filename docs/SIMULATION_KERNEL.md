@@ -5,6 +5,13 @@ NPC commands and session control. Seat operations use distinct A2A grants, offer
 actions and fresh turn references. Its local checkpoint is advisory. The final
 sheet checks the floor from each accepted movement delta and each current position.
 
+The harbor chart uses roster coordinates and committed movement results. Replaying
+an earlier frame changes only the host's view. Saying a destination spends a speech
+turn and may establish a trip using the current observation's offered route key.
+Each subsequent step requires a fresh menu. An interruption or threat cancels
+automatic continuation. Search matches, captions and summary notes cannot authorize
+movement, change HP, resolve a quest or satisfy an arrival condition.
+
 The travelling-party host policy only proposes registered party, movement, speech
 and combat actions. A companion threat requires both identities from the same
 observation. A sound without an identified assailant cannot reveal one. The

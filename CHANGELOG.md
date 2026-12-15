@@ -1,5 +1,10 @@
 # Changelog
 
+- The Last Lantern now includes a live harbor map, a searchable private ledger,
+  rolling notes and read-only replay of current and archived tables. Hosted travellers
+  remember recent conversation and places, search their own older experiences and
+  can follow a declared route on subsequent legal turns.
+
 - [The Last Lantern](docs/LAST_LANTERN.md) now ships with the Compose installation.
   Start with `--lantern` for six recreated sheets, independent or model-driven seats,
   a live host feed, exploration, pause and resume, and a verified return to the inn.
