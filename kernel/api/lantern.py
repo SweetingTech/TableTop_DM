@@ -17,7 +17,7 @@ from cognition.openai_compatible import OpenAICompatibleChat
 from identity.models import AuthenticatedUser
 from identity.service import IdentityService
 from kernel.api.provider_settings import LOCAL_REF, Providers
-from kernel.lantern.director import refresh, run
+from kernel.lantern.director import check_host, refresh, run
 from kernel.lantern.game import CAST, SITES, begin, fresh, path, provision
 from kernel.lantern.records import read_scene
 from kernel.lantern.replay import Ledger
@@ -32,6 +32,8 @@ class Control(BaseModel):
     models: dict[str, str] = {}
     seat: str = ""
     table: str = ""
+    session: str = ""
+    target: str = ""
     free: bool = False
 
 
@@ -63,6 +65,9 @@ def public(s: Data) -> Data:
         key: s[key]
         for key in (
             "id",
+            "session",
+            "chapter",
+            "previous_sheet",
             "game",
             "scope",
             "phase",
@@ -164,12 +169,88 @@ class Host:
         ledger = Ledger(self.file, table)
         return ledger.page(cursor) if search is None else ledger.search(search, cursor)
 
+    def park(self, s: Data) -> list[Data]:
+        """Keep control grants out of public metadata and out of the replay database."""
+        archives = list(s.get("archives", []))
+        if s.get("indexed"):
+            info = {k: s[k] for k in ("id", "created", "entries", "phase")}
+            if s.get("session") and s["phase"] != "Retired":
+                file = Ledger(self.file, s["id"]).file.with_suffix(".save")
+                write_private(file, {k: v for k, v in s.items() if k != "archives"})
+                info["saved"] = True
+            archives.insert(0, info)
+        return archives
+
+    def restore(self, s: Data, target: str, cookie: str) -> Data:
+        if not target or not any(
+            a["id"] == target and a.get("saved") for a in s.get("archives", [])
+        ):
+            raise HostError("This recording has no playable save.")
+        if s["phase"] not in ("Completed", "Retired"):
+            if (
+                not s.get("indexed")
+                or not s.get("session")
+                or (read_scene(s, self.dsn, incremental=True).game_status != "PAUSED")
+            ):
+                raise HostError("Pause this game before switching tables.")
+        file = Ledger(self.file, target).file.with_suffix(".save")
+        if not file.is_file() or file.is_symlink():
+            raise HostError("The private save is unavailable.")
+        saved = json.loads(file.read_text(encoding="utf8"))
+        if saved.get("id") != target or any(saved.get(k) != s[k] for k in ("owner", "actor")):
+            raise HostError("The save does not belong to this host.")
+        check_host(Table(cookie), saved)
+        scene = read_scene(saved, self.dsn, incremental=True)
+        expected = ("LOBBY", "COMPLETED") if saved["phase"] == "Completed" else ("PAUSED", "LIVE")
+        if (scene.game_status, scene.session_status) != expected:
+            raise HostError("The saved game's state has changed.")
+        saved["archives"] = [a for a in self.park(s) if a["id"] != target]
+        write_private(self.file, saved)
+        file.unlink(missing_ok=True)
+        return saved
+
+    def continue_game(self, s: Data, cookie: str) -> None:
+        api = Table(cookie)
+        check_host(api, s)
+        scene = read_scene(s, self.dsn, incremental=True)
+        if scene.session_status != "COMPLETED" or scene.paused:
+            raise HostError("Check the completed session and world clock.")
+        if set(s["seats"]) != set(CAST) or any(
+            not seat.get("key") and s["models"][name] != "peer" for name, seat in s["seats"].items()
+        ):
+            raise HostError("Missing controller grants for this table.")
+        row = api.call("POST", path(s) + "/sessions/" + s["session"] + "/continue", {})
+        if row["status"] != "LIVE" or row["game_id"] != s["game"]:
+            raise HostError("Could not confirm the next session.")
+        # Keep turn counters, party, ledger cursor, memories and the same player bindings.
+        s.update(
+            session=row["session_id"],
+            chapter=s.get("chapter", 1) + 1,
+            previous_sheet=s.pop("sheet", ""),
+            start=scene.high,
+            marker=scene.high,
+            phase="Explore",
+            free=True,
+            status="Continuing from the inn.",
+            markers={},
+            history=[],
+            known_beats={},
+            had_attack=False,
+            errors={},
+            failure_counts={},
+        )
+        for k in ("resolved", "outcome"):
+            s.pop(k, None)
+        write_private(self.file, s)
+
     def handle(self, user: AuthenticatedUser, op: Control | None, cookie: str) -> Data:
         with self.lock:
             running = bool(self.worker and self.worker.is_alive())
             s = json.loads(self.file.read_text(encoding="utf8")) if self.file.exists() else {}
             action = op.action if op else ""
-            if op and op.table != s.get("id", ""):
+            if op and (
+                op.table != s.get("id", "") or (op.session and op.session != s.get("session"))
+            ):
                 raise HostError("Refresh the table before changing it.")
             if (
                 op
@@ -193,14 +274,19 @@ class Host:
                         profiles.add(LOCAL_REF)
                     if not valid_models(op.models, profiles, router=bool(choices["router"])):
                         raise HostError("Choose an available controller for every role.")
-                    archives = list(s.get("archives", []))
-                    if s.get("indexed"):
-                        archives.insert(0, {k: s[k] for k in ("id", "created", "entries", "phase")})
+                    archives = self.park(s)
                     s = fresh(str(user.user_id), str(user.actor_id), op.models)
                     s["archives"] = archives
                     s["free"] = op.free
                     write_private(self.file, s)
                     action = "prepare"
+                elif action == "restore" and s:
+                    saved = self.restore(s, op.target, cookie)
+                    return dict(
+                        enabled=True, running=False, pending=outstanding(saved), **public(saved)
+                    )
+                elif action == "continue" and s.get("phase") == "Completed" and op.session:
+                    self.continue_game(s, cookie)
                 elif action == "retire" and s and s["phase"] not in ("Completed", "Retired"):
                     if s.get("game"):
                         Table(cookie).call("PATCH", path(s), {"status": "PAUSED"})

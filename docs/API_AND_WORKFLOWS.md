@@ -30,6 +30,18 @@ from stopped exploration into the outing, and `retire` releases a stopped direct
 without completing the game. Administrator browser sessions only. The ordinary
 status response and feed never contain grants.
 
+After closure, send `action=continue` with the current `table` and hosted
+`session` IDs. The host opens the next session in free exploration. A stale
+session ID is rejected. To load an entry marked `saved` in `archives`, send
+`action=restore` with the current `table` and the saved table ID as `target`.
+Pause active play first. A successful load leaves the director stopped.
+
+`POST /api/v2/dm/games/{game_id}/sessions/{session_id}/continue` requires
+management access to that game. It appends one live session to a waiting game
+after the most recent played session has finished. A retry returns the existing
+live successor. It cannot reopen an older ending or replace another live session.
+The predecessor's dates and notes remain unchanged.
+
 ## AI providers
 
 A signed-in administrator with a completed password change can use

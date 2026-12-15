@@ -228,6 +228,42 @@ def test_new_table_archives_only_the_same_hosts_public_replay(table, monkeypatch
         Host(file.with_name("other.json"), "unused", providers).transcript(state["id"])
 
 
+def test_parked_table_needs_private_save_and_a_paused_host(table, monkeypatch):
+    state, file, ledger = table
+    refresh(state, scene([speech(5, "Mira", "Amber")]), ledger)
+    state.update(phase="Completed", session=str(uuid4()))
+    host = Host(file, "unused", Mock())
+    saved = host.park(state)
+    assert saved[0]["saved"] and "private-seat-grant" not in json.dumps(saved)
+    active = dict(state, id=uuid4().hex, session=str(uuid4()), phase="Explore", archives=saved)
+    write_private(file, active)
+    user = Mock(user_id=active["owner"], actor_id=active["actor"])
+    action = Control(action="restore", table=active["id"], target=state["id"])
+    read = Mock(return_value=scene([]))
+    monkeypatch.setattr("kernel.api.lantern.read_scene", read)
+    monkeypatch.setattr("kernel.api.lantern.check_host", Mock())
+    with pytest.raises(HostError, match="Pause"):
+        host.handle(user, action, "cookie")
+    with pytest.raises(HostError, match="no playable"):
+        host.handle(user, action.model_copy(update={"target": "../missing"}), "cookie")
+    parked = ledger.file.with_suffix(".save")
+    write_private(parked, dict(state, owner=str(uuid4())))
+    read.return_value.game_status = "PAUSED"
+    with pytest.raises(HostError, match="belong"):
+        host.handle(user, action, "cookie")
+    assert json.loads(file.read_text()) == active
+    write_private(parked, state)
+    read.side_effect = [
+        read.return_value,
+        replace(scene([]), game_status="LOBBY", session_status="COMPLETED"),
+    ]
+    view = Host(file, "unused", Mock()).handle(user, action, "cookie")
+    assert view["id"] == state["id"] and not view["running"] and not parked.exists()
+    assert view["archives"][0]["id"] == active["id"] and view["archives"][0]["saved"]
+    assert "private-seat-grant" not in json.dumps(view)
+    assert json.loads(file.read_text())["seats"] == state["seats"]
+
+
 def test_transcript_endpoint_is_scoped_and_bounds_checked(table, tmp_path, monkeypatch):
     state, file, ledger = table
     refresh(state, scene([speech(2, "Mira", "Amber")]), ledger)

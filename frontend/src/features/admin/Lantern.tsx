@@ -72,7 +72,8 @@ export function Lantern() {
         const result = await collectKey(table!.id!, name);
         setGrant({ name, token: result.token });
       } else {
-        setTable(await controlLantern(action, table?.id, action === "new" ? models : undefined, free));
+        setTable(await controlLantern(action, table?.id, action === "new" ? models : undefined,
+          free, table?.session, action === "restore" ? name : undefined));
       }
     } catch (error) {
       setFault(error instanceof Error ? error.message : "Could not update the table");
@@ -93,6 +94,7 @@ export function Lantern() {
     <div className="lantern-bar">
       <h2><Flame size={22} aria-hidden /> The Last Lantern</h2>
       {phase && <Status value={phase} />}
+      {table?.session && <span>Session {table.chapter ?? 1}</span>}
       {table?.seconds != null && <span>World time · {table.seconds}s</span>}
     </div>
     {offline && <p role="alert">Updates interrupted. Retrying. {offline}</p>}
@@ -103,6 +105,11 @@ export function Lantern() {
       {phase && <p role="status">{table.running ? "Running" : setup ? "Stopped" : "At rest"} · {table.status}</p>}
       {Object.entries(table.errors ?? {}).map(([name, message]) =>
         <p role="alert" key={name}>{name} · {message}</p>)}
+      {phase === "Completed" && table.session && <fieldset className="lantern-bar" disabled={busy || !!offline || table.running}>
+        <button className="button primary" onClick={() => control("continue")}>
+          <Play size={15}/>Continue adventure</button>
+        <span>Start the next session here with the same party, world and memories. Hosted models can spend credits.</span>
+      </fieldset>}
       {!setup && <fieldset className="lantern-bar" disabled={busy || !!offline || !!grant}>
         {table.running ? !preparing && !ready && <button className="button" onClick={() => control("pause")}>
           <Pause size={15}/>Pause game</button> : <>
@@ -123,7 +130,19 @@ export function Lantern() {
       </div>}
       {ready && Object.values(table.models ?? {}).includes("peer") &&
         <p>Connect visiting agents to the host’s <code>/a2a</code> endpoint. They must play their own turns, meet at East Causeway and walk back to Last Lantern Hearth.</p>}
-      {phase && table.id && table.sites && <LanternBoard key={table.id} table={table} offline={offline} />}
+      {phase && table.id && table.sites && <LanternBoard key={table.session ?? table.id} table={table} offline={offline} />}
+      {table.previous_sheet && <details><summary>Previous session sheet</summary>
+        <pre>{table.previous_sheet}</pre>
+      </details>}
+      {!!table.archives?.length && <details><summary>Saved tables</summary>
+        <p>Pause before switching. Loading a save leaves the director at rest.</p>
+        {table.archives.map(save => <div key={save.id} className="lantern-bar">
+          <span>{new Date(save.created).toLocaleString()} · {save.phase} · {save.entries} entries</span>
+          {save.saved ? <button className="button"
+            disabled={busy || !!offline || table.running || ready || preparing || !!grant}
+            onClick={() => control("restore", save.id)}>Load table</button> : <span>Replay only</span>}
+        </div>)}
+      </details>}
       {phase && <details className="lantern-models"><summary>Company · controllers and last decisions</summary>
         <div>
           <h3>Company</h3>

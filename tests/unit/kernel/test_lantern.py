@@ -17,7 +17,7 @@ from kernel.lantern.game import CAST, INN, SITES, fresh
 from kernel.lantern.intent import commitment, player_operation, remember
 from kernel.lantern.records import Scene
 from kernel.lantern.transport import HostError, Pending
-from tests.unit.kernel.test_hosted_access import account
+from tests.unit.kernel.test_hosted_access import account, configure_table
 from tests.unit.kernel.test_provider_settings_api import signed_in
 
 pytestmark = pytest.mark.unit
@@ -338,6 +338,33 @@ def home_scene():
     return Scene(players, moves, [], {}, 20, None, "LIVE", "LIVE", False)
 
 
+def test_continue_never_overwrites_or_forks_a_finished_session(monkeypatch, tmp_path):
+    app, admin, world = configure_table(monkeypatch, tmp_path)
+    _, dm = account(app, admin, world, ["DM"])
+    _, stranger = account(app, admin, world, ["DM"])
+    game = dm.post(
+        "/api/v2/dm/games", json={"world_id": world, "name": "Test", "status": "LIVE"}
+    ).get_json()
+    root = f"/api/v2/dm/games/{game['game_id']}/sessions"
+    first = dm.post(root, json={"title": "Night", "status": "LIVE"}).get_json()
+    path = root + "/" + first["session_id"]
+    assert dm.post(path + "/continue", json={}).status_code >= 400
+    notes = {"public_notes": "Six returned", "dm_notes": "Private"}
+    finished = dm.post(path + "/finish", json=notes).get_json()
+    assert stranger.post(path + "/continue", json={}).status_code == 403
+    second = dm.post(path + "/continue", json={}).get_json()
+    assert second["status"] == "LIVE" and not second["dm_notes"]
+    assert second["session_id"] != first["session_id"]
+    assert dm.post(path + "/continue", json={}).get_json() == second
+    assert dm.post(path + "/finish", json=notes).get_json() == finished
+    sessions = dm.get("/api/v2/games/" + game["game_id"] + "/sessions").get_json()["items"]
+    assert len(sessions) == 2 and second in sessions and finished in sessions
+    other = root + "/" + second["session_id"]
+    assert dm.post(other + "/finish", json={}).status_code == 200
+    assert dm.post(path + "/continue", json={}).status_code >= 400
+    assert dm.post(other + "/continue", json={}).get_json()["status"] == "LIVE"
+
+
 def test_all_six_fresh_moves_required_before_finish(table):
     scene = home_scene()
     api = Mock()
@@ -354,6 +381,16 @@ def test_all_six_fresh_moves_required_before_finish(table):
     assert method == "POST" and path.endswith(f"/sessions/{table['session']}/finish")
     assert "All 6 travellers returned" in body["public_notes"]
     assert all(name in body["dm_notes"] for name in CAST)
+
+
+def test_continuation_keeps_party_and_never_reissues_the_invitation(table):
+    table.update(chapter=2, phase="Company", markers={"0": "Nera"})
+    api = Mock()
+    step(table, api, home_scene, Mock(), Mock(), Event())
+    assert table["phase"] == "Challenge"
+    assert table["markers"] == {}
+    api.peer.assert_not_called()
+    api.command.assert_not_called()
 
 
 def test_director_never_plays_for_disconnected_peer(table):

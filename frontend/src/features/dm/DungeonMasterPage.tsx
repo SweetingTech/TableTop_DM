@@ -454,9 +454,19 @@ function GameCommand({
                 <div className="session-actions">
                   <button type="button" onClick={() => setEditing(session.session_id)}>Edit session</button>
                   {session.status === "COMPLETED" ? (
-                    <button type="button" onClick={() => downloadSheet(game.name, session)}>
-                      Download DM sheet
-                    </button>
+                    <>
+                      {game.status === "LOBBY" && session.started_at && session.ended_at &&
+                        !sessions.some(other => other.session_id !== session.session_id &&
+                          (other.status === "LIVE" || (other.started_at &&
+                            Date.parse(other.started_at) >= Date.parse(session.started_at!)))) &&
+                        <button type="button" onClick={() => void onOperation(
+                          () => api.continueSession(game.game_id, session.session_id),
+                          "Next session started. The previous sheet is saved.",
+                        )}>Continue game</button>}
+                      <button type="button" onClick={() => downloadSheet(game.name, session)}>
+                        Download DM sheet
+                      </button>
+                    </>
                   ) : (
                     <>
                       {session.status !== "LIVE" && (

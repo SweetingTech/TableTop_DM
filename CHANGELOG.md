@@ -1,5 +1,10 @@
 # Changelog
 
+- Continue a completed game from **Dungeon Master → Sessions** or restart the
+  Last Lantern director with **Continue adventure**. The next session keeps the
+  party, world and prior sheets. New playable saves can be loaded after switching
+  tables. Older replay-only archives still work as recordings.
+
 - The Last Lantern now includes a live harbor map, a searchable private ledger,
   rolling notes and read-only replay of current and archived tables. Hosted travellers
   remember recent conversation and places, search their own older experiences and

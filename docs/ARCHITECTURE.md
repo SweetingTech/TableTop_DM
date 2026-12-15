@@ -19,6 +19,12 @@ reviews the original PostgreSQL receipts. Host summaries are separate from a mod
 personal recap. The latter contains only that actor's own travel and directly heard
 or self-authored public speech from the same table.
 
+Finishing returns a hosted game to the lobby. Continuing takes the same game write
+lock, creates one live successor keyed by the closed session and returns the game
+to live play in one transaction. A retry can recover that successor. A late finish
+still addresses the earlier row. The director keeps its private table ID and cursor
+while resetting only the outing progress. Loading a saved table starts no worker.
+
 The director pins controller references when the table is prepared. The server
 resolves OpenRouter IDs against its fixed provider endpoint and keeps the host's
 key out of table state. A local retry reads a fresh observation. The per-seat audit
