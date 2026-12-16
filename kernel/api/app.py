@@ -87,6 +87,7 @@ from domains.tabletop.character_bindings import (
 from domains.tabletop.character_context import resolve_character_context
 from domains.tabletop.character_identity import CharacterIdentity
 from domains.tabletop.character_state import CharacterBodyUnavailable, project_character_state
+from domains.tabletop.checks import latest as latest_check
 from domains.tabletop.magic.tactical import StartingResources
 from domains.tabletop.portal import (
     InMemoryPortalRepository,
@@ -2650,6 +2651,21 @@ def create_app(
         source = controller_snapshot()
         scene, observed_minds = read_scene(world_id, branch_id, observer_entity_id, source)
         payload = scene.model_dump(mode="json")
+        requested_run = request.args.get("run_id")
+        if (
+            requested_run
+            and observer_entity_id
+            in source.authority(world_id, current_actor_id()).controlled_entity_ids
+        ):
+            run_id = uuid.UUID(requested_run)
+            run = source.runs.get(run_id)
+            if not run or (run.world_id, run.branch_id) != (world_id, branch_id):
+                raise ValueError("Invalid scene run.")
+            check = latest_check(source.states.get(branch_id), run_id, observer_entity_id)
+            if check is not None:
+                payload["last_check"] = check.model_dump(
+                    mode="json", include={"run_id", "attempt_id", "outcome", "roll"}
+                )
         story_offers = visible_story_offers(source.states.get(branch_id), observer_entity_id)
         if story_offers:
             payload["story_opportunities"] = [

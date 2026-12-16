@@ -6,6 +6,7 @@ import uuid
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from domains.tabletop.checks import Skill
 from domains.tabletop.rules import (
     DEFAULT_SPELLS,
     RULES_VERSION,
@@ -23,6 +24,7 @@ from kernel.state import BranchState
 
 class ConfigureBodyRequest(BodyTraining):
     entity_id: uuid.UUID
+    trained_skills: tuple[Skill, ...] | None = Field(default=None, max_length=64)
     ability_scores: AbilityScores
     known_spells: tuple[SpellId, ...] = Field(default=DEFAULT_SPELLS, max_length=2)
     equipped_weapon: WeaponId = "UNARMED"
@@ -58,7 +60,9 @@ def configure(proposal: CommandProposal, state: BranchState) -> CommandResult:
     if body is None:
         raise ValueError("configuration requires an existing body")
     require_owned(body, request.equipped_weapon)
-    values = request.model_dump(mode="json", exclude={"entity_id"})
+    values = request.model_dump(mode="json", exclude={"entity_id"}, exclude_none=True)
+    if request.trained_skills is not None:
+        values["trained_skills"] = sorted({skill.casefold() for skill in request.trained_skills})
     values["trained_weapons"] = sorted(set(values["trained_weapons"]))
     values["known_spells"] = sorted(set(values["known_spells"]))
     return CommandResult(
