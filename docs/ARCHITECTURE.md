@@ -1,5 +1,20 @@
 # Architecture and invariants
 
+## General checks
+
+The player command records an intention. A nearby helper may volunteer through
+their own controller. The authorized human or service DM reads pending checks
+through world inspection and selects the terms of the ruling. Only the kernel
+reads the current scores, allocates the roll and records the result. A successful
+argument cannot change another character's allegiance or spend their gold.
+Further actions still use the existing domain commands and authority checks.
+
+Private requests stay out of ambient perception and public deltas. A
+controller's run-scoped scene reports the outcome and their own roll. The
+operator's private view includes the method and assistance. These are player
+statements and carry no authority. Automatic model adjudication of this input
+and a player-facing form remain separate work.
+
 ## Six-player host
 
 The optional [Last Lantern director](LAST_LANTERN.md) runs one background thread per

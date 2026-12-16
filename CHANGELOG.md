@@ -1,5 +1,10 @@
 # Changelog
 
+- Added general attempts, voluntary help, withdrawal and DM rulings to the
+  command API. Skill training is configurable per body. A granted campaign
+  operator can inspect and resolve pending attempts. Controllers can read
+  their character's latest ruling for a specific run. No migration is needed.
+
 - Faster private turns load the acting character's history and avoid duplicate
   host observations. In The Missing Shipment, hosted players may speak to
   companions, respond to questions and use leads they personally heard.

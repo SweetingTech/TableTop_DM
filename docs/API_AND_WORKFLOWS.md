@@ -1,5 +1,65 @@
 # API and user workflows
 
+## General ability and skill checks
+
+Use the standard `POST /api/v2/commands` envelope with world, branch, run
+and idempotency key. Give the acting body in `embodied_entity_id`. A human
+or authorized controller can use these commands.
+
+1. Call `tabletop.check.attempt` with a plain-language `goal` and `method`
+   of up to 300 characters each. Set `target_id` only for an adjacent,
+   mutually visible participant. Keep the returned `attempt_id` and
+   `participant_id`. An actor may have one pending attempt per run.
+2. To assist, a different nearby character can submit `tabletop.check.help`
+   with both IDs and their own `method`. The target cannot help. Only one
+   helper can be attached. The helper can withdraw help or the initiator
+   can cancel the attempt using `tabletop.check.withdraw` with both IDs.
+3. The DM can inspect `pending_checks` through `world.inspect`. Resolve
+   using `tabletop.check.resolve` with the same IDs and no acting body.
+   This requires world-wide read and entity control in the same world.
+   The granted campaign operator also has this tool. An AI adjudication
+   loop and a GUI for entering attempts are not part of this change.
+4. Read the result through the DM receipt or the acting character's
+   `GET /api/v2/worlds/{world_id}/branches/{branch_id}/entities/{entity_id}/scene?run_id={run_id}`.
+   Only a controller receives `last_check`. It omits other rolls, difficulty,
+   private text and RNG provenance. A ruling never substitutes for an action
+   such as moving an item or accepting an invitation.
+
+For example, the player can submit these attempt parameters.
+
+```json
+{"goal":"Find a concealed seam","method":"Compare the grain across the panels"}
+```
+
+The DM can supply these resolution parameters using the IDs from the receipt.
+
+```json
+{
+  "attempt_id":"<attempt UUID>",
+  "participant_id":"<acting body UUID>",
+  "mode":"CHECK",
+  "test":{"ability":"wisdom","skill":"observation"},
+  "difficulty":14,
+  "complication_margin":2,
+  "complication":"The inspection takes extra time."
+}
+```
+
+Under the initial homebrew rules, use one of the six lower-case ability
+names. A check total includes the d20, the ability modifier rounded down
+from (score − 10) / 2 and the body's proficiency bonus if the named skill
+is trained. A body without scores defaults to 10. Configure a list of up to
+64 case-insensitive skill names in `tabletop.body.configure.trained_skills`
+alongside the existing body fields. Omitting the list preserves training.
+
+Meet or exceed a difficulty of 1–40. For a contest replace `difficulty` with
+an `opposition` object such as `{"ability":"wisdom","skill":"insight"}`.
+The declared target wins a tie. A predeclared complication margin of 1–5
+allows a narrow miss to count as success with a cost, recorded as
+`COMPLICATION`. Omit both cost and margin for ordinary failure. Resolve
+any actual consequences separately. For a clear decision send just the two
+IDs and `mode` set to `AUTOMATIC`, `REFUSED` or `IMPOSSIBLE`.
+
 ## Last Lantern
 
 The hosting administrator can read the current map, roster, latest 250 feed

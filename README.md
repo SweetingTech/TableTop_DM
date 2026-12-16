@@ -6,6 +6,11 @@ TableTop DM is a local-first tabletop platform with a persistent world that can 
 between sessions. Host a game with friends or play with characters whose autonomous choices draw
 on their card, backstory, and observed play history.
 
+The [general check API](docs/API_AND_WORKFLOWS.md#general-ability-and-skill-checks)
+lets a player describe a goal and method, another character offer help, and a
+DM resolve uncertainty with the current character sheets. The API records a
+ruling. Any resulting change in the world needs its own authorized action.
+
 [Quick start](#quick-start) · [Role setup](docs/ROLE_SETUP_GUIDE.md) ·
 [Campaign roadmap](docs/AUTONOMOUS_CAMPAIGN_CHECKLIST.md) · [Documentation](#documentation)
 [Local real-time campaign checklist](docs/REALTIME_CAMPAIGN_CHECKLIST.md)

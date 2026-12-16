@@ -21,6 +21,7 @@ from domains.tabletop.campaign.operator.verification import (
 from domains.tabletop.campaign.protection import PROTECTIONS
 from domains.tabletop.campaign.setup import DEFINITION, ENTITIES, POSITIONS, ZONES
 from domains.tabletop.campaign.story import DIRECTOR, STORY
+from domains.tabletop.checks import CHECKS, RESOLVE
 from domains.tabletop.parties import INVITATIONS, PARTIES
 from domains.tabletop.quests.contracts import QUESTS
 from domains.tabletop.world_time import read_clock
@@ -39,6 +40,7 @@ INSPECT_AUTHORITY = frozenset({"world.read.all", "entity.control"})
 
 # A newly registered command stays unavailable here until its operator use is reviewed.
 COMMAND_TOOLS = (
+    RESOLVE,
     "tabletop.campaign.setup",
     "tabletop.entity.spawn",
     "tabletop.spatial.move",
@@ -203,6 +205,11 @@ def world_facts(source: SimulationApplication, scope: ToolScope, state: BranchSt
         ],
         "clock": clock.model_dump(mode="json") if clock is not None else None,
         "entities": entities,
+        "pending_checks": [
+            deepcopy(row)
+            for _, row in sorted(state.projections.get(CHECKS, {}).items())
+            if row["outcome"] == "PENDING"
+        ],
         "campaign_configured": bool(state.projections.get(DEFINITION)),
         "zones": state.projections.get(ZONES, {}),
         "factions": {"singleton": faction_rows(read_factions(state))},

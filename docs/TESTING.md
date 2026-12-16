@@ -1,5 +1,15 @@
 # Testing
 
+## General checks
+
+Run `uv run python -m pytest tests/unit/kernel/test_general_checks.py` for
+authorization, assistance, direct rulings, contested rolls, complications,
+stale intentions, controller visibility and replayable randomness. With
+the disposable PostgreSQL test stack and `TTDM_INTEGRATION=1`, run
+`uv run python -m pytest -m integration tests/integration/test_general_checks.py`
+to resolve a pending attempt from a fresh application, retry it after another
+restart and verify branch replay.
+
 ## Portable Last Lantern
 
 Run `uv run python -m pytest tests/unit/kernel/test_shipment.py` for cargo,

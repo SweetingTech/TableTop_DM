@@ -1,5 +1,25 @@
 # Simulation-kernel contract
 
+## Check resolution
+
+`tabletop.checks` stores one latest record per run and body in the branch.
+The stable attempt event ID binds help, withdrawal and the final ruling to
+one intention. A late response cannot resolve a later attempt. An idempotent
+retry returns the original receipt. Earlier attempts and rulings remain in the
+command history. No new database tables are required.
+
+Player commands follow ordinary body control, initiative and action timing.
+The DM resolves an existing proposal without taking over its author. Resolution
+rechecks the participant's capability and origin, and any target or helper's
+contact, mutual visibility and encounter membership. Withdraw stale assistance
+or cancel and submit a new intention when circumstances change.
+
+The command bus allocates randomness from the trusted run seed and branch
+sequence. Direct rulings use no dice. A check rolls one d20, or two keeping
+the higher with help, then applies the ability modifier and any trained skill
+bonus. An opponent rolls separately. The check projection cannot change
+other projections such as payment, health or party membership.
+
 `tabletop.shipment.open` reserves one gold for the run. The manager can use
 the campaign's validated opening placements for that exact company.
 `tabletop.shipment.act` rechecks control, capability, contact or location as

@@ -12,6 +12,7 @@ from domains.tabletop.campaign.protection import command_definitions as protecti
 from domains.tabletop.campaign.setup import arrival_definition
 from domains.tabletop.campaign.setup import command_definition as campaign_setup
 from domains.tabletop.campaign.story import command_definitions as campaign_story
+from domains.tabletop.checks import command_definitions as checks
 from domains.tabletop.combat import command_definition as combat
 from domains.tabletop.combat.tactics import command_definition as guard
 from domains.tabletop.dialogue import command_definitions as dialogue
@@ -65,6 +66,7 @@ def command_definitions(
         *protection(),
         onboarding(),
         *dialogue(),
+        *checks(),
         entities(),
         entity_controllers(),
         conditions(),
