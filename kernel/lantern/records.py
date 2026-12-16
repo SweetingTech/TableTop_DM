@@ -9,6 +9,7 @@ from cognition.outing import Challenge, Outing, Record, Resolution, Site, Travel
 from domains.tabletop.combat import AttackResult
 from domains.tabletop.quests.contracts import QUESTS
 from domains.tabletop.rules import attack_profile, capable
+from domains.tabletop.shipment import SHIPMENT, Job
 from domains.tabletop.spatial.perception import GridSpatialPerceptionResolver
 from kernel.contracts import BranchKind
 from kernel.database import transaction
@@ -33,6 +34,8 @@ class Scene:
     previous: int = 0
     quests: dict[str, str] = field(default_factory=dict)
     purse: int = 0
+    shipment: Job | None = None
+    shipment_steps: dict[str, tuple[int, str]] = field(default_factory=dict)
 
     @property
     def high(self) -> int:
@@ -101,6 +104,7 @@ def read_scene(s: Data, dsn: str, *, incremental: bool = False) -> Scene:
                WHERE d->>'projection'='tabletop.spatial.positions' AND d->>'operation'='SET'
                AND d->>'entity_id'=c.embodied_entity_id::text LIMIT 1))
           WHEN c.command_type='tabletop.combat.attack' THEN c.result->'result'
+          WHEN c.command_type='tabletop.shipment.act' THEN c.result#>'{result,summary}'
           WHEN c.command_type IN ('tabletop.quest.accept','tabletop.quest.claim')
              THEN c.result#>'{result,title}'
           WHEN c.command_type='tabletop.dialogue.speak'
@@ -139,6 +143,7 @@ def read_scene(s: Data, dsn: str, *, incremental: bool = False) -> Scene:
     lines = []
     known: dict[str, list[str]] = {FOE: [], "Mira": []}
     beats = dict(s.get("known_beats", {})) if previous else {}
+    shipment_steps = dict(s.get("oil_beats", {})) if previous else {}
     witnesses: dict[int, set[str]] = {}
     if previous:
         for npc_name in known:
@@ -147,6 +152,9 @@ def read_scene(s: Data, dsn: str, *, incremental: bool = False) -> Scene:
         witnesses.setdefault(number, set()).add(names[observer])
     for seq, actor, kind, detail, when, command_key, controller in events:
         if controller == s["actor"] and actor in (ids[FOE], ids["Mira"]):
+            prefix = f"lantern:{s['id']}:oil-"
+            if command_key.startswith(prefix):
+                shipment_steps[command_key[len(prefix) :]] = (seq, kind)
             for beat in ("welcome", "challenge", "verdict"):
                 if command_key == f"lantern:{s['id']}:{beat_key(s, beat)}":
                     beats[beat] = (seq, kind)
@@ -172,6 +180,8 @@ def read_scene(s: Data, dsn: str, *, incremental: bool = False) -> Scene:
             label = f"Rolled {attack.attack_roll} against {target} · {attack.damage} damage"
         elif kind == "tabletop.party.respond":
             label = "Joined the party" if detail == "JOINED" else "Declined the invitation"
+        elif kind == "tabletop.shipment.act":
+            label = detail
         elif kind in ("tabletop.quest.accept", "tabletop.quest.claim"):
             label = ("Accepted · " if kind.endswith(".accept") else "Claimed reward · ") + detail
         records.append(Record(seq, UUID(actor), kind, place, attack))
@@ -224,4 +234,6 @@ def read_scene(s: Data, dsn: str, *, incremental: bool = False) -> Scene:
             if q["giver_id"] == ids["Mira"] and q["run_id"] == run
         },
         int(bodies[ids["Mira"]].get("gold", 0)),
+        Job.model_validate(raw[SHIPMENT][run]) if run in raw.get(SHIPMENT, {}) else None,
+        shipment_steps,
     )

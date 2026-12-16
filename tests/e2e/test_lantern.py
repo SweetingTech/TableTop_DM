@@ -172,3 +172,72 @@ def test_portable_lantern_outing(browser):
         assert not restored["running"] and restored["session"] == second["session"]
         assert restored["sheet"] == second["sheet"] and restored["feed"] == second["feed"]
         assert not errors
+
+
+def test_shipment(browser):
+    if os.getenv("TTDM_LANTERN_E2E") != "1":
+        pytest.skip("requires a disposable Last Lantern installation")
+    assert urlsplit(BASE_URL).hostname == "127.0.0.1"
+    url = BASE_URL + "/api/v2/admin/lantern"
+    with browser.new_context() as context:
+        assert context.request.post(
+            BASE_URL + "/api/v2/auth/login",
+            data={"username": "admin", "password": os.environ["TTDM_LANTERN_TEST_PASSWORD"]},
+        ).ok
+        initial = context.request.get(url).json()
+        assert initial["enabled"] and not initial["running"]
+        if initial.get("phase") in (None, "Completed", "Retired"):
+            assert context.request.post(
+                url,
+                data=dict(
+                    action="new",
+                    table=initial.get("id", ""),
+                    models=dict.fromkeys(["DM", *CAST], "rules"),
+                    free=True,
+                ),
+            ).ok
+        page = context.new_page()
+        page.goto(BASE_URL + "/v2/admin")
+
+        def click(label):
+            page.get_by_role("button", name=label, exact=True).click(timeout=90000)
+
+        click("Last Lantern")
+        if initial.get("phase") != "Explore":
+            click("Start game")
+            expect(page.get_by_text("Explore", exact=True).first).to_be_visible(timeout=120000)
+            click("Pause game")
+        expect(page.get_by_role("button", name="Play The Missing Shipment")).to_be_visible(
+            timeout=30000
+        )
+        before = context.request.get(url).json()
+        assert set(before["models"].values()) == {"rules"} and not before["running"]
+        assert (
+            context.request.post(
+                url, data=dict(action="shipment", table=before["id"], session="unknown")
+            ).status
+            == 409
+        )
+        click("Play The Missing Shipment")
+        expect(page.get_by_text("Automatic pause at", exact=False)).to_be_visible(timeout=30000)
+        for _ in range(390):
+            after = context.request.get(url).json()
+            if not after["running"]:
+                break
+            page.wait_for_timeout(2000)
+        assert not after["running"] and "Mira paid" in after["status"], after["status"]
+        assert after["session"] != before["session"] and after["models"] == before["models"]
+        assert after["scope"] == before["scope"] and after["game"] == before["game"]
+        assert after["phase"] == "Explore" and "pause_at" not in after
+        events = [row for row in after["feed"] if row["id"] > before["feed"][-1]["id"]]
+        assert not any("quest" in row["kind"] for row in events)
+        work = [row for row in events if row["kind"] == "tabletop.shipment.act"]
+        assert len({row["name"] for row in work}) > 1
+        assert any("broken wheel" in row["text"] for row in work)
+        assert sum("paid one gold" in row["text"] for row in work) == 1
+        assert (
+            context.request.post(
+                url, data=dict(action="shipment", table=before["id"], session=before["session"])
+            ).status
+            == 409
+        )

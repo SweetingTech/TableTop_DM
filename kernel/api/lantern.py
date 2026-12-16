@@ -18,10 +18,12 @@ from cognition.openai_compatible import OpenAICompatibleChat
 from identity.models import AuthenticatedUser
 from identity.service import IdentityService
 from kernel.api.provider_settings import LOCAL_REF, Providers
+from kernel.lantern.company import play
 from kernel.lantern.director import check_host, refresh, run
 from kernel.lantern.game import CAST, SITES, begin, fresh, path, provision
 from kernel.lantern.records import read_scene
 from kernel.lantern.replay import Ledger
+from kernel.lantern.shipment import DEADLINE
 from kernel.lantern.transport import Data, HostError, Table
 
 API = "/api/v2/admin/lantern"
@@ -75,6 +77,7 @@ def public(s: Data) -> Data:
             "phase",
             "status",
             "pause_at",
+            "shipment_started",
             "models",
             "free",
             "roster",
@@ -135,6 +138,8 @@ class Host:
                 refresh(s, read(), ledger)
                 save()
                 return
+            if s["phase"] == "Shipment" and s.get("opening_session"):
+                self.open_shipment(s, api, read(), save)
             if s["phase"] == "Ready":
                 begin(api, s, save)
             else:
@@ -151,18 +156,23 @@ class Host:
             expired = threading.Event()
             timer = None
             s.pop("pause_at", None)
-            if action == "hour":
+            shipment = s["phase"] == "Shipment"
+            if action == "hour" or shipment:
+                duration = max(0, DEADLINE - s["oil"].get("elapsed", 0)) if shipment else HOUR
 
                 def expire() -> None:
                     expired.set()
                     self.cancel.set()
 
-                s["pause_at"] = (datetime.now(UTC) + timedelta(seconds=HOUR)).isoformat()
-                timer = threading.Timer(HOUR, expire)
+                s["pause_at"] = (datetime.now(UTC) + timedelta(seconds=duration)).isoformat()
+                timer = threading.Timer(duration, expire)
                 timer.daemon = True
                 timer.start()
             try:
-                run(s, api, read, self.model, save, self.cancel, ledger)
+                if shipment:
+                    play(s, api, read, self.model, save, self.cancel, ledger)
+                else:
+                    run(s, api, read, self.model, save, self.cancel, ledger)
             finally:
                 if timer:
                     timer.cancel()
@@ -173,12 +183,30 @@ class Host:
                     if s["phase"] != "Completed" and read().game_status == "LIVE":
                         api.call("PATCH", path(s), {"status": "PAUSED"})
             if self.cancel.is_set() and s["phase"] != "Completed":
-                refresh(s, read(), ledger)
+                final = read()
+                refresh(s, final, ledger)
                 s["status"] = (
                     "One hour played. Game paused. Resume to continue."
                     if expired.is_set()
                     else "Director paused. Resume to continue."
                 )
+                if shipment:
+                    job = final.shipment
+                    total = job.delivered if job else 0
+                    if job and job.paid:
+                        s.update(
+                            phase="Explore",
+                            status=f"The Missing Shipment ended · {total} of 3 delivered · "
+                            "Mira paid and offered supper. Game paused.",
+                        )
+                    elif expired.is_set():
+                        s.update(
+                            phase="Explore",
+                            status=f"Three hours played · {total} of 3 delivered · "
+                            "The Missing Shipment is unresolved. Game paused.",
+                        )
+                    else:
+                        s["status"] = f"The Missing Shipment paused · {total} of 3 delivered."
                 save()
         except HostError as e:
             s["status"] = str(e)
@@ -189,6 +217,53 @@ class Host:
                 "Director stopped safely (" + type(e).__name__ + "). Check the stack and resume."
             )
             save()
+
+    def open_shipment(self, s: Data, api: Table, scene, save: Callable[[], None]) -> None:
+        """Finish the previous sitting and open its idempotent successor without a free turn."""
+        check_host(api, s)
+        prior = s["opening_session"]
+        if prior != s["session"] or scene.paused:
+            raise HostError("Check the original session and clock.")
+        endpoint = path(s) + "/sessions/" + prior
+        if scene.session_status == "LIVE":
+            if scene.game_status == "PAUSED":
+                api.call("PATCH", path(s), {"status": "LIVE"})
+            closed = api.call(
+                "POST",
+                endpoint + "/finish",
+                dict(public_notes="Session ended before The Missing Shipment.", dm_notes=""),
+            )
+            if closed["status"] != "COMPLETED":
+                raise HostError("Closing the old session was not confirmed.")
+        elif scene.session_status != "COMPLETED":
+            raise HostError("The previous session changed.")
+        successor = api.call("POST", endpoint + "/continue", {})
+        if (
+            successor["game_id"] != s["game"]
+            or successor["status"] != "LIVE"
+            or successor["session_id"] == prior
+        ):
+            raise HostError("Opening the new session was not confirmed.")
+        s.update(
+            session=successor["session_id"],
+            chapter=s.get("chapter", 1) + 1,
+            start=scene.high,
+            marker=scene.high,
+            feed=[],
+            markers={},
+            history=[],
+            had_attack=False,
+            known_beats={},
+            oil_beats={},
+            recent_heard={},
+            errors={},
+            failure_counts={},
+        )
+        for seat in s["seats"].values():
+            for key in ("travelling", "blocked", "act_next", "footprints"):
+                seat.pop(key, None)
+        del s["opening_session"]
+        save()
 
     def transcript(self, table: str, *, search: str | None = None, cursor: int = 0) -> Data:
         if not self.file.is_file():
@@ -337,6 +412,26 @@ class Host:
                     pass
                 elif action == "rally" and s.get("phase") == "Explore":
                     s.update(phase="Outward", status="Meet on the East Causeway.")
+                    write_private(self.file, s)
+                elif (
+                    action == "shipment"
+                    and s.get("phase") == "Explore"
+                    and op.session
+                    and not s.get("shipment_started")
+                ):
+                    if outstanding(s):
+                        raise HostError("Collect the independent agents’ keys first.")
+                    check_host(Table(cookie), s)
+                    if read_scene(s, self.dsn, incremental=True).purse < 1:
+                        raise HostError("Mira needs one gold piece to offer this job.")
+                    s.update(
+                        phase="Shipment",
+                        shipment_started=True,
+                        opening_session=s["session"],
+                        status="The Missing Shipment · Opening",
+                        oil={"elapsed": 0},
+                        timing={},
+                    )
                     write_private(self.file, s)
                 elif action == "hour" and s.get("phase") == "Explore" and op.session:
                     if outstanding(s):

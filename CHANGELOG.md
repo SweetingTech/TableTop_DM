@@ -1,5 +1,10 @@
 # Changelog
 
+- [The Missing Shipment](docs/LAST_LANTERN.md#the-missing-shipment) starts a
+  new session in the same harbor. Players can share clues, repair a cart together,
+  or carry separate loads. The director overlaps decisions, checks movement
+  step by step and pauses after the ending or three hours.
+
 - Last Lantern exploration now gives the DM recurring decisions when the company
   retraces its steps or a task changes. Players can accept nearby work, choose
   an approach and collect a reward. Added a timed hour, seat-specific backup

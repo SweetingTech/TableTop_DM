@@ -7,8 +7,16 @@ hosting administrator. A private atomic checkpoint tracks preparation, stage and
 seat grants. PostgreSQL remains authoritative. The DM projection reads the pinned
 world, branch, run, game and command receipts in a repeatable read. Each player
 proposal uses its own A2A observation, personal memories and the outing goal. NPC speech
-context uses direct perceptions. The supervisor schedules one decision at a time
-while the existing world worker progresses separately.
+context uses direct perceptions. Standard exploration schedules one decision at a
+time while the world worker progresses separately.
+
+In [The Missing Shipment](LAST_LANTERN.md#the-missing-shipment), two workers
+can deliberate on separate player observations. Only the host dispatches actions.
+It checks a new observation before acting and discards changed intentions unless
+the same destination or task remains unambiguous and relevant observations agree.
+Confirmed trips can advance a legal step while another seat deliberates.
+Directly heard speech wakes waiting seats. Host timings separate scene reads,
+queue delay, inference, observation, dispatch and submission.
 
 In exploration, pacing uses the recent accepted path of each traveller, a turn
 counter and changes in the host's quest projection. A DM turn does not advance

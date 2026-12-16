@@ -18,7 +18,7 @@ export type ProviderSettingsData = {
 };
 
 const providers = "/admin/ai-providers";
-export type LanternAction = "new" | "prepare" | "start" | "hour" | "pause" | "rally" | "retire" | "continue" | "restore";
+export type LanternAction = "new" | "prepare" | "start" | "hour" | "shipment" | "pause" | "rally" | "retire" | "continue" | "restore";
 export type Traveller = { name: string; hp: number; x: number; y: number };
 export type Receipt = {id: number; at: string; name: string; text: string; kind: string;
   position?: {x:number; y:number}};
@@ -31,6 +31,7 @@ export type LanternState = {
   environment?: {router: boolean; dm: string; player: string; local: string};
   audit?: Record<string,{model: string; runtime: "HOSTED_LLM" | "LOCAL_LLM"; fallback?: boolean}>;
   pause_at?: string;
+  shipment_started?: boolean;
   running: boolean;
   pending: string[];
   id?: string;
