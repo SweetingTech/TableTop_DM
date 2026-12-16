@@ -13,6 +13,10 @@ on their card, backstory, and observed play history.
 The Campaign console's **Library** accepts private PDFs for the active world. Search the
 DM Books or Lore section and open the cited page. The local index works with the language
 model offline. See [Library uploads and lookup](docs/API_AND_WORKFLOWS.md#private-campaign-library).
+To play [The Missing Shipment](docs/LAST_LANTERN.md#the-missing-shipment),
+pause **Explore** in Last Lantern and start a new session with the same six.
+They can investigate, recover cargo together and bring it back for a reward.
+
 For a fresh [six-player Last Lantern game](docs/LAST_LANTERN.md), start Docker and run
 `python scripts/manage.py start --lantern`. Open **Admin Dashboard → Last Lantern**,
 choose controllers, then select **Prepare six players** and **Start game**.

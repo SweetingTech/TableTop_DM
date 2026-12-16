@@ -23,6 +23,58 @@ from tests.unit.kernel.test_character_binding_api import setup_bound_character
 pytestmark = pytest.mark.integration
 
 
+def test_shipment_keeps_private_witness_knowledge_across_restart(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    monkeypatch.setenv("TTDM_A2A_PUBLIC_URL", ORIGIN)
+    app, seat = setup(isolated_integration_stack, monkeypatch, tmp_path)
+    admin, player, card, _, path, run, _ = seat
+    scope = dict(world_id=card["world_id"], branch_id=path.split("/")[6], run_id=run)
+    mira, rusk, site = (str(uuid.uuid4()) for _ in range(3))
+    for key, name, x in [(mira, "Mira", -1), (rusk, "Rusk", 1), (site, "Culvert", 4)]:
+        response = admin.post(
+            "/api/v2/commands",
+            json=dict(
+                **scope,
+                command_type="tabletop.entity.spawn",
+                idempotency_key="npc:" + key,
+                parameters=dict(
+                    entity_id=key,
+                    name=name,
+                    entity_type="LANDMARK" if key == site else "NPC",
+                    public_state=dict(x=x, y=0, hp=8, max_hp=8, gold=1),
+                ),
+            ),
+        )
+        assert response.status_code == 200 and response.get_json()["result"]["accepted"]
+    job = dict(
+        **scope,
+        command_type="tabletop.shipment.open",
+        idempotency_key="post:oil",
+        parameters=dict(mira=mira, rusk=rusk, culvert=site, company=[card["entity_id"]]),
+    )
+    assert player.post("/api/v2/commands", json=job).status_code == 403
+    assert admin.post("/api/v2/commands", json=job).get_json()["result"]["accepted"]
+    token = connect(seat, 8)
+    projector = WorldEventProjector(isolated_integration_stack.database_url)
+    projector.run_once(limit=1000)
+    client = app.test_client()
+    before = call(client, token, {"op": "observe"})
+    assert "witness" not in before["scene"]["shipment"]
+    assert all(key not in str(before["scene"]["shipment"]) for key in (mira, rusk, site))
+    ask = next(a for a in before["actions"] if a.startswith("Shipment · Ask"))
+    turn = dict(op="act", turn=before["turn"], action=ask)
+    receipt = call(client, token, turn)
+    assert receipt["accepted"]
+    time.sleep(1.1)
+    client = create_app(artifact_root=tmp_path).test_client()
+    assert call(client, token, turn) == receipt
+    projector.run_once(limit=1000)
+    after = call(client, token, {"op": "observe"})
+    assert "East Culvert" in after["scene"]["shipment"]["witness"]
+    assert "discovery" not in after["scene"]["shipment"] and ask not in after["actions"]
+
+
 def test_peer_quest_tracks_contact_progress_and_reward_across_restart(
     isolated_integration_stack, monkeypatch, tmp_path
 ):

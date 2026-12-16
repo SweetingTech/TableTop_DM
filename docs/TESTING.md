@@ -2,6 +2,13 @@
 
 ## Portable Last Lantern
 
+Run `uv run python -m pytest tests/unit/kernel/test_shipment.py` for cargo,
+privacy, navigation and settlement. The agent-play integration suite also checks
+the witness action and its retry after restart. On a disposable installation,
+`tests/e2e/test_lantern.py::test_shipment` starts a Rules session and checks
+the new session ID, the same world, joint participation, payment and automatic
+stop. It can close the current sitting. Never target a user's live table.
+
 Run `uv run python -m pytest tests/unit/kernel/test_lantern.py tests/unit/kernel/test_lantern_story.py tests/unit/kernel/test_lantern_ledger.py tests/unit/cognition/test_expedition.py`.
 This covers announcement follow-through, duplicate speech, interruption, a transcript
 longer than the feed, scoped recall, private archives, replay and restart. For the browser test,

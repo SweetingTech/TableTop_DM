@@ -604,6 +604,7 @@ def refresh(s: Data, scene: Scene, ledger: Ledger | None = None) -> None:
         seconds=scene.seconds,
         roster=scene.roster(),
         known_beats=scene.beats,
+        oil_beats=scene.shipment_steps,
         recent_heard={k: v[-6:] for k, v in scene.heard.items()},
         had_attack=bool(
             s.get("had_attack")

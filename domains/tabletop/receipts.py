@@ -15,6 +15,7 @@ from kernel.contracts import CommandResult
 PRIVATE_PROJECTIONS = frozenset(
     {
         "tabletop.quest_contracts",
+        "tabletop.harbor_shipment",
         "tabletop.trade_offers",
         "tabletop.parties",
         "tabletop.party_invitations",
@@ -34,7 +35,9 @@ PRIVATE_PROJECTIONS = frozenset(
 def present_command_result(result: CommandResult, *, include_private: bool) -> dict[str, Any]:
     if include_private:
         return result.model_dump(mode="json")
-    campaign_setup = any(delta.projection == DEFINITION for delta in result.deltas)
+    campaign_setup = any(
+        delta.projection in (DEFINITION, "tabletop.harbor_shipment") for delta in result.deltas
+    )
     private = {
         index
         for index, delta in enumerate(result.deltas)

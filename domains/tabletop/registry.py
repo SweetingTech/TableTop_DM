@@ -33,6 +33,7 @@ from domains.tabletop.recovery import command_definition as stabilize
 from domains.tabletop.recovery import resurrection_definition, with_recovery
 from domains.tabletop.rest import command_definitions as rest
 from domains.tabletop.rest import with_rest_interruptions
+from domains.tabletop.shipment import command_definitions as shipments
 from domains.tabletop.spatial import command_definition as spatial
 from domains.tabletop.spatial.perception import GridSpatialPerceptionResolver
 from domains.tabletop.spatial.presentation import command_definition as map_presentation
@@ -82,6 +83,7 @@ def command_definitions(
         factions(),
         divine(),
         *quests(),
+        *shipments(),
         *parties(),
         *party_coordination(),
     )

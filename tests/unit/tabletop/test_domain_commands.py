@@ -226,6 +226,8 @@ def test_every_tabletop_command_exposes_a_typed_contract(domain):
         "tabletop.quest.claim",
         "tabletop.quest.offer_transfer",
         "tabletop.quest.cancel",
+        "tabletop.shipment.open",
+        "tabletop.shipment.act",
         "tabletop.party.create",
         "tabletop.party.invite",
         "tabletop.party.respond",

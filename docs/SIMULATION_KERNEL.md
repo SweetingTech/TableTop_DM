@@ -1,5 +1,13 @@
 # Simulation-kernel contract
 
+`tabletop.shipment.open` reserves one gold for the run. The manager can use
+the campaign's validated opening placements for that exact company.
+`tabletop.shipment.act` rechecks control, capability, contact or location as
+appropriate. The run projection tracks discovered clues per actor, distinct
+participants for cart repair, custody of each load and one settlement.
+The paid state records light, supper and any full-recovery provisions.
+Movement and speech alone cannot advance the cargo count.
+
 The [Last Lantern host](LAST_LANTERN.md) uses the manager's normal API for setup,
 NPC commands and session control. Seat operations use distinct A2A grants, offered
 actions and fresh turn references. Its local checkpoint is advisory. The final

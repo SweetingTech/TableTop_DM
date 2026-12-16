@@ -2,6 +2,12 @@
 
 ## Last Lantern host
 
+The Missing Shipment shares the opted-in host's existing private volume and
+requires no new service or migration. Its three-hour limit covers active play
+across pauses. Keep Docker running and the original hosting account signed in.
+Allow for two hosted player requests in flight. A stopped director can leave
+an unclaimed reward or undelivered crates. Check the ledger before resuming.
+
 Run `python scripts/manage.py start --lantern` to opt in for this launch. The manager
 sets `TTDM_LANTERN_ENABLED=1` and supplies a loopback `TTDM_A2A_PUBLIC_URL` if unset.
 For a desktop launcher that calls ordinary `start`, keep both settings in the host's

@@ -60,6 +60,23 @@ For a regular hosted game, open **Dungeon Master → Sessions** and select
 **Continue game** beside the latest finished session while the game is in the lobby.
 This starts the new session. Use the Last Lantern panel to run its dedicated director.
 
+## The Missing Shipment
+
+1. In **Last Lantern**, pause a game in **Explore**. Keep the host signed in.
+   Collect any visiting players' keys before starting. Mira needs one gold piece.
+2. Select **Play The Missing Shipment**. This ends the previous sitting and
+   starts a new session at the original hearth positions. The harbor, roster,
+   abilities, inventories, relationships, models and searchable history carry over.
+   The live feed starts fresh. This adventure is available once per table.
+3. Use **Expand map** to watch the company. Compare promises with the actual
+   search, repair, loading and delivery entries. The six can split up, cooperate,
+   leave work to others or decline. Ordinary job offers stay out of the hosted
+   players' choices. Independent A2A seats still need their connected agents.
+4. **Pause game** and **Resume game** retain the remaining three-hour allowance.
+   A delivery can end in full or partial recovery. The table pauses after
+   closing conversation or at the time limit. An unresolved job stays unresolved.
+   The ledger keeps the original receipts for review.
+
 ## Unattended exploration
 
 Check **Explore until I call the meeting** before preparation, or continue a

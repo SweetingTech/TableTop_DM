@@ -119,6 +119,10 @@ export function Lantern() {
             <button className="button primary" disabled={!!table.pending.length} onClick={() => control("start")}>
               <Play size={15}/>{ready ? "Start game" : "Resume game"}</button>}
           {phase === "Explore" && <>
+            {!table.shipment_started && <>
+              <button className="button" aria-describedby="shipment-help" onClick={() => control("shipment")}>Play The Missing Shipment</button>
+              <span id="shipment-help">Ends this session and starts a new one at the hearth with the same six. Plays up to three hours. Hosted models can spend credits.</span>
+            </>}
             <button className="button" onClick={() => control("hour")}>Play for one hour</button>
             <button className="button" onClick={() => control("rally")}>Call the causeway meeting</button>
           </>}

@@ -33,6 +33,7 @@ from domains.tabletop.character_actions import peer_actions
 from domains.tabletop.character_state import project_character_state
 from domains.tabletop.portal import TabletopPortalService
 from domains.tabletop.rules import RULES_VERSION
+from domains.tabletop.shipment import menu as shipment_menu
 from identity.models import UserAccount
 from kernel.contracts import ActorKind
 from kernel.control import ControllerState, ControlScope
@@ -247,12 +248,16 @@ class AgentPlay:
                 raise ValueError
             resolved = self.decisions.resolve_turn(source, scope, actor, autonomous=True)
             context = resolved.context
-            context = context.model_copy(
-                update={"actions": peer_actions(context.scene, context.actions, state=branch)}
+            actions = peer_actions(context.scene, context.actions, state=branch)
+            shipment, work = (
+                shipment_menu(branch, scope.run_id, scope.entity_id) if actions else ({}, ())
             )
+            context = context.model_copy(update={"actions": actions + work})
             resolved = replace(resolved, context=context)
             assert resolved.binding
             scene = context.situation()
+            if shipment:
+                scene["shipment"] = shipment
             names = {
                 str(row.entity_id): row.name
                 for row in context.scene.perceived_entities

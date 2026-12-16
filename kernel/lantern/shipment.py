@@ -1,0 +1,186 @@
+"""Last Lantern adventure direction. These prompts never contain the host projection."""
+
+from __future__ import annotations
+
+from cognition.expedition import travel_choices, travel_context
+from domains.tabletop.shipment import LABELS
+from kernel.lantern.game import EAST, FOE, INN, SITES
+from kernel.lantern.transport import Data
+
+CULVERT = "East Culvert"
+OPENING = (
+    "The boats are coming in and the stalls are closing. My oil was due this morning, "
+    "last seen on East Causeway. Tonight the hearth and nearby harbor lamps will go dark. "
+    "A gold piece and supper if you bring some back, extra provisions for the whole load. "
+    "Nothing glamorous, I'm afraid. "
+    "Just some missing oil. But I'd rather not serve dinner in the dark."
+)
+DEADLINE = 3 * 60 * 60
+
+
+def key(step: str) -> str:
+    return "Shipment · " + LABELS[step]
+
+
+def bearing(ctx: Data, job: Data, closing: bool) -> tuple[str, str]:
+    """Suggestions come from the notice, the individual's own observations and carried load."""
+    if closing:
+        return INN, "You may check in at the hearth, reflect on what you saw, or stay here."
+    if job.get("carrying"):
+        return INN, "You have oil. Get it to Mira at Last Lantern Hearth and hand it over."
+    if job.get("holding_cart"):
+        return (
+            CULVERT,
+            "You are holding the cart. Ask a companion to refit the wheel or wait for them.",
+        )
+    if job.get("crates_here") == 0 or job.get("returned") or job.get("saw_empty_shelter"):
+        return INN, "Help the carriers get back to Mira, or report at the hearth."
+    if job.get("cart_repaired") and job.get("crates_here"):
+        return CULVERT, "The wheel is on. You can load the remaining crates on the cart."
+    if job.get("discovery") and job.get("crates_here"):
+        return CULVERT, (
+            "Consider a joint lift. One can steady the cart while another fits the wheel. "
+            "Or each porter can take one crate on foot. Help others and coordinate."
+        )
+    if job.get("witness") or job.get("discovery"):
+        return CULVERT, "Follow the evidence or tell a companion what you learned."
+    if CULVERT in ctx["here"]:
+        return CULVERT, "Consider investigating the immediate area before leaving."
+    if job.get("volunteered"):
+        return EAST, "Meet the others at East Causeway. Ask Rusk, compare clues or scout ahead."
+    return EAST, "Consider joining the company's search. Offer an idea or follow your own lead."
+
+
+def plan(
+    view: Data, seat: Data, name: str, closing: bool
+) -> tuple[Data, list[str], tuple[str, str]]:
+    ctx = travel_context(view)
+    job = dict(view["scene"].get("shipment", {}))
+    if job.get("crates_here") == 0:
+        seat["saw_empty_shelter"] = True
+    if seat.get("saw_empty_shelter"):
+        job["saw_empty_shelter"] = True
+    card = view["scene"]["identity"]
+    ctx.pop("opportunities", None)
+    ctx.pop("nearby_offers", None)
+    ctx.pop("your_tasks", None)
+    choices = travel_choices(view)
+    options = [
+        o
+        for o in choices
+        if o.startswith(
+            (
+                "MOVE ",
+                "GO ",
+                "Shipment · ",
+                "Form a travelling",
+                "Invite nearby",
+                "Accept party",
+                "Decline party",
+                "Try to mend",
+                "Take a defensive",
+            )
+        )
+    ]
+    if view["speech_actions"] and not seat.get("act_next"):
+        options.append("say")
+    options.append("WAIT")
+    target, goal = bearing(ctx, job, closing)
+    steps = seat.get("footprints", [])
+    repeated = len(steps) >= 4 and len(set(tuple(x) for x in steps[-6:])) <= 3
+    route = next((p["action"] for p in ctx["places"] if p["name"] == target), None)
+    # Only the named public road, the inn and first-hand clues can supply directions.
+    # Never expose an unseen landmark as a GO command.
+    if not route and target not in ctx["here"]:
+        x, y = SITES[target]
+
+        def distance(pos: Data) -> int:
+            return abs(x - pos["x"]) + abs(y - pos["y"])
+
+        here = ctx["position"]
+        via = min(
+            (p for p in ctx["places"] if distance(p) < distance(here)), key=distance, default=None
+        )
+        if via:
+            route = via["action"]
+            goal += f" The way to {target} leads via {via['name']}."
+        else:
+            route = next(
+                (
+                    step
+                    for step, better in (
+                        ("MOVE east", x > here["x"]),
+                        ("MOVE west", x < here["x"]),
+                        ("MOVE north", y < here["y"]),
+                        ("MOVE south", y > here["y"]),
+                    )
+                    if better and step in options
+                ),
+                None,
+            )
+    ctx.update(
+        name=name,
+        job=job,
+        card={
+            k: card[k]
+            for k in ("species", "background", "class_name", "backstory", "motives", "bonds")
+            if k in card
+        },
+        your_last_lines=seat.get("recent_lines", []),
+        recent_steps=steps,
+        goal=goal
+        if closing
+        else goal + " Pursue this one delivery as a company. Offer help, tell others what you "
+        "know and carry through promises. A spoken claim does not perform work. Choose "
+        "a Shipment action to do the work. Don't invent evidence. You're free to decline, "
+        "split up, wait or take another path. "
+        + ("You are retracing your steps. Change approach." if repeated else ""),
+        suggested_route=route,
+        destination=target,
+        announce_trip=False,
+    )
+    # The offline rules controller is for a no-provider regression journey only.
+    # Hosted seats never substitute this choice when the provider fails.
+    priorities = (
+        "deliver",
+        "repair",
+        "cart",
+        "inspect",
+        "bargain",
+        "volunteer",
+        "ask",
+        "brace",
+        "carry",
+        "settle",
+    )
+    preferred = next(
+        (
+            key(k)
+            for k in priorities
+            if key(k) in options and not (k == "carry" and job.get("holding_cart"))
+        ),
+        route or "WAIT",
+    )
+    return ctx, options, (preferred, "")
+
+
+def cues(name: str, heard: list[str], job: Data, elapsed: float) -> dict[str, str]:
+    """Select only facts this NPC can know. Never give a model the unrevealed accident."""
+    if name == FOE:
+        return {
+            "wheel": "I saw the driver fighting a bad wheel. They meant to stop at East Culvert.",
+            "route": "If you follow the East Causeway, look for the turn down to East Culvert.",
+            "driver": "The driver was struggling with a wheel. I saw no reason to suspect them.",
+        }
+    if job.get("delivered"):
+        return {"partial": "I can use this. Should we settle for this much or wait for the rest?"}
+    result = {
+        "lead": "Rusk was on duty at East Causeway. Did anyone ask him about the cart?",
+        "meet": "If you're going together, the toll post is a good place to meet.",
+        "pay": "I'll pay a gold piece for the company and feed everyone who helped.",
+    }
+    if elapsed >= 85 * 60:
+        result["return"] = (
+            "Bring whatever you can salvage to the hearth. Even a little light will help."
+        )
+    return result

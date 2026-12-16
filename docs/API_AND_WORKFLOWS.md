@@ -30,6 +30,13 @@ from stopped exploration into the outing, and `retire` releases a stopped direct
 without completing the game. Administrator browser sessions only. The ordinary
 status response and feed never contain grants.
 
+Send `action=shipment` with the current `table` and `session` from stopped Explore
+to close the current sitting and open a new one for The Missing Shipment.
+`shipment_started` prevents relaunch. Phase `Shipment` accepts pause and resume.
+The host reserves a reward and the A2A scene presents a personal `shipment`
+notice with actions for that actor. Deliveries and payment appear in the feed
+only after the kernel accepts them.
+
 Send `action=hour` with the current `table` and `session` while the director is
 stopped in Explore. During play `pause_at` gives the expected UTC pause time.
 An early pause cancels this timer. A subsequent `start` is untimed. The per-role
