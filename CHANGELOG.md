@@ -1,5 +1,10 @@
 # Changelog
 
+- Last Lantern exploration now gives the DM recurring decisions when the company
+  retraces its steps or a task changes. Players can accept nearby work, choose
+  an approach and collect a reward. Added a timed hour, seat-specific backup
+  models for mixed tables and fresh observations after an unconfirmed step.
+
 - Continue a completed game from **Dungeon Master → Sessions** or restart the
   Last Lantern director with **Continue adventure**. The next session keeps the
   party, world and prior sheets. New playable saves can be loaded after switching

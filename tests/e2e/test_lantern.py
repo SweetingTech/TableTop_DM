@@ -139,13 +139,23 @@ def test_portable_lantern_outing(browser):
         expect(panel.get_by_role("button", name="Resume game")).to_be_visible(timeout=60_000)
         stale = dict(action="continue", table=final["id"], session=final["session"])
         assert context.request.post(url, data=stale).status == 409
+        assert context.request.post(url, data={**stale, "action": "hour"}).status == 409
+        click("Play for one hour")
+        expect(panel.get_by_text("Automatic pause at", exact=False)).to_be_visible(timeout=60_000)
+        click("Pause game")
+        expect(panel.get_by_role("button", name="Resume game")).to_be_visible(timeout=60_000)
+        assert "pause_at" not in context.request.get(url).json()
         click("Call the causeway meeting")
         expect(sheet).to_be_visible(timeout=540_000)
         second = context.request.get(url).json()
         assert second["phase"] == "Completed" and second["sheet"].count("arrival #") == 6
         assert second["sheet"] != final["sheet"]
         assert all((p["x"], p["y"]) == (0, 0) for p in second["roster"])
-        assert sum(e["name"] == "Mira" for e in second["feed"]) == 1
+        assert sum(e["name"] == "Mira" and e["text"] == welcome for e in second["feed"]) == 1
+        # The new chapter can announce work without repeating the first welcome.
+        assert any(
+            e["id"] > feed[-1]["id"] and "The drowned bell" in e["text"] for e in second["feed"]
+        )
         old = context.request.get(url, params={"replay": final["id"], "cursor": 0}).json()
         assert old["total"] == second["entries"]
         assert old["events"][0]["id"] == feed[0]["id"]

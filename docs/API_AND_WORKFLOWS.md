@@ -30,6 +30,15 @@ from stopped exploration into the outing, and `retire` releases a stopped direct
 without completing the game. Administrator browser sessions only. The ordinary
 status response and feed never contain grants.
 
+Send `action=hour` with the current `table` and `session` while the director is
+stopped in Explore. During play `pause_at` gives the expected UTC pause time.
+An early pause cancels this timer. A subsequent `start` is untimed. The per-role
+`audit` includes a `fallback` flag and model switch count for new decisions.
+
+An A2A observation can include **Accept quest** and **Claim quest** actions.
+Submit the exact action label and observed turn. The server binds the reference
+to the visible offer or personal task and rejects a stale menu.
+
 After closure, send `action=continue` with the current `table` and hosted
 `session` IDs. The host opens the next session in free exploration. A stale
 session ID is rejected. To load an entry marked `saved` in `archives`, send

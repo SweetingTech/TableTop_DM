@@ -2,7 +2,7 @@
 
 ## Portable Last Lantern
 
-Run `uv run python -m pytest tests/unit/kernel/test_lantern.py tests/unit/kernel/test_lantern_ledger.py tests/unit/cognition/test_expedition.py`.
+Run `uv run python -m pytest tests/unit/kernel/test_lantern.py tests/unit/kernel/test_lantern_story.py tests/unit/kernel/test_lantern_ledger.py tests/unit/cognition/test_expedition.py`.
 This covers announcement follow-through, duplicate speech, interruption, a transcript
 longer than the feed, scoped recall, private archives, replay and restart. For the browser test,
 use a **disposable** Compose install started with `--lantern` and change the initial
@@ -17,6 +17,10 @@ The same browser test continues the adventure, waits for autonomous activity,
 checks that a stale request fails, closes a second outing, then switches back
 from a disposable table. The session test in `tests/integration/test_agent_play.py`
 checks the previous notes, agent access and safe retries after application restart.
+The peer quest test also checks contact, acceptance, movement evidence, reward
+and receipt replay. The story tests shorten the timer, exercise rejected and stale
+decisions, verify a backup gets a new menu and replay an interrupted DM cue.
+The browser test starts a timed hour and pauses it early.
 
 For an optional live check on an isolated installation, configure the host's
 [OpenRouter and Ollama defaults](OPERATIONS.md#openrouter-defaults-and-artwork).

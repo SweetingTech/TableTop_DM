@@ -82,8 +82,9 @@ selected references. See the [mixed party guide](LAST_LANTERN.md#play-with-live-
 With a fallback model configured, an OpenRouter connection error, HTTP 401, 402, 403, 408, 429 or
 server error switches **subsequent** decisions on that profile to the host's Ollama
 endpoint for 120 seconds in that process. The next selection then tries OpenRouter again.
-The director also handles invalid hosted choices this way. It reads fresh state
-before asking the local model to decide. Other workflows retain their existing
+For an unusable decision on a mixed Last Lantern table, an OpenRouter seat can
+use its [configured backup](LAST_LANTERN.md#play-with-live-models) on a fresh turn.
+Other workflows retain their existing
 retry or deterministic fallback policy for the first failed decision.
 Provider tests and character reservations keep their requested model. The local endpoint
 receives no OpenRouter key. External A2A peers continue to run their own models.

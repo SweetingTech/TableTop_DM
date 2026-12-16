@@ -20,6 +20,11 @@ The director uses your [OpenRouter settings](docs/OPERATIONS.md#openrouter-defau
 automatically. Choose **Use six different models** for a mixed party or
 **Rules for everyone** to play without API charges.
 
+For unscripted travel, check **Explore until I call the meeting**. The DM watches
+for repeated routes and can introduce optional work. While paused in exploration,
+**Play for one hour** runs on the server and pauses the same table at the end.
+See [unattended play](docs/LAST_LANTERN.md#unattended-exploration).
+
 Use **Expand map** to follow the party live. **Context** keeps current play beside
 summaries, **Ledger** searches the recorded transcript, and **Replay** moves through
 past positions without affecting the game. See [watching an outing](docs/LAST_LANTERN.md#watch-and-review).

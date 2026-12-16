@@ -47,8 +47,7 @@ save, transcripts, account credentials and models stay on the original machine.
    session notes remain in **Dungeon Master → Sessions**.
 4. Use **Pause game** to stop. Choose **Resume game** to explore further or
    **Call the causeway meeting** for the closing outing. Free exploration lets
-   players choose their own actions. The demo DM speaks at scripted story beats.
-   It does not invent a new quest or automatically call that meeting in free play.
+   players choose their own actions. The DM can introduce new leads during play.
 
 To revisit an earlier table, pause the current game first. Under **Saved tables**,
 choose **Load table**, check the date and roster, then continue or resume. Loading
@@ -60,6 +59,24 @@ cannot restore control of a character.
 For a regular hosted game, open **Dungeon Master → Sessions** and select
 **Continue game** beside the latest finished session while the game is in the lobby.
 This starts the new session. Use the Last Lantern panel to run its dedicated director.
+
+## Unattended exploration
+
+Check **Explore until I call the meeting** before preparation, or continue a
+finished adventure. During Explore, pause and select **Play for one hour** for
+a timed run. The host shows the planned pause time. The director runs inside the
+app even with the tab closed. Keep Docker running and the host signed in. A
+request already in flight may need time to settle. After the hour, the same
+session stays available to resume. **Resume game** has no timer.
+
+The director checks for backtracking, quiet rounds, unresolved travel and changes
+in quest progress. It can stay quiet, let Mira or Rusk speak, or introduce one of
+six authored leads. Up to two new leads can be open for acceptance at once.
+The three follow-ups each require an earlier reward claim. Each offer gives
+the traveller a choice of two sites and a choice of contact to report back to.
+Players may ignore the offer or pursue something else. Watch for **Accepted**
+and **Claimed reward** in the feed. A spoken plan alone earns nothing.
+The closing causeway outing remains a separate host choice.
 
 ## Play with live models
 
@@ -86,11 +103,14 @@ in **AI providers**, then go back to Last Lantern and select that profile.
 | Vesper | Elf ranger mapping the harbor | `meta/muse-ember-1.1:free` |
 
 Under **Company**, **Last decision** shows which model actually returned a usable
-choice. If OpenRouter is unavailable or returns an unusable choice, the director
-checks the scene again and uses the configured local model. Keep Ollama running with
-that model installed. After two minutes the next decision can try OpenRouter again.
-Invalid replies can still cost money. Repeated errors can stop the director. Restore
-the provider, then resume the same game. A player may also choose to wait.
+choice. After an invalid or truncated choice, a mixed OpenRouter seat can use
+the Qwen or GLM preset already selected at the table for up to 72 player turns
+before trying its original model again. Look for **Backup**. The new model sees
+that character's fresh menu and personal context. It gets no other player's notes.
+An OpenRouter account or connection outage uses the configured local fallback
+for two minutes. Keep Ollama running with that model installed. Invalid replies
+can still cost money. A failed player decision in exploration leaves the rest
+of the company free to act. Independent A2A players keep their own controllers.
 
 ### Bring an independent player
 
