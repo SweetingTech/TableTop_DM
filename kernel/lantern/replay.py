@@ -157,6 +157,27 @@ class Ledger:
             recent = n % RECENT + RECENT if cutoff else n
             s.update(indexed=True, entries=n, through=seq, memory=dict(notes=notes, recent=recent))
 
+    def heard_lead(self, listener: str, since: int, place: str) -> str | None:
+        """Recall a lead beyond the rolling window, never a speaker ID or proof."""
+        with self.connect() as db:
+            rows = db.execute(
+                """SELECT h.frame FROM heard a JOIN history h ON h.n=a.n
+                   WHERE a.listener=? AND h.seq>=? AND instr(lower(h.frame),?)>0
+                   ORDER BY a.n DESC""",
+                (listener, since, place.lower()),
+            )
+            for (frame,) in rows:
+                line = json.loads(frame)
+                words = line["text"]
+                if (
+                    line["kind"] == SPEECH
+                    and line["name"] != listener
+                    and place.casefold() in words.casefold()
+                    and "?" not in words
+                ):
+                    return str(words)
+        return None
+
     def memories(self, listener: str, query: str) -> list[Data]:
         """A rolling personal recap and relevant originals. Never expose host summaries."""
         with self.connect() as db:

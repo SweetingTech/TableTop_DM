@@ -7,6 +7,15 @@ appropriate. The run projection tracks discovered clues per actor, distinct
 participants for cart repair, custody of each load and one settlement.
 The paid state records light, supper and any full-recovery provisions.
 Movement and speech alone cannot advance the cargo count.
+Only the speaker's own choice can commit a line. A listener may follow a
+reported lead without acquiring the interview, inspection or reward flags.
+
+For a durable peer turn, the disposable view loads the body's entire branch
+perception history including prior runs, with source events in sequence order.
+It retains that body's run commands across control epochs for exact retries and
+travel continuity. The usual identity checks, grant validation, projection
+checks and command authorization still run. This partial view cannot write
+replay offsets. Full hydration and snapshot reconstruction remain unfiltered.
 
 The [Last Lantern host](LAST_LANTERN.md) uses the manager's normal API for setup,
 NPC commands and session control. Seat operations use distinct A2A grants, offered

@@ -46,7 +46,9 @@ if TYPE_CHECKING:
 
 
 class PeerSnapshot(Protocol):
-    def __call__(self, *, auth_only: bool = False) -> SimulationApplication: ...
+    def __call__(
+        self, *, auth_only: bool = False, scope: ControlScope | None = None
+    ) -> SimulationApplication: ...
 
 
 class Connect(BaseModel):
@@ -233,7 +235,7 @@ class AgentPlay:
     def play(self, state: ControllerState, body: Play, token: str) -> dict[str, Any]:
         scope, actor = state.scope, state.executor_actor_id
         proposal_scope = CharacterProposalScope.model_validate(scope.model_dump())
-        source = self.peer_snapshot()
+        source = self.peer_snapshot(scope=scope)
         if (
             source.worlds[scope.world_id].canonical_branch_id != scope.branch_id
             or source.controller_states.get(scope.key) != state

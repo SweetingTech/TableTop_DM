@@ -1,3 +1,4 @@
+import threading
 import time
 import uuid
 
@@ -5,6 +6,9 @@ import pytest
 
 from cognition.projector import WorldEventProjector
 from kernel.api.app import create_app
+from kernel.lantern.company import dispatch
+from kernel.lantern.transport import Table
+from kernel.postgres_control_plane import PostgresControlPlane
 from tests.integration.test_campaign_checkpoint_retention import manual_capture
 from tests.integration.test_campaign_revision_resume import activate_from
 from tests.integration.test_controller_runner import setup
@@ -73,6 +77,37 @@ def test_shipment_keeps_private_witness_knowledge_across_restart(
     after = call(client, token, {"op": "observe"})
     assert "East Culvert" in after["scene"]["shipment"]["witness"]
     assert "discovery" not in after["scene"]["shipment"] and ask not in after["actions"]
+    # The private fast path must preserve the exact turn, including observations,
+    # history and the available actions, without importing other bodies' grants.
+    original = PostgresControlPlane.peer_snapshot
+    checked = []
+
+    def compare(db, source, *, auth_only=False, scope=None):
+        full = original(db, source, auth_only=auth_only)
+        if scope is not None:
+            seat_view = original(db, source, scope=scope)
+            expected = {
+                key: grant
+                for key, grant in full.perceptions.items()
+                if grant.world_id == scope.world_id
+                and grant.branch_id == scope.branch_id
+                and grant.observer_entity_id == scope.entity_id
+            }
+            assert expected and expected == seat_view.perceptions
+            assert set(seat_view.events) == {key[0] for key in expected}
+            history = [
+                entry
+                for entry in full.command_history[scope.branch_id]
+                if entry.proposal.run_id == scope.run_id
+                and entry.proposal.embodied_entity_id == scope.entity_id
+            ]
+            assert history and seat_view.command_history == {scope.branch_id: history}
+            checked.append(scope)
+        return full
+
+    monkeypatch.setattr(PostgresControlPlane, "peer_snapshot", compare)
+    assert call(client, token, {"op": "observe"}) == after
+    assert len(checked) == 1
 
 
 def test_peer_quest_tracks_contact_progress_and_reward_across_restart(
@@ -209,14 +244,36 @@ def test_peer_conversation_survives_restart_and_retry(
     observe = {"op": "observe"}
     client = app.test_client()
     first_menu = call(client, opener, observe)
+    before = call(client, listener, observe)
     assert first_menu["scene"]["heard_speech"] == []
     question = normal_speech(first_menu, "Have you seen Mira tonight?")
     receipt = call(client, opener, question)
     assert receipt["accepted"]
 
+    # A new question arrived during a decision. The host must wait for the
+    # listener's projection, see the changed conversation and drop the old line.
+    transport = Table("unused")
+    codes = []
+
+    def request(method, path, body=None, *, bearer=""):
+        assert method == "POST" and bearer == listener
+        result = client.post(
+            "/a2a", json=body, headers={"Authorization": "Bearer " + bearer, "A2A-Version": "1.0"}
+        ).get_json()
+        if "error" in result:
+            codes.append(result["error"]["code"])
+            projector.run_once(limit=1000)
+        return result
+
+    monkeypatch.setattr(transport, "call", request)
+    name = second[2]["name"]
+    host = dict(oil={}, seats={name: dict(key=listener)})
+    assert not dispatch(
+        host, transport, name, before, "say", "We should order supper.", False, threading.Event()
+    )
+    assert codes == [-32002] and host["oil"]["speech_stale"] == 1
     restarted = create_app(artifact_root=tmp_path).test_client()
     assert call(restarted, opener, question) == receipt
-    projector.run_once(limit=1000)
     other_menu = call(restarted, listener, observe)
     heard = other_menu["scene"]["heard_speech"]
     assert [(row["speaker"], row["text"]) for row in heard] == [(card["name"], question["text"])]

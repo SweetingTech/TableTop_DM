@@ -16,7 +16,7 @@ from kernel.lantern.intent import player_operation, remember
 from kernel.lantern.records import Scene
 from kernel.lantern.replay import Ledger
 from kernel.lantern.shipment import CULVERT, OPENING, cues, plan
-from kernel.lantern.transport import Data, HostError, Pending, Table
+from kernel.lantern.transport import Data, HostError, ObservationPending, Pending, Table
 
 
 def measure(s: Data, kind: str, seconds: float) -> None:
@@ -76,6 +76,15 @@ def receive(s: Data, name: str, result: Intent) -> None:
             s.get(k, {}).pop(name, None)
 
 
+def listeners(view: Data) -> list[tuple]:
+    """Include unidentified presences and status changes, without resolving identities."""
+    return [
+        (row["reference"], row.get("name"), row.get("position"), row.get("status"))
+        for row in view["scene"]["surroundings"]
+        if row["reference"] != "self"
+    ]
+
+
 def reaffirm(old: Data, now: Data, choice: str) -> str | None:
     """Never reuse old turn tokens. Rebind only unchanged, still legal intentions."""
     if old["turn"] == now["turn"]:
@@ -88,6 +97,24 @@ def reaffirm(old: Data, now: Data, choice: str) -> str | None:
         or old["scene"]["identity"] != now["scene"]["identity"]
         or old["scene"].get("shipment") != now["scene"].get("shipment")
     ):
+        return None
+    if choice == "say":
+        # Re-use words only when the speaker, possible listeners and everything
+        # said in the meantime still match. Rerun the actual speech checks below.
+        if (
+            old.get("speech_actions")
+            and old["speech_actions"] == now.get("speech_actions")
+            and old["scene"].get("heard_speech") == now["scene"].get("heard_speech")
+            and not a["danger"]
+            and listeners(old) == listeners(now)
+            and [k for k in old["actions"] if k.startswith("Shipment · ")]
+            == [k for k in now["actions"] if k.startswith("Shipment · ")]
+            and a["health"] == b["health"]
+            and a["parties"] == b["parties"]
+            and a["invitations"] == b["invitations"]
+            and a["places"] == b["places"]
+        ):
+            return choice
         return None
     if choice.startswith("GO "):
         route = next((p for p in a["places"] if p["action"] == choice), None)
@@ -109,6 +136,8 @@ def observe(s: Data, api: Table, name: str) -> Data:
     start = time.monotonic()
     try:
         view = api.peer(seat["key"], {"op": "observe"})
+    except ObservationPending:
+        raise
     except Pending:
         renew(api, s, seat)
         raise
@@ -132,6 +161,8 @@ def execute(
     start = time.monotonic()
     try:
         result = api.peer(seat["key"], op)
+    except ObservationPending:
+        raise
     except Pending:
         if op["action"].startswith("Try to take one step "):
             seat["blocked"] = dict(origin=travel_context(view)["position"], step=op["action"])
@@ -145,11 +176,53 @@ def execute(
     ):
         raise Pending()
     remember(seat, op)
+    if op.get("text"):
+        s["oil"]["speech_committed"] = s["oil"].get("speech_committed", 0) + 1
     seat["travelling"] = bool(op.get("destination"))
     if op["action"].startswith("Try to take one step "):
         pos = travel_context(view)["position"]
         seat["footprints"] = [*seat.get("footprints", []), [pos["x"], pos["y"]]][-6:]
     return True
+
+
+def dispatch(
+    s: Data,
+    api: Table,
+    name: str,
+    prior: Data,
+    action: str,
+    words: str,
+    unchanged: bool,
+    stop: threading.Event,
+) -> bool:
+    """Recheck once on explicit projection lag. Never retry an uncertain delivery."""
+    oil = s["oil"]
+    for attempt in range(2):
+        if stop.is_set():
+            return False
+        try:
+            if unchanged and attempt == 0:
+                # The server reconstructs the private scene and verifies the turn.
+                fresh = prior
+                oil["saved_observations"] = oil.get("saved_observations", 0) + 1
+            else:
+                fresh = observe(s, api, name)
+            confirmed = reaffirm(prior, fresh, action)
+            if not confirmed:
+                oil["stale"] = oil.get("stale", 0) + 1
+                if action == "say":
+                    oil["speech_stale"] = oil.get("speech_stale", 0) + 1
+                return False
+            accepted = execute(s, api, name, fresh, (confirmed, words), stop)
+            if accepted and action == "say" and fresh["turn"] != prior["turn"]:
+                oil["speech_rebound"] = oil.get("speech_rebound", 0) + 1
+            return accepted
+        except ObservationPending:
+            if attempt:
+                raise
+            oil["projection_rechecks"] = oil.get("projection_rechecks", 0) + 1
+            stop.wait(0.15)
+    return False
 
 
 def announce(s: Data, api: Table, stop: threading.Event, name: str, beat: str, words: str) -> None:
@@ -230,6 +303,10 @@ def direction(
         last = heard[-1] if heard else ""
         question = "?" in last and name.split()[0].lower() in last.lower()
         fresh = question and oil.get("answered", {}).get(name) != last
+        # An actual interview is a new opportunity for the witness to speak.
+        # Only a committed audible answer can inform bystanders.
+        interview = name == FOE and bool(job.interviewed) and not oil.get("interview_offered")
+        fresh = fresh or interview
         if elapsed < oil.get("cue_due", 90) and not fresh:
             continue
         if (
@@ -245,11 +322,14 @@ def direction(
         if not lines:
             continue
         oil.setdefault("answered", {})[name] = last
+        if interview:
+            oil["interview_offered"] = True
         oil["cue_due"] = elapsed + 180
         ctx = dict(
             name=name,
             heard=heard[-5:],
             lines=lines,
+            asked_about_the_cart=interview,
             minutes_into_adventure=int(elapsed // 60),
             goal="Answer as this witness or help a stalled search. Choose an appropriate "
             "line by its key, or WAIT. Never decide for a traveller. Keep the job small. "
@@ -289,6 +369,7 @@ def play(
     oil = s["oil"]
     start = time.monotonic() - oil.get("elapsed", 0)
     pending: dict[str, Future[Intent]] = {}
+    heads: dict[str, int] = {}
     due = dict.fromkeys(CAST, 0.0)
     resting: set[str] = set()
     with ThreadPoolExecutor(max_workers=2, thread_name_prefix="lantern-choice") as pool:
@@ -326,22 +407,35 @@ def play(
                     due[name] = time.monotonic() + 5
                     if intent.choice and not stop.is_set():
                         action, words = intent.choice
+                        if action == "say":
+                            oil["speech_chosen"] = oil.get("speech_chosen", 0) + 1
                         reflected = False
-                        if action == "WAIT":
+                        if action == "PASS":
+                            # Declining a conversation spends no engine turn.
+                            due[name] = time.monotonic()
+                        elif action == "WAIT":
                             resting.add(name)
                             due[name] = time.monotonic() + 20
                             reflected = True
                         elif job.paid and intent.view["scene"].get("shipment", {}).get("notice"):
                             oil["stale"] = oil.get("stale", 0) + 1
+                            if action == "say":
+                                oil["speech_stale"] = oil.get("speech_stale", 0) + 1
                         else:
-                            fresh = observe(s, api, name)
-                            confirmed = reaffirm(intent.view, fresh, action)
-                            if confirmed:
-                                if execute(s, api, name, fresh, (confirmed, words), stop):
-                                    due[name] = time.monotonic() + 5
-                                    reflected = action == "say"
+                            if dispatch(
+                                s,
+                                api,
+                                name,
+                                intent.view,
+                                action,
+                                words,
+                                heads[name] == scene.high,
+                                stop,
+                            ):
+                                due[name] = time.monotonic() + 5
+                                reflected = action == "say"
                             else:
-                                oil["stale"] = oil.get("stale", 0) + 1
+                                due[name] = time.monotonic() + 0.25
                         if (
                             job.paid
                             and reflected
@@ -368,30 +462,56 @@ def play(
                         blocked = seat.pop("blocked", None)
                         if blocked and travel_context(view)["position"] == blocked["origin"]:
                             view = after_rejection(view, {blocked["step"]})
+                        welcome = s.get("oil_beats", {}).get("welcome")
+                        if welcome and not job.paid:
+                            view["overheard_lead"] = ledger.heard_lead(name, welcome[0], CULVERT)
                         ctx, opts, default = plan(view, seat, name, job.paid)
                         trip = continuing(view)
-                        if trip and trip in opts and seat.get("travelling") and not blocked:
+                        if (
+                            trip
+                            and trip in opts
+                            and seat.get("travelling")
+                            and not blocked
+                            and not ctx.get("question_for_you")
+                        ):
                             if execute(s, api, name, view, (trip, ""), stop):
                                 oil["continued"] = oil.get("continued", 0) + 1
                                 due[name] = time.monotonic() + 5
                             break
-                        seat.pop("travelling", None)
                         if len(pending) >= 2 or opts == ["WAIT"]:
                             continue
+                        seat.pop("travelling", None)
                         s["turn"] += 1
                         if s["models"][name] != "rules":
+                            if ctx.get("overheard_lead") and not ctx["job"].get("witness"):
+                                oil["lead_users"] = sorted({*oil.get("lead_users", []), name})
+                            if topic := ctx.get("discussion"):
+                                seat.setdefault("exchanges", []).append(topic)
+                                if "question_for_you" in ctx:
+                                    seat["last_question"] = ctx["question_for_you"]
+                                oil["speech_offered"] = oil.get("speech_offered", 0) + 1
+                                opts = ["say", "PASS"]
                             ctx["older_memories"] = ledger.memories(
                                 name, "oil shipment " + str(ctx["here"])
                             )
+                        heads[name] = getattr(scene, "high", 0)
                         pending[name] = pool.submit(
                             decide, private_state(s), name, view, ctx, opts, default, models
                         )
                         oil["parallel"] = max(len(pending), oil.get("parallel", 0))
                         break
+            except ObservationPending:
+                # No controller step was spent. Yield to another due seat.
+                if name:
+                    due[name] = time.monotonic() + 0.5
+                oil["projection_waits"] = oil.get("projection_waits", 0) + 1
             except (OSError, Pending, ValueError):
                 if name:
                     due[name] = time.monotonic() + 5
                 oil["retries"] = oil.get("retries", 0) + 1
                 stop.wait(1)
+            oil["speech_unconfirmed"] = oil.get("speech_chosen", 0) - oil.get("speech_committed", 0)
             save()
-            stop.wait(0.2 if pending else 0.35)
+            # Don't sleep through a completed decision or a due traveller.
+            delay = min((due[n] for n in CAST if n not in pending), default=0) - time.monotonic()
+            stop.wait(0.05 if pending else max(0.01, min(delay, 0.35)))

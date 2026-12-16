@@ -543,6 +543,18 @@ class PostgresMindRepository:
         entity_id: uuid.UUID,
         actor_id: uuid.UUID,
     ) -> dict[str, Any]:
+        return self._read_mind(world_id, branch_id, entity_id, actor_id, audit=True)
+
+    def _read_mind(
+        self,
+        world_id: uuid.UUID,
+        branch_id: uuid.UUID,
+        entity_id: uuid.UUID,
+        actor_id: uuid.UUID,
+        *,
+        audit: bool = False,
+        event_id: uuid.UUID | None = None,
+    ) -> dict[str, Any]:
         with transaction(actor_id=actor_id, dsn=self.dsn) as connection:
             with connection.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cursor:
                 context = (str(world_id), str(branch_id), str(entity_id))
@@ -552,6 +564,30 @@ class PostgresMindRepository:
                     context,
                 )
                 mind = cursor.fetchone()
+                # The outbox consumer revises all beliefs, but checks duplicate
+                # observations only for this immutable source. Its writes append
+                # the new memory and never replace the existing collection.
+                if event_id is not None:
+                    cursor.execute(
+                        """SELECT * FROM cognition.observations
+                        WHERE world_id=%s AND branch_id=%s AND observer_entity_id=%s
+                        AND source_event_id=%s ORDER BY observed_at, id""",
+                        (*context, str(event_id)),
+                    )
+                    prior = cursor.fetchall()
+                    cursor.execute(
+                        """SELECT * FROM cognition.beliefs
+                        WHERE world_id=%s AND branch_id=%s AND entity_id=%s
+                        ORDER BY updated_at, id""",
+                        context,
+                    )
+                    return dict(
+                        mind_state=mind,
+                        observations=prior,
+                        beliefs=cursor.fetchall(),
+                        memories=[],
+                        relationships=[],
+                    )
                 collections: dict[str, list[dict[str, Any]]] = {}
                 for name, column, ordering in (
                     ("observations", "observer_entity_id", "observed_at, id"),
@@ -566,19 +602,21 @@ class PostgresMindRepository:
                     )
                     collections[name] = [dict(item) for item in cursor.fetchall()]
                 cursor.execute(
-                    """SELECT * FROM cognition.belief_evidence
-                    WHERE world_id=%s AND branch_id=%s AND entity_id=%s
-                    ORDER BY created_at, id""",
-                    context,
-                )
-                collections["belief_evidence"] = [dict(item) for item in cursor.fetchall()]
-                cursor.execute(
                     """SELECT * FROM cognition.relationships
                     WHERE world_id=%s AND branch_id=%s AND source_entity_id=%s
                     ORDER BY target_entity_id""",
                     context,
                 )
                 relationships = [dict(item) for item in cursor.fetchall()]
+                if not audit:
+                    return dict(mind_state=mind, **collections, relationships=relationships)
+                cursor.execute(
+                    """SELECT * FROM cognition.belief_evidence
+                    WHERE world_id=%s AND branch_id=%s AND entity_id=%s
+                    ORDER BY created_at, id""",
+                    context,
+                )
+                collections["belief_evidence"] = [dict(item) for item in cursor.fetchall()]
                 cursor.execute(
                     """SELECT * FROM cognition.relationship_changes
                     WHERE world_id=%s AND branch_id=%s AND source_entity_id=%s
@@ -601,6 +639,20 @@ class PostgresMindRepository:
             "decisions": decisions,
         }
 
+    def load_event_input(
+        self,
+        *,
+        world_id: uuid.UUID,
+        branch_id: uuid.UUID,
+        entity_id: uuid.UUID,
+        actor_id: uuid.UUID,
+        event_id: uuid.UUID,
+    ) -> tuple[MindState, tuple[Observation, ...]]:
+        """Only for applying one event. Never use this partial mind for decisions."""
+        payload = self._read_mind(world_id, branch_id, entity_id, actor_id, event_id=event_id)
+        state, prior, _ = self._decode_projection(entity_id, payload)
+        return state, prior
+
     def load_projection(
         self,
         *,
@@ -614,12 +666,16 @@ class PostgresMindRepository:
         tuple[tuple[uuid.UUID, RelationshipVector], ...],
     ]:
         """Load the branch-scoped subjective projection used by live cognition."""
-        payload = self.inspect(
-            world_id=world_id,
-            branch_id=branch_id,
-            entity_id=entity_id,
-            actor_id=actor_id,
+        return self._decode_projection(
+            entity_id, self._read_mind(world_id, branch_id, entity_id, actor_id)
         )
+
+    @staticmethod
+    def _decode_projection(
+        entity_id: uuid.UUID, payload: dict[str, Any]
+    ) -> tuple[
+        MindState, tuple[Observation, ...], tuple[tuple[uuid.UUID, RelationshipVector], ...]
+    ]:
         mind = payload["mind_state"] or {}
         beliefs = tuple(
             Belief(

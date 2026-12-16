@@ -16,6 +16,8 @@ model offline. See [Library uploads and lookup](docs/API_AND_WORKFLOWS.md#privat
 To play [The Missing Shipment](docs/LAST_LANTERN.md#the-missing-shipment),
 pause **Explore** in Last Lantern and start a new session with the same six.
 They can investigate, recover cargo together and bring it back for a reward.
+Hosted companions can answer each other, pass on a lead they heard or stay
+quiet. Follow their decisions on the expanded map and in the session feed.
 
 For a fresh [six-player Last Lantern game](docs/LAST_LANTERN.md), start Docker and run
 `python scripts/manage.py start --lantern`. Open **Admin Dashboard → Last Lantern**,

@@ -49,6 +49,16 @@ def propose(
         "The only valid action strings are " + json.dumps(choices)
     )
     speech_only = choices in (["say"], ["STAND_DOWN"])
+    if context.get("discussion"):
+        guide += (
+            ". Take a moment with your companions before acting. Decide whether you have "
+            "something useful to say. Choose say to address a nearby companion by name in "
+            "your own voice. Respond to what you heard, share new information, offer a plan "
+            "or ask for specific help. Don't invent facts or speak for anyone else. "
+            "A promise is not proof that work has started. Check your job and goal first. "
+            "If you saw an empty shelter, don't suggest loading crates there again. "
+            "Choose PASS with empty text to skip talking and get on with your next move."
+        )
     if context.get("announce_trip"):
         guide += (
             ". When travelling use GO with the exact route key and empty text. "
@@ -210,8 +220,8 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-4",
-        policy="outing-3",
+        prompt="lantern-5" if context.get("discussion") else "lantern-4",
+        policy="shipment-2" if "job" in context else "outing-3",
     )
     return decision
 
