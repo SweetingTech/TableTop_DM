@@ -22,7 +22,7 @@ from kernel.contracts import (
     EventEnvelopeV2,
     RunKind,
 )
-from kernel.control import ControllerState
+from kernel.control import ControllerState, ControlScope
 from kernel.database import transaction
 from kernel.errors import BranchIsolationError
 from kernel.perception_contracts import PerceptionGrant
@@ -419,11 +419,15 @@ class PostgresControlPlane:
         self._hydrate(simulation, purpose="full")
 
     def peer_snapshot(
-        self, source: SimulationApplication, *, auth_only: bool = False
+        self,
+        source: SimulationApplication,
+        *,
+        auth_only: bool = False,
+        scope: ControlScope | None = None,
     ) -> SimulationApplication:
         """Build a disposable A2A view without modifying the shared replay history."""
         fresh = SimulationApplication(source.snapshot_store.root)
-        self._hydrate(fresh, purpose="peer_auth" if auth_only else "peer_turn")
+        self._hydrate(fresh, purpose="peer_auth" if auth_only else "peer_turn", scope=scope)
         # Never persist snapshot offsets calculated from a filtered command history.
         fresh.configure_durable(source.durable_repository, self.load_projection)
         fresh.goal_input_reader = source.goal_input_reader
@@ -434,7 +438,10 @@ class PostgresControlPlane:
         simulation: SimulationApplication,
         *,
         purpose: Literal["full", "peer_auth", "peer_turn"],
+        scope: ControlScope | None = None,
     ) -> None:
+        if scope is not None and purpose != "peer_turn":
+            raise ValueError("only private turns may filter observer history")
         if self.actor_id is None:
             raise RuntimeError("control plane must be synchronized before hydration")
         simulation.command_history.clear()
@@ -659,18 +666,32 @@ class PostgresControlPlane:
                         contract_version=row["contract_version"],
                     )
 
-                # The current projection includes all clock effects. Retain every
-                # perceptible event in ledger order, including any perceived ticks.
+                # A seat needs every frozen grant on this branch, including prior
+                # runs and perceived ticks. Never truncate to a time window or
+                # infer the audience from today's positions. Full replay is separate.
+                observer = (
+                    (str(scope.world_id), str(scope.branch_id), str(scope.entity_id))
+                    if scope
+                    else ()
+                )
+                audience = " WHERE world_id=%s AND branch_id=%s AND observer_entity_id=%s"
+                event_filter = (
+                    " WHERE event.event_id IN (SELECT event_id FROM sim.event_perceptions"
+                    + audience
+                    + ")"
+                    if scope
+                    else " WHERE %s OR event.event_type <> 'tabletop.clock.tick'"
+                    " OR event.event_id IN (SELECT event_id FROM sim.event_perceptions)"
+                )
                 cursor.execute(
                     """
                     SELECT event.*, event.observed_by::text[] AS observed_by,
                            event.visible_to::text[] AS visible_to
                     FROM sim.events event
-                    WHERE %s OR event.event_type <> 'tabletop.clock.tick'
-                       OR event.event_id IN (SELECT event_id FROM sim.event_perceptions)
-                    ORDER BY event.seq_id
-                    """,
-                    (full_history,),
+                    """
+                    + event_filter
+                    + " ORDER BY event.seq_id",
+                    observer or (full_history,),
                 )
                 event_fields = set(EventEnvelopeV2.model_fields)
                 for row in cursor.fetchall():
@@ -689,14 +710,22 @@ class PostgresControlPlane:
                            payload_overrides, reason_codes, resolver_version,
                            spatial_context_hash
                     FROM sim.event_perceptions
-                    ORDER BY event_id, observer_entity_id
                     """
+                    + (audience if scope else "")
+                    + " ORDER BY event_id, observer_entity_id",
+                    observer,
                 )
                 for row in cursor.fetchall():
                     grant = PerceptionGrant.model_validate(dict(row))
                     simulation.perceptions[(grant.event_id, grant.observer_entity_id)] = grant
 
-                # A clock tick is never a player decision or a peer's retry.
+                # Keep all controller epochs for retries and journey resumption.
+                command_filter = (
+                    " WHERE command.world_id=%s AND command.branch_id=%s"
+                    " AND command.embodied_entity_id=%s AND command.run_id=%s"
+                    if scope
+                    else " WHERE %s OR command.command_type <> 'tabletop.clock.tick'"
+                )
                 cursor.execute(
                     """
                     SELECT command.*, event.decision_trace_id,
@@ -707,10 +736,10 @@ class PostgresControlPlane:
                       ON event.run_id = command.run_id
                      AND event.actor_id = command.actor_id
                      AND event.idempotency_key = command.idempotency_key
-                    WHERE %s OR command.command_type <> 'tabletop.clock.tick'
-                    ORDER BY command.branch_id, command.seq_id
-                    """,
-                    (full_history,),
+                    """
+                    + command_filter
+                    + " ORDER BY command.branch_id, command.seq_id",
+                    (*observer, str(scope.run_id)) if scope else (full_history,),
                 )
                 for row in cursor.fetchall():
                     branch_id = _uuid(row["branch_id"])

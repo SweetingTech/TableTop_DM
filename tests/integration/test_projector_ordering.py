@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from uuid import UUID
 
 import pytest
 
@@ -95,6 +96,23 @@ def test_branch_head_blocks_later_observations_until_retry(
         assert cursor.rowcount == 1
     assert second.run_once(topic=topic) == 3
     assert observations() == set(event_ids)
+    observer = UUID(card["entity_id"])
+    grant = next(g for g in head.perceptions if g.observer_entity_id == observer)
+    principal = grant.controller_actor_id or first._projection_actor(head.event.world_id)
+    context = dict(
+        world_id=head.event.world_id,
+        branch_id=head.event.branch_id,
+        entity_id=observer,
+        actor_id=principal,
+    )
+    full, history, _ = first.repository.load_projection(**context)
+    partial, matching = first.repository.load_event_input(**context, event_id=head.event.event_id)
+    assert partial == full.model_copy(update={"memories": ()})
+    assert len(history) > len(matching) == 1
+    assert matching == tuple(row for row in history if row.source_event_id == head.event.event_id)
+    # Reprocessing either item cannot overwrite the other event or append duplicate memories.
+    project(head)
+    assert first.repository.load_projection(**context)[:2] == (full, history)
     api_command(
         admin,
         base,

@@ -1,5 +1,10 @@
 # Changelog
 
+- Faster private turns load the acting character's history and avoid duplicate
+  host observations. In The Missing Shipment, hosted players may speak to
+  companions, respond to questions and use leads they personally heard.
+  The host rechecks pending speech when another character acts.
+
 - [The Missing Shipment](docs/LAST_LANTERN.md#the-missing-shipment) starts a
   new session in the same harbor. Players can share clues, repair a cart together,
   or carry separate loads. The director overlaps decisions, checks movement

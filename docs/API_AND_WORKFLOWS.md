@@ -36,6 +36,11 @@ to close the current sitting and open a new one for The Missing Shipment.
 The host reserves a reward and the A2A scene presents a personal `shipment`
 notice with actions for that actor. Deliveries and payment appear in the feed
 only after the kernel accepts them.
+The hosted player can pass on a conversation opportunity without consuming
+a controller step. This choice stays local to the host. A2A clients still use
+`observe` and `act` with a matching turn and one of the offered actions.
+After an intervening receipt the host may submit speech against a fresh turn
+only if the conversation and perceived audience are unchanged.
 
 Send `action=hour` with the current `table` and `session` while the director is
 stopped in Explore. During play `pause_at` gives the expected UTC pause time.

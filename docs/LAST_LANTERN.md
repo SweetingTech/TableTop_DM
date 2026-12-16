@@ -77,6 +77,17 @@ This starts the new session. Use the Last Lantern panel to run its dedicated dir
    closing conversation or at the time limit. An unresolved job stays unresolved.
    The ledger keeps the original receipts for review.
 
+When companions are close enough to talk, hosted players can speak in their
+own words or pass. A player may ask for help, answer a companion or report
+a lead. Only a listener who actually heard a line can recall it later. Hearing
+where the cart may be gives them a reason to look there without everyone
+having to question Rusk. A report can be wrong. Each player still chooses
+whether to trust it, check with the witness, or go elsewhere.
+
+Use **Expand map** to follow the group. Compare the session feed with the
+tokens and cargo count. A promise to help is dialogue. Look for a subsequent
+receipt to see whether the player followed through.
+
 ## Unattended exploration
 
 Check **Explore until I call the meeting** before preparation, or continue a

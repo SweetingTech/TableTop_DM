@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import re
+
 from cognition.expedition import travel_choices, travel_context
 from domains.tabletop.shipment import LABELS
-from kernel.lantern.game import EAST, FOE, INN, SITES
+from kernel.lantern.game import CAST, EAST, FOE, INN, SITES
 from kernel.lantern.transport import Data
 
 CULVERT = "East Culvert"
@@ -46,9 +48,64 @@ def bearing(ctx: Data, job: Data, closing: bool) -> tuple[str, str]:
         return CULVERT, "Follow the evidence or tell a companion what you learned."
     if CULVERT in ctx["here"]:
         return CULVERT, "Consider investigating the immediate area before leaving."
+    if ctx.get("overheard_lead"):
+        return CULVERT, (
+            "You heard a possible lead about East Culvert. Weigh the actual words, including "
+            "any doubts. You can check it directly or compare notes rather than repeating "
+            "the same interview. It is hearsay, not a verified finding."
+        )
     if job.get("volunteered"):
         return EAST, "Meet the others at East Causeway. Ask Rusk, compare clues or scout ahead."
     return EAST, "Consider joining the company's search. Offer an idea or follow your own lead."
+
+
+def conversation(ctx: Data, seat: Data) -> str | None:
+    """One optional exchange per personal milestone, with room for a direct reply."""
+    if not ctx.get("nearby") or ctx["danger"] or seat.get("act_next"):
+        return None
+    here = ctx["position"]
+    company = [
+        row["name"]
+        for row in ctx["nearby"]
+        if row["name"] in CAST
+        and row["name"] != ctx["name"]
+        and sum((row["position"].get(k, 0) - here.get(k, 0)) ** 2 for k in ("x", "y", "z")) <= 64
+    ]
+    if not company:
+        return None
+    job = ctx["job"]
+    if not job.get("notice"):
+        return None
+    topic = "plans"
+    if job.get("carrying") or job.get("saw_empty_shelter"):
+        topic = "return"
+    elif job.get("holding_cart") or job.get("cart_repaired"):
+        topic = "transport"
+    elif job.get("discovery"):
+        topic = "recovery"
+    elif job.get("witness") or ctx.get("overheard_lead"):
+        topic = "lead"
+    # Limit side exchanges even when everyone keeps asking questions.
+    seen = seat.get("exchanges", [])
+    if topic in seen:
+        question = next(
+            (
+                line["text"]
+                for line in reversed(ctx["heard"])
+                if line["speaker"] in company
+                and "?" in line["text"]
+                and re.search(r"\b" + re.escape(ctx["name"]) + r"\b", line["text"], re.I)
+            ),
+            None,
+        )
+        if not question or question == seat.get("last_question"):
+            return None
+        topic = "reply-" + topic
+        if topic in seen:
+            return None
+        ctx["question_for_you"] = question
+    ctx["companions_nearby"] = company
+    return topic
 
 
 def plan(
@@ -56,6 +113,8 @@ def plan(
 ) -> tuple[Data, list[str], tuple[str, str]]:
     ctx = travel_context(view)
     job = dict(view["scene"].get("shipment", {}))
+    if not closing and view.get("overheard_lead"):
+        ctx["overheard_lead"] = view["overheard_lead"]
     if job.get("crates_here") == 0:
         seat["saw_empty_shelter"] = True
     if seat.get("saw_empty_shelter"):
@@ -130,8 +189,9 @@ def plan(
         recent_steps=steps,
         goal=goal
         if closing
-        else goal + " Pursue this one delivery as a company. Offer help, tell others what you "
-        "know and carry through promises. A spoken claim does not perform work. Choose "
+        else goal + " Pursue this one delivery as a company. Use what you heard to decide "
+        "who needs help and what work is already covered. Check the latest scene before "
+        "following a suggestion. Keep promises. Saying something won't do the work. Choose "
         "a Shipment action to do the work. Don't invent evidence. You're free to decline, "
         "split up, wait or take another path. "
         + ("You are retracing your steps. Change approach." if repeated else ""),
@@ -161,6 +221,8 @@ def plan(
         ),
         route or "WAIT",
     )
+    if "say" in options and (topic := conversation(ctx, seat)):
+        ctx["discussion"] = topic
     return ctx, options, (preferred, "")
 
 

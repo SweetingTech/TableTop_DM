@@ -717,10 +717,12 @@ def create_app(
         fresh.goal_input_reader = simulation.goal_input_reader
         return fresh
 
-    def peer_snapshot(*, auth_only: bool = False) -> SimulationApplication:
+    def peer_snapshot(
+        *, auth_only: bool = False, scope: ControlScope | None = None
+    ) -> SimulationApplication:
         if durable_control is None:
             return simulation
-        return durable_control.peer_snapshot(simulation, auth_only=auth_only)
+        return durable_control.peer_snapshot(simulation, auth_only=auth_only, scope=scope)
 
     def controller_minds(scope: ControlScope, actor_id: uuid.UUID) -> MindStore:
         if mind_repository is None:

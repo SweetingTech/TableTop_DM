@@ -12,11 +12,24 @@ time while the world worker progresses separately.
 
 In [The Missing Shipment](LAST_LANTERN.md#the-missing-shipment), two workers
 can deliberate on separate player observations. Only the host dispatches actions.
-It checks a new observation before acting and discards changed intentions unless
-the same destination or task remains unambiguous and relevant observations agree.
+With no intervening company receipt, the host sends the original decision straight
+to the server, which reconstructs the current private turn before committing.
+After another action, the host first asks for a fresh observation. It can rebind
+an unambiguous route or job step, or speech if the speaker, perceived company,
+conversation, health, parties, routes and speech menu still agree.
 Confirmed trips can advance a legal step while another seat deliberates.
 Directly heard speech wakes waiting seats. Host timings separate scene reads,
-queue delay, inference, observation, dispatch and submission.
+queue delay, inference, observation, dispatch and submission. The host also counts
+optional exchanges, speech choices, discarded drafts, committed lines and
+avoided observation requests.
+If the peer explicitly reports incomplete observations, the host allows one
+fresh check of the proposed action. Changed conversations invalidate the line.
+A transport failure or unavailable turn never authorizes an automatic resend.
+
+The outbox projector loads the observer's mind state and beliefs plus any
+observation already recorded for that source event. It appends the new
+memory without reloading earlier memories. Player decisions still use full
+subjective history. Inspection additionally loads evidence and audit records.
 
 In exploration, pacing uses the recent accepted path of each traveller, a turn
 counter and changes in the host's quest projection. A DM turn does not advance

@@ -3,8 +3,12 @@
 ## Portable Last Lantern
 
 Run `uv run python -m pytest tests/unit/kernel/test_shipment.py` for cargo,
-privacy, navigation and settlement. The agent-play integration suite also checks
-the witness action and its retry after restart. On a disposable installation,
+privacy, navigation, conversation, projection delays, redundant reads and
+settlement. The agent-play
+integration suite compares scoped and unscoped turn data and checks the witness
+action and its retry after restart. Run `tests/integration/test_projector_ordering.py`
+with the integration stack to check ordered delivery, event-specific duplicate
+detection, memory retention and handoff. On a disposable installation,
 `tests/e2e/test_lantern.py::test_shipment` starts a Rules session and checks
 the new session ID, the same world, joint participation, payment and automatic
 stop. It can close the current sitting. Never target a user's live table.
