@@ -10,6 +10,7 @@ from functools import partial
 
 from pydantic import BaseModel, Field, ValidationError
 
+from domains.tabletop.campaign.operator.adjudication import LiveAdjudicator
 from domains.tabletop.campaign.operator.planning import (
     OPERATOR_PROMPT_VERSION,
     OPERATOR_QUEST_PROMPT_VERSION,
@@ -153,6 +154,7 @@ class OperatorTaskRunner:
         self.provider_reader = provider_reader
         self.limits = limits or OperatorRunLimits.from_environment()
         self.references = references
+        self.adjudicator = LiveAdjudicator(tools, references)
         self.last_world: uuid.UUID | None = None
         self.heartbeat: WorkerHeartbeat | None = None
 
@@ -178,6 +180,14 @@ class OperatorTaskRunner:
         for world in next_world_visits(managed, self.last_world):
             self.last_world = world
             actor = principal_id(world)
+            branch = source.states.get(source.worlds[world].canonical_branch_id)
+            checks = branch.projections.get("tabletop.checks", {})
+            if any(
+                row.get("ask_dm") and row.get("outcome") == "PENDING" for row in checks.values()
+            ):
+                provider = self.current_provider()
+                if provider is not None:
+                    processed += self.adjudicator.visit(source, world, provider)
             lease = self.queue.claim(world, actor)
             if lease is None:
                 continue

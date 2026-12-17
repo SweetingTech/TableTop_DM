@@ -74,7 +74,17 @@ export type MapPresentation = {
   image_path: string | null;
 };
 
+export type PersonalCheck = {
+  run_id: string;
+  attempt_id: string;
+  outcome: "PENDING" | "WITHDRAWN" | "CLARIFY" | "UNSUPPORTED" | "SUCCESS" | "FAILURE" | "REFUSED" | "IMPOSSIBLE" | "COMPLICATION" | "SUGGEST";
+  message?: string;
+  roll: { ability: string; dice: number[]; total: number; skill?: string | null } | null;
+};
+
 export type PerceivedScene = {
+  last_check?: PersonalCheck;
+  dm_authorized?: boolean;
   experience_ready?: boolean;
   map_presentations?: MapPresentation[];
   observer_entity_id: string;
@@ -158,6 +168,8 @@ export type EventRecord = {
 };
 
 export type GameState = {
+  last_check?: PersonalCheck;
+  dm_authorized?: boolean;
   continuation_epoch?: number;
   experience_ready?: boolean;
   map_presentations?: MapPresentation[];

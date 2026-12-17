@@ -2,6 +2,21 @@
 
 ## General checks
 
+The live campaign operator visits pending opt-in attempts on the canonical
+branch under its world grant. It uses the configured operator model with a
+separate adjudication prompt. Only a bounded decision is accepted. This
+request cannot run the general instruction planner or arbitrary tools. The
+worker supplies identities, decision provenance, private book and lore hits
+and a fingerprint of the relevant scene. It rechecks access, the run, current
+request and references after inference. The handler checks the fingerprint
+again during commit. Ordinary speech, an invitation and an intention are
+separate commands.
+
+Player scenes expose a fixed question, a supported action suggestion or
+the character's own roll and outcome. The character's next deliberation
+receives its prior attempt in world terms. Book text, opposing rolls,
+provider responses and controller metadata stay outside that context.
+
 The player command records an intention. A nearby helper may volunteer through
 their own controller. The authorized human or service DM reads pending checks
 through world inspection and selects the terms of the ruling. Only the kernel

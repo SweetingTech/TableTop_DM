@@ -17,9 +17,9 @@ from cognition.choices import ChoiceProfile, weighted_choices, weighted_story_ro
 from cognition.context import CharacterContext, require_projected_experience
 from cognition.context import CharacterContextPending as CharacterContextPending
 from cognition.conversation import ReplySchedule
-from cognition.deliberation import DeliberationProvider
+from cognition.deliberation import IMPROVISE, DeliberationProvider
 from cognition.dialogue_generation import DialogueProvider, DialogueReceipt, generate_dialogue
-from cognition.engine import DecisionOutcome, DecisionRequest, LayeredDecisionEngine
+from cognition.engine import DecisionAction, DecisionOutcome, DecisionRequest, LayeredDecisionEngine
 from cognition.journeys import Journey
 from cognition.models import Observation
 from cognition.openai_compatible import DELIBERATION_PROMPT
@@ -27,6 +27,7 @@ from cognition.recovery import RecoveryConstraints, RecoveryReceipt
 from cognition.store import MindStore
 from domains.tabletop.character_actions import ACTION_CATALOG_VERSION
 from domains.tabletop.character_bindings import CharacterBinding
+from domains.tabletop.checks import ATTEMPT
 from kernel.application import SimulationApplication
 from kernel.contracts import BranchKind, DecisionOrigin
 from kernel.control import ControllerState
@@ -231,6 +232,8 @@ def propose_for_character(
     deliberation_kind: Literal["LOCAL_LLM", "HOSTED_LLM"] = "HOSTED_LLM",
     reply: ReplySchedule | None = None,
     recovery_constraints: RecoveryConstraints | None = None,
+    can_improvise: bool = False,
+    recent_attempt: dict | None = None,
 ) -> CharacterProposalReceipt:
     if (
         binding.scope != scope.key
@@ -277,6 +280,23 @@ def propose_for_character(
         )
     use_deliberation = deliberation_provider is not None and not (plan and plan.allowed_actions)
     situation = context.situation()
+    if recent_attempt is not None:
+        situation["recent_attempt"] = recent_attempt
+    offer = bool(
+        can_improvise
+        and use_deliberation
+        and actions
+        and controller
+        and not plan
+        and not reply
+        and not recovery
+    )
+    if offer:
+        actions += (
+            DecisionAction(
+                action=IMPROVISE, command_type=ATTEMPT, utility_factors={"requires_intent": -1.0}
+            ),
+        )
     story_opportunities = context.story_situation(actions)
     if story_opportunities:
         situation["story_opportunities"] = story_opportunities
@@ -294,10 +314,10 @@ def propose_for_character(
         situation=situation,
         actions=actions,
         allow_llm=use_deliberation,
-        novel_or_ambiguous=use_deliberation and bool(story_opportunities),
+        novel_or_ambiguous=use_deliberation and bool(story_opportunities or offer),
         utility_margin=0.15 if use_deliberation else 0,
         llm_runtime_kind=deliberation_kind,
-        prompt_contract_version=DELIBERATION_PROMPT,
+        prompt_contract_version=DELIBERATION_PROMPT + ("-approach-1" if offer else ""),
     )
     decision_engine = engine or LayeredDecisionEngine()
     outcome = (
@@ -305,6 +325,18 @@ def propose_for_character(
         if use_deliberation
         else decision_engine.decide(request)
     )
+    if offer and outcome.proposal.command_type == ATTEMPT:
+        if (
+            not outcome.deliberation
+            or not outcome.deliberation.used_model
+            or not outcome.deliberation.response.approach
+        ):
+            raise ValueError("Missing voluntary approach.")
+        approach = outcome.deliberation.response.approach
+        proposal = outcome.proposal.model_copy(
+            update={"parameters": {**approach.model_dump(), "ask_dm": True}}
+        )
+        outcome = outcome.model_copy(update={"proposal": proposal})
     scheduled = reply if outcome.proposal.command_type == "tabletop.dialogue.speak" else None
     if scheduled is not None:
         outcome = outcome.model_copy(

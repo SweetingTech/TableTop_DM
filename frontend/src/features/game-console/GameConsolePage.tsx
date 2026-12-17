@@ -4,7 +4,7 @@ import { useAppContext } from "../../app/AppContext";
 import { DefinitionList, PageHeader, Panel, Status } from "../../components/ui/Primitives";
 import { EmptyState, ErrorState, LoadingState, SourceNotice } from "../../components/ui/States";
 import type { EntitySummary, QuestSummary } from "../../core/api/types";
-import { proposeCommand, type CommandAcknowledgement, type ControlMode } from "./api";
+import { proposeCommand, type CheckRequest, type CommandAcknowledgement, type ControlMode } from "./api";
 import ControlPanel from "./ControlPanel";
 import { entityMapPosition, mapLayout } from "./mapPosition";
 import { uniqueObservations } from "./sceneRefresh";
@@ -53,7 +53,7 @@ function SceneConsole({ activeWorldId, selectedEntityId, onViewpointChange }: {
   const resource = useConsoleScene(activeWorldId, selectedEntityId, lastAction?.receipt ?? null);
   const { timeline } = resource;
   if (resource.data && lastAction && lastAction.timeline !== timeline) setLastAction(null);
-  return <TimelineConsole key={timeline} activeWorldId={activeWorldId} selectedEntityId={selectedEntityId}
+  return <TimelineConsole key={timeline + ":" + selectedEntityId} activeWorldId={activeWorldId} selectedEntityId={selectedEntityId}
     onViewpointChange={onViewpointChange} resource={resource}
     accepted={lastAction?.timeline === timeline ? lastAction.receipt : null}
     onAccepted={receipt => setLastAction({ timeline, receipt })} />;
@@ -83,6 +83,9 @@ function TimelineConsole({ activeWorldId, selectedEntityId, onViewpointChange, r
   const [focusedEntityId, setFocusedEntityId] = useState("");
   const [mapZone, setMapZone] = useState("");
   const [command, setCommand] = useState("");
+  const [goal, setGoal] = useState("");
+  const [method, setMethod] = useState("");
+  const [target, setTarget] = useState("");
   const [sending, setSending] = useState(false);
   const [commandError, setCommandError] = useState("");
   const [controlMode, setControlMode] = useState<ControlMode | "UNAVAILABLE">("HUMAN");
@@ -118,7 +121,10 @@ function TimelineConsole({ activeWorldId, selectedEntityId, onViewpointChange, r
 
   async function submitCommand(event: React.FormEvent) {
     event.preventDefault();
-    const text = command.trim();
+    await send(command.trim());
+  }
+
+  async function send(text: string | CheckRequest) {
     if (!text || !game || !canAct || sending) return;
     const submittedScope = scopeEpoch.current;
     setSending(true);
@@ -127,8 +133,12 @@ function TimelineConsole({ activeWorldId, selectedEntityId, onViewpointChange, r
       const result = await proposeCommand(activeWorldId, text, game, selectedViewpointId || undefined, controlEpoch);
       if (submittedScope !== scopeEpoch.current) return;
       onAccepted(result.data);
-      setCommand("");
-      restoreFocus.current = "command";
+      if (typeof text === "string") {
+        setCommand("");
+        restoreFocus.current = "command";
+      } else {
+        restoreFocus.current = "refresh";
+      }
       resource.reload();
     } catch (error) {
       if (submittedScope !== scopeEpoch.current) return;
@@ -225,6 +235,32 @@ function TimelineConsole({ activeWorldId, selectedEntityId, onViewpointChange, r
             {commandError ? <p className="field-error" role="alert">{commandError}</p> : null}
             <button className="button primary" type="submit" disabled={sending || !command.trim() || !canAct}><Send size={15} />{sending ? "Proposing…" : "Send proposal"}</button>
           </form>
+          {ownedViewpoint && game.run ? <section aria-label="DM ruling">
+            <h3>Try a different approach</h3>
+            {game.last_check && <div role="status" aria-live="polite">
+              <strong>{game.last_check.outcome.replaceAll("_", " ")}</strong>
+              {game.last_check.roll && <p>{game.last_check.roll.skill || game.last_check.roll.ability} · d20 [{game.last_check.roll.dice.join(", ")}] · Total {game.last_check.roll.total}</p>}
+              <p>{game.last_check.message}</p>
+            </div>}
+            {game.last_check?.outcome === "PENDING" ?
+              <button type="button" className="button secondary" disabled={!canAct || sending}
+                onClick={() => { if (game.last_check) void send({ withdraw: game.last_check.attempt_id }); }}>Withdraw attempt</button>
+              : <form className="command-form" onSubmit={event => {
+                event.preventDefault();
+                if (goal.trim() && method.trim()) void send({ goal: goal.trim(), method: method.trim(), target_id: target || undefined });
+              }}>
+                <p>Type or dictate what you want to try. Only your character’s attempt goes to the DM.</p>
+                <label>Goal<textarea required maxLength={300} rows={2} value={goal} onChange={event => setGoal(event.target.value)} placeholder="Find out whether the seal was broken" /></label>
+                <label>Method<textarea required maxLength={300} rows={2} value={method} onChange={event => setMethod(event.target.value)} placeholder="Examine the wax under a candle" /></label>
+                <label>Nearby target (optional)<select value={target} onChange={event => setTarget(event.target.value)}>
+                  <option value="">No character targeted</option>
+                  {game.entities.filter(item => item.entity_id !== selectedViewpointId && item.knowledge_state === "VISIBLE" && item.public_state?.zone_id === ownZone).map(item =>
+                    <option key={item.entity_id} value={item.entity_id}>{item.name}</option>)}
+                </select></label>
+                {!game.dm_authorized && <p>The AI DM is off for this world. A table DM can resolve your request manually.</p>}
+                <button type="submit" className="button primary" disabled={!canAct || sending || !goal.trim() || !method.trim() || (!!target && !game.entities.some(item => item.entity_id === target && item.knowledge_state === "VISIBLE"))}>Ask for a ruling</button>
+              </form>}
+          </section> : null}
           <p className="constitutional-note"><Crosshair size={15} />The model or operator proposes. The kernel validates and commits.</p>
         </Panel>
       </div>

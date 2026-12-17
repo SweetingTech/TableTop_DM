@@ -17,18 +17,53 @@ or authorized controller can use these commands.
 3. The DM can inspect `pending_checks` through `world.inspect`. Resolve
    using `tabletop.check.resolve` with the same IDs and no acting body.
    This requires world-wide read and entity control in the same world.
-   The granted campaign operator also has this tool. An AI adjudication
-   loop and a GUI for entering attempts are not part of this change.
+   The granted campaign operator also has this tool. Set `ask_dm` to
+   `true` for [automatic adjudication](#live-ai-rulings).
 4. Read the result through the DM receipt or the acting character's
    `GET /api/v2/worlds/{world_id}/branches/{branch_id}/entities/{entity_id}/scene?run_id={run_id}`.
    Only a controller receives `last_check`. It omits other rolls, difficulty,
    private text and RNG provenance. A ruling never substitutes for an action
    such as moving an item or accepting an invitation.
 
+## Live AI rulings
+
+1. Choose the AI DM model in **Admin Dashboard → AI providers**. An administrator
+   can grant access under **Campaign Console → AI DM permissions**. Enable the
+   AI DM for this world and save. Timeline permissions are unnecessary.
+2. Start a live session with an assigned character and the operator runner.
+   Open **Game Console** as the character's controller. In **Try a different
+   approach**, type or use your device's dictation to describe your **Goal**
+   and **Method**. Select an adjacent visible character only when relevant.
+   Press **Ask for a ruling**. Normal speech stays in the conversation.
+3. Read your result in the same panel. A clarification closes that attempt.
+   Edit the retained fields to answer it and submit a fresh attempt. A suggestion
+   points to a normal action, which you can choose or ignore. An unsupported
+   request, refusal or failed roll grants nothing. A separate consequence
+   still requires a legal action by an authorized participant.
+4. A pending request can be withdrawn. The table DM can resolve it directly.
+   An unavailable provider, revoked grant, paused world or moved participant
+   may leave it pending. Withdraw stale requests before trying again.
+
+The console sends `ask_dm: true`. The command API defaults to manual rulings.
+An operator grant enables the worker to pick up outstanding opted-in attempts
+on that world's active canonical timeline. A private request sends its goal,
+method, selected sheet and scene details and relevant private reference excerpts
+to the configured provider. Select a local operator model to keep inference on
+your machine. World managers can see the latest grounding pages under
+`world.inspect` → `check_sources`. Those are the sources supplied, not proof
+that every passage influenced the result. Each section contributes up to two hits.
+
+The worker handles one attempt per enabled world per pass. It makes at most
+three model calls for an attempt in the current worker process, including
+answers discarded after a scene change. A restart clears that backoff. Use one operator
+runner per installation. A retry may incur an additional provider charge.
+Ruling calls are distinct from queued campaign instruction planning. The
+planning reservation limit does not cover them.
+
 For example, the player can submit these attempt parameters.
 
 ```json
-{"goal":"Find a concealed seam","method":"Compare the grain across the panels"}
+{"goal":"Find a concealed seam","method":"Compare the grain across the panels","ask_dm":true}
 ```
 
 The DM can supply these resolution parameters using the IDs from the receipt.
@@ -197,6 +232,19 @@ for the envelope. Use `{"op":"observe"}` to obtain the turn, scene and menu. Ret
 `{"op":"act","turn":"…","action":"…"}` with optional `text` required only for speech.
 Transport context IDs carry no authority. Retry pending projections after a delay.
 Observe again on a stale choice. Take control through the usual handoff endpoint.
+
+If the menu offers `Try a new approach`, the agent can supply its own goal
+and method. The agent sends its latest observed turn. Do not combine an
+approach with speech or travel in the same operation.
+
+```json
+{"op":"act","turn":"<observed turn>","action":"Try a new approach","approach":{"goal":"Find a draft","method":"Watch the candle flame"}}
+```
+
+Observe again for `scene.recent_attempt`. Peers keep their own models.
+When using the internal character runner, a configured deliberation model
+may independently choose a new approach on an eligible turn. This does
+not enable freeform choices in a scenario's separate, restricted action menu.
 
 An A2A observation includes `speech_actions`, a subset of `actions`. With another visible,
 conscious character in the same zone, a ready peer may initiate a conversation or follow up

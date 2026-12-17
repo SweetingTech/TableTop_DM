@@ -25,16 +25,18 @@ from cognition.context import CharacterContext
 from cognition.control import REPLAN_LIMIT, ControllerRepository
 from cognition.conversation import due_reply
 from cognition.deliberation import DeliberationProvider
-from cognition.dialogue_generation import DialogueProvider
+from cognition.dialogue_generation import DialogueProvider, fiction
 from cognition.recovery import CharacterStalled, progress_constraints
 from cognition.store import MindStore
 from domains.tabletop.action_time import wait_seconds
+from domains.tabletop.campaign.operator.principal import grant_status, principal_id
 from domains.tabletop.character_bindings import CharacterBinding, CharacterBindingRepository
 from domains.tabletop.character_context import (
     ProfileReader,
     ResolvedCharacterContext,
     resolve_character_context,
 )
+from domains.tabletop.checks import latest
 from domains.tabletop.portal import PortalRepository
 from domains.tabletop.rules import incapacitated
 from domains.tabletop.spatial.service import build_perceived_scene
@@ -53,6 +55,22 @@ from kernel.errors import (
 from kernel.worker_status import WorkerHeartbeat
 from persona.models import CompiledPersona
 from population.routines import uses_offscreen_routine
+
+
+def attempt_context(source: SimulationApplication, scope: ControlScope) -> tuple[bool, dict | None]:
+    world = scope.world_id
+    active = grant_status(world, source.world_authorities.get((world, principal_id(world)))).enabled
+    current = latest(source.states.get(scope.branch_id), scope.run_id, scope.entity_id)
+    if not current:
+        return active, None
+    # Keep tools, thresholds, costs, books and controller details out of character knowledge.
+    return active and current.outcome != "PENDING", {
+        "goal": fiction(current.goal),
+        "method": fiction(current.method),
+        "outcome": current.outcome,
+        "clarify": current.question,
+        **({"possible_action": current.action} if current.action else {}),
+    }
 
 
 class CharacterDecisionService:
@@ -251,8 +269,11 @@ class CharacterDecisionService:
                         if getattr(planner, "runtime_kind", None) == "LOCAL_LLM"
                         else "HOSTED_LLM"
                     )
+            can_try, recent = attempt_context(source, scope)
             return partial(
                 propose_for_character,
+                can_improvise=can_try,
+                recent_attempt=recent,
                 scope=proposal_scope,
                 actor_id=actor_id,
                 key=key,
