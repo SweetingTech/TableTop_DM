@@ -133,6 +133,17 @@ def configure(proposal: CommandProposal, state: BranchState) -> CommandResult:
     ):
         raise ValueError("arrival needs a running clock, known body and place, and a bounded tick")
     already_arrived = arrival is not None and arrival.reached(state)
+    # Keep relationships across runs, never an instruction from the previous run.
+    cancellations = tuple(
+        StateDelta(
+            projection="tabletop.creatures",
+            entity_id=uuid.UUID(key),
+            operation="MERGE",
+            values={"order": None},
+        )
+        for key, row in sorted(state.projections.get("tabletop.creatures", {}).items())
+        if row.get("order") and row["order"]["run_id"] != str(proposal.run_id)
+    )
     clock = Clock(
         **request.model_dump(exclude={"expected_epoch", "wall_time", "paused"}),
         run_id=proposal.run_id,
@@ -146,6 +157,7 @@ def configure(proposal: CommandProposal, state: BranchState) -> CommandResult:
         result={"epoch": clock.epoch, "seconds": clock.seconds},
         deltas=(
             StateDelta(projection=CLOCK, operation="SET", values=clock.model_dump(mode="json")),
+            *cancellations,
         ),
         domain_tags=("operator", "clock_configuration"),
     )
@@ -182,6 +194,7 @@ def advance_result(
         "tabletop.population",
         "tabletop.population_transitions",
         "tabletop.routines",
+        "tabletop.creatures",
         "tabletop.obligations",
         "tabletop.spatial.positions",
         FACTIONS,

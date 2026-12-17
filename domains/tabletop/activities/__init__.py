@@ -417,6 +417,7 @@ def advance_activities(
     tuple[DivineOutcome, ...],
     tuple[StoryOutcome, ...],
 ]:
+    from domains.tabletop.creatures import advance_creatures
     from domains.tabletop.rest import boundaries as rest_boundaries
     from population.routines import advance_routines, reconcile_relevance
 
@@ -459,6 +460,7 @@ def advance_activities(
     for stop in sorted(stops):
         progress(state, stop, records)
         advance_routines(state, stop, records, cursor)
+        advance_creatures(state, stop)
         expire(state, stop)
         apply_weather(stop)
         # Reconcile without elapsed work so split and whole advances agree at the boundary.

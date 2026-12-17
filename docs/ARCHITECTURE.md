@@ -272,6 +272,19 @@ before deliberation. The provider can choose among the remaining actions. The fa
 uses the same menu. Refusals and truces keep their selected meaning even if a dialogue
 generator is configured. Human, stand-in and inbound agent turns keep their own decision paths.
 The worker submits a single action through the ordinary body, epoch and step fences.
+
+An existing NPC or creature body can opt into [creature behavior](../domains/tabletop/creatures.py).
+The private branch projection holds dispositions, independent links, a short-lived order and
+per-person care and response memories. Health, physical inventory, sensory profiles, observations
+and position remain on the original records. Neither ownership nor a relationship supplies
+simulation authority. Identifying a creature reveals only the observer's own connection.
+
+For autonomous turns the [creature policy](../cognition/creature_agency.py) replaces the
+resident menu. It uses the body's perceived scene, pinned risk tolerance, witnessed threats,
+relationship memory and learned trust. A reasoning creature with a genuine choice can use
+the bounded deliberation gateway. Only the creature's controller submits the answer.
+Subsequent movement uses ordinary movement commands. The clock handles unattended needs
+independently of worker and model availability.
 The party leader records the shared waypoint. Each member chooses whether to follow it and moves
 through the existing controlled-body rules. Shared cache contents come from explicit deposits at
 the cache site. Character knowledge still comes from each body's frozen observations.

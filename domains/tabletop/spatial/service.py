@@ -13,6 +13,7 @@ from domains.tabletop.quests import personal_quests, visible_quests
 from domains.tabletop.rules import available_melee_reach, dead, incapacitated, known_spells
 from domains.tabletop.spatial.perception import GridSpatialPerceptionResolver
 from domains.tabletop.spatial.scene import (
+    CreatureView,
     ObservationPresentation,
     PerceivedEntity,
     PerceivedScene,
@@ -113,6 +114,9 @@ def build_perceived_scene(
                     if "x" in position and "y" in position
                     else None
                 ),
+                creature=creature_view(state, observer_entity_id, entity_id)
+                if identified
+                else None,
                 position_confidence=confidence,
                 knowledge_state="VISIBLE",
                 detail_level=detail,
@@ -235,3 +239,27 @@ def build_perceived_scene(
         party_invitations=invitations,
     )
     return scene
+
+
+def creature_view(state, observer: uuid.UUID, target: uuid.UUID) -> CreatureView | None:
+    row = state.projections.get("tabletop.creatures", {}).get(str(target))
+    if not row:
+        return None
+    key = str(observer)
+    links = row["links"].get(key, ())
+    owner = row["owner_id"] == key
+    offered = row["offered_to"] == key
+    bond = row["bonds"].get(key, {})
+    if target != observer and not (links or owner or offered or bond):
+        return None
+    order = row["order"]
+    if order and target != observer and order["issuer_id"] != key:
+        order = None
+    return CreatureView(
+        owner=owner,
+        offered=offered,
+        links=links,
+        instruction=order["instruction"] if order else None,
+        pending_order_id=order["order_id"] if order and not order["accepted"] else None,
+        last_answer=bond.get("last_answer"),
+    )

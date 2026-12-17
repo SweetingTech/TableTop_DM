@@ -25,6 +25,7 @@ from cognition.choices import ChoiceProfile
 from cognition.context import CharacterContext
 from cognition.control import REPLAN_LIMIT, ControllerRepository
 from cognition.conversation import due_reply
+from cognition.creature_agency import creature_options
 from cognition.deliberation import DeliberationProvider
 from cognition.dialogue_generation import DialogueProvider, fiction
 from cognition.npc_agency import resident_options
@@ -39,6 +40,7 @@ from domains.tabletop.character_context import (
     resolve_character_context,
 )
 from domains.tabletop.checks import latest
+from domains.tabletop.creatures import CREATURES, Creature
 from domains.tabletop.portal import PortalRepository
 from domains.tabletop.rules import incapacitated
 from domains.tabletop.spatial.service import build_perceived_scene
@@ -208,6 +210,18 @@ class CharacterDecisionService:
         if wait_seconds(branch, scope.entity_id):
             raise BodyActionPending("body is still completing its previous action")
         if resident_turn:
+            raw = branch.projections.get(CREATURES, {}).get(str(scope.entity_id))
+            if raw:
+                row = Creature.model_validate(raw)
+                if row.order and row.order.run_id != scope.run_id:
+                    row = row.model_copy(update={"order": None})
+                context = creature_options(
+                    resolved.context,
+                    resolved.profile,
+                    row,
+                    lambda who: minds.relationship(scope.entity_id, who, branch_id=scope.branch_id),
+                )
+                return replace(resolved, context=context)
             now = (
                 branch.projections.get("tabletop.clock", {}).get("singleton", {}).get("seconds", 0)
             )
@@ -258,6 +272,13 @@ class CharacterDecisionService:
                 .projections.get("tabletop.entities", {})
                 .get(str(scope.entity_id), {})
             )
+            creature = (
+                source.states.get(scope.branch_id)
+                .projections.get(CREATURES, {})
+                .get(str(scope.entity_id))
+                if resident_turn
+                else None
+            )
             plan = (
                 select_character_plan(
                     resolved.context,
@@ -268,12 +289,12 @@ class CharacterDecisionService:
                         source, controller, proposal_scope, resolved.binding
                     ),
                 )
-                if controller is not None
+                if controller is not None and not creature
                 else None
             )
             reply = None
             recovery = None
-            if controller is not None:
+            if controller is not None and not creature:
                 reply = due_reply(
                     resolved.context, controller, source.events.get, now=datetime.now(UTC)
                 )
@@ -303,9 +324,18 @@ class CharacterDecisionService:
                         if getattr(planner, "runtime_kind", None) == "LOCAL_LLM"
                         else "HOSTED_LLM"
                     )
-            can_try, recent = attempt_context(source, scope)
+            can_try, recent = (False, None) if creature else attempt_context(source, scope)
+            if creature and not (
+                creature["intelligence"] == "REASONING"
+                and len(resolved.context.actions) > 1
+                and all(
+                    a.command_type == "tabletop.creature.answer" for a in resolved.context.actions
+                )
+            ):
+                deliberation = None
             return partial(
                 propose_for_character,
+                creature_turn=bool(creature),
                 resident_turn=resident_turn,
                 can_improvise=can_try,
                 recent_attempt=recent,

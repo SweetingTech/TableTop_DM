@@ -30,7 +30,14 @@ class MoveOrigin(BaseModel):
     z: int = 0
 
 
+class CreatureStep(BaseModel):
+    order_id: uuid.UUID | None
+    companion_id: uuid.UUID | None
+    expected_companion_position: MoveOrigin | None
+
+
 class MoveRequest(BaseModel):
+    creature_step: CreatureStep | None = Field(default=None, exclude_if=lambda value: value is None)
     dx: int = Field(ge=-1, le=1)
     dy: int = Field(ge=-1, le=1)
     expected_origin: MoveOrigin | None = Field(default=None, exclude_if=lambda value: value is None)
@@ -56,6 +63,10 @@ def move(proposal: CommandProposal, state: BranchState) -> CommandResult:
     if entity_id is None:
         raise ValueError("movement requires an embodied entity")
     request = MoveRequest.model_validate(proposal.parameters)
+    if request.creature_step:
+        from domains.tabletop.creatures import validate_step
+
+        validate_step(state, proposal, request.creature_step)
     if request.expected_quest_id is not None:
         quest = state.projections.get(QUESTS, {}).get(str(request.expected_quest_id), {})
         if (

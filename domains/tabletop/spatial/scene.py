@@ -36,6 +36,16 @@ class VisibleTradeOffer(BaseModel):
     unit_price: int = Field(ge=0)
 
 
+class CreatureView(BaseModel):
+    model_config = ConfigDict(frozen=True)
+    owner: bool
+    offered: bool
+    links: tuple[str, ...]
+    instruction: str | None
+    pending_order_id: uuid.UUID | None
+    last_answer: str | None
+
+
 class PerceivedEntity(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -59,6 +69,7 @@ class PerceivedEntity(BaseModel):
     trade_offers: tuple[VisibleTradeOffer, ...] = ()
     quest_offers: tuple[QuestView, ...] = ()
     quests: tuple[QuestView, ...] = ()
+    creature: CreatureView | None = None
 
 
 class ObservationPresentation(BaseModel):

@@ -1,5 +1,11 @@
 # Changelog
 
+- Existing NPC and creature bodies can remember several caregivers and decide whether
+  to follow, stay or roam. Owners can offer, transfer or give up ownership. Handler
+  permissions, companionship and controller assignments remain separate. The clock
+  advances needs while the owner is away. Setup uses the command API and existing
+  character controller. No migration is required.
+
 - Autonomous residents can reconsider an invitation or a travel plan, ask about wages,
   leave a party, change sides, offer a truce, yield or retreat. A speaker can voluntarily
   deliver the words of a resolved social check to a nearby listener. Only that listener

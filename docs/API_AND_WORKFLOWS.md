@@ -482,6 +482,61 @@ The model sees up to eight nearby invitations with their offered goals and local
 Absent or distant inviters leave room for nearby choices. The server owns the invitation ID,
 command parameters, and authorization.
 
+### Creatures and handlers
+
+Use the existing command API. This release has no dedicated creature editor.
+
+1. Configure the branch clock for the run. When forking a trial, bind its copied clock
+   to the new run before attempting a timed action. Choose a living, capable `NPC` or `CREATURE`
+   body with HP and a position. Keep its entity ID. For autonomous decisions, attach a
+   character card, pin its character persona and enable the body's autonomous controller
+   as for a resident. Start the clock, projector and character worker. Choose a creature
+   without an active population routine if you want this controller to handle offscreen turns.
+2. With `entity.control`, submit `tabletop.creature.configure` once. For an ownerless hound,
+   use the following parameters, replacing the placeholder with its existing UUID.
+
+   ```json
+   {
+     "target_id": "<hound>",
+     "intelligence": "REASONING",
+     "temperament": "STEADY",
+     "instinct": "SOCIAL",
+     "training": ["FOLLOW", "STAY"]
+   }
+   ```
+
+   Optional `owner_id` names another body. Intelligence can also be `INSTINCTIVE`.
+   Other temperaments are `TIMID` and `BOLD`. Other instincts are `EXPLORE` and `SHELTER`.
+   Limits are 64 creatures per branch and 64 linked or remembered contacts per creature.
+3. Grant a handler with `tabletop.creature.link` and parameters
+   `{"target_id":"<hound>","person_id":"<handler>","kind":"HANDLER","grant":true}`.
+   Use `false` to revoke only that link and cancel its outstanding order.
+   `TRAVEL` can guide social creatures toward a visible companion. `RIDER`, `SUMMONER`,
+   `MAGIC` and `CARETAKER` record independent relationships. Physical riding and timed
+   summons are separate work. These links never grant account or body control.
+4. From the adjacent handler's controlled body, send `tabletop.creature.order` with
+   `{"target_id":"<hound>","instruction":"FOLLOW"}`. Alternatives are `STAY` and `ROAM`.
+   Both participants must see each other and the creature must hear the signal.
+   A successful request returns `ASKED` and an `order_id`. Watch the visible entity's
+   `creature` view for `pending_order_id` and your own `last_answer`. Earlier answers can
+   remain visible while a new request is pending. The creature can refuse. A controller
+   answering directly uses `tabletop.creature.answer` with `order_id` and boolean `accept`
+   from the creature's body. The original request and any accepted instruction expire after
+   120 simulated seconds. The creature can wait with `tabletop.creature.wait` or take
+   ordinary steps. Only committed movement changes its position.
+5. To feed a hungry creature, use `tabletop.creature.care` with `target_id` from an
+   adjacent body carrying `food`. Each meal grants 20 trust and 10 loyalty to that
+   caregiver, both capped at 100. To adopt an ownerless creature, earn 20 trust and send
+   `tabletop.creature.ownership` with `target_id` and `action` set to `ADOPT`.
+   An owner can `ABANDON`, `OFFER` to a nearby `successor_id`, or `CANCEL` an offer.
+   The offered successor accepts with `ADOPT` while near both participants. Transfer
+   leaves independent handler grants intact. Revoke a grant explicitly when needed.
+
+The operator catalog exposes registration, links, care, ownership and requests with
+their normal authority checks. The creature's answer and wait are excluded from that menu.
+The DM can inspect traits and roles with `world.inspect`. Player scenes omit other
+people's relationships, private bond scores and unseen creatures' current activity.
+
 ### Playing with autonomous residents
 
 Use an NPC that has a character card, pinned character persona, authorized autonomous

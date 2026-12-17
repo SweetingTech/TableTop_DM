@@ -233,6 +233,12 @@ Party API tests cover redacted receipts, intended-recipient and body authority, 
 membership, ordinary and hostile exits, and causal reunion. The PostgreSQL test restarts the API
 around consent, verifies an exact retry, and rebuilds the recorded outcome through replay.
 The resident-runner cases use opposing persona traits to exercise acceptance and decline.
+For [creature behavior](verification/creature-agency.md), run
+`uv run python -m pytest tests/unit/kernel/test_creature_agency.py` and, with the isolated
+integration environment below, `uv run python -m pytest -m integration tests/integration/test_creature_agency.py`.
+These tests cover control, hearing, an order revoked during deliberation, ordinary travel,
+death saves, hunger, ownership and per-person memories. Durable tests rebuild the API
+against PostgreSQL, compare bodies and belongings and verify branch replay.
 For [resident decisions and social checks](verification/npc-agency.md), run
 `uv run python -m pytest tests/unit/kernel/test_npc_agency.py` and, with the
 integration environment below, `uv run python -m pytest -m integration tests/integration/test_npc_agency.py`.

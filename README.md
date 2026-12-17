@@ -115,6 +115,10 @@ See [continuing a campaign](docs/LAST_LANTERN.md#continue-a-finished-adventure).
   a watch party and left when its leader proposed burning the community garden.
   Members can agree on a waypoint, transfer leadership, contribute supplies, and share testimony
   within hearing distance.
+- The [creature API](docs/API_AND_WORKFLOWS.md#creatures-and-handlers) lets a handler ask
+  a nearby creature to follow, stay or roam. A creature can refuse, remember who fed it,
+  travel with a companion and eat from its own supplies while the party is away.
+  [Two local trials](docs/verification/creature-agency.md) show both acceptance and refusal.
 - The [unattended cast test](docs/verification/section-f/acceptance.md) verifies character recovery,
   conversation, weather interruptions, and a finite stopping condition with the production workers.
 - Commands, snapshots, replay, and isolated trials retain a history the DM can inspect. The
