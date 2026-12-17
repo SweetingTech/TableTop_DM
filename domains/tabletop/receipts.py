@@ -19,6 +19,7 @@ PRIVATE_PROJECTIONS = frozenset(
         "tabletop.harbor_shipment",
         "tabletop.trade_offers",
         "tabletop.parties",
+        "tabletop.creatures",
         "tabletop.party_invitations",
         FACTIONS,
         PLANS,
@@ -44,6 +45,7 @@ def present_command_result(result: CommandResult, *, include_private: bool) -> d
         for index, delta in enumerate(result.deltas)
         if campaign_setup
         or delta.projection in PRIVATE_PROJECTIONS
+        or ("creature" in result.domain_tags and delta.projection == "tabletop.entities")
         or (not result.accepted and delta.projection == CLOCK)
     }
     return result.model_dump(

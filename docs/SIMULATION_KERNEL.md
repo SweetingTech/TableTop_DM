@@ -232,6 +232,22 @@ follow agreement. Each resident acceptance pins the goal it read and requires bo
 invitation and the charter to still match. Changing sides requires separate exit and
 acceptance events. NPC turns use the versioned resident policy and the normal proposal ledger.
 
+Creature registration attaches a private `tabletop.creatures` record to an existing body.
+An order requires the issuer's controlled body, an explicit handler link, adjacent mutual
+visibility and a sound grant to the creature. The issuing event ID identifies the order.
+One unanswered request can be outstanding per creature. The answer checks run, ID, expiry
+and permission again. A follow step also checks its origin, the current order or travel link,
+the companion's identified position and ordinary movement rules. Loss of sight stops pursuit.
+
+Care spends one unit of food atomically with hunger relief and an individual trust memory.
+Replaying a receipt spends nothing further. Actual death removes live links and pending
+ownership or orders involving the dead participant. Memory and inventory persist through
+death. Zero HP during death saves keeps the relationship intact.
+Each simulated minute the clock advances hunger and fatigue for capable, otherwise idle
+creatures, skipping existing resident routines and active work. It can consume a ration
+from that body at four hours of hunger or reduce fatigue when ready. All changes use
+the normal projection deltas and replay ledger.
+
 Addressed speech requires mutual contact. A speaker can attach a single matching social
 roll to the exact attempted words. The kernel writes the speech and the private record's
 `voiced` flag in one command. The hearing grant includes the delivery cue only for the

@@ -17,6 +17,7 @@ from cognition.choices import ChoiceProfile, weighted_choices, weighted_story_ro
 from cognition.context import CharacterContext, require_projected_experience
 from cognition.context import CharacterContextPending as CharacterContextPending
 from cognition.conversation import ReplySchedule
+from cognition.creature_agency import VERSION as CREATURE_POLICY
 from cognition.deliberation import IMPROVISE, DeliberationProvider
 from cognition.dialogue_generation import DialogueProvider, DialogueReceipt, generate_dialogue
 from cognition.engine import DecisionAction, DecisionOutcome, DecisionRequest, LayeredDecisionEngine
@@ -236,6 +237,7 @@ def propose_for_character(
     can_improvise: bool = False,
     recent_attempt: dict | None = None,
     resident_turn: bool = False,
+    creature_turn: bool = False,
 ) -> CharacterProposalReceipt:
     if (
         binding.scope != scope.key
@@ -250,6 +252,8 @@ def propose_for_character(
     if not context.actions:
         raise ValueError("no supported character actions are currently available")
     policy = PROPOSAL_POLICY_VERSION + ("-" + RESIDENT_POLICY if resident_turn else "")
+    if creature_turn:
+        policy = PROPOSAL_POLICY_VERSION + "-" + CREATURE_POLICY
     identity = {
         "policy": policy,
         "scope": scope.model_dump(mode="json"),
@@ -262,11 +266,13 @@ def propose_for_character(
     seed = int(
         stable_hash({**identity, "run_seed": run_seed if run_seed is not None else 0})[:16], 16
     ) & ((1 << 63) - 1)
-    actions = weighted_choices(
-        weighted_actions(context.actions, behavior) if behavior else context.actions,
-        choices,
-    )
-    actions = weighted_story_routes(actions, context, choices)
+    actions = context.actions
+    if not creature_turn:
+        actions = weighted_choices(
+            weighted_actions(context.actions, behavior) if behavior else context.actions,
+            choices,
+        )
+        actions = weighted_story_routes(actions, context, choices)
     if plan is not None and plan.allowed_actions:
         actions = tuple(action for action in actions if action.action in plan.allowed_actions)
     recovery = None
@@ -320,6 +326,7 @@ def propose_for_character(
         novel_or_ambiguous=use_deliberation
         and bool(
             story_opportunities
+            or creature_turn
             or offer
             or (
                 resident_turn

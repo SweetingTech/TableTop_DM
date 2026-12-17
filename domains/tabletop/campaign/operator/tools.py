@@ -51,6 +51,11 @@ COMMAND_TOOLS = (
     "tabletop.divine.configure",
     "tabletop.divine.bless",
     "tabletop.party.create",
+    "tabletop.creature.configure",
+    "tabletop.creature.link",
+    "tabletop.creature.care",
+    "tabletop.creature.ownership",
+    "tabletop.creature.order",
     "tabletop.party.invite",
     "tabletop.party.respond",
     "tabletop.party.leave",
@@ -227,6 +232,21 @@ def world_facts(source: SimulationApplication, scope: ToolScope, state: BranchSt
         "deity_definitions": state.projections.get(DEFINITION, {})
         .get("singleton", {})
         .get("deities", ()),
+        "creatures": {
+            key: {
+                field: row[field]
+                for field in (
+                    "owner_id",
+                    "offered_to",
+                    "links",
+                    "training",
+                    "instinct",
+                    "intelligence",
+                    "temperament",
+                )
+            }
+            for key, row in state.projections.get("tabletop.creatures", {}).items()
+        },
         "parties": {
             key: {
                 field: row[field] for field in ("name", "member_ids", "leader_id") if field in row
