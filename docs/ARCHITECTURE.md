@@ -265,6 +265,13 @@ The scene presents the charter and membership to members and presents pending in
 to their intended recipient. Roster and controller access still require explicit authorization.
 The character runner and offscreen planner share the pinned character profile reader. It obtains
 character-purpose traits from the immutable blueprint, preserving motive choices after restart.
+During a resident's internal autonomous turn, [resident options](../cognition/npc_agency.py)
+combine those traits with the resident's validated experiences, branch-local relationships,
+due obligations and current perceived scene. The controller can reject unsafe invitations
+before deliberation. The provider can choose among the remaining actions. The fallback
+uses the same menu. Refusals and truces keep their selected meaning even if a dialogue
+generator is configured. Human, stand-in and inbound agent turns keep their own decision paths.
+The worker submits a single action through the ordinary body, epoch and step fences.
 The party leader records the shared waypoint. Each member chooses whether to follow it and moves
 through the existing controlled-body rules. Shared cache contents come from explicit deposits at
 the cache site. Character knowledge still comes from each body's frozen observations.

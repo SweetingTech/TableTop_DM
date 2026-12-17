@@ -49,6 +49,11 @@ def due_reply(
         if (
             observation.observer_entity_id != controller.entity_id
             or not speaker
+            or (
+                payload.get("directed")
+                and not payload.get("delivery")
+                and str(speaker) != str(controller.entity_id)
+            )
             or not isinstance(text, str)
             or not text.strip()
         ):

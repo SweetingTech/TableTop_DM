@@ -12,10 +12,12 @@ from tests.unit.kernel.test_world_time import NOW, api_command
 pytestmark = pytest.mark.unit
 
 
-def prepare_invited_resident(app, game=None, *, curious=False, max_steps=1, human_owner=False):
+def prepare_invited_resident(
+    app, game=None, *, curious=False, max_steps=1, human_owner=False, role="COMPANION"
+):
     game, _, resident_path, _, _ = configure_subjective(app, game, curious=curious)
     admin, player, player_card, player_path, run, resident, base = game
-    party_id, invite_id = create_and_invite(game)
+    party_id, invite_id = create_and_invite(game, role=role)
     context = admin.get(resident_path + "/context", query_string={"run_id": run})
     assert context.status_code == 200, context.get_json()
     situation = context.get_json()["situation"]

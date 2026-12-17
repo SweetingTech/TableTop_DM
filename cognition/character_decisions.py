@@ -22,6 +22,7 @@ from cognition.dialogue_generation import DialogueProvider, DialogueReceipt, gen
 from cognition.engine import DecisionAction, DecisionOutcome, DecisionRequest, LayeredDecisionEngine
 from cognition.journeys import Journey
 from cognition.models import Observation
+from cognition.npc_agency import VERSION as RESIDENT_POLICY
 from cognition.openai_compatible import DELIBERATION_PROMPT
 from cognition.recovery import RecoveryConstraints, RecoveryReceipt
 from cognition.store import MindStore
@@ -234,6 +235,7 @@ def propose_for_character(
     recovery_constraints: RecoveryConstraints | None = None,
     can_improvise: bool = False,
     recent_attempt: dict | None = None,
+    resident_turn: bool = False,
 ) -> CharacterProposalReceipt:
     if (
         binding.scope != scope.key
@@ -247,8 +249,9 @@ def propose_for_character(
         raise ValueError("a valid pinned character context is required")
     if not context.actions:
         raise ValueError("no supported character actions are currently available")
+    policy = PROPOSAL_POLICY_VERSION + ("-" + RESIDENT_POLICY if resident_turn else "")
     identity = {
-        "policy": PROPOSAL_POLICY_VERSION,
+        "policy": policy,
         "scope": scope.model_dump(mode="json"),
         "actor": str(actor_id),
         "key": key,
@@ -314,7 +317,18 @@ def propose_for_character(
         situation=situation,
         actions=actions,
         allow_llm=use_deliberation,
-        novel_or_ambiguous=use_deliberation and bool(story_opportunities or offer),
+        novel_or_ambiguous=use_deliberation
+        and bool(
+            story_opportunities
+            or offer
+            or (
+                resident_turn
+                and any(
+                    a.command_type.startswith("tabletop.party.") or a.action.startswith("Respond: ")
+                    for a in actions
+                )
+            )
+        ),
         utility_margin=0.15 if use_deliberation else 0,
         llm_runtime_kind=deliberation_kind,
         prompt_contract_version=DELIBERATION_PROMPT + ("-approach-1" if offer else ""),
@@ -349,7 +363,9 @@ def propose_for_character(
                 )
             }
         )
-    cadence = choices.speech_cadence if choices is not None else None
+    # A refusal or truce must not be rewritten into a different social decision.
+    fixed_response = resident_turn and outcome.trace.chosen_action.startswith("Respond: ")
+    cadence = choices.speech_cadence if choices is not None and not fixed_response else None
     if cadence is not None and outcome.proposal.command_type == "tabletop.dialogue.speak":
         parameters = outcome.proposal.parameters
         outcome = outcome.model_copy(
@@ -365,7 +381,11 @@ def propose_for_character(
             }
         )
     dialogue = None
-    if dialogue_provider is not None and outcome.proposal.command_type == "tabletop.dialogue.speak":
+    if (
+        dialogue_provider is not None
+        and not fixed_response
+        and outcome.proposal.command_type == "tabletop.dialogue.speak"
+    ):
         text, dialogue = generate_dialogue(
             context,
             outcome.proposal.parameters,
@@ -424,6 +444,7 @@ def propose_for_character(
         )
     outcome = outcome.model_copy(update={"trace": trace, "proposal": proposal})
     return CharacterProposalReceipt(
+        proposal_policy_version=policy,
         decision_id=decision_id,
         scope=scope,
         actor_id=actor_id,

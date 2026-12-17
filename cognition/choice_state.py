@@ -151,7 +151,7 @@ def choice_frame(
         if payload.get("speaker_entity_id") and isinstance(payload.get("text"), str):
             if str(payload["speaker_entity_id"]) == str(body.entity_id):
                 own_speech = index
-            else:
+            elif not payload.get("directed") or payload.get("delivery"):
                 other_speech = index
     threats = []
     support = []

@@ -233,6 +233,11 @@ Party API tests cover redacted receipts, intended-recipient and body authority, 
 membership, ordinary and hostile exits, and causal reunion. The PostgreSQL test restarts the API
 around consent, verifies an exact retry, and rebuilds the recorded outcome through replay.
 The resident-runner cases use opposing persona traits to exercise acceptance and decline.
+For [resident decisions and social checks](verification/npc-agency.md), run
+`uv run python -m pytest tests/unit/kernel/test_npc_agency.py` and, with the
+integration environment below, `uv run python -m pytest -m integration tests/integration/test_npc_agency.py`.
+These cases cover an altered charter during deliberation, voluntary changes of
+allegiance, pay negotiations, masked speech, morale, application restart and replay.
 The durable case restarts the worker after handoff and checks the committed `NPC_POLICY` response.
 Party coordination tests exercise separately authorized leadership, plan changes, travel agreement,
 normal movement, cache deposits and local withdrawals, and the effect of distance on testimony.

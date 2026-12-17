@@ -179,6 +179,15 @@ class GridSpatialPerceptionResolver:
                 controller = proposal.actor_id
             allowed_fields = emission.allowed_payload_fields
             overrides = emission.payload_overrides
+            if (
+                proposal.command_type == "tabletop.dialogue.speak"
+                and allowed_fields
+                and "delivery" in allowed_fields
+            ):
+                # The addressed listener alone can use the delivery cue, and only if heard.
+                address = proposal.parameters.get("address") or {}
+                if str(address.get("listener_id")) != str(entity_id):
+                    allowed_fields = tuple(name for name in allowed_fields if name != "delivery")
             if proposal.command_type in {
                 "tabletop.combat.attack",
                 "tabletop.magic.invoke",
