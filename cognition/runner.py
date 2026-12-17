@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 import uuid
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, datetime
 from functools import partial
 from typing import Literal
@@ -26,6 +27,7 @@ from cognition.control import REPLAN_LIMIT, ControllerRepository
 from cognition.conversation import due_reply
 from cognition.deliberation import DeliberationProvider
 from cognition.dialogue_generation import DialogueProvider, fiction
+from cognition.npc_agency import resident_options
 from cognition.recovery import CharacterStalled, progress_constraints
 from cognition.store import MindStore
 from domains.tabletop.action_time import wait_seconds
@@ -54,6 +56,7 @@ from kernel.errors import (
 )
 from kernel.worker_status import WorkerHeartbeat
 from persona.models import CompiledPersona
+from population.life import due_obligation
 from population.routines import uses_offscreen_routine
 
 
@@ -168,6 +171,7 @@ class CharacterDecisionService:
         actor_id: uuid.UUID,
         *,
         autonomous: bool,
+        resident_turn: bool = False,
     ) -> ResolvedCharacterContext:
         proposal_scope = CharacterProposalScope.model_validate(scope.model_dump())
         require_character_proposal_authority(source, proposal_scope, actor_id)
@@ -203,6 +207,24 @@ class CharacterDecisionService:
             raise BodyIncapacitated("body is incapacitated")
         if wait_seconds(branch, scope.entity_id):
             raise BodyActionPending("body is still completing its previous action")
+        if resident_turn:
+            now = (
+                branch.projections.get("tabletop.clock", {}).get("singleton", {}).get("seconds", 0)
+            )
+            context = resident_options(
+                resolved.context,
+                resolved.profile,
+                relationship=lambda who: minds.relationship(
+                    scope.entity_id, who, branch_id=scope.branch_id
+                ),
+                obligation=due_obligation(branch, str(scope.entity_id), now) is not None,
+                event_order={
+                    key: index
+                    for index, (key, event) in enumerate(source.events.items())
+                    if event.run_id == scope.run_id and event.branch_id == scope.branch_id
+                },
+            )
+            return replace(resolved, context=context)
         return resolved
 
     def decide(
@@ -217,7 +239,19 @@ class CharacterDecisionService:
 
         def prepare() -> Callable[[], CharacterProposalReceipt]:
             source = self.snapshot()
-            resolved = self.resolve_turn(source, scope, actor_id, autonomous=controller is not None)
+            entity = source.entities.get((scope.branch_id, scope.entity_id))
+            resident_turn = (
+                controller is not None
+                and entity is not None
+                and entity.entity_type != "PLAYER_CHARACTER"
+            )
+            resolved = self.resolve_turn(
+                source,
+                scope,
+                actor_id,
+                autonomous=controller is not None,
+                resident_turn=resident_turn,
+            )
             assert resolved.binding is not None and resolved.profile is not None
             body = (
                 source.states.get(scope.branch_id)
@@ -272,6 +306,7 @@ class CharacterDecisionService:
             can_try, recent = attempt_context(source, scope)
             return partial(
                 propose_for_character,
+                resident_turn=resident_turn,
                 can_improvise=can_try,
                 recent_attempt=recent,
                 scope=proposal_scope,

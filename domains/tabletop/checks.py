@@ -140,6 +140,7 @@ class Roll(Test):
 
 
 class Record(Reference, Attempt):
+    voiced: bool = Field(default=False, exclude_if=lambda v: not v)
     action: ActionHint | None = Field(default=None, exclude_if=lambda v: v is None)
     run_id: UUID
     origin: tuple[str, int, int, int]

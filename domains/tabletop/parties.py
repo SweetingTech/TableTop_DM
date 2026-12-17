@@ -17,6 +17,7 @@ from kernel.state import BranchState
 
 PARTIES = "tabletop.parties"
 INVITATIONS = "tabletop.party_invitations"
+PartyRole = Literal["COMPANION", "HIRELING", "FRIEND", "RIVAL", "DEPENDENT"]
 
 
 class PartyModel(BaseModel):
@@ -35,11 +36,13 @@ class PartyReference(PartyModel):
 
 class InviteMember(PartyReference):
     invitee_id: uuid.UUID
+    role: PartyRole = Field(default="COMPANION", exclude_if=lambda v: v == "COMPANION")
 
 
 class RespondToInvitation(PartyModel):
     invitation_id: uuid.UUID
     accept: bool = Field(strict=True)
+    expected_goal: str | None = Field(default=None, max_length=400, exclude_if=lambda v: v is None)
 
 
 class LeaveParty(PartyReference):
@@ -63,6 +66,7 @@ class PartySupplyCache(PartyModel):
 class PartyView(CreateParty, PartyReference):
     leader_id: uuid.UUID | None
     member_ids: tuple[uuid.UUID, ...]
+    roles: dict[uuid.UUID, PartyRole] = Field(default_factory=dict, exclude_if=lambda v: not v)
     waypoint: PartyWaypoint | None = None
     plan_event_id: uuid.UUID | None = None
     following_member_ids: tuple[uuid.UUID, ...] = ()
@@ -76,6 +80,7 @@ class Party(PartyView):
 class InvitationView(CreateParty, InviteMember):
     invitation_id: uuid.UUID
     inviter_id: uuid.UUID
+    terms_changed: bool = Field(default=False, exclude_if=lambda v: not v)
 
 
 class Invitation(InvitationView):
@@ -115,7 +120,13 @@ def member_and_invitations(
     )
     invites = tuple(
         InvitationView.model_validate(
-            {key: raw[key] for key in InvitationView.model_fields if key in raw}
+            {
+                **{key: raw[key] for key in InvitationView.model_fields if key in raw},
+                "terms_changed": state.projections.get(PARTIES, {})
+                .get(raw["party_id"], {})
+                .get("goal")
+                != raw["goal"],
+            }
         )
         for _, raw in sorted(state.projections.get(INVITATIONS, {}).items())
         if raw["status"] == "PENDING" and raw["invitee_id"] == str(observer)
@@ -229,6 +240,7 @@ def invite_member(proposal: CommandProposal, state: BranchState) -> CommandResul
         invitation_id=stable_event_id(proposal),
         inviter_id=inviter,
         invitee_id=request.invitee_id,
+        role=request.role,
         name=party.name,
         goal=party.goal,
         motive=party.motive,
@@ -271,8 +283,17 @@ def respond_to_invitation(proposal: CommandProposal, state: BranchState) -> Comm
         )
     if invitation.inviter_id not in party.member_ids or invitee in party.member_ids:
         raise ValueError("party invitation is unavailable")
+    if request.expected_goal is not None and not (
+        request.expected_goal == invitation.goal == party.goal
+    ):
+        raise ValueError("The goal changed. Decline and request a fresh invitation.")
     party_contact(state, invitee, invitation.inviter_id)
-    updated_party = party.model_copy(update={"member_ids": (*party.member_ids, invitee)})
+    roles = dict(party.roles)
+    if invitation.role != "COMPANION":
+        roles[invitee] = invitation.role
+    updated_party = party.model_copy(
+        update={"member_ids": (*party.member_ids, invitee), "roles": roles}
+    )
     prior_departure = party.departure_events.get(invitee)
     return party_result(
         PartyEvent(
@@ -296,6 +317,7 @@ def leave_party(proposal: CommandProposal, state: BranchState) -> CommandResult:
     updated = party.model_copy(
         update={
             "member_ids": remaining,
+            "roles": {who: role for who, role in party.roles.items() if who != member},
             "following_member_ids": tuple(
                 identity for identity in party.following_member_ids if identity != member
             ),

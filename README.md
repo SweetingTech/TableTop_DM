@@ -110,7 +110,9 @@ See [continuing a campaign](docs/LAST_LANTERN.md#continue-a-finished-adventure).
   elsewhere. Changes in weather, danger, or bodily needs can interrupt and resume that activity.
 - The [party API](docs/API_AND_WORKFLOWS.md#in-world-parties) lets a controlled character form a
   party, invite a nearby resident, and accept, decline, leave, or rejoin through that body.
-  A resident with an active runner can answer based on the offered goal and their own persona.
+  Residents with an active autonomous controller can negotiate, refuse, join, stop following
+  a plan or leave. In a [local model test](docs/verification/npc-agency.md), a gardener joined
+  a watch party and left when its leader proposed burning the community garden.
   Members can agree on a waypoint, transfer leadership, contribute supplies, and share testimony
   within hearing distance.
 - The [unattended cast test](docs/verification/section-f/acceptance.md) verifies character recovery,

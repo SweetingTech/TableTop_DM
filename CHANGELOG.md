@@ -1,5 +1,11 @@
 # Changelog
 
+- Autonomous residents can reconsider an invitation or a travel plan, ask about wages,
+  leave a party, change sides, offer a truce, yield or retreat. A speaker can voluntarily
+  deliver the words of a resolved social check to a nearby listener. Only that listener
+  receives the delivery cue. Roles and spoken promises grant neither control nor payment.
+  Existing cards and saves need no migration.
+
 - Added opt-in live AI DM rulings in the Game Console, A2A player menu
   and autonomous decision runner. The worker uses the current scene,
   character sheets, private books and lore. It can ask for clarification,

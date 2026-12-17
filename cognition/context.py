@@ -148,6 +148,7 @@ class CharacterContext(BaseModel):
     beliefs: tuple[Belief, ...]
     memories: tuple[Memory, ...]
     actions: tuple[DecisionAction, ...] = ()
+    personal_concerns: tuple[str, ...] = Field(default=(), exclude_if=lambda v: not v)
     identity: CharacterCardContent | None = None
     known_lore: tuple[KnownLore, ...] = ()
     story_offers: tuple[StoryOffer, ...] = Field(default=(), exclude_if=lambda offers: not offers)
@@ -281,6 +282,11 @@ class CharacterContext(BaseModel):
             ],
             "action_targets": action_targets,
             **(
+                {"personal_concerns": list(self.personal_concerns)}
+                if self.personal_concerns
+                else {}
+            ),
+            **(
                 {
                     "party_invitations": [
                         {
@@ -288,6 +294,7 @@ class CharacterContext(BaseModel):
                             "name": invitation.name,
                             "goal": invitation.goal,
                             "motive": invitation.motive,
+                            "role": invitation.role,
                             "inviter": references.get(invitation.inviter_id),
                         }
                         for index, invitation in enumerate(invitations, 1)
@@ -304,6 +311,7 @@ class CharacterContext(BaseModel):
                             "name": party.name,
                             "goal": party.goal,
                             "motive": party.motive,
+                            "role": party.roles.get(observer, "COMPANION"),
                             "waypoint": party.waypoint.model_dump(exclude={"zone_id"})
                             if party.waypoint
                             else None,

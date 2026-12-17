@@ -227,6 +227,18 @@ Travel agreement is scoped to the exact plan event. Coordination commands change
 the cache. Individual steps use ordinary movement, and cache exchanges commit the body inventory
 or gold together with the party delta under one idempotency key.
 
+An accepted role is scoped to current membership. Leaving clears the role and the body's
+follow agreement. Each resident acceptance pins the goal it read and requires both the
+invitation and the charter to still match. Changing sides requires separate exit and
+acceptance events. NPC turns use the versioned resident policy and the normal proposal ledger.
+
+Addressed speech requires mutual contact. A speaker can attach a single matching social
+roll to the exact attempted words. The kernel writes the speech and the private record's
+`voiced` flag in one command. The hearing grant includes the delivery cue only for the
+addressed listener. Other hearers can know the line was directed elsewhere. Ordinary
+unaddressed speech retains its previous shape. Only the listener's later authorized
+command can change their party membership.
+
 Migration 020 extends the append-only human-choice rows with a bounded support option set derived
 from the body's validated observations and current scene. Source checks still require a matching
 accepted human action in a canonical live run. The normal typed MEND command rechecks control,

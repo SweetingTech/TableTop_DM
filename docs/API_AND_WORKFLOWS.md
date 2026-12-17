@@ -443,9 +443,14 @@ and the usual run, branch, and idempotency fields.
 - `tabletop.party.create` takes `{name, goal, motive?}`. The founding body becomes the first
   member and leader. The motive is `DUTY`, `CURIOSITY`, `CARE` (the default), or `RECOVERY`.
   The `party_id` is returned in the result.
-- `tabletop.party.invite` takes `{party_id, invitee_id}`. A member can invite a capable body
+- `tabletop.party.invite` takes `{party_id, invitee_id, role?}`. A member can invite a capable body
   within one grid step when both can see each other. The invitation carries the offered goal.
-- `tabletop.party.respond` takes `{invitation_id, accept}` from the invited body's controller.
+  Roles are `COMPANION` (default), `FRIEND`, `RIVAL`, `HIRELING` or `DEPENDENT`. The party's
+  optional `roles` map records non-default roles by member ID until departure. An invitation
+  role describes the proposed arrangement. It cannot set trust, attraction, control or pay.
+- `tabletop.party.respond` takes `{invitation_id, accept, expected_goal?}` from the invited body's controller.
+  Supply the offered goal on acceptance to reject a changed charter, as the NPC runner does.
+  When `terms_changed` is true, decline and request a fresh invitation.
   Accepting requires a still-present, perceivable inviter who remains a member. Declining
   consumes the invitation without adding the body. A fresh accepted invitation after a
   departure produces a reunion event with the prior departure event ID.
@@ -476,6 +481,48 @@ character witnessed. A resident can accept or decline through its existing auton
 The model sees up to eight nearby invitations with their offered goals and local references.
 Absent or distant inviters leave room for nearby choices. The server owns the invitation ID,
 command parameters, and authorization.
+
+### Playing with autonomous residents
+
+Use an NPC that has a character card, pinned character persona, authorized autonomous
+controller and running world clock. Run the normal character runner and projector. Invite
+the resident through the party commands above. A party seat never starts a controller.
+The runner defers to the offscreen routine when that routine owns the resident's time.
+The six-seat demonstration host has its own cast and does not enable every background extra.
+
+The resident considers its own evidence, visible threats and losses, plans, due commitments
+and the offer. With deliberation configured it may pick a permitted option. Otherwise
+the scored policy decides. A departing member can accept another party's invitation
+on a later turn. A truce or surrender is a spoken offer and stops the resident's attacks
+while remembered, until attacked again. Other combatants still decide what to do.
+An encounter stays open until ended through the normal encounter controls.
+
+For a direct appeal use `tabletop.dialogue.speak`. For example, after offering a
+`HIRELING` role send the following parameters, replacing the placeholder with the
+resident's entity UUID.
+
+```json
+{
+  "text": "I will pay you five gold.",
+  "address": { "listener_id": "<nearby resident UUID>" }
+}
+```
+
+The fallback recognizes a limited set of English phrases. For pay use “pay you”,
+“offer you” or “wages of” with a positive amount and gold, silver, copper or coins.
+The NPC can ask for terms or decline. State the offer after the invitation and
+before the next decision if possible. Use normal trade actions for actual payment.
+
+To use an existing social roll, give the exact words as the method of a
+`tabletop.check.attempt` targeting that listener. After a DM resolves a rolled
+Persuasion, Deception, Intimidation, Bargaining or Flirting check, add its `attempt_id`
+inside `address` on the speech command. The server rechecks contact and the original
+scene. A new command cannot reuse the delivery. A retry with the same key returns
+the original receipt. The listener hears an assured, hesitant or mixed delivery only
+if the sound reaches them. Nearby people may hear the words. The goal, roll, skill and
+listener identifier are excluded from the sensory payload. A confident lie remains
+testimony. Interest requires the listener's own positive attraction and willingness.
+No check obliges an NPC or a player to agree.
 
 Quest contract `tabletop-quests-2.1.0` uses `POST /api/v2/commands`.
 
