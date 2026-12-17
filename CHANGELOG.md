@@ -1,5 +1,11 @@
 # Changelog
 
+- Added opt-in live AI DM rulings in the Game Console, A2A player menu
+  and autonomous decision runner. The worker uses the current scene,
+  character sheets, private books and lore. It can ask for clarification,
+  suggest an existing action, call a check or decline an unsupported
+  request. Players retain the next decision. No migration is required.
+
 - Added general attempts, voluntary help, withdrawal and DM rulings to the
   command API. Skill training is configurable per body. A granted campaign
   operator can inspect and resolve pending attempts. Controllers can read

@@ -210,6 +210,15 @@ def world_facts(source: SimulationApplication, scope: ToolScope, state: BranchSt
             for _, row in sorted(state.projections.get(CHECKS, {}).items())
             if row["outcome"] == "PENDING"
         ],
+        "check_sources": [
+            {
+                "attempt_id": row["attempt_id"],
+                "outcome": row["outcome"],
+                "source": deepcopy(row["source"]),
+            }
+            for _, row in sorted(state.projections.get(CHECKS, {}).items())
+            if row.get("source")
+        ],
         "campaign_configured": bool(state.projections.get(DEFINITION)),
         "zones": state.projections.get(ZONES, {}),
         "factions": {"singleton": faction_rows(read_factions(state))},

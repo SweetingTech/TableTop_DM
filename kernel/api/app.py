@@ -76,6 +76,7 @@ from cognition.relationships import (
 from cognition.runner import CharacterDecisionService, CharacterRunner
 from cognition.store import MindStore
 from domains.tabletop.campaign.operator.planning import OperatorPlanningProvider
+from domains.tabletop.campaign.operator.principal import grant_status, principal_id
 from domains.tabletop.campaign.story import CHOOSE
 from domains.tabletop.campaign.story import visible_offers as visible_story_offers
 from domains.tabletop.character_actions import ACTION_CATALOG_VERSION
@@ -2662,10 +2663,11 @@ def create_app(
             if not run or (run.world_id, run.branch_id) != (world_id, branch_id):
                 raise ValueError("Invalid scene run.")
             check = latest_check(source.states.get(branch_id), run_id, observer_entity_id)
+            payload["dm_authorized"] = grant_status(
+                world_id, source.world_authorities.get((world_id, principal_id(world_id)))
+            ).enabled
             if check is not None:
-                payload["last_check"] = check.model_dump(
-                    mode="json", include={"run_id", "attempt_id", "outcome", "roll"}
-                )
+                payload["last_check"] = check.personal()
         story_offers = visible_story_offers(source.states.get(branch_id), observer_entity_id)
         if story_offers:
             payload["story_opportunities"] = [

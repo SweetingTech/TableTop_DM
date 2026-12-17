@@ -2,6 +2,25 @@
 
 ## General checks
 
+Run `uv run python -m pytest tests/unit/kernel/test_live_adjudication.py`
+for the autonomous controller, A2A, clarification, invalid model output,
+revocation and stale-input cases. The served mobile journey uses
+`uv run python -m pytest -m e2e tests/e2e/test_live_adjudication_isolated.py`
+with the built UI, the browser preflight stack and Chromium. The browser
+test supplies deterministic proposals and uses a disposable reference app.
+
+With the isolated PostgreSQL test settings below, run
+`uv run python -m pytest -s -m integration tests/integration/test_live_adjudication.py`.
+It checks pending requests without a provider, retrieval from both PDF
+sections, the production operator loop, fresh API instances and replay.
+For a second case using real inference, start Ollama on loopback port 11434
+and set `$env:TTDM_TEST_OLLAMA_MODEL = 'gemma3:4b'` with that model installed.
+The fixture supplies synthetic documents. It requires the model to respect
+the explicit Wisdom difficulty of 12. Either rolled outcome is legitimate.
+The same real-model case then checks a vague request and a normal movement
+request. They must yield a clarification and a movement suggestion without dice.
+See the [live browser and local model results](verification/live-adjudication.md).
+
 Run `uv run python -m pytest tests/unit/kernel/test_general_checks.py` for
 authorization, assistance, direct rulings, contested rolls, complications,
 stale intentions, controller visibility and replayable randomness. With

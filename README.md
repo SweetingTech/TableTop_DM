@@ -11,6 +11,16 @@ lets a player describe a goal and method, another character offer help, and a
 DM resolve uncertainty with the current character sheets. The API records a
 ruling. Any resulting change in the world needs its own authorized action.
 
+To try a ruling, choose an AI DM model in **Admin Dashboard → AI providers**.
+In Campaign Console, open **AI DM permissions**, check **Enable the AI DM in
+this world** and save.
+Keep the Compose operator runner online. As a player on a live run, open
+**Game Console → Try a different approach**. Enter a goal and a method,
+optionally select someone nearby and press **Ask for a ruling**. The answer
+updates in place. Ordinary dialogue remains speech. See
+[live AI rulings](docs/API_AND_WORKFLOWS.md#live-ai-rulings) for privacy,
+provider use and manual recovery.
+
 [Quick start](#quick-start) · [Role setup](docs/ROLE_SETUP_GUIDE.md) ·
 [Campaign roadmap](docs/AUTONOMOUS_CAMPAIGN_CHECKLIST.md) · [Documentation](#documentation)
 [Local real-time campaign checklist](docs/REALTIME_CAMPAIGN_CHECKLIST.md)

@@ -132,7 +132,8 @@ export async function loadGameState(worldId: string, requestedViewpoint = "", cu
         ? cursor : undefined;
       const path = `/worlds/${encodeURIComponent(worldId)}/branches/${encodeURIComponent(branch.branch_id)}/entities/${encodeURIComponent(observer.entity_id)}/scene`;
       const read = (readSignal?: AbortSignal) => apiRequest<PerceivedScene>(
-        path + (activeCursor ? `?after_event_id=${encodeURIComponent(activeCursor.event_id)}` : ""), { signal: readSignal, cache: "no-store" },
+        path + (activeCursor ? `?after_event_id=${encodeURIComponent(activeCursor.event_id)}` : "")
+          + (run ? `${activeCursor ? "&" : "?"}run_id=${encodeURIComponent(run.run_id)}` : ""), { signal: readSignal, cache: "no-store" },
       );
       const scene = activeCursor ? await waitForScene(read, activeCursor, signal) : await read(signal);
       if (scene.world_id !== worldId || scene.branch_id !== branch.branch_id || scene.observer_entity_id !== observer.entity_id) {
@@ -171,6 +172,8 @@ export async function loadGameState(worldId: string, requestedViewpoint = "", cu
         })),
         viewpoints,
         observer_entity_id: observer.entity_id,
+        last_check: scene.last_check?.run_id === run?.run_id ? scene.last_check : undefined,
+        dm_authorized: scene.dm_authorized,
         projection_version: scene.projection_version,
         experience_ready: scene.experience_ready,
         map_presentations: scene.map_presentations ?? [],
@@ -183,9 +186,11 @@ export async function loadGameState(worldId: string, requestedViewpoint = "", cu
 
 export type CommandAcknowledgement = { event_id: string; scene_refresh: SceneRefreshCursor | null };
 
+export type CheckRequest = { goal: string; method: string; target_id?: string } | { withdraw: string };
+
 export async function proposeCommand(
   worldId: string,
-  command: string,
+  command: string | CheckRequest,
   state: GameState,
   embodiedEntityId: string | undefined,
   controlEpoch?: number,
@@ -193,7 +198,10 @@ export async function proposeCommand(
   if (!state.run || !state.branch || !embodiedEntityId) {
     throw new Error("Select an assigned character and start a live run before acting.");
   }
-  const parsed = parseCommand(command, state);
+  const parsed: ParsedCommand = typeof command === "string" ? parseCommand(command, state)
+    : "withdraw" in command
+      ? { commandType: "tabletop.check.withdraw", parameters: { attempt_id: command.withdraw, participant_id: embodiedEntityId } }
+      : { commandType: "tabletop.check.attempt", parameters: { goal: command.goal, method: command.method, target_id: command.target_id, ask_dm: true } };
   const result = await apiRequest<{
     result: { accepted: boolean }; event: { event_id: string }; scene_refresh?: SceneRefreshCursor | null;
   }>("/commands", {

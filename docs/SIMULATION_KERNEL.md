@@ -2,6 +2,15 @@
 
 ## Check resolution
 
+An attempt with `ask_dm` opted in may be resolved by the enabled campaign
+operator on a live canonical run. An accepted AI ruling binds its model,
+prompt version, seed, source page citations and scene hash to that attempt.
+Replay uses the recorded command and trusted dice without contacting a model.
+The resolution handler validates the actor's current origin, the scene hash,
+live participant capabilities, visible conditions and voluntary help.
+`CLARIFY`, `SUGGEST` and `UNSUPPORTED` finish the attempt without rolling,
+choosing a follow-up for the player or applying the suggested action.
+
 `tabletop.checks` stores one latest record per run and body in the branch.
 The stable attempt event ID binds help, withdrawal and the final ruling to
 one intention. A late response cannot resolve a later attempt. An idempotent

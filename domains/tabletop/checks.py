@@ -16,7 +16,8 @@ from kernel.command_bus import CommandDefinition
 from kernel.contracts import BranchKind, CommandProposal, CommandResult, StateDelta
 from kernel.event_factory import stable_event_id
 from kernel.randomness import ActionRandomness
-from kernel.state import BranchState
+from kernel.reference_library import Citation
+from kernel.state import BranchState, stable_hash
 
 CHECKS = "tabletop.checks"
 ATTEMPT = "tabletop.check.attempt"
@@ -32,8 +33,35 @@ Skill = Annotated[
 ]
 Statement = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
 Outcome = Literal[
-    "PENDING", "WITHDRAWN", "IMPOSSIBLE", "REFUSED", "SUCCESS", "COMPLICATION", "FAILURE"
+    "PENDING",
+    "WITHDRAWN",
+    "IMPOSSIBLE",
+    "REFUSED",
+    "SUCCESS",
+    "COMPLICATION",
+    "FAILURE",
+    "CLARIFY",
+    "UNSUPPORTED",
+    "SUGGEST",
 ]
+ActionHint = Literal["SPEAK", "MOVE", "GUARD", "REST", "TRADE", "CAST", "EQUIP", "STABILIZE"]
+HINTS = {
+    "SPEAK": "You can say this aloud using Command or dialogue.",
+    "MOVE": "Choose a direction and use /move to try that step.",
+    "GUARD": "Use /guard to try taking a defensive stance.",
+    "REST": "Choose a rest using /rest if conditions allow.",
+    "TRADE": "Choose an available trade offer to try this exchange.",
+    "CAST": "Use /cast with a known spell and its target.",
+    "EQUIP": "Use /equip with a weapon you carry.",
+    "STABILIZE": "Use /stabilize to try helping a fallen companion.",
+}
+Question = Literal["GOAL", "METHOD", "TARGET", "STAKES"]
+QUESTIONS = {
+    "GOAL": "What are you trying to achieve?",
+    "METHOD": "How will you try to do that?",
+    "TARGET": "Who or what are you acting on?",
+    "STAKES": "What are you willing to risk if this goes wrong?",
+}
 
 
 class Strict(BaseModel):
@@ -44,6 +72,7 @@ class Attempt(Strict):
     goal: Statement
     method: Statement
     target_id: UUID | None = None
+    ask_dm: bool = Field(default=False, strict=True, exclude_if=lambda v: not v)
 
 
 class Reference(Strict):
@@ -60,8 +89,21 @@ class Test(Strict):
     skill: Skill | None = None
 
 
+class RulingSource(Strict):
+    scene_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    model_version: str = Field(min_length=1, max_length=256)
+    prompt_version: Literal["adjudicate-1"]
+    seed: int
+    references: tuple[Citation, ...] = Field(max_length=4)
+
+
 class Ruling(Reference):
-    mode: Literal["AUTOMATIC", "IMPOSSIBLE", "REFUSED", "CHECK"]
+    mode: Literal[
+        "AUTOMATIC", "IMPOSSIBLE", "REFUSED", "CHECK", "CLARIFY", "UNSUPPORTED", "SUGGEST"
+    ]
+    action: ActionHint | None = Field(default=None, exclude_if=lambda v: v is None)
+    question: Question | None = Field(default=None, exclude_if=lambda v: v is None)
+    source: RulingSource | None = Field(default=None, exclude_if=lambda v: v is None)
     test: Test | None = None
     difficulty: int | None = Field(default=None, strict=True, ge=1, le=40)
     opposition: Test | None = None
@@ -70,6 +112,10 @@ class Ruling(Reference):
 
     @model_validator(mode="after")
     def validate_terms(self) -> Self:
+        if (self.mode == "SUGGEST") != (self.action is not None):
+            raise ValueError("A suggestion requires one supported action.")
+        if (self.mode == "CLARIFY") != (self.question is not None):
+            raise ValueError("Clarification requires one question.")
         if self.mode == "CHECK":
             if not self.test or (self.difficulty is None) == (self.opposition is None):
                 raise ValueError("Checks require an ability and either difficulty or opposition.")
@@ -94,6 +140,7 @@ class Roll(Test):
 
 
 class Record(Reference, Attempt):
+    action: ActionHint | None = Field(default=None, exclude_if=lambda v: v is None)
     run_id: UUID
     origin: tuple[str, int, int, int]
     helper_id: UUID | None = None
@@ -103,6 +150,35 @@ class Record(Reference, Attempt):
     opposed_roll: Roll | None = None
     threshold: int | None = None
     complication: Statement | None = None
+    question: Question | None = Field(default=None, exclude_if=lambda v: v is None)
+    source: RulingSource | None = Field(default=None, exclude_if=lambda v: v is None)
+
+    def personal(self) -> dict:
+        """Only fixed narration and the controller's own roll cross the privacy boundary."""
+        data = self.model_dump(mode="json", include={"run_id", "attempt_id", "outcome", "roll"})
+        if self.action:
+            data["message"] = HINTS[self.action] + " No action has been taken."
+        elif self.ask_dm or self.question:
+            data["message"] = (
+                QUESTIONS[self.question]
+                if self.question
+                else {
+                    "PENDING": "Awaiting a DM ruling. You can withdraw or ask the table DM.",
+                    "UNSUPPORTED": (
+                        "This effect is unsupported. Try a smaller check, "
+                        "use a known action or ask the table DM."
+                    ),
+                    "WITHDRAWN": "Attempt withdrawn.",
+                    "IMPOSSIBLE": "This approach is impossible in the current situation.",
+                    "REFUSED": "The request was refused.",
+                    "SUCCESS": "The attempt succeeded. No separate world effect has been applied.",
+                    "FAILURE": "The attempt failed.",
+                    "COMPLICATION": (
+                        "Success with a complication. Confirm the cost with the DM first."
+                    ),
+                }[self.outcome]
+            )
+        return data
 
 
 class Result(Reference):
@@ -157,6 +233,69 @@ def validate_scene(state: BranchState, row: Record) -> None:
             party_contact(state, row.participant_id, other)
             if membership(state, other) != encounter:
                 raise ValueError("Participants are in separate encounters.")
+
+
+def ruling_facts(state: BranchState, row: Record) -> dict:
+    """The context used at inference is recomputed by the handler under the write lock."""
+    from domains.tabletop.spatial.perception import GridSpatialPerceptionResolver
+
+    validate_scene(state, row)
+    positions = state.projections.get("tabletop.spatial.positions", {})
+    entities = state.projections.get("tabletop.entities", {})
+    clock = state.projections.get("tabletop.clock", {}).get("singleton", {})
+    if clock.get("paused") or (clock.get("run_id") and str(clock["run_id"]) != str(row.run_id)):
+        raise ValueError("Inactive clock.")
+    sight = GridSpatialPerceptionResolver().visible_entities(state, row.participant_id)
+    subjects = {}
+    for role, person in (
+        ("actor", row.participant_id),
+        ("target", row.target_id),
+        ("helper", row.helper_id),
+    ):
+        if person:
+            sheet = body(state, person)
+            subjects[role] = {
+                "position": position(state, person),
+                **{
+                    k: sheet[k]
+                    for k in (
+                        "ability_scores",
+                        "trained_skills",
+                        "proficiency_bonus",
+                        "hp",
+                        "conditions",
+                        "inventory",
+                        "equipped_weapon",
+                        "level",
+                    )
+                    if k in sheet
+                },
+            }
+    nearby = []
+    for person, confidence in sorted(sight.items(), key=lambda pair: str(pair[0])):
+        if person == row.participant_id:
+            continue
+        key = str(person)
+        other = entities.get(key, {})
+        place = positions.get(key, other)
+        nearby.append(
+            {
+                "position": {k: place[k] for k in ("x", "y", "z", "zone_id") if k in place},
+                "name": other.get("name") if confidence >= 0.5 else None,
+                "hp": other.get("hp") if confidence >= 0.8 else None,
+            }
+        )
+        if len(nearby) == 16:
+            break
+    return {
+        "request": row.model_dump(mode="json", exclude={"source"}),
+        "subjects": subjects,
+        "visible": nearby,
+        "campaign": state.projections.get("tabletop.campaign.definition", {})
+        .get("singleton", {})
+        .get("title"),
+        "encounter": str(membership(state, row.participant_id)),
+    }
 
 
 def change(row: Record, summary: str) -> CommandResult:
@@ -245,6 +384,12 @@ def resolve(p: CommandProposal, state: BranchState) -> CommandResult:
     rule = Ruling.model_validate(p.parameters)
     row = pending(state, p.run_id, rule)
     validate_scene(state, row)
+    if rule.source:
+        if not row.ask_dm or stable_hash(ruling_facts(state, row)) != rule.source.scene_hash:
+            raise ValueError("The scene changed before this ruling.")
+    row = row.model_copy(
+        update={"question": rule.question, "action": rule.action, "source": rule.source}
+    )
     if rule.mode != "CHECK":
         outcome: Outcome = "SUCCESS" if rule.mode == "AUTOMATIC" else rule.mode
         return change(row.model_copy(update={"outcome": outcome}), f"Ruling: {outcome.lower()}.")
@@ -292,7 +437,7 @@ def command_definitions() -> tuple[CommandDefinition, ...]:
             requires_controlled_entity=name != RESOLVE,
             uses_randomness=name == RESOLVE,
             sensitive_parameters=frozenset(
-                {"goal", "method", "complication"}.intersection(request.model_fields)
+                {"goal", "method", "complication", "source"}.intersection(request.model_fields)
             ),
         )
         for name, request in (
