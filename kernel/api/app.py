@@ -9,7 +9,6 @@ import uuid
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Literal
-from urllib.error import URLError
 from urllib.parse import urlsplit
 from urllib.request import urlopen
 
@@ -2264,7 +2263,7 @@ def create_app(
             try:
                 with urlopen(qdrant_url.rstrip("/") + "/readyz", timeout=2) as response:
                     checks["qdrant"] = {"ok": response.status == 200}
-            except URLError as exc:
+            except OSError as exc:
                 checks["qdrant"] = {"ok": False, "error": type(exc).__name__}
         else:
             checks["qdrant"] = {"ok": True, "mode": "not_configured"}

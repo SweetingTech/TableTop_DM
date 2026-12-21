@@ -1,5 +1,9 @@
 # Changelog
 
+- The readiness endpoint reports a stalled Qdrant connection as a structured
+  `503` with the dependency listed as unavailable instead of returning an
+  internal server error. No migration is required.
+
 - Last Lantern exploration continues when one player pauses or loses seat
   access. The host sees a warning and visiting agents retain their own turns.
 

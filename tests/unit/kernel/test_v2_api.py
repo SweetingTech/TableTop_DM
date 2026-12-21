@@ -380,3 +380,23 @@ def test_v2_telemetry_is_opt_in_redacted_exportable_and_deletable():
     assert exported[-1]["payload"]["password"] == "[REDACTED]"
     assert imported.get_json()["imported"] == 1
     assert deleted.get_json()["deleted"] >= 2
+
+
+def test_readiness_reports_stalled_qdrant_as_unavailable(monkeypatch, tmp_path):
+    import sys
+
+    module = sys.modules["kernel.api.app"]
+    monkeypatch.setenv("QDRANT_URL", "http://127.0.0.1:6333")
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("REDIS_URL", raising=False)
+
+    def stalled(*args, **kwargs):
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr(module, "urlopen", stalled)
+    local_app = create_app(artifact_root=tmp_path)
+    with local_app.test_client() as client:
+        response = client.get("/api/v2/health/ready")
+    assert response.status_code == 503
+    body = response.get_json()
+    assert body["checks"]["qdrant"] == {"ok": False, "error": "TimeoutError"}
