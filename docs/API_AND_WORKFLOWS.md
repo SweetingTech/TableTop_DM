@@ -924,9 +924,8 @@ disabled, or be deleted by anyone. Disabled administrators do not count toward t
 a disabled administrator cannot administer anything. Password resets revoke the user's active
 sessions and require another password change.
 
-Five failed logins lock an account for fifteen minutes. Attempts made during a lock are not
-recorded, so they neither extend nor renew it, and the failure count restarts once the window
-lapses — an account cannot be held locked by guessing at its username.
+Five failed logins lock an account for fifteen minutes. Attempts during an active lock
+do not extend it. After expiry the count restarts and five new failures can trigger another lock.
 
 ## Player workflow
 
@@ -1050,8 +1049,8 @@ coordinates. Unpositioned entities stay in the list without an invented location
 configured extents it explicitly auto-fits a coordinate grid to known positions rather than
 clamping different coordinates onto an edge.
 World/viewpoint changes cancel pending reads and clear drafts, focus selection, and receipt state;
-late command responses cannot populate the new viewpoint. This is per-action refresh, not yet
-cross-client continuous updates.
+late command responses cannot populate the new viewpoint. Local actions trigger a refresh.
+The visible console also polls every 2.5 seconds for changes made by other clients.
 
 ## Dungeon Master workflow
 
@@ -1180,8 +1179,8 @@ entity set and return `BattlefieldControlInput` values for translation into thes
 commands. Camera mode does not grant event or entity visibility. See
 [Battlefield control modes and renderer hooks](BATTLEFIELD_CONTROL_AND_RENDERER_HOOKS.md).
 
-The acting actor is never taken from the request. A browser session always acts as the actor its
-account owns, so `actor_id` may be omitted; sending a different one is rejected with
+The server derives a browser user's actor from the signed-in account.
+Browsers may omit `actor_id`. Sending a different one is rejected with
 `permission_denied`. Only the operator token may name another actor, through the request body or
 `X-TTDM-Actor-ID`, because automation has no account of its own. The same rule governs every route
 that resolves authority or visibility from an actor: `GET /api/v2/events`,
@@ -1638,7 +1637,7 @@ GET      /api/v2/reports/{report_id}
 POST     /api/v2/trials/compare
 ```
 
-Calibration is deliberately two-step:
+Registering a calibrated version requires three calls.
 
 1. `POST /api/v2/calibration/compare` creates a proposal from synthetic metrics and versioned
    evidence.
@@ -1795,7 +1794,8 @@ choices are eligible for the existing human preference profiles.
 controller status for the body owner or a world-scoped `mind.write.all` operator. An unconfigured
 body returns `control: null`; use expected epoch zero for its first handoff.
 
-`POST` to the same path accepts only:
+This example posts an AUTONOMOUS handoff to the same path. A HUMAN handoff can also
+include the optional `disconnect_after_seconds` setting described below.
 
 ```json
 {
@@ -2061,8 +2061,9 @@ every sentence: generated text remains fallible testimony and creates no automat
 or canonical facts beyond the act of speaking.
 
 Private receipts add `dialogue.status` (GENERATED/FALLBACK), source-event references, output hash,
-configured model and prompt version `character-dialogue-1.0.0`. They store no endpoint/key or full
-prompt. Exact retries/restart return the frozen receipt without another HTTP call. Synthetic
+configured model and the prompt version used for that reply (currently `character-dialogue-1.3.0`).
+Receipts omit the endpoint, key and full prompt. Exact retries after restart return the
+frozen receipt without another HTTP call. Synthetic
 speech never trains human evidence. Outages do not retry within a decision; request a new key
 after recovery for fresh generation. Existing budgets, projection barriers and epoch fences apply.
 Generation is serialized within proposal creation and bounded by timeout; slow providers can delay
@@ -2092,8 +2093,11 @@ to request later lines from the same scope. A cursor outside that scope returns 
 Each entry has a stable `narration_id`, `source_event_id`, timestamp, and rendering `version`.
 Viewpoint entries include the `source_observation_id`. Speech is quoted as testimony. With
 durable asynchronous projection, a witnessed event becomes eligible after its observation is
-projected. When consuming a stream, read the latest window again if a newly projected line may
-have an event earlier than your saved cursor.
+projected. A late projection can precede a saved cursor. Keep earlier cursors for the same
+run and audience. Resume from a still-authorized cursor before the gap and page forward,
+deduplicating on `narration_id`. Reading the latest window alone misses a line if 32 newer
+lines are already eligible. Without a suitable earlier cursor, use an authorized event history
+to investigate the gap. This endpoint alone cannot guarantee complete backfill.
 
 `GET /api/v2/worlds/{world_id}/branches/{branch_id}/narration/{narration_id}` retrieves a
 retained entry for the requesting actor under current world and viewpoint permissions. Both
@@ -2417,7 +2421,7 @@ current `expected_version` as usual. Existing life plans without this field reta
 }
 ```
 
-This is the nested `planning` value, not a standalone command. Configure 1–8 unique lowercase
+This fragment belongs inside `life` and already includes the `planning` key. Configure 1–8 unique lowercase
 goal IDs (letters, digits and underscores; start with a letter, at most 40 characters), WEED or
 REST kinds, local same-elevation destinations, daily durations of 1–86400 seconds, priorities
 1–100 and a 10–3600 second retry interval. These are intentions, not guaranteed outcomes. The

@@ -82,7 +82,8 @@ def test_fresh_worker_process_between_acceptance_and_movement(
                 "-c",
                 "from kernel.api.app import create_app\n"
                 "app = create_app()\n"
-                "assert app.extensions['character_runner'].run_once() == 1",
+                "count = app.extensions['character_runner'].run_once()\n"
+                "if count != 1: raise SystemExit(f'Expected one action, got {count}')",
             ],
             cwd=Path(__file__).resolve().parents[2],
             env=env,

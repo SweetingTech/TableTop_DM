@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 from typing import Literal
 
@@ -39,13 +40,11 @@ _CADENCE_LINES = {
 
 def speech_intent(text: str) -> str:
     lowered = text.lower()
-    if any(
-        word in lowered for word in ("peace", "calm", "talk", "don't fight", "do not want", "sorry")
-    ):
+    if re.search(r"\b(?:peace|calm|talk|don['’]t fight|do not want|sorry)\b", lowered):
         return "DEESCALATE"
     if "?" in text:
         return "ASK"
-    if any(word in lowered for word in ("back", "fight", "attack", "defend", "stop")):
+    if re.search(r"\b(?:back|fight|attack|defend|stop)\b", lowered):
         return "ASSERT"
     return "GREET"
 
@@ -60,6 +59,9 @@ def speech_cadence(text: str) -> SpeechCadence:
 
 
 def cadence_line(text: str, cadence: SpeechCadence) -> str:
+    # Only substitute interchangeable stock lines. Preserve offers, details and warnings.
+    if text not in SPEECH.values():
+        return text
     return _CADENCE_LINES.get(cadence, {}).get(speech_intent(text), text)
 
 

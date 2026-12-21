@@ -1,5 +1,14 @@
 # Changelog
 
+- Residents retain unanswered conversations and distinguish direct threats from
+  warnings. Same-named actions retain separate targets. An unplaced creature waits.
+  A waking witness needs a present body, a location and functioning senses.
+  Opaque grid corners block sight. Existing grants and saves require no migration.
+- The world clock rejects an unrepresentable initial due time and stops scanning
+  at arrival. Ruling records validate the question or suggestion before display.
+  Device dictation, attributed speech and conflicting book claims now have
+  repeatable tests using isolated worlds.
+
 - Existing NPC and creature bodies can remember several caregivers and decide whether
   to follow, stay or roam. Owners can offer, transfer or give up ownership. Handler
   permissions, companionship and controller assignments remain separate. The clock

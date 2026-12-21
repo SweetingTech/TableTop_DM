@@ -445,19 +445,24 @@ def advance_activities(
     faction_outcomes = list(advance_plans(state, cursor))
     divine_outcomes = list(advance_petitions(state, cursor))
     story_outcomes = list(advance_story(state, cursor, event_id))
-    stops = (
-        set(boundaries(state, cursor, until))
-        | set(rest_boundaries(state, cursor, until))
-        | faction_boundaries(state, cursor, until)
-        | divine_boundaries(state, cursor, until)
-        | story_boundaries(state, cursor, until)
-        | {int(row["due_seconds"]) for _, row in weather if cursor < row["due_seconds"] <= until}
-    )
     if stop_when is not None:
         # Travel can enter and leave a place inside a clock tick. Resolve each second of a
         # bounded arrival tick so the remaining world stops at the same transition.
-        stops = set() if stop_when(state) else stops | set(range(cursor + 1, until + 1))
-    for stop in sorted(stops):
+        stops: range | list[int] = range(0) if stop_when(state) else range(cursor + 1, until + 1)
+    else:
+        stops = sorted(
+            set(boundaries(state, cursor, until))
+            | set(rest_boundaries(state, cursor, until))
+            | faction_boundaries(state, cursor, until)
+            | divine_boundaries(state, cursor, until)
+            | story_boundaries(state, cursor, until)
+            | {
+                int(row["due_seconds"])
+                for _, row in weather
+                if cursor < row["due_seconds"] <= until
+            }
+        )
+    for stop in stops:
         progress(state, stop, records)
         advance_routines(state, stop, records, cursor)
         advance_creatures(state, stop)

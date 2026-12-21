@@ -795,7 +795,9 @@ Integration tests require PostgreSQL and Redis; Qdrant is included for readiness
 only dependencies with isolated disposable credentials:
 
 ```powershell
-docker compose --env-file .env.example -f infra/docker-compose.yml up -d postgres redis qdrant
+$testProject = "ttdm-gate-" + [guid]::NewGuid().ToString("N")
+docker compose -p $testProject --env-file .env.example -f infra/docker-compose.yml up -d postgres redis qdrant
+if ($LASTEXITCODE -ne 0) { throw "Check test ports and project before running integration tests" }
 $env:TTDM_INTEGRATION = '1'
 $env:TTDM_TEST_DATABASE_ADMIN_URL = 'postgresql://postgres:postgres_dev_only@127.0.0.1:5432/postgres'
 $env:TTDM_TEST_REDIS_URL = 'redis://:redis_dev_only@127.0.0.1:6379/15'
@@ -849,10 +851,13 @@ Sensory regressions cover zero, invalid, non-finite, and sub-precision acuity, m
 and stronger indirect portal paths under reversed ordering. Reference and durable API tests
 both deny foreign-world and uncontrolled-mind reads while allowing a controller's own mind.
 
-Stop disposable dependencies:
+Stop only the project created above in the same PowerShell window. Confirm that its
+listed services are the disposable dependencies before removing their test volumes.
 
 ```powershell
-docker compose --env-file .env.example -f infra/docker-compose.yml down --volumes --remove-orphans
+if ($testProject -notmatch '^ttdm-gate-[a-f0-9]{32}$') { throw "Missing test project" }
+docker compose -p $testProject --env-file .env.example -f infra/docker-compose.yml ps
+docker compose -p $testProject --env-file .env.example -f infra/docker-compose.yml down --volumes
 ```
 
 ## Browser journeys

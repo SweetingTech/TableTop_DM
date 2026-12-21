@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
 from domains.tabletop.activities import (
     ACTIVITIES,
@@ -70,6 +70,13 @@ class Clock(BaseModel):
     next_due: AwareDatetime
 
 
+def next_second(wall_time: datetime) -> datetime:
+    try:
+        return wall_time.astimezone(UTC) + timedelta(seconds=1)
+    except OverflowError:
+        raise ValueError("wall_time must allow a subsequent UTC clock tick") from None
+
+
 class ConfigureRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     expected_epoch: int = Field(ge=0)
@@ -81,6 +88,12 @@ class ConfigureRequest(BaseModel):
     until_seconds: int | None = Field(default=None, ge=0)
     until_arrival: ClockArrival | None = Field(default=None, exclude_if=lambda value: value is None)
     wall_time: AwareDatetime
+
+    @field_validator("wall_time")
+    @classmethod
+    def representable_tick(cls, value: datetime) -> datetime:
+        next_second(value)
+        return value
 
 
 class TickRequest(BaseModel):
@@ -151,7 +164,7 @@ def configure(proposal: CommandProposal, state: BranchState) -> CommandResult:
         epoch=request.expected_epoch + 1,
         paused=request.paused or already_arrived,
         arrived_at=seconds if already_arrived else None,
-        next_due=request.wall_time.astimezone(UTC) + timedelta(seconds=1),
+        next_due=next_second(request.wall_time),
     )
     return CommandResult(
         result={"epoch": clock.epoch, "seconds": clock.seconds},

@@ -267,14 +267,15 @@ def test_departed_body_can_rejoin_under_different_terms(app, role):
             player, base, owner, "create", {"name": "Watch", "goal": "Defend the village"}, "form"
         )
     )["party_id"]
-    for i in range(2):
+    first_role = "FRIEND" if role == "HIRELING" else "HIRELING"
+    for i, offered_role in enumerate((first_role, role)):
         offer = party_result(
             party_command(
                 player,
                 base,
                 owner,
                 "invite",
-                {"party_id": party, "invitee_id": npc, "role": role},
+                {"party_id": party, "invitee_id": npc, "role": offered_role},
                 "offer" + str(i),
             )
         )
@@ -282,7 +283,7 @@ def test_departed_body_can_rejoin_under_different_terms(app, role):
         assert party_command(player, base, npc, "respond", params, "steal").status_code == 403
         ack = party_result(party_command(admin, base, npc, "respond", params, "join" + str(i)))
         assert ack["kind"] == ("JOINED" if not i else "REUNITED")
-        assert party_scene(player, path)["parties"][0]["roles"] == {npc: role}
+        assert party_scene(player, path)["parties"][0]["roles"] == {npc: offered_role}
         if not i:
             party_result(
                 party_command(

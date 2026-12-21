@@ -10,6 +10,26 @@ The resolution handler validates the actor's current origin, the scene hash,
 live participant capabilities, visible conditions and voluntary help.
 `CLARIFY`, `SUGGEST` and `UNSUPPORTED` finish the attempt without rolling,
 choosing a follow-up for the player or applying the suggested action.
+Stored clarification and suggestion records must include the corresponding
+question or supported action before the player projection can read them.
+
+## Perception and decision boundaries
+
+The grid resolver counts both cells touched at an exact corner. For an event
+anchored before a change, a sleeping observer who wakes during the event
+needs a surviving body and position. Evaluate that observer's sensory profile
+at the same post-event instant. Retain pre-existing grants as recorded.
+
+An observation may narrow its grant mask. Retained values come from the
+masked event, including nested boolean and numeric types. If the ordering
+index is incomplete, order the entire observation set by event time with
+the stable observation tie-break. A character's own reply consumes only
+the matching conversation. Equal action labels for different targets get
+distinct local references.
+
+A policy receipt records who proposed an action. Autonomous commands carry
+policy authorship. A `POLICY_ADVICE` proposal can be submitted by a human
+with the ordinary controller checks and no autonomous step or retry number.
 
 `tabletop.checks` stores one latest record per run and body in the branch.
 The stable attempt event ID binds help, withdrawal and the final ruling to

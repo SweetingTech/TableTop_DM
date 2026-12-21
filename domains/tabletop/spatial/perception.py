@@ -31,7 +31,7 @@ def unaware(body: dict) -> bool:
 class GridSpatialPerceptionResolver:
     """Deterministic grid sight/sound resolver over event-time projections."""
 
-    VERSION = "grid-spatial-perception-1.4.0"
+    VERSION = "grid-spatial-perception-1.5.0"
 
     def visible_entities(
         self,
@@ -127,21 +127,23 @@ class GridSpatialPerceptionResolver:
                 .get(str(entity_id), {})
                 .get("asleep")
             ):
-                if (
-                    after.projections.get("tabletop.entities", {})
-                    .get(str(entity_id), {})
-                    .get("asleep")
-                ):
+                awakened = after.projections.get("tabletop.entities", {}).get(str(entity_id))
+                if awakened is None or awakened.get("asleep"):
                     continue
                 # A waking action may open this observer's senses in the same transaction.
                 # Freeze against that event's post-state, never a later/current position.
                 perception_state = after
-                observer = self._positions(after).get(entity_id, observer)
+                location = self._positions(after).get(entity_id)
+                if location is None:
+                    continue
+                observer = location
             if unaware(
                 perception_state.projections.get("tabletop.entities", {}).get(str(entity_id), {})
             ):
                 continue
-            profile = sensor_profiles.get(str(entity_id), {})
+            profile = perception_state.projections.get("tabletop.sensory_profiles", {}).get(
+                str(entity_id), {}
+            )
             perceived: list[SensoryModality] = []
             confidences: list[float] = []
             reasons: list[str] = list(emission.reason_codes)
@@ -427,6 +429,8 @@ class GridSpatialPerceptionResolver:
             left = (1 + 2 * ix) * ny
             right = (1 + 2 * iy) * nx
             if left == right:
+                # Both side cells touch the ray at this corner, in either direction.
+                points.extend(((point_x + sign_x, point_y), (point_x, point_y + sign_y)))
                 point_x += sign_x
                 point_y += sign_y
                 ix += 1

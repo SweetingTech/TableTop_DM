@@ -27,8 +27,12 @@ Further actions still use the existing domain commands and authority checks.
 Private requests stay out of ambient perception and public deltas. A
 controller's run-scoped scene reports the outcome and their own roll. The
 operator's private view includes the method and assistance. These are player
-statements and carry no authority. Automatic model adjudication of this input
-and a player-facing form remain separate work.
+statements and carry no authority. The console submits a goal and method
+through the player's authenticated session, including text from device dictation.
+Only opt-in attempts on an eligible run reach the enabled operator. Other checks
+and requests awaiting an available provider remain open for a human DM.
+The current sheet supplies scores and training even when private references
+describe a different character build.
 
 ## Six-player host
 

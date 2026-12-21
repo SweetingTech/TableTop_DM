@@ -154,6 +154,14 @@ class Record(Reference, Attempt):
     question: Question | None = Field(default=None, exclude_if=lambda v: v is None)
     source: RulingSource | None = Field(default=None, exclude_if=lambda v: v is None)
 
+    @model_validator(mode="after")
+    def valid_guidance(self) -> Record:
+        if self.outcome == "CLARIFY" and self.question is None:
+            raise ValueError("CLARIFY requires a question")
+        if self.outcome == "SUGGEST" and self.action is None:
+            raise ValueError("SUGGEST requires an action")
+        return self
+
     def personal(self) -> dict:
         """Only fixed narration and the controller's own roll cross the privacy boundary."""
         data = self.model_dump(mode="json", include={"run_id", "attempt_id", "outcome", "roll"})

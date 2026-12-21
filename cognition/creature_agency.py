@@ -15,7 +15,7 @@ from domains.tabletop.spatial import CreatureStep, MoveOrigin
 from domains.tabletop.spatial.scene import SceneCoordinate
 from persona.models import CompiledPersona
 
-VERSION = "creature-agency-1"
+VERSION = "creature-agency-2"
 
 
 def location(pos: SceneCoordinate) -> MoveOrigin:
@@ -33,7 +33,10 @@ def creature_options(
         return context
     me = scene.observer_entity_id
     seen = {e.entity_id: e for e in scene.perceived_entities if e.knowledge_state == "VISIBLE"}
-    body = seen[me]
+    body = seen.get(me)
+    hold = DecisionAction(action="Stay alert here", command_type=PREFIX + "wait")
+    if body is None or body.position is None:
+        return context.model_copy(update={"actions": (hold,)})
     origin = body.position
     frame = choice_frame(scene, context.observations)
     threats = {t.entity_id for t in frame.threats} if frame else set()
@@ -74,9 +77,6 @@ def creature_options(
         )
         return context.model_copy(update={"actions": options, "personal_concerns": cues})
 
-    hold = DecisionAction(action="Stay alert here", command_type=PREFIX + "wait")
-    if not origin:
-        return context.model_copy(update={"actions": (hold,)})
     positions = {
         k: v.position
         for k, v in seen.items()

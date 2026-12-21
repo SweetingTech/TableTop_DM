@@ -114,7 +114,8 @@ See [continuing a campaign](docs/LAST_LANTERN.md#continue-a-finished-adventure).
   a plan or leave. In a [local model test](docs/verification/npc-agency.md), a gardener joined
   a watch party and left when its leader proposed burning the community garden.
   Members can agree on a waypoint, transfer leadership, contribute supplies, and share testimony
-  within hearing distance.
+  within hearing distance. A resident can distinguish a warning about a bandit
+  from a direct threat. Answering one conversation leaves other requests open.
 - The [creature API](docs/API_AND_WORKFLOWS.md#creatures-and-handlers) lets a handler ask
   a nearby creature to follow, stay or roam. A creature can refuse, remember who fed it,
   travel with a companion and eat from its own supplies while the party is away.

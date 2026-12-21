@@ -52,7 +52,8 @@ def domain():
                     "inventory": {"herb": 5},
                 },
             },
-            "tabletop.obstacles": {"rock": {"x": 1, "y": 2}},
+            # A low rock blocks a step without obscuring the adjacent merchant.
+            "tabletop.obstacles": {"rock": {"x": 1, "y": 2, "sight_opacity": 0}},
         },
     )
     store = InMemoryStateStore()
@@ -125,6 +126,16 @@ def test_blocked_movement_rolls_back(domain):
             domain["actor"],
         )
     assert domain["state"].state_hash == before
+
+
+def test_opaque_corner_prevents_contact_with_a_diagonal_merchant(domain):
+    from domains.tabletop.economy import contact
+
+    state = domain["state"]
+    state.projections["tabletop.entities"][str(domain["merchant"])].update(x=2, y=2)
+    state.projections["tabletop.obstacles"]["rock"]["sight_opacity"] = 1
+    with pytest.raises(ValueError, match="perceived counterparty"):
+        contact(state, domain["hero"], domain["merchant"])
 
 
 def test_trade_conserves_gold_and_inventory(domain):

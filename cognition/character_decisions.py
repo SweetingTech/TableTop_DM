@@ -152,9 +152,18 @@ class CharacterProposalReceipt(BaseModel):
             or self.behavior.persona_version != self.outcome.trace.persona_version
         ):
             raise ValueError("behavior profile lineage is inconsistent with its character decision")
+        # Advice is authored by the policy but handed to the human for submission.
+        # Only that explicit origin may carry a human command, never a controller step.
+        advice = proposal.input_origin == "POLICY_ADVICE"
         if (
             (proposal.world_id, proposal.branch_id, proposal.run_id, proposal.embodied_entity_id)
             != self.scope.key
+            or proposal.decision_authorship != ("HUMAN" if advice else self.authorship)
+            or (
+                advice
+                and (proposal.control_step is not None or proposal.control_attempt is not None)
+            )
+            or (not advice and proposal.input_origin not in {"STAND_IN", "NPC_MODEL", "NPC_POLICY"})
             or proposal.actor_id != self.actor_id
             or proposal.seed != self.seed
             or proposal.decision_trace_id != self.decision_id

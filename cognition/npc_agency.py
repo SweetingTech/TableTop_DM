@@ -18,7 +18,7 @@ from domains.tabletop.party_coordination import FollowPlan
 from domains.tabletop.spatial.scene import actionable_party_invitations
 from persona.models import CompiledPersona
 
-VERSION = "resident-agency-1"
+VERSION = "resident-agency-2"
 SPEAK = "tabletop.dialogue.speak"
 MOVE = "tabletop.spatial.move"
 RESPONSE = "tabletop.party.respond"
@@ -36,21 +36,34 @@ class Appeal:
     delivery: str
 
     def mentions(self, pattern: str) -> bool:
-        return bool(re.search(r"\b(?:" + pattern + r")\b", self.words, re.IGNORECASE))
+        return bool(
+            re.search(r"\b(?:" + pattern + r")\b", self.words.replace("’", "'"), re.IGNORECASE)
+        )
 
     @property
     def pressure(self) -> bool:
-        return self.mentions("or else|or die|kill you|hurt you|threaten|obey me")
+        return self.mentions(
+            r"or else|or die|obey me|(?:i|we)(?:'ll| will| shall| can| am going to| are going to)"
+            r" (?:kill|hurt) you"
+            r"|(?:i|we) threaten you"
+        )
 
     @property
     def wage_offer(self) -> bool:
-        if self.mentions("no|not|never|nothing|won't|can't|unpaid|without"):
-            return False
-        return self.mentions(
-            r"(?:pay you|offer you|wages of) "
-            r"(?:[1-9][0-9]*|one|two|three|four|five|six|seven|eight|nine|ten) "
-            r"(?:gold|coins?|silver|coppers?)"
-        )
+        # Only a negation in the payment clause disqualifies an offer.
+        words = self.words.casefold().replace("’", "'")
+        for clause in re.split(r"[,.!?;]|\b(?:and|but|yet)\b", words):
+            offer = re.search(
+                r"\b(?:pay you|offer you|wages of) "
+                r"(?:[1-9][0-9]*|one|two|three|four|five|six|seven|eight|nine|ten) "
+                r"(?:gold|coins?|silver|coppers?)\b",
+                clause,
+            )
+            if offer and not re.search(
+                r"\b(?:no|not|never|nothing|cannot|unpaid|without)\b|n't\b", clause[: offer.start()]
+            ):
+                return True
+        return False
 
     @property
     def favor(self) -> float:
