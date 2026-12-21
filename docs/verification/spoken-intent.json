@@ -1,0 +1,36 @@
+{
+  "tested_revision": "c4d62bd5b15d4cdb8d8903e8b620caa9e689aaa2",
+  "setup": "git archive of the indicated commit with only the new regression test added",
+  "test": "tests/e2e/test_spoken_intent_isolated.py",
+  "test_sha256": "d8fa3677396f3a9c3339204d3b52b1e5a2f458f9ea08a9e01cac47377f6816c4",
+  "command": "python -m pytest -o addopts= -q -s --tb=short -m e2e tests/e2e/test_spoken_intent_isolated.py --browser chromium",
+  "exit_code": 0,
+  "pytest": "1 passed in 23.15s",
+  "measured": {
+    "audio": [
+      {
+        "wav_bytes": 96142,
+        "voice": "Microsoft David Desktop",
+        "recognizer": "MS-1033-80-DESK",
+        "source": "Find the missing shipment",
+        "text": "Find the missing shipment"
+      },
+      {
+        "wav_bytes": 89312,
+        "voice": "Microsoft David Desktop",
+        "recognizer": "MS-1033-80-DESK",
+        "source": "Look for footprints",
+        "text": "look for footprints"
+      }
+    ],
+    "browser": "151.0.7922.34",
+    "received": {
+      "goal": "Find the missing shipment",
+      "method": "look for footprints"
+    },
+    "submitted": 1,
+    "provider": "bounded-test",
+    "clarification": "Who or what are you acting on?"
+  },
+  "scope": "Windows synthesized WAV samples and offline dictation grammar. Chromium inserts the actual recognizer output in the normal player form. A bounded test provider asks for a target. No physical microphone, live provider or built-in voice recorder."
+}
