@@ -1,5 +1,10 @@
 # Changelog
 
+- In The Missing Shipment, nearby speakers can take turns listening while
+  other groups keep acting. A companion taking a step within earshot can
+  preserve a valid line. The private save tracks each speech choice through
+  delivery, interruption, filtering or a failed request.
+
 - The Missing Shipment keeps player questions and witness interviews pending
   across model failures. Each fallback gets a fresh observation. The director
   counts failed routes, stale drafts and deliberate silence separately and

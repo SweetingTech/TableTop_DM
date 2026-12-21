@@ -104,11 +104,31 @@ the director can drop the request. A changed scene can invalidate a draft
 without closing the question. Witness replies still use the adventure's
 available facts and lines.
 
+When two optional exchanges would involve the same companions, the second
+speaker listens first and observes again. After four seconds of waiting, a
+character can take an ordinary action on a fresh view. Disjoint groups can
+talk at the same time. Walking within normal earshot can preserve a draft
+when the audience, speech, danger and relevant facts stay the same. A new
+voice or a departing listener can require another decision. Every submission
+still needs the game's current authorized turn. Leaving trading distance
+alone does not invalidate a conversation. Physical work still requires its
+own reach and eligibility checks. At supper each character can
+respond or decline, then rest while the others finish.
+
 For diagnostics, the private session save counts stale drafts
 (`speech_stale`, `dm_stale`), failed routes during conversation
 (`speech_provider_failures`, `dm_provider_failures`) and deliberate silence
 (`speech_passed`, `dm_wait`) separately. These count attempts and decisions.
 Several drafts can belong to one question.
+
+For new shipment sessions, reconcile `speech_chosen` with the sum of
+`speech_committed`, `speech_stale`, `speech_repeat`, `speech_invalid`,
+`speech_projection`, `speech_rejected`, `speech_mismatch`,
+`speech_uncertain` and `speech_cancelled`. A projection wait means the
+observation never caught up. An unexpected receipt or transport failure
+doesn't authorize replay. A missing acknowledgement alone cannot establish
+whether the game applied an action. The private counters record no drafts.
+The older aggregate saves don't contain a reason for every dropped line.
 
 To test local recovery with Ollama running on port 11434, set
 `TTDM_TEST_OLLAMA_MODEL` to an installed model such as `gemma3:4b` and run

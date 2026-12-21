@@ -62,13 +62,26 @@ def propose(
     if context.get("discussion"):
         guide += (
             ". Take a moment with your companions before acting. Decide whether you have "
-            "something useful to say. Choose say to address a nearby companion by name in "
-            "your own voice. Respond to what you heard, share new information, offer a plan "
-            "or ask for specific help. Don't invent facts or speak for anyone else. "
+            "something useful to say. Listen to the latest speaker before offering your "
+            "own plan. If you speak, use your own voice and address a nearby companion. "
+            "Answer a question for you, react to a specific remark, ask for someone's "
+            "opinion or volunteer help. If the others already covered your idea, don't "
+            "repeat it. Don't invent facts or speak for anyone else. "
             "A promise is not proof that work has started. Check your job and goal first. "
             "If you saw an empty shelter, don't suggest loading crates there again. "
             "Choose PASS with empty text to skip talking and get on with your next move."
         )
+        if context.get("question_for_you"):
+            guide += (
+                " The current question is question_for_you. It came from asked_by. "
+                "Keep earlier speakers' requests separate. If you reply, respond to "
+                "that person's question using only what you know. You may pass."
+            )
+        if context["discussion"] == "supper":
+            guide += (
+                " The work is over. You may share a personal moment with a companion, "
+                "respond to what they said or simply rest. No new assignments."
+            )
     follow = context.get("possible_next_actions", [])
     if follow:
         guide += (
@@ -226,8 +239,12 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-6" if context.get("possible_next_actions") else "lantern-4",
-        policy="shipment-3" if "job" in context else "outing-4",
+        prompt="lantern-7"
+        if context.get("discussion")
+        else "lantern-6"
+        if context.get("possible_next_actions")
+        else "lantern-4",
+        policy="shipment-4" if "job" in context else "outing-4",
     )
     return decision
 

@@ -54,6 +54,7 @@ class Interactions:
 
     def __init__(self) -> None:
         self.changed = threading.Condition()
+        self.talking: set[str] = set()
         self.waiting: list[tuple[object, set[str]]] = []
         self.version = 0
         self.last: dict[str, int] = {}
@@ -61,6 +62,30 @@ class Interactions:
     def snapshot(self) -> int:
         with self.changed:
             return self.version
+
+    @contextmanager
+    def discussion(self, audience: set[str], stop: threading.Event) -> Iterator[str]:
+        """Only overlapping optional discussions take turns before drafting.
+
+        Movement and other actions never acquire this reservation. A waiter
+        observes again after the speaker finishes, even if they chose silence.
+        """
+        with self.changed:
+            if self.talking.isdisjoint(audience):
+                self.talking.update(audience)
+                state = "ready"
+            else:
+                released = self.changed.wait_for(
+                    lambda: stop.is_set() or self.talking.isdisjoint(audience), timeout=4
+                )
+                state = "refresh" if released else "busy"
+        try:
+            yield state
+        finally:
+            if state == "ready" and audience:
+                with self.changed:
+                    self.talking.difference_update(audience)
+                    self.changed.notify_all()
 
     @contextmanager
     def reserve(self, keys: set[str], since: int) -> Iterator[bool]:

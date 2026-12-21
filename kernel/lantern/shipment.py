@@ -65,7 +65,7 @@ def bearing(ctx: Data, job: Data, closing: bool) -> tuple[str, str]:
     return EAST, "Consider joining the company's search. Offer an idea or follow your own lead."
 
 
-def conversation(ctx: Data, seat: Data) -> str | None:
+def conversation(ctx: Data, seat: Data, *, closing: bool = False) -> str | None:
     """One optional exchange per personal milestone, with room for a direct reply."""
     here = ctx["position"]
     company = [
@@ -93,13 +93,15 @@ def conversation(ctx: Data, seat: Data) -> str | None:
             replies.append(question)
     seat["seen_questions"] = heard
     seat["pending_replies"] = replies
-    if not company or ctx["danger"] or seat.get("act_next"):
+    if not company or ctx["danger"] or (seat.get("act_next") and not closing):
         return None
     job = ctx["job"]
-    if not job.get("notice"):
+    if not job.get("notice") and not closing:
         return None
     topic = "plans"
-    if job.get("carrying") or job.get("saw_empty_shelter"):
+    if closing:
+        topic = "supper"
+    elif job.get("carrying") or job.get("saw_empty_shelter"):
         topic = "return"
     elif job.get("holding_cart") or job.get("cart_repaired"):
         topic = "transport"
@@ -155,7 +157,7 @@ def plan(
             )
         )
     ]
-    if view["speech_actions"] and not seat.get("act_next"):
+    if view["speech_actions"] and (closing or not seat.get("act_next")):
         options.append("say")
     options.append("WAIT")
     target, goal = bearing(ctx, job, closing)
@@ -250,7 +252,7 @@ def plan(
         ),
         route or "WAIT",
     )
-    if "say" in options and (topic := conversation(ctx, seat)):
+    if "say" in options and (topic := conversation(ctx, seat, closing=closing)):
         ctx["discussion"] = topic
     return ctx, options, (preferred, "")
 

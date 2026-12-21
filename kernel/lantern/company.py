@@ -5,8 +5,9 @@ from __future__ import annotations
 import re
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import dataclass
 
@@ -118,19 +119,76 @@ def merge_role(s: Data, local: Data, name: str) -> None:
             s.get(k, {}).pop(name, None)
 
 
-def listeners(view: Data) -> list[tuple]:
-    """Include unidentified presences and status changes, without resolving identities."""
-    return [
-        (row["reference"], row.get("name"), row.get("position"), row.get("status"))
-        for row in view["scene"]["surroundings"]
-        if row["reference"] != "self"
-    ]
+def listeners(view: Data) -> dict[str, tuple]:
+    """Preserve presence, identity, status and audibility, not every footstep."""
+    origin = travel_context(view)["position"]
+    result = {}
+    for row in view["scene"]["surroundings"]:
+        if row["reference"] == "self":
+            continue
+        pos = row.get("position")
+        location = pos
+        if (
+            row.get("name") in CAST
+            and pos
+            and pos.get("area") == origin.get("area")
+            and pos.get("z", 0) == origin.get("z", 0)
+            and "x" in pos
+            and "y" in pos
+        ):
+            distance = sum((pos[k] - origin[k]) ** 2 for k in ("x", "y"))
+            location = "in earshot" if distance <= 64 else "distant"
+        result[row["reference"]] = (row.get("name"), location, row.get("status"))
+    return result
+
+
+def speech_change(old: Data, now: Data) -> str | None:
+    """Classify the first safety check that requires a new decision."""
+    a, b = travel_context(old), travel_context(now)
+    if (
+        a["danger"]
+        or b["danger"]
+        or a["witnessed_attacks_on_companions"] != b["witnessed_attacks_on_companions"]
+    ):
+        return "danger"
+    if (
+        old["scene"]["identity"] != now["scene"]["identity"]
+        or a["position"] != b["position"]
+        or a["health"] != b["health"]
+    ):
+        return "speaker"
+    if old["scene"].get("heard_speech") != now["scene"].get("heard_speech"):
+        return "conversation"
+    audience = listeners(old)
+    if audience != listeners(now):
+        return "audience"
+    if old["scene"].get("shipment") != now["scene"].get("shipment"):
+        # This contact list uses trade distance. Ignore a change only for
+        # known companions still in the same audible group. The shipment
+        # command path continues to compare the complete private menu.
+        prior_job = dict(old["scene"].get("shipment") or {})
+        current_job = dict(now["scene"].get("shipment") or {})
+        changed = set(prior_job.pop("companions_in_reach", [])) ^ set(
+            current_job.pop("companions_in_reach", [])
+        )
+        audible = {name for name, pos, _ in audience.values() if pos == "in earshot"}
+        if prior_job != current_job or not changed or not changed <= audible:
+            return "shipment"
+    if not old.get("speech_actions") or old["speech_actions"] != now.get("speech_actions"):
+        return "voice"
+    if [k for k in old["actions"] if k.startswith("Shipment · ")] != [
+        k for k in now["actions"] if k.startswith("Shipment · ")
+    ] or any(a[k] != b[k] for k in ("parties", "invitations", "places", "here")):
+        return "options"
+    return None
 
 
 def reaffirm(old: Data, now: Data, choice: str) -> str | None:
     """Never reuse old turn tokens. Rebind only unchanged, still legal intentions."""
     if old["turn"] == now["turn"]:
         return choice
+    if choice == "say":
+        return None if speech_change(old, now) else choice
     a, b = travel_context(old), travel_context(now)
     if (
         a["position"] != b["position"]
@@ -139,24 +197,6 @@ def reaffirm(old: Data, now: Data, choice: str) -> str | None:
         or old["scene"]["identity"] != now["scene"]["identity"]
         or old["scene"].get("shipment") != now["scene"].get("shipment")
     ):
-        return None
-    if choice == "say":
-        # Re-use words only when the speaker, possible listeners and everything
-        # said in the meantime still match. Rerun the actual speech checks below.
-        if (
-            old.get("speech_actions")
-            and old["speech_actions"] == now.get("speech_actions")
-            and old["scene"].get("heard_speech") == now["scene"].get("heard_speech")
-            and not a["danger"]
-            and listeners(old) == listeners(now)
-            and [k for k in old["actions"] if k.startswith("Shipment · ")]
-            == [k for k in now["actions"] if k.startswith("Shipment · ")]
-            and a["health"] == b["health"]
-            and a["parties"] == b["parties"]
-            and a["invitations"] == b["invitations"]
-            and a["places"] == b["places"]
-        ):
-            return choice
         return None
     if choice.startswith("GO "):
         route = next((p for p in a["places"] if p["action"] == choice), None)
@@ -195,7 +235,11 @@ def execute(
 ) -> bool:
     seat = s["seats"][name]
     op = player_operation(view, seat, *choice, exploring=True)
-    if not op or stop.is_set():
+    if not op:
+        if choice[0] == "say":
+            s["oil"]["speech_repeat"] = s["oil"].get("speech_repeat", 0) + 1
+        return False
+    if stop.is_set():
         return False
     check_host(api, s)
     if stop.is_set():
@@ -211,16 +255,16 @@ def execute(
         raise
     finally:
         measure(s, "commit_request", time.monotonic() - start)
-    if (
-        not result.get("accepted")
-        or result.get("turn") != view["turn"]
-        or result.get("action") != op["action"]
-    ):
+    if not result.get("accepted"):
+        raise Pending()
+    if result.get("turn") != view["turn"] or result.get("action") != op["action"]:
+        if choice[0] == "say":
+            s["oil"]["speech_mismatch"] = s["oil"].get("speech_mismatch", 0) + 1
         raise Pending()
     remember(seat, op)
     if op["action"].startswith("Shipment · "):
         seat["recent_work"] = [*seat.get("recent_work", []), op["action"]][-4:]
-    if op.get("text"):
+    if choice[0] == "say":
         s["oil"]["speech_committed"] = s["oil"].get("speech_committed", 0) + 1
     seat["travelling"] = bool(op.get("destination"))
     if op["action"].startswith("Try to take one step "):
@@ -256,6 +300,8 @@ def dispatch(
                 oil["stale"] = oil.get("stale", 0) + 1
                 if action == "say":
                     oil["speech_stale"] = oil.get("speech_stale", 0) + 1
+                    reason = "stale_" + str(speech_change(prior, fresh))
+                    oil[reason] = oil.get(reason, 0) + 1
                 return False
             accepted = execute(s, api, name, fresh, (confirmed, words), stop)
             if accepted and action == "say" and fresh["turn"] != prior["turn"]:
@@ -570,6 +616,51 @@ def finish_exchange(seat: Data, ctx: Data) -> None:
                 seat["pending_replies"].pop(0)
 
 
+SPEECH_OUTCOMES = (
+    "committed",
+    "stale",
+    "repeat",
+    "invalid",
+    "projection",
+    "rejected",
+    "mismatch",
+    "uncertain",
+    "cancelled",
+)
+
+
+def speech_total(oil: Data) -> int:
+    return sum(oil.get("speech_" + reason, 0) for reason in SPEECH_OUTCOMES)
+
+
+@contextmanager
+def selected_action(oil: Data, action: str, stop: threading.Event) -> Iterator[None]:
+    """Account once per choice, across any permitted projection recheck."""
+    if action != "say":
+        yield
+        return
+    before = speech_total(oil)
+    oil["speech_chosen"] = oil.get("speech_chosen", 0) + 1
+    reason = "uncertain"
+    try:
+        yield
+        if stop.is_set():
+            reason = "cancelled"
+    except ObservationPending:
+        reason = "projection"
+        raise
+    except Pending:
+        reason = "rejected"
+        raise
+    except ValueError:
+        reason = "invalid"
+        raise
+    finally:
+        if speech_total(oil) == before:
+            key = "speech_" + reason
+            oil[key] = oil.get(key, 0) + 1
+
+
 def company_turn(
     s: Data,
     name: str,
@@ -605,74 +696,90 @@ def company_turn(
         and not ctx.get("question_for_you")
         and "prior_promise" not in ctx
     )
-    if follow:
-        action, words = follow, ""
-    elif walking and trip:
-        action, words = trip, ""
-    elif opts == ["WAIT"]:
-        return Result(s, 4, resting=True)
-    else:
-        seat.pop("travelling", None)
-        if s["models"][name] != "rules":
-            if ctx.get("overheard_lead") and not ctx["job"].get("witness"):
-                oil["heard_lead"] = True
-            offer_follow_up(ctx, opts)
-            if ctx.get("discussion"):
-                oil["speech_offered"] = 1
-                opts = ["say", "PASS"]
-            ctx["older_memories"] = ledger.memories(name, "oil shipment " + str(ctx["here"]))
-        intent = decide(private_state(s), name, view, ctx, opts, default, models)
-        receive(s, name, intent)
-        if ctx.get("discussion") and intent.failures:
-            oil["speech_provider_failures"] = (
-                oil.get("speech_provider_failures", 0) + intent.failures
-            )
-        if not intent.choice or stop.is_set():
-            return Result(s, 1.0)
-        action, words = intent.choice
-        decided_at = intent.done
-    if action == "PASS":
-        oil["speech_passed"] = oil.get("speech_passed", 0) + 1
-        finish_exchange(seat, ctx)
-        return Result(s, 0.05)
-    if action == "WAIT":
-        return Result(s, 5, resting=True, reflected=closing)
-    if action == "say":
-        oil["speech_chosen"] = 1
-    if stop.is_set():
-        return Result(s, 0)
-    started = time.monotonic()
-    with interactions.reserve(resources(name, view, action), since) as changed:
-        measure(s, "interaction_wait", time.monotonic() - started)
-        if decided_at is not None:
-            measure(s, "dispatch", time.monotonic() - decided_at)
-        if stop.is_set():
-            return Result(s, 0)
-        accepted = dispatch(s, api, name, view, action, words, not changed, stop)
-    if not accepted:
-        # Limit unsolicited chatter after two unsuccessful drafts. A direct
-        # question remains eligible while the speaker and question are present.
-        if (
-            action == "say"
-            and not stop.is_set()
-            and not ctx.get("question_for_you")
-            and (topic := ctx.get("discussion"))
-        ):
-            attempts = seat.setdefault("discussion_attempts", {})
-            attempts[topic] = attempts.get(topic, 0) + 1
-            if attempts[topic] >= 2:
-                finish_exchange(seat, ctx)
-        return Result(s, 0.25)
-    if action == "say":
-        finish_exchange(seat, ctx)
-        retain_follow_up(seat, view, ctx, words)
-        if "follow_up" in seat:
-            oil["promised"] = 1
-    if follow:
-        oil["fulfilled"] = 1
-    elif walking:
-        oil["continued"] = 1
-    return Result(s, 1.0, reflected=closing and action == "say")
+    # Only a dedicated exchange waits for another speaker. Established trips,
+    # follow-ups and independent action menus never wait on model inference.
+    audience: set[str] = set()
+    if not (follow or walking) and ctx.get("discussion") and s["models"][name] != "rules":
+        if seat.pop("defer_discussion", False):
+            # A slow speaker cannot monopolize another player's actions.
+            # Keep pending questions, but offer ordinary actions on this turn.
+            ctx.pop("discussion")
+            opts.remove("say")
+        else:
+            audience = {name, *ctx["companions_nearby"]}
+    with interactions.discussion(audience, stop) as floor:
+        if floor != "ready":
+            oil["discussion_waits"] = 1
+            if floor == "busy":
+                seat["defer_discussion"] = True
+            return Result(s, 0.05)
+        if follow:
+            action, words = follow, ""
+        elif walking and trip:
+            action, words = trip, ""
+        elif opts == ["WAIT"]:
+            return Result(s, 4, resting=True)
+        else:
+            seat.pop("travelling", None)
+            if s["models"][name] != "rules":
+                if ctx.get("overheard_lead") and not ctx["job"].get("witness"):
+                    oil["heard_lead"] = True
+                offer_follow_up(ctx, opts)
+                if ctx.get("discussion"):
+                    oil["speech_offered"] = 1
+                    opts = ["say", "PASS"]
+                ctx["older_memories"] = ledger.memories(name, "oil shipment " + str(ctx["here"]))
+            intent = decide(private_state(s), name, view, ctx, opts, default, models)
+            receive(s, name, intent)
+            if ctx.get("discussion") and intent.failures:
+                oil["speech_provider_failures"] = (
+                    oil.get("speech_provider_failures", 0) + intent.failures
+                )
+            if not intent.choice or (stop.is_set() and intent.choice[0] != "say"):
+                return Result(s, 1.0)
+            action, words = intent.choice
+            decided_at = intent.done
+        if action == "PASS":
+            oil["speech_passed"] = oil.get("speech_passed", 0) + 1
+            finish_exchange(seat, ctx)
+            return Result(s, 0.05, reflected=closing)
+        if action == "WAIT":
+            return Result(s, 5, resting=True, reflected=closing)
+        with selected_action(oil, action, stop):
+            if stop.is_set():
+                return Result(s, 0)
+            started = time.monotonic()
+            with interactions.reserve(resources(name, view, action), since) as changed:
+                measure(s, "interaction_wait", time.monotonic() - started)
+                if decided_at is not None:
+                    measure(s, "dispatch", time.monotonic() - decided_at)
+                if stop.is_set():
+                    return Result(s, 0)
+                accepted = dispatch(s, api, name, view, action, words, not changed, stop)
+        if not accepted:
+            # Limit unsolicited chatter after two unsuccessful drafts. A direct
+            # question remains eligible while the speaker and question are present.
+            if (
+                action == "say"
+                and not stop.is_set()
+                and not ctx.get("question_for_you")
+                and (topic := ctx.get("discussion"))
+            ):
+                attempts = seat.setdefault("discussion_attempts", {})
+                attempts[topic] = attempts.get(topic, 0) + 1
+                if attempts[topic] >= 2:
+                    finish_exchange(seat, ctx)
+            return Result(s, 0.25)
+        if action == "say":
+            finish_exchange(seat, ctx)
+            retain_follow_up(seat, view, ctx, words)
+            if "follow_up" in seat:
+                oil["promised"] = 1
+        if follow:
+            oil["fulfilled"] = 1
+        elif walking:
+            oil["continued"] = 1
+        return Result(s, 1.0, reflected=closing and action == "say")
 
 
 def work(
@@ -810,6 +917,9 @@ def schedule(
                     direct(s, scene, api, read, models, save, stop)
                     s["status"] = "Exploring the harbor together."
                 for name in sorted((n for n in CAST if n not in pending), key=due.__getitem__):
+                    if paid and name in stats.get("reflected", ()):
+                        # Already spoke or deliberately rested during the closing scene.
+                        continue
                     now = time.monotonic()
                     if stop.is_set() or due[name] > now or len(pending) >= width:
                         break
