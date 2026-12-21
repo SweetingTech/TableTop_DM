@@ -92,7 +92,7 @@ class Test(Strict):
 class RulingSource(Strict):
     scene_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     model_version: str = Field(min_length=1, max_length=256)
-    prompt_version: Literal["adjudicate-1"]
+    prompt_version: Literal["adjudicate-1", "adjudicate-2"]
     seed: int
     references: tuple[Citation, ...] = Field(max_length=4)
 
