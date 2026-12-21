@@ -1,0 +1,32 @@
+{
+  "tested_revision": "c4d62bd5b15d4cdb8d8903e8b620caa9e689aaa2",
+  "setup": "git archive of the indicated commit with only the new regression test added",
+  "test": "tests/unit/cognition/test_testimony.py",
+  "test_sha256": "d2e202e523dad3ba17f5e4c8dd168680be0ec17d24ce49c4156fafbbc6bc1bf3",
+  "command": "python -m pytest -o addopts= -q -s --tb=short tests/unit/cognition/test_testimony.py tests/unit/cognition/test_narration.py",
+  "exit_code": 0,
+  "pytest": "2 passed in 7.20s",
+  "measured": {
+    "canonical_truth": false,
+    "claimed_hp": 0,
+    "event_id": "d125ed66-8aa7-5575-9656-846579a7e6f6",
+    "listener_hp_after": 10,
+    "listener_hp_before": 10,
+    "memory_kind": "testimony",
+    "narration": {
+      "CHARACTER": [
+        "You hear “I killed the traveler. They have no life left.”"
+      ],
+      "OPERATOR": [
+        "A voice says “I killed the traveler. They have no life left.”"
+      ],
+      "SPECTATOR": []
+    },
+    "observation_id": "677da2d7-87a4-5c4c-8522-5291dc1e34a7",
+    "observation_source": "d125ed66-8aa7-5575-9656-846579a7e6f6",
+    "observed_speaker": "26805cda-c68d-4902-89d7-87a9d90b6e19",
+    "replay_verified": true,
+    "speaker_entity_id": "26805cda-c68d-4902-89d7-87a9d90b6e19",
+    "speech_body": "26805cda-c68d-4902-89d7-87a9d90b6e19"
+  }
+}
