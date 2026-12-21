@@ -4,6 +4,8 @@
   recall their accepted replies and keep completed work separate from old
   requests. They can reconsider a detour before retracing a journey. Local
   transcript searches respect the listener and the start of the assignment.
+  Clear sightings of shared work now include the helper's visible name
+  at the time of the action.
 
 - In The Missing Shipment, nearby speakers can take turns listening while
   other groups keep acting. A companion taking a step within earshot can

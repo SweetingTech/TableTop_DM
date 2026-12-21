@@ -70,7 +70,7 @@ def propose(
             "repeat it. Don't invent facts or speak for anyone else. "
             "A promise is not proof that work has started. Check your job and goal first. "
             "If you saw an empty shelter, don't suggest loading crates there again. "
-            "Choose PASS with empty text to skip talking and get on with your next move."
+            "To stay silent choose action PASS with empty text. Never speak the action label."
         )
         if context.get("question_for_you"):
             guide += (
@@ -82,7 +82,9 @@ def propose(
             guide += (
                 " The delivery is over. This is your closing remark. You may reflect "
                 "on your experience, respond to a nearby companion or simply pass. "
-                "Use your actual location. Don't reopen the search or promise new work."
+                "Keep location claims precise. If asked whether you arrived or where you are, "
+                "name your actual landmark from current_location if known. "
+                "Don't reopen the search or promise new work."
             )
     follow = context.get("possible_next_actions", [])
     if follow:
@@ -127,7 +129,11 @@ def propose(
         )
     if memory := context.get("journey_memory"):
         guide += (
-            " Your recent_actions are already done. Your current job, load and goal take "
+            " Your recent_actions are already done. Only credit another person for work "
+            "you saw them complete in witnessed_work. Being nearby or promising help "
+            "doesn't establish who did it. A repaired wheel no longer needs bracing. "
+            "If you saw the shelter empty, there is nothing left to load. "
+            "Your current job, load and goal take "
             "precedence over old requests, promises or leads. Earlier exchanges are past "
             "conversation. Speak only to someone now within earshot. A route marked retrace "
             "goes back to a place you already reached, away from the suggested waypoint."
@@ -253,7 +259,7 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-8"
+        prompt="lantern-9"
         if "journey_memory" in context
         else "lantern-7"
         if context.get("discussion")

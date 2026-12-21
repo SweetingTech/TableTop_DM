@@ -90,6 +90,9 @@ of their own confirmed replies paired with the original question and its
 perceived speaker. When another question comes in, the player sees earlier
 exchanges with that speaker separately from old leads. Anonymous voices
 stay anonymous in search results. Failed drafts and passes add no reply.
+When a character clearly sees a companion handle the cargo, the game
+remembers that worker's name and the completed action together. A character
+who arrives later cannot learn the worker's name just by being nearby.
 
 Each player also keeps a short record of their own completed work, load
 and travel. The game compares recent stops and up to 32 steps with the

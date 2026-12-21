@@ -31,7 +31,7 @@ def unaware(body: dict) -> bool:
 class GridSpatialPerceptionResolver:
     """Deterministic grid sight/sound resolver over event-time projections."""
 
-    VERSION = "grid-spatial-perception-1.5.0"
+    VERSION = "grid-spatial-perception-1.6.0"
 
     def visible_entities(
         self,
@@ -181,6 +181,25 @@ class GridSpatialPerceptionResolver:
                 controller = proposal.actor_id
             allowed_fields = emission.allowed_payload_fields
             overrides = emission.payload_overrides
+            # A close, clear view of physical work can identify its performer.
+            # Freeze the visible name here. Never look it up at recall time.
+            if (
+                proposal.command_type == "tabletop.shipment.act"
+                and proposal.parameters.get("step")
+                in {"brace", "repair", "carry", "cart", "bargain", "divert", "guard", "deliver"}
+                and emission.modalities == (SensoryModality.SIGHT,)
+                and emission.anchor.entity_id == proposal.embodied_entity_id == origin.entity_id
+                and confidence >= 0.75
+                and allowed_fields is not None
+                and "summary" in allowed_fields
+                and not emission.hidden_payload_fields.intersection({"summary", "shipment_worker"})
+            ):
+                worker = perception_state.projections.get("tabletop.entities", {}).get(
+                    str(origin.entity_id), {}
+                )
+                name = worker.get("name")
+                if isinstance(name, str) and name.strip() and name.isprintable():
+                    overrides = {**overrides, "shipment_worker": name}
             if (
                 proposal.command_type == "tabletop.dialogue.speak"
                 and allowed_fields

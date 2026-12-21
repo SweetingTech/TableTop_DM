@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from kernel.lantern.game import CAST
+from kernel.lantern.game import CAST, INN
 from kernel.lantern.transport import Data
 
 
@@ -73,6 +73,18 @@ def for_model(ctx: Data) -> Data:
         scene.pop("overheard_lead", None)
         if not speaker:
             scene["heard"] = ctx["heard"][-2:]
+    if ctx["journey_memory"]["stage"] == "closed" and ctx.get("discussion"):
+        # The inn is a possible destination, never evidence that we got there.
+        for key in ("destination", "suggested_route", "current_trip", "places"):
+            scene.pop(key, None)
+        scene["current_location"] = {
+            "landmarks_here": ctx["here"],
+            "at_the_hearth": INN in ctx["here"],
+        }
+        where = ", ".join(ctx["here"]) or "between landmarks"
+        scene["goal"] = f"The delivery is over. Your present location is {where}."
+        if INN not in ctx["here"]:
+            scene["goal"] += " You are away from the hearth, even though the oil has arrived."
     return scene
 
 

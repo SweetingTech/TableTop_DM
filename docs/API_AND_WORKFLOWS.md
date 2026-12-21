@@ -138,6 +138,10 @@ to close the current sitting and open a new one for The Missing Shipment.
 The host reserves a reward and the A2A scene presents a personal `shipment`
 notice with actions for that actor. Deliveries and payment appear in the feed
 only after the kernel accepts them.
+The optional `shipment.witnessed_work` contains up to eight nearby physical
+actions that the player clearly saw. Each pairs the visible worker's name
+with the accepted summary. A later meeting cannot reveal who performed
+an earlier action. Older observations without a name stay anonymous.
 The hosted player can pass on a conversation opportunity without consuming
 a controller step. This choice stays local to the host. A2A clients still use
 `observe` and `act` with a matching turn and one of the offered actions.

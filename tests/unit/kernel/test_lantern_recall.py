@@ -5,6 +5,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from kernel.lantern import company
 from kernel.lantern.game import EAST, INN, SITES
 from kernel.lantern.recall import focus, for_model, reconsider_return
 from kernel.lantern.replay import Ledger
@@ -146,6 +147,48 @@ def test_only_the_confirmed_exchange_follows_the_right_speaker(monkeypatch):
         ctx, _, _ = plan(new, seat.copy(), "Nera", False)
         assert focus(ctx, seat) == "Nera, what did you find?"
         assert (reply in json.dumps(ctx["earlier_exchange"])) == (who == "Lark")
+
+
+def test_final_words_distinguish_current_location_from_an_intended_destination():
+    view = player_view()
+    scene = view["scene"]
+    scene["identity"]["name"] = "Serev"
+    scene["shipment"] = {}
+    scene["heard_speech"] = []
+    scene["destinations"] = [
+        dict(key="inn", name=INN, steps=view["actions"], here=False, continuing=True, x=0, y=0),
+        dict(key="steps", name="Tide Stair", steps=[], here=True, continuing=False, x=1, y=3),
+    ]
+    scene["surroundings"][0]["position"]["y"] = 3
+    ctx, opts, _ = plan(view, {}, "Serev", True)
+    assert ctx["discussion"] == "supper"
+    assert "GO inn" in opts and ctx["destination"] == INN
+    final = for_model(ctx)
+    assert final["current_location"] == dict(landmarks_here=["Tide Stair"], at_the_hearth=False)
+    assert "Tide Stair" in final["goal"] and "away from the hearth" in final["goal"]
+    assert not {"current_trip", "destination", "suggested_route", "places"}.intersection(final)
+    scene["destinations"][0].update(here=True, continuing=False, steps=[])
+    scene["destinations"].pop()
+    scene["surroundings"][0]["position"].update(x=0, y=0)
+    arrived = for_model(plan(view, {}, "Serev", True)[0])
+    assert arrived["current_location"]["at_the_hearth"]
+    assert "away from the hearth" not in arrived["goal"]
+
+
+def test_completed_work_stays_with_its_observed_performer_and_invalidates_an_old_draft():
+    view = player_view()
+    context = view["scene"]["shipment"]
+    context.update(cart_repaired=True, crates_here=0)
+    old = json.loads(json.dumps(view))
+    context["witnessed_work"] = [dict(worker="Cinder", completed="Braced the cart.")]
+    context["witnessed_work"].append(dict(worker="Serev", completed="Refitted the wheel."))
+    ctx, _, _ = plan(view, {}, "Nera", False)
+    scene = for_model(ctx)
+    assert scene["job"]["witnessed_work"] == context["witnessed_work"]
+    assert scene["job"]["saw_empty_shelter"]
+    assert scene["asked_by"] == "Lark"
+    assert scene["recent_actions"] == []
+    assert not company.reaffirm(old, dict(view, turn="fresh"), "say")
 
 
 def test_scoped_search_after_reopen_excludes_old_sessions_other_listeners_and_host_ids(tmp_path):

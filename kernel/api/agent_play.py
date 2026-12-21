@@ -36,6 +36,7 @@ from domains.tabletop.character_state import project_character_state
 from domains.tabletop.checks import ATTEMPT
 from domains.tabletop.portal import TabletopPortalService
 from domains.tabletop.rules import RULES_VERSION
+from domains.tabletop.shipment import ACT as SHIPMENT_ACT
 from domains.tabletop.shipment import menu as shipment_menu
 from identity.models import UserAccount
 from kernel.contracts import ActorKind
@@ -270,6 +271,25 @@ class AgentPlay:
             if recent is not None:
                 scene["recent_attempt"] = recent
             if shipment:
+                # Only use a name and work summary granted together at event time.
+                # Neither current proximity nor a spoken claim can identify a worker.
+                seen = []
+                for item in context.observations:
+                    payload = item.perceived_payload
+                    worker, summary = payload.get("shipment_worker"), payload.get("summary")
+                    if not isinstance(worker, str) or not isinstance(summary, str):
+                        continue
+                    event = source.events.get(item.source_event_id)
+                    if (
+                        event
+                        and event.event_type == SHIPMENT_ACT
+                        and event.run_id == scope.run_id
+                        and fiction(worker)
+                        and fiction(summary)
+                    ):
+                        seen.append({"worker": fiction(worker), "completed": fiction(summary)})
+                if seen:
+                    shipment["witnessed_work"] = seen[-8:]
                 scene["shipment"] = shipment
             names = {
                 str(row.entity_id): row.name

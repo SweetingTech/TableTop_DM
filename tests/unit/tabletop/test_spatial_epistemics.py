@@ -208,7 +208,7 @@ def test_hearing_uses_strongest_portal_path_independent_of_order(reverse):
     receipt = _speak(fixture, "strongest-portal")
     grant = next(g for g in receipt.perceptions if g.observer_entity_id == fixture["back_room"])
     assert grant.confidence == round(1 - 4 / (8 * 0.81), 6)
-    assert grant.resolver_version == "grid-spatial-perception-1.5.0"
+    assert grant.resolver_version == "grid-spatial-perception-1.6.0"
 
 
 def test_open_door_or_shout_changes_hearing_deterministically():
@@ -357,3 +357,46 @@ def test_waking_human_movement_preserves_own_event_time_perception():
     )
     assert fixture["speaker"] in {grant.observer_entity_id for grant in receipt.perceptions}
     assert not fixture["state"].projections["tabletop.entities"][str(fixture["speaker"])]["asleep"]
+
+
+def test_only_clear_work_sight_freezes_the_performers_visible_name():
+    fixture = _world()
+    state, worker, listener = fixture["state"], fixture["speaker"], fixture["listener"]
+    profiles = state.projections["tabletop.sensory_profiles"]
+    emission = EventEmission(
+        anchor={"entity_id": worker, "phase": "AFTER"},
+        modalities=(SensoryModality.SIGHT,),
+        max_range=2,
+        allowed_payload_fields=("summary",),
+    )
+
+    def grants(step="brace"):
+        resolution = GridSpatialPerceptionResolver().resolve(
+            event_id=uuid.uuid4(),
+            proposal=CommandProposal(
+                command_type="tabletop.shipment.act",
+                world_id=fixture["world"],
+                branch_id=fixture["branch"],
+                run_id=fixture["run"],
+                actor_id=fixture["source_actor"],
+                embodied_entity_id=worker,
+                parameters={"step": step},
+                idempotency_key="work",
+            ),
+            emission=emission,
+            before=state,
+            after=state,
+        )
+        return {g.observer_entity_id: g.payload_overrides for g in resolution.perceptions}
+
+    # One tile away receives a partial summary without the name.
+    assert grants()[listener] == {}
+    state.projections["tabletop.entities"][str(listener)]["x"] = 1
+    direct = grants()
+    assert direct[listener] == {"shipment_worker": "NPC 1"}
+    assert fixture["back_room"] not in direct
+    assert grants("ask")[listener] == {}
+    state.projections["tabletop.entities"][str(worker)]["name"] = "Later name"
+    profiles[str(listener)]["blinded"] = True
+    assert listener not in grants()
+    assert direct[listener] == {"shipment_worker": "NPC 1"}

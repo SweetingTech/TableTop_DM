@@ -370,3 +370,69 @@ def test_rewind_leaves_agent_paused(isolated_integration_stack, monkeypatch, tmp
     restored = player.get(new_path + "/control?run_id=" + new["run_id"]).get_json()["control"]
     assert restored["mode"] == "PAUSED" and "driver" not in restored
     assert "error" in rpc(app.test_client(), token, {"op": "observe"}).get_json()
+
+
+def test_player_recalls_only_observed_work_after_restart(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    monkeypatch.setenv("TTDM_A2A_PUBLIC_URL", ORIGIN)
+    app, first = setup(isolated_integration_stack, monkeypatch, tmp_path)
+    admin, _, card, game, path, run, _ = first
+    branch = path.split("/")[6]
+    scope = dict(world_id=card["world_id"], canonical_branch_id=branch, current_run_id=run)
+    second = setup_bound_character(app, scope=scope, game=game)
+
+    def command(kind, **parameters):
+        response = admin.post(
+            "/api/v2/commands",
+            json=dict(
+                world_id=card["world_id"],
+                branch_id=branch,
+                run_id=run,
+                command_type="tabletop." + kind,
+                parameters=parameters,
+                idempotency_key="work:" + str(uuid.uuid4()),
+            ),
+        )
+        assert response.status_code == 200 and response.get_json()["result"]["accepted"]
+
+    mira, rusk, site = (str(uuid.uuid4()) for _ in range(3))
+    for key, name, x in [(mira, "Mira", -5), (rusk, "Rusk", 5), (site, "Culvert", 0)]:
+        command(
+            "entity.spawn",
+            entity_id=key,
+            name=name,
+            entity_type="LANDMARK" if key == site else "NPC",
+            public_state=dict(x=x, y=0, hp=8, max_hp=8, gold=1),
+        )
+    command(
+        "shipment.open",
+        mira=mira,
+        rusk=rusk,
+        culvert=site,
+        company=[card["entity_id"], second[2]["entity_id"]],
+    )
+    worker, witness = connect(first, 8), connect(second, 8)
+    projector = WorldEventProjector(isolated_integration_stack.database_url)
+    client = app.test_client()
+
+    def see(token):
+        projector.run_once(limit=1000)
+        return call(client, token, dict(op="observe"))
+
+    for step in ("Search", "Negotiate", "Hold"):
+        menu = see(worker)
+        action = next(a for a in menu["actions"] if a.startswith("Shipment · " + step))
+        assert call(client, worker, dict(op="act", turn=menu["turn"], action=action))["accepted"]
+        time.sleep(1.1)
+    job = see(witness)["scene"]["shipment"]
+    assert "discovery" not in job
+    observed = job["witnessed_work"]
+    assert len(observed) == 2
+    assert observed[-1] == {
+        "worker": card["name"],
+        "completed": "Braced the cart for a companion to refit the wheel.",
+    }
+    assert card["entity_id"] not in str(observed)
+    client = create_app(artifact_root=tmp_path).test_client()
+    assert see(witness)["scene"]["shipment"]["witnessed_work"] == observed
