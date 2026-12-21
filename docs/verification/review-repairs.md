@@ -43,3 +43,25 @@ provider. Neither it nor the narration tests measure a model's judgment.
 Use the [local test lanes](../TESTING.md) for the complete suite. The offline
 dictation case requires the Windows US English recognizer. The two new
 integration cases use the disposable database configuration described there.
+
+## Local results
+
+The final `uv run python scripts/test.py fast` on
+`1e7fea93800def2652f07c58077e519a05f4723c` passed Ruff, 1,071 Python unit
+and contract tests in 514.58 seconds, frontend lint, 101 frontend tests
+in 18 files and the production build. The build left tracked assets unchanged.
+Mypy checked 223 source files. Five isolated Chromium checks passed in
+38.09 seconds against a temporary server, including Windows dictation.
+
+Across the local PostgreSQL runs, 24 distinct cases passed. The first
+invocation reported 21 passes, one opt-in model skip and two failures.
+The process had loaded the earlier advice validator and a migration ran into
+a concurrent catalog update. In a separate process on the final revision,
+the speech-history retry, schema 8 upgrade and additional durable
+advice/restart test all passed in 132.20 seconds. The opt-in inference
+case is verified separately on the clarification follow-up.
+
+The earlier Python runs caught the human advice regression and test scenes
+that relied on seeing through opaque corners. The final run includes the
+corrected advice contract, the original corner as a negative case, and a
+separate clear sight line.
