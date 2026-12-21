@@ -1,5 +1,10 @@
 # Changelog
 
+- The Missing Shipment keeps player questions and witness interviews pending
+  across model failures. Each fallback gets a fresh observation. The director
+  counts failed routes, stale drafts and deliberate silence separately and
+  checks delivery before recording a reply.
+
 - Last Lantern supports a separate primary and secondary model for the DM and
   each hosted player. It tracks failed decisions and temporarily skips affected
   routes before trying the local fallback. Ready and paused tables can change

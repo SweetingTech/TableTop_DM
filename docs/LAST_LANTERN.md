@@ -93,6 +93,29 @@ A slow reply across town need not delay a walk or a conversation elsewhere.
 Shared listeners, the same crate and intersecting steps may still require a
 fresh decision. Combat follows the game's existing initiative rules.
 
+During **The Missing Shipment**, a nearby companion can address a player by
+name and ask a question. Mira and Rusk can also hear questions addressed to
+them. An unavailable model leaves the question open. Each fallback sees a
+fresh scene and the pending question, even if newer chatter filled the recent
+history. A second question can wait behind the first. The player can speak or
+choose **PASS**. The DM can select an available witness line or choose **WAIT**
+to decline. Only accepted speech counts as an answer. If the asker leaves,
+the director can drop the request. A changed scene can invalidate a draft
+without closing the question. Witness replies still use the adventure's
+available facts and lines.
+
+For diagnostics, the private session save counts stale drafts
+(`speech_stale`, `dm_stale`), failed routes during conversation
+(`speech_provider_failures`, `dm_provider_failures`) and deliberate silence
+(`speech_passed`, `dm_wait`) separately. These count attempts and decisions.
+Several drafts can belong to one question.
+
+To test local recovery with Ollama running on port 11434, set
+`TTDM_TEST_OLLAMA_MODEL` to an installed model such as `gemma3:4b` and run
+`uv run pytest tests/unit/kernel/test_lantern_conversation.py`. The two
+opt-in tests simulate a hosted output limit and timeout, then ask the real
+local model to make a choice on an isolated player or witness turn.
+
 A player can choose a concrete follow-up while speaking or leave it open.
 Another person's words never enroll a player. A change in the scene can
 interrupt a commitment. Check the ledger for the separate action before
@@ -158,6 +181,8 @@ usually defer a model for 30 seconds. Two consecutive failures or at least
 half of the last eight attempts failing (minimum four) extend that to at least
 two minutes. Access, payment and missing-route errors defer the same reference
 across the table for five minutes. Rate limits defer it for two minutes.
+When both hosted routes fail, even a long secondary timeout leaves at least
+30 seconds for the configured local fallback before retrying the failed primary.
 After a cooldown the primary is eligible again. When no model is available the
 seat waits. The director never invents a move to cover an outage.
 

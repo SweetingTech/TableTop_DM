@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -58,6 +59,7 @@ class Intent:
     choice: tuple[str, str] | None
     duration: float
     done: float
+    failures: int = 0
 
 
 def private_state(s: Data) -> Data:
@@ -88,6 +90,11 @@ def decide(
     default: tuple[str, str],
     models: Models,
 ) -> Intent:
+    def failures() -> int:
+        routes = local.get("model_health", {}).get(name, {})
+        return sum(row["failures"] for row in routes.values())
+
+    before = failures()
     start = time.monotonic()
     try:
         choice = choose(local, name, ctx, options, default, models)
@@ -95,7 +102,7 @@ def decide(
         local["errors"].setdefault(name, "Decision unavailable. Waiting for a fresh observation.")
         choice = None
     end = time.monotonic()
-    return Intent(local, view, choice, end - start, end)
+    return Intent(local, view, choice, end - start, end, failures() - before)
 
 
 def receive(s: Data, name: str, result: Intent) -> None:
@@ -262,7 +269,7 @@ def dispatch(
     return False
 
 
-def announce(s: Data, api: Table, stop: threading.Event, name: str, beat: str, words: str) -> None:
+def announce(s: Data, api: Table, stop: threading.Event, name: str, beat: str, words: str) -> bool:
     check_host(api, s)
     if not stop.is_set():
         api.command(
@@ -272,6 +279,8 @@ def announce(s: Data, api: Table, stop: threading.Event, name: str, beat: str, w
             dict(text=words, volume="LOUD", language="common", claims=[]),
             identity(s, name),
         )
+        return True
+    return False
 
 
 def direction(
@@ -309,6 +318,8 @@ def direction(
         announce(s, api, stop, "Mira", "welcome", OPENING)
         return True
     if job.paid:
+        oil.pop("cue", None)
+        oil.pop("questions", None)
         if "thanks" not in beats:
             announce(
                 s,
@@ -324,33 +335,48 @@ def direction(
             oil["finished"] = True
             stop.set()
         return False
+    # Incremental reads only carry new witness identities once. Capture them
+    # even while a previous model call or a saved announcement is outstanding.
+    for witness in (FOE, "Mira"):
+        collect_questions(oil, scene, witness)
     if pending := oil.get("cue"):
-        if pending["beat"] not in beats:
-            announce(s, api, stop, pending["name"], pending["beat"], pending["text"])
+        name, beat = pending["name"], pending["beat"]
+        if beat in beats:
+            # The command succeeded before the process could clear the outbox.
+            finish_cue(oil, pending, elapsed)
+        elif not cue_current(scene, name, pending) or not cue_allowed(scene, pending, elapsed):
+            oil["dm_stale"] = oil.get("dm_stale", 0) + 1
+        elif announce(s, api, stop, name, beat, pending["text"]):
+            finish_cue(oil, pending, elapsed)
+        else:
+            return False
         oil.pop("cue")
+        save()
         return True
     if isinstance(available, CueWorker) and available.pending:
-        return available.collect(s, scene, stop, save)
+        return available.collect(s, scene, stop, save, elapsed)
     if not available:
         return False
+
+    # Prefer addressed questions and interviews over optional pacing hints.
+    candidates = []
     for name in (FOE, "Mira"):
-        if not scene.players[name].ready:
+        heard = scene.heard[name][-5:]
+        queue = oil["questions"][name]
+        while queue and not listeners_present(scene, name, queue[0]["asker"]):
+            oil.setdefault("invalidated", {})[name] = queue.pop(0)["text"]
+        if not listeners_present(scene, name, None):
             continue
-        if not any(scene.players[name].position.nearby(scene.players[n].position, 8) for n in CAST):
-            continue
-        heard = scene.heard[name]
-        last = heard[-1] if heard else ""
-        question = "?" in last and name.split()[0].lower() in last.lower()
-        fresh = question and oil.get("answered", {}).get(name) != last
-        # An actual interview is a new opportunity for the witness to speak.
-        # Only a committed audible answer can inform bystanders.
+        question = queue[0] if queue else {}
         interview = name == FOE and bool(job.interviewed) and not oil.get("interview_offered")
-        fresh = fresh or interview
-        if elapsed < oil.get("cue_due", 90) and not fresh:
+        direct = bool(question) or interview
+        if not direct and elapsed < oil.get("cue_due", 90):
+            continue
+        if elapsed < oil.get("cue_retry", {}).get(name, 0):
             continue
         if (
             name == FOE
-            and not fresh
+            and not direct
             and not any(
                 scene.players[name].position.nearby(scene.players[n].position, 2) for n in CAST
             )
@@ -360,13 +386,9 @@ def direction(
         lines = {k: v for k, v in cues(name, heard, known, elapsed).items() if k not in beats}
         if not lines:
             continue
-        oil.setdefault("answered", {})[name] = last
-        if interview:
-            oil["interview_offered"] = True
-        oil["cue_due"] = elapsed + 180
         ctx = dict(
             name=name,
-            heard=heard[-5:],
+            heard=heard,
             lines=lines,
             asked_about_the_cart=interview,
             minutes_into_adventure=int(elapsed // 60),
@@ -376,78 +398,158 @@ def direction(
             "return by 110 and a meal by 120. Let early progress stand. Give a clue if stuck. "
             "Only use this witness's lines. No new jobs or villains.",
         )
-        if isinstance(available, CueWorker):
-            available.submit(s, ctx, lines, scene, models)
-            return False
-        started = time.monotonic()
-        try:
-            choice, _ = choose(s, "DM", ctx, [*lines, "WAIT"], (next(iter(lines)), ""), models)
-        except (ValueError, Pending, TimeoutError):
-            s["errors"].setdefault("DM", "Waiting for another opportunity.")
-            return False
-        finally:
-            measure(s, "dm_model", time.monotonic() - started)
-        if choice != "WAIT" and not stop.is_set():
-            now = read()
-            validate(now)
-            if now.high == scene.high and now.shipment == job:
-                oil["cue"] = dict(name=name, beat=choice, text=lines[choice])
-                save()
-                return True
-        break
-    return False
+        if question:
+            ctx["question_for_you"] = question["text"]
+        candidates.append((bool(question), interview, ctx))
+    if not candidates:
+        return False
+    ctx = max(candidates, key=lambda item: item[:2])[2]
+    questions = oil["questions"][ctx["name"]]
+    asker = questions[0]["asker"] if questions else None
+    if isinstance(available, CueWorker):
+        available.submit(s, ctx, scene, models, asker)
+        return False
+    intent = decide_cue(private_state(s), ctx, models)
+    now = read() if intent.choice and not stop.is_set() else scene
+    validate(now)
+    return resolve_cue(s, now, stop, save, elapsed, ctx, job, asker, intent)
+
+
+def listeners_present(scene: Scene, name: str, asker: str | None) -> bool:
+    actor = scene.players[name]
+    return actor.ready and any(
+        actor.position.nearby(scene.players[n].position, 8) for n in ((asker,) if asker else CAST)
+    )
+
+
+def collect_questions(oil: Data, scene: Scene, name: str) -> None:
+    """Keep each directly heard question until delivery, refusal or departure."""
+    queue = oil.setdefault("questions", {}).setdefault(name, [])
+    cursor = oil.setdefault("question_seq", {})
+    address = re.compile(r"\b" + re.escape(name.split()[0]) + r"\b", re.I)
+    for line in scene.lines:
+        if (
+            line["kind"] == "tabletop.dialogue.speak"
+            and line["id"] > cursor.get(name, 0)
+            and line["name"] in CAST
+            and name in scene.witnesses.get(line["id"], ())
+            and "?" in line["text"]
+            and address.search(line["text"])
+        ):
+            # Use the speaker only for range checks, never as prompt data.
+            queue.append(dict(text=line["text"], asker=line["name"]))
+            cursor[name] = line["id"]
+    if name in cursor:
+        return
+    # Older checkpoints can contain masked speech without its source record.
+    for text in scene.heard[name][-5:]:
+        if "?" not in text or not address.search(text):
+            continue
+        if any(q["text"] == text for q in queue):
+            continue
+        if all(oil.get(k, {}).get(name) != text for k in ("answered", "declined", "invalidated")):
+            queue.append(dict(text=text, asker=None))
+
+
+def cue_current(scene: Scene, name: str, ctx: Data) -> bool:
+    return listeners_present(scene, name, ctx.get("asker")) and scene.heard[name][-5:] == ctx.get(
+        "heard"
+    )
+
+
+def cue_allowed(scene: Scene, cue: Data, elapsed: float) -> bool:
+    name = cue["name"]
+    if not scene.shipment:
+        return False
+    known = {"delivered": scene.shipment.delivered} if name == "Mira" else {}
+    return cues(name, scene.heard[name], known, elapsed).get(cue["beat"]) == cue["text"]
+
+
+def finish_cue(oil: Data, cue: Data, elapsed: float, *, declined: bool = False) -> None:
+    name = cue["name"]
+    if question := cue.get("question_for_you"):
+        oil.setdefault("declined" if declined else "answered", {})[name] = question
+        if queue := oil.get("questions", {}).get(name):
+            queue.pop(0)
+    if cue.get("asked_about_the_cart"):
+        oil["interview_offered"] = True
+    oil["cue_due"] = elapsed + 180
+    oil.get("cue_retry", {}).pop(name, None)
+
+
+def decide_cue(s: Data, ctx: Data, models: Models) -> Intent:
+    lines = ctx["lines"]
+    return decide(s, "DM", {}, ctx, [*lines, "WAIT"], (next(iter(lines)), ""), models)
+
+
+def resolve_cue(
+    s: Data,
+    scene: Scene,
+    stop: threading.Event,
+    save: Callable[[], None],
+    elapsed: float,
+    ctx: Data,
+    job: Job | None,
+    asker: str | None,
+    result: Intent,
+) -> bool:
+    measure(s, "dm_model", result.duration)
+    merge_role(s, result.state, "DM")
+    oil = s["oil"]
+    name = ctx["name"]
+    if result.failures:
+        oil["dm_provider_failures"] = oil.get("dm_provider_failures", 0) + result.failures
+    if stop.is_set():
+        return False
+    if not result.choice:
+        # A short per-witness delay prevents a busy loop. No gameplay timer
+        # starts here, and the next eligible route gets a new observation.
+        oil.setdefault("cue_retry", {})[name] = elapsed + 0.5
+        return False
+    choice, _ = result.choice
+    cue = dict(
+        name=name,
+        heard=ctx["heard"],
+        asker=asker,
+        question_for_you=ctx.get("question_for_you"),
+        asked_about_the_cart=ctx["asked_about_the_cart"],
+    )
+    if job != scene.shipment or not cue_current(scene, name, cue) or choice in scene.shipment_steps:
+        oil["dm_stale"] = oil.get("dm_stale", 0) + 1
+        return False
+    if choice == "WAIT":
+        oil["dm_wait"] = oil.get("dm_wait", 0) + 1
+        finish_cue(oil, cue, elapsed, declined=True)
+        return False
+    oil["cue"] = dict(cue, beat=choice, text=ctx["lines"][choice])
+    save()
+    return True
 
 
 class CueWorker:
-    """Keep a slow witness reply off the player scheduler. Re-check its audience and facts."""
+    """Keep a slow witness reply off the player scheduler."""
 
     def __init__(self, pool: ThreadPoolExecutor):
         self.pool = pool
         self.pending: Future[Intent] | None = None
         self.context: Data = {}
         self.job: Job | None = None
+        self.asker: str | None = None
 
-    def submit(self, s: Data, ctx: Data, lines: Data, scene: Scene, models: Models) -> None:
-        self.job = scene.shipment
-        self.context = ctx
-        self.pending = self.pool.submit(
-            decide,
-            private_state(s),
-            "DM",
-            {},
-            ctx,
-            [*lines, "WAIT"],
-            (next(iter(lines)), ""),
-            models,
-        )
+    def submit(self, s: Data, ctx: Data, scene: Scene, models: Models, asker: str | None) -> None:
+        self.job, self.context, self.asker = scene.shipment, ctx, asker
+        self.pending = self.pool.submit(decide_cue, private_state(s), ctx, models)
 
     def collect(
-        self, s: Data, scene: Scene, stop: threading.Event, save: Callable[[], None]
+        self, s: Data, scene: Scene, stop: threading.Event, save: Callable[[], None], elapsed: float
     ) -> bool:
         if self.pending is None or not self.pending.done():
             return False
         result = self.pending.result()
         self.pending = None
-        measure(s, "dm_model", result.duration)
-        merge_role(s, result.state, "DM")
-        name = self.context["name"]
-        if (
-            not result.choice
-            or stop.is_set()
-            or not scene.players[name].ready
-            or self.job != scene.shipment
-            or scene.heard[name][-5:] != self.context["heard"]
-            or not any(
-                scene.players[name].position.nearby(scene.players[n].position, 8) for n in CAST
-            )
-        ):
-            return False
-        choice, _ = result.choice
-        if choice == "WAIT" or choice in scene.shipment_steps:
-            return False
-        s["oil"]["cue"] = dict(name=name, beat=choice, text=self.context["lines"][choice])
-        save()
-        return True
+        return resolve_cue(
+            s, scene, stop, save, elapsed, self.context, self.job, self.asker, result
+        )
 
 
 @dataclass
@@ -464,6 +566,8 @@ def finish_exchange(seat: Data, ctx: Data) -> None:
             seat["exchanges"].append(topic)
         if "question_for_you" in ctx:
             seat["last_question"] = ctx["question_for_you"]
+            if seat.get("pending_replies"):
+                seat["pending_replies"].pop(0)
 
 
 def company_turn(
@@ -513,23 +617,22 @@ def company_turn(
             if ctx.get("overheard_lead") and not ctx["job"].get("witness"):
                 oil["heard_lead"] = True
             offer_follow_up(ctx, opts)
-            if topic := ctx.get("discussion"):
-                # A stale draft was never heard. Allow one new conversation
-                # decision on fresh evidence, without replaying the original line.
-                attempts = seat.setdefault("discussion_attempts", {})
-                attempts[topic] = attempts.get(topic, 0) + 1
-                if attempts[topic] >= 2:
-                    finish_exchange(seat, ctx)
+            if ctx.get("discussion"):
                 oil["speech_offered"] = 1
                 opts = ["say", "PASS"]
             ctx["older_memories"] = ledger.memories(name, "oil shipment " + str(ctx["here"]))
         intent = decide(private_state(s), name, view, ctx, opts, default, models)
         receive(s, name, intent)
+        if ctx.get("discussion") and intent.failures:
+            oil["speech_provider_failures"] = (
+                oil.get("speech_provider_failures", 0) + intent.failures
+            )
         if not intent.choice or stop.is_set():
             return Result(s, 1.0)
         action, words = intent.choice
         decided_at = intent.done
     if action == "PASS":
+        oil["speech_passed"] = oil.get("speech_passed", 0) + 1
         finish_exchange(seat, ctx)
         return Result(s, 0.05)
     if action == "WAIT":
@@ -547,6 +650,18 @@ def company_turn(
             return Result(s, 0)
         accepted = dispatch(s, api, name, view, action, words, not changed, stop)
     if not accepted:
+        # Limit unsolicited chatter after two unsuccessful drafts. A direct
+        # question remains eligible while the speaker and question are present.
+        if (
+            action == "say"
+            and not stop.is_set()
+            and not ctx.get("question_for_you")
+            and (topic := ctx.get("discussion"))
+        ):
+            attempts = seat.setdefault("discussion_attempts", {})
+            attempts[topic] = attempts.get(topic, 0) + 1
+            if attempts[topic] >= 2:
+                finish_exchange(seat, ctx)
         return Result(s, 0.25)
     if action == "say":
         finish_exchange(seat, ctx)
@@ -619,6 +734,8 @@ def collect(s: Data, name: str, result: Result) -> None:
             oil["lead_users"] = sorted({*oil.get("lead_users", []), name})
         elif k != "paid":
             oil[k] = oil.get(k, 0) + value
+    # Shutdown also collects in-flight seats, after the final scheduler tick.
+    oil["speech_unconfirmed"] = oil.get("speech_chosen", 0) - oil.get("speech_committed", 0)
     if result.reflected:
         oil["reflected"] = sorted({*oil.get("reflected", []), name})
     for kind, data in local.get("timing", {}).items():
@@ -711,9 +828,6 @@ def schedule(
                         interactions,
                     )
                     stats["parallel"] = max(stats.get("parallel", 0), len(pending))
-                stats["speech_unconfirmed"] = stats.get("speech_chosen", 0) - stats.get(
-                    "speech_committed", 0
-                )
                 save()
                 if pending:
                     wait(pending.values(), timeout=0.25, return_when=FIRST_COMPLETED)

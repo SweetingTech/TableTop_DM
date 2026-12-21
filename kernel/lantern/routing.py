@@ -63,7 +63,13 @@ def record(s: Data, who: str, ref: str, model: str, exc: Exception | None = None
         delay = max(delay, 120)
     if ref == LOCAL or who in s.get("local_only", []):
         delay = min(delay, 5 * min(streak, 6))
-    stats.update(reason=reason, retry_at=time.time() + delay, shared=shared, streak=streak)
+    now = time.time()
+    stats.update(reason=reason, retry_at=now + delay, shared=shared, streak=streak)
+    primary = history.get(s["models"][who])
+    if ref == s.get("secondary", {}).get(who) and primary and primary.get("streak"):
+        # A secondary timeout can outlast the first route's entire cooldown.
+        # Leave a fresh observation window for local before probing primary again.
+        primary["retry_at"] = max(primary["retry_at"], now + 30)
     s["errors"][who] = f"{model or 'Model'} · {reason}. Rechecking available routes."
 
 

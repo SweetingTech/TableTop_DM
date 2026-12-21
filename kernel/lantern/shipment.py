@@ -67,17 +67,33 @@ def bearing(ctx: Data, job: Data, closing: bool) -> tuple[str, str]:
 
 def conversation(ctx: Data, seat: Data) -> str | None:
     """One optional exchange per personal milestone, with room for a direct reply."""
-    if not ctx.get("nearby") or ctx["danger"] or seat.get("act_next"):
-        return None
     here = ctx["position"]
     company = [
         row["name"]
-        for row in ctx["nearby"]
+        for row in ctx.get("nearby", [])
         if row["name"] in CAST
         and row["name"] != ctx["name"]
         and sum((row["position"].get(k, 0) - here.get(k, 0)) ** 2 for k in ("x", "y", "z")) <= 64
     ]
-    if not company:
+    # Masked speech has no public event IDs. Deduplicate by speaker and words
+    # while visible, and retain unanswered requests beyond the observation window.
+    replies = [q for q in seat.get("pending_replies", []) if q["speaker"] in company]
+    heard = [
+        dict(speaker=line["speaker"], text=line["text"])
+        for line in ctx["heard"]
+        if "?" in line["text"]
+        and re.search(r"\b" + re.escape(ctx["name"]) + r"\b", line["text"], re.I)
+    ]
+    for question in heard:
+        if question in seat.get("seen_questions", []) or question in replies:
+            continue
+        if "seen_questions" not in seat and question["text"] == seat.get("last_question"):
+            continue
+        if question["speaker"] in company:
+            replies.append(question)
+    seat["seen_questions"] = heard
+    seat["pending_replies"] = replies
+    if not company or ctx["danger"] or seat.get("act_next"):
         return None
     job = ctx["job"]
     if not job.get("notice"):
@@ -91,25 +107,17 @@ def conversation(ctx: Data, seat: Data) -> str | None:
         topic = "recovery"
     elif job.get("witness") or ctx.get("overheard_lead"):
         topic = "lead"
-    # Limit side exchanges even when everyone keeps asking questions.
+    pending = replies[0] if replies else None
     seen = seat.get("exchanges", [])
     if topic in seen:
-        question = next(
-            (
-                line["text"]
-                for line in reversed(ctx["heard"])
-                if line["speaker"] in company
-                and "?" in line["text"]
-                and re.search(r"\b" + re.escape(ctx["name"]) + r"\b", line["text"], re.I)
-            ),
-            None,
-        )
-        if not question or question == seat.get("last_question"):
+        if not pending:
             return None
         topic = "reply-" + topic
-        if topic in seen:
+        if topic in seen and "last_question" not in seat:
             return None
-        ctx["question_for_you"] = question
+    if pending:
+        ctx["question_for_you"] = pending["text"]
+        ctx["asked_by"] = pending["speaker"]
     ctx["companions_nearby"] = company
     return topic
 

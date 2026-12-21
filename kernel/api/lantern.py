@@ -328,6 +328,8 @@ class Host:
             seat.pop("discussion_attempts", None)
             seat.pop("exchanges", None)
             seat.pop("last_question", None)
+            seat.pop("pending_replies", None)
+            seat.pop("seen_questions", None)
         del s["opening_session"]
         save()
 
