@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from cognition.expedition import declared_destination, operation, travel_choices
+from cognition.expedition import declared_destination, operation, travel_choices, travel_context
 from kernel.lantern.transport import Data
 
 
@@ -87,3 +87,76 @@ def remember(seat: Data, payload: Data) -> None:
         seat["act_next"] = True
     else:
         seat.pop("act_next", None)
+
+
+def offer_follow_up(context: Data, choices: list[str]) -> None:
+    """A speaker can optionally commit its own next noncombat action."""
+    if "say" in choices and not context.get("danger"):
+        context["possible_next_actions"] = [
+            action
+            for action in choices
+            if action.startswith(("Shipment · ", "GO ", "Accept quest ", "Claim quest "))
+        ]
+
+
+def retain_follow_up(seat: Data, view: Data, context: Data, words: str) -> None:
+    """Called only after an exact speech receipt. Never interpret third-party prose."""
+    choice = context.get("selected_next")
+    if not choice or choice not in context.get("possible_next_actions", ()):
+        return
+    current = travel_context(view)
+    if choice not in travel_choices(view) or current["danger"]:
+        return
+    declared = commitment(view, words)
+    if declared and declared != choice:
+        return
+    goal = next((r for r in current["places"] if r["action"] == choice), None)
+    seat["follow_up"] = dict(
+        choice=choice,
+        goal=goal,
+        name=view["scene"]["identity"]["name"],
+        position=current["position"],
+        health=current["health"],
+        words=words,
+        heard=[line for line in current["heard"] if line.get("speaker") != context["name"]],
+    )
+
+
+def reconsider(seat: Data, view: Data, context: Data, choices: list[str]) -> str | None:
+    """One shot, on a new private menu. An old route token is never reused."""
+    plan = seat.pop("follow_up", None)
+    if not plan:
+        return None
+    ctx = travel_context(view)
+    if view["scene"]["identity"]["name"] != plan["name"]:
+        return None
+    context["prior_promise"] = plan["words"]
+    context["reconsider"] = "The situation changed. Reconsider your promise or change course."
+    if (
+        ctx["danger"]
+        or ctx["position"] != plan["position"]
+        or ctx["health"] != plan["health"]
+        or any(
+            k.startswith(("Try a basic melee", "Try an arcane bolt", "Take a defensive"))
+            for k in view["actions"]
+        )
+    ):
+        return None
+    # Our own receipt may have displaced older speech from the bounded window.
+    others = [line for line in ctx["heard"] if line.get("speaker") != plan["name"]]
+    if others and others != plan["heard"][-len(others) :]:
+        return None
+    choice = plan["choice"]
+    if choice.startswith("GO "):
+        goal = plan["goal"]
+        matches = [
+            place["action"]
+            for place in ctx["places"]
+            if goal and all(place[k] == goal[k] for k in ("name", "x", "y"))
+        ]
+        if len(matches) != 1:
+            return None
+        choice = matches[0]
+    if choice not in choices or choice not in travel_choices(view):
+        return None
+    return choice

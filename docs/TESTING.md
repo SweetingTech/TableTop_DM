@@ -31,6 +31,21 @@ restart and verify branch replay.
 
 ## Portable Last Lantern
 
+Run `uv run python -m pytest tests/unit/kernel/test_lantern_routing.py` and
+`npm --prefix frontend run test -- src/features/admin/LanternRouting.test.tsx`
+to check route selection, failures and cooldowns, restart, key isolation, and
+ready or paused configuration. On a disposable table select **Use six different
+models**, check **Secondary models**, and prepare the group. Use **Change models**
+to edit a backup, save, then reload. Check that the table stayed ready and
+the new selection persisted before starting any paid play.
+
+Run `uv run python -m pytest tests/unit/kernel/test_lantern_scenes.py` for
+independent arrivals while another actor blocks, shared interaction ordering,
+promise cancellation, and save contention. The real open-handle test requires
+Windows. Run `tests/integration/test_lantern_transaction_reuse.py` with the
+PostgreSQL integration stack to check new transactions, rollback, session
+reset and per-actor isolation inside one request.
+
 Run `uv run python -m pytest tests/unit/kernel/test_shipment.py` for cargo,
 privacy, navigation, conversation, projection delays, redundant reads and
 settlement. The agent-play

@@ -37,6 +37,12 @@ def bearing(ctx: Data, job: Data, closing: bool) -> tuple[str, str]:
         )
     if job.get("crates_here") == 0 or job.get("returned") or job.get("saw_empty_shelter"):
         return INN, "Help the carriers get back to Mira, or report at the hearth."
+    if job.get("scavengers") == "present":
+        return CULVERT, (
+            "Scavengers are still at the cargo. The wheel and crates are blocked. "
+            "Consider the available ways to deal with them, coordinate, wait or withdraw. "
+            "You have not yet secured the cart."
+        )
     if job.get("cart_repaired") and job.get("crates_here"):
         return CULVERT, "The wheel is on. You can load the remaining crates on the cart."
     if job.get("discovery") and job.get("crates_here"):
@@ -44,10 +50,10 @@ def bearing(ctx: Data, job: Data, closing: bool) -> tuple[str, str]:
             "Consider a joint lift. One can steady the cart while another fits the wheel. "
             "Or each porter can take one crate on foot. Help others and coordinate."
         )
+    if CULVERT in ctx["here"]:
+        return CULVERT, "You are here. A search can reveal what happened. Walking away won't."
     if job.get("witness") or job.get("discovery"):
         return CULVERT, "Follow the evidence or tell a companion what you learned."
-    if CULVERT in ctx["here"]:
-        return CULVERT, "Consider investigating the immediate area before leaving."
     if ctx.get("overheard_lead"):
         return CULVERT, (
             "You heard a possible lead about East Culvert. Weigh the actual words, including "
@@ -145,12 +151,25 @@ def plan(
         options.append("say")
     options.append("WAIT")
     target, goal = bearing(ctx, job, closing)
+    if key("inspect") in options:
+        target, goal = CULVERT, "You can search the shelter here. Decide whether to investigate."
+    if key("deliver") in options:
+        target, goal = INN, "Mira is in reach. Handing over the cargo requires a delivery action."
+    # Surface the actual menu, including different solutions. A lead is not proof.
+    ctx["work_here"] = [o for o in options if o.startswith("Shipment · ")]
+    ctx["recent_actions"] = seat.get("recent_work", [])
     steps = seat.get("footprints", [])
     repeated = len(steps) >= 4 and len(set(tuple(x) for x in steps[-6:])) <= 3
     route = next((p["action"] for p in ctx["places"] if p["name"] == target), None)
+    if target in ctx["here"] or key("inspect") in options or key("deliver") in options:
+        route = None
     # Only the named public road, the inn and first-hand clues can supply directions.
     # Never expose an unseen landmark as a GO command.
-    if not route and target not in ctx["here"]:
+    if (
+        not route
+        and target not in ctx["here"]
+        and not (key("inspect") in options or key("deliver") in options)
+    ):
         x, y = SITES[target]
 
         def distance(pos: Data) -> int:
@@ -193,7 +212,9 @@ def plan(
         "who needs help and what work is already covered. Check the latest scene before "
         "following a suggestion. Keep promises. Saying something won't do the work. Choose "
         "a Shipment action to do the work. Don't invent evidence. You're free to decline, "
-        "split up, wait or take another path. "
+        "split up, wait or take another path. Consider work_here before wandering. "
+        "When you reach your destination, check what you can do here. If a companion "
+        "has already relayed the witness account, weigh it before repeating the interview. "
         + ("You are retracing your steps. Change approach." if repeated else ""),
         suggested_route=route,
         destination=target,

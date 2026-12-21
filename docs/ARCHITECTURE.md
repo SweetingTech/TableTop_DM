@@ -41,14 +41,24 @@ hosting administrator. A private atomic checkpoint tracks preparation, stage and
 seat grants. PostgreSQL remains authoritative. The DM projection reads the pinned
 world, branch, run, game and command receipts in a repeatable read. Each player
 proposal uses its own A2A observation, personal memories and the outing goal. NPC speech
-context uses direct perceptions. Standard exploration schedules one decision at a
-time while the world worker progresses separately.
+context uses direct perceptions. The world worker progresses independently.
 
-In [The Missing Shipment](LAST_LANTERN.md#the-missing-shipment), two workers
-can deliberate on separate player observations. Only the host dispatches actions.
-With no intervening company receipt, the host sends the original decision straight
-to the server, which reconstructs the current private turn before committing.
-After another action, the host first asks for a fresh observation. It can rebind
+Each hosted seat resolves its own primary, optional secondary and local model
+in order. The director persists bounded failure windows in the private table
+checkpoint. A model restriction on one reference can defer that same reference
+for other seats. A bad choice only affects its author. Each submitted inference
+that fails ends that attempt. A later attempt starts with a fresh observation.
+Workers merge health only for their own role. Neither credentials nor provider
+response text enter the health counters.
+
+During six-player Explore and [The Missing Shipment](LAST_LANTERN.md#the-missing-shipment),
+each scheduled actor gets a private copy of its own seat. Observation, reasoning
+and submission for distant actors can overlap. Each actor has at most one outstanding
+request cycle. Only the coordinator merges results, indexes the ledger and saves.
+The host orders competing requests by shared actors, movement tiles, conversation
+participants, cargo and combat. The kernel checks the actual turn and applies
+canonical commands in order. The director defers a conflicting exploration choice.
+After contention in the shipment, it first asks for a fresh observation. It can rebind
 an unambiguous route or job step, or speech if the speaker, perceived company,
 conversation, health, parties, routes and speech menu still agree.
 Confirmed trips can advance a legal step while another seat deliberates.
@@ -56,6 +66,13 @@ Directly heard speech wakes waiting seats. Host timings separate scene reads,
 queue delay, inference, observation, dispatch and submission. The host also counts
 optional exchanges, speech choices, discarded drafts, committed lines and
 avoided observation requests.
+
+One synchronous A2A request or projector batch may reuse up to eight idle
+PostgreSQL connections, partitioned by DSN and actor. A nested transaction
+cannot borrow an active connection. Each ordinary transaction still commits
+independently and reapplies its actor context. Successful connections reset
+before reuse. Failed transactions discard their connection. The scope closes
+all remaining handles on exit.
 If the peer explicitly reports incomplete observations, the host allows one
 fresh check of the proposed action. Changed conversations invalidate the line.
 A transport failure or unavailable turn never authorizes an automatic resend.

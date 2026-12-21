@@ -1,20 +1,39 @@
-"""The Missing Shipment. Model calls may overlap. One host commits and records outcomes."""
+"""Independent seat scheduling. Only the host publishes the ledger and checkpoint."""
 
 from __future__ import annotations
 
 import threading
 import time
 from collections.abc import Callable
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from copy import deepcopy
 from dataclasses import dataclass
 
 from cognition.expedition import after_rejection, continuing, travel_context
-from kernel.lantern.director import Models, Reader, check_host, choose, refresh, renew, validate
+from domains.tabletop.shipment import Job
+from kernel.lantern.director import (
+    Models,
+    Reader,
+    check_host,
+    choose,
+    direct,
+    refresh,
+    renew,
+    seat_access,
+    turn,
+    validate,
+)
 from kernel.lantern.game import CAST, FOE, identity
-from kernel.lantern.intent import player_operation, remember
+from kernel.lantern.intent import (
+    offer_follow_up,
+    player_operation,
+    reconsider,
+    remember,
+    retain_follow_up,
+)
 from kernel.lantern.records import Scene
 from kernel.lantern.replay import Ledger
+from kernel.lantern.scenes import Interactions, resources
 from kernel.lantern.shipment import CULVERT, OPENING, cues, plan
 from kernel.lantern.transport import Data, HostError, ObservationPending, Pending, Table
 
@@ -43,7 +62,20 @@ class Intent:
 
 def private_state(s: Data) -> Data:
     return deepcopy(
-        {k: s[k] for k in ("id", "models", "turn", "errors", "audit", "recovery") if k in s}
+        {
+            k: s[k]
+            for k in (
+                "id",
+                "models",
+                "turn",
+                "errors",
+                "audit",
+                "secondary",
+                "model_health",
+                "local_only",
+            )
+            if k in s
+        }
     )
 
 
@@ -68,10 +100,13 @@ def decide(
 
 def receive(s: Data, name: str, result: Intent) -> None:
     measure(s, "model", result.duration)
-    measure(s, "dispatch", time.monotonic() - result.done)
-    for k in ("audit", "recovery", "errors"):
-        if name in result.state.get(k, {}):
-            s.setdefault(k, {})[name] = result.state[k][name]
+    merge_role(s, result.state, name)
+
+
+def merge_role(s: Data, local: Data, name: str) -> None:
+    for k in ("audit", "model_health", "errors"):
+        if name in local.get(k, {}):
+            s.setdefault(k, {})[name] = local[k][name]
         else:
             s.get(k, {}).pop(name, None)
 
@@ -176,6 +211,8 @@ def execute(
     ):
         raise Pending()
     remember(seat, op)
+    if op["action"].startswith("Shipment · "):
+        seat["recent_work"] = [*seat.get("recent_work", []), op["action"]][-4:]
     if op.get("text"):
         s["oil"]["speech_committed"] = s["oil"].get("speech_committed", 0) + 1
     seat["travelling"] = bool(op.get("destination"))
@@ -246,7 +283,7 @@ def direction(
     stop: threading.Event,
     read: Reader,
     save: Callable[[], None],
-    available: bool,
+    available: bool | CueWorker,
 ) -> bool:
     """Return whether a new scene must be read before another player can act."""
     oil = s["oil"]
@@ -292,6 +329,8 @@ def direction(
             announce(s, api, stop, pending["name"], pending["beat"], pending["text"])
         oil.pop("cue")
         return True
+    if isinstance(available, CueWorker) and available.pending:
+        return available.collect(s, scene, stop, save)
     if not available:
         return False
     for name in (FOE, "Mira"):
@@ -337,6 +376,9 @@ def direction(
             "return by 110 and a meal by 120. Let early progress stand. Give a clue if stuck. "
             "Only use this witness's lines. No new jobs or villains.",
         )
+        if isinstance(available, CueWorker):
+            available.submit(s, ctx, lines, scene, models)
+            return False
         started = time.monotonic()
         try:
             choice, _ = choose(s, "DM", ctx, [*lines, "WAIT"], (next(iter(lines)), ""), models)
@@ -356,6 +398,336 @@ def direction(
     return False
 
 
+class CueWorker:
+    """Keep a slow witness reply off the player scheduler. Re-check its audience and facts."""
+
+    def __init__(self, pool: ThreadPoolExecutor):
+        self.pool = pool
+        self.pending: Future[Intent] | None = None
+        self.context: Data = {}
+        self.job: Job | None = None
+
+    def submit(self, s: Data, ctx: Data, lines: Data, scene: Scene, models: Models) -> None:
+        self.job = scene.shipment
+        self.context = ctx
+        self.pending = self.pool.submit(
+            decide,
+            private_state(s),
+            "DM",
+            {},
+            ctx,
+            [*lines, "WAIT"],
+            (next(iter(lines)), ""),
+            models,
+        )
+
+    def collect(
+        self, s: Data, scene: Scene, stop: threading.Event, save: Callable[[], None]
+    ) -> bool:
+        if self.pending is None or not self.pending.done():
+            return False
+        result = self.pending.result()
+        self.pending = None
+        measure(s, "dm_model", result.duration)
+        merge_role(s, result.state, "DM")
+        name = self.context["name"]
+        if (
+            not result.choice
+            or stop.is_set()
+            or not scene.players[name].ready
+            or self.job != scene.shipment
+            or scene.heard[name][-5:] != self.context["heard"]
+            or not any(
+                scene.players[name].position.nearby(scene.players[n].position, 8) for n in CAST
+            )
+        ):
+            return False
+        choice, _ = result.choice
+        if choice == "WAIT" or choice in scene.shipment_steps:
+            return False
+        s["oil"]["cue"] = dict(name=name, beat=choice, text=self.context["lines"][choice])
+        save()
+        return True
+
+
+@dataclass
+class Result:
+    state: Data
+    delay: float
+    resting: bool = False
+    reflected: bool = False
+
+
+def finish_exchange(seat: Data, ctx: Data) -> None:
+    if topic := ctx.get("discussion"):
+        if topic not in seat.setdefault("exchanges", []):
+            seat["exchanges"].append(topic)
+        if "question_for_you" in ctx:
+            seat["last_question"] = ctx["question_for_you"]
+
+
+def company_turn(
+    s: Data,
+    name: str,
+    api: Table,
+    models: Models,
+    stop: threading.Event,
+    ledger: Ledger,
+    interactions: Interactions,
+) -> Result:
+    """Read and think independently. Reserve only the affected resources during submission."""
+    oil = s["oil"]
+    seat = s["seats"][name]
+    since = interactions.snapshot()
+    view = observe(s, api, name)
+    if stop.is_set():
+        return Result(s, 0)
+    blocked = seat.pop("blocked", None)
+    if blocked and travel_context(view)["position"] == blocked["origin"]:
+        view = after_rejection(view, {blocked["step"]})
+    welcome = s.get("oil_beats", {}).get("welcome")
+    if welcome and not oil["paid"]:
+        view["overheard_lead"] = ledger.heard_lead(name, welcome[0], CULVERT)
+    ctx, opts, default = plan(view, seat, name, oil["paid"])
+    decided_at = None
+    closing = oil["paid"] and not view["scene"].get("shipment", {}).get("notice")
+    follow = reconsider(seat, view, ctx, opts)
+    trip = continuing(view)
+    walking = (
+        trip
+        and trip in opts
+        and seat.get("travelling")
+        and not blocked
+        and not ctx.get("question_for_you")
+        and "prior_promise" not in ctx
+    )
+    if follow:
+        action, words = follow, ""
+    elif walking and trip:
+        action, words = trip, ""
+    elif opts == ["WAIT"]:
+        return Result(s, 4, resting=True)
+    else:
+        seat.pop("travelling", None)
+        if s["models"][name] != "rules":
+            if ctx.get("overheard_lead") and not ctx["job"].get("witness"):
+                oil["heard_lead"] = True
+            offer_follow_up(ctx, opts)
+            if topic := ctx.get("discussion"):
+                # A stale draft was never heard. Allow one new conversation
+                # decision on fresh evidence, without replaying the original line.
+                attempts = seat.setdefault("discussion_attempts", {})
+                attempts[topic] = attempts.get(topic, 0) + 1
+                if attempts[topic] >= 2:
+                    finish_exchange(seat, ctx)
+                oil["speech_offered"] = 1
+                opts = ["say", "PASS"]
+            ctx["older_memories"] = ledger.memories(name, "oil shipment " + str(ctx["here"]))
+        intent = decide(private_state(s), name, view, ctx, opts, default, models)
+        receive(s, name, intent)
+        if not intent.choice or stop.is_set():
+            return Result(s, 1.0)
+        action, words = intent.choice
+        decided_at = intent.done
+    if action == "PASS":
+        finish_exchange(seat, ctx)
+        return Result(s, 0.05)
+    if action == "WAIT":
+        return Result(s, 5, resting=True, reflected=closing)
+    if action == "say":
+        oil["speech_chosen"] = 1
+    if stop.is_set():
+        return Result(s, 0)
+    started = time.monotonic()
+    with interactions.reserve(resources(name, view, action), since) as changed:
+        measure(s, "interaction_wait", time.monotonic() - started)
+        if decided_at is not None:
+            measure(s, "dispatch", time.monotonic() - decided_at)
+        if stop.is_set():
+            return Result(s, 0)
+        accepted = dispatch(s, api, name, view, action, words, not changed, stop)
+    if not accepted:
+        return Result(s, 0.25)
+    if action == "say":
+        finish_exchange(seat, ctx)
+        retain_follow_up(seat, view, ctx, words)
+        if "follow_up" in seat:
+            oil["promised"] = 1
+    if follow:
+        oil["fulfilled"] = 1
+    elif walking:
+        oil["continued"] = 1
+    return Result(s, 1.0, reflected=closing and action == "say")
+
+
+def work(
+    local: Data,
+    name: str,
+    api: Table,
+    models: Models,
+    stop: threading.Event,
+    ledger: Ledger,
+    interactions: Interactions,
+) -> Result:
+    """Only this seat's private copy is mutable on the worker."""
+    if stop.is_set():
+        return Result(local, 0)
+    try:
+        with seat_access(api, local, name):
+            if local["models"][name] == "peer":
+                renew(api, local, local["seats"][name])
+                local["errors"].pop(name, None)
+                return Result(local, 30)
+            if local["phase"] == "Shipment":
+                return company_turn(local, name, api, models, stop, ledger, interactions)
+            acted = turn(local, api, name, models, stop, ledger.memories, interactions)
+            local["errors"].pop(name, None)
+            return Result(local, 1 if acted else 4, resting=not acted)
+    except ObservationPending:
+        local["oil"]["projection_waits"] = 1
+        return Result(local, 0.4)
+    except Pending:
+        # The server declined this turn. Observe from scratch, never replay an act.
+        local["oil"]["retries"] = 1
+        return Result(local, 0.65)
+    except (OSError, ValueError, TimeoutError):
+        local["oil"]["retries"] = 1
+        local["errors"].setdefault(name, "Seat waiting for a fresh observation.")
+        return Result(local, 2)
+    return Result(local, 5)
+
+
+def seat_copy(s: Data, name: str, paid: bool) -> Data:
+    local = private_state(s)
+    local.update({k: s[k] for k in ("actor", "owner", "game", "scope", "oil_beats") if k in s})
+    local.setdefault("errors", {})
+    local.update(
+        phase=s.get("phase", "Shipment"),
+        seats={name: deepcopy(s["seats"][name])},
+        oil={"paid": paid},
+    )
+    return local
+
+
+def collect(s: Data, name: str, result: Result) -> None:
+    local = result.state
+    merge_role(s, local, name)
+    s["seats"][name] = local["seats"][name]
+    oil = s.setdefault("oil" if s.get("phase", "Shipment") == "Shipment" else "exploration", {})
+    for k, value in local["oil"].items():
+        if k == "heard_lead":
+            oil["lead_users"] = sorted({*oil.get("lead_users", []), name})
+        elif k != "paid":
+            oil[k] = oil.get(k, 0) + value
+    if result.reflected:
+        oil["reflected"] = sorted({*oil.get("reflected", []), name})
+    for kind, data in local.get("timing", {}).items():
+        for ms in data["recent_ms"]:
+            measure(s, kind, ms / 1000)
+
+
+def schedule(
+    s: Data,
+    api: Table,
+    read: Reader,
+    models: Models,
+    save: Callable[[], None],
+    stop: threading.Event,
+    ledger: Ledger,
+    *,
+    shipment: bool,
+) -> None:
+    """One outstanding job per actor, across observation, reasoning and authorized submission."""
+    stats = s.setdefault("oil" if shipment else "exploration", {})
+    start = time.monotonic() - stats.get("elapsed", 0)
+    pending: dict[str, Future[Result]] = {}
+    due = dict.fromkeys(CAST, 0.0)
+    resting: set[str] = set()
+    interactions = Interactions()
+    refs = [s["models"][n] for n in CAST]
+    # Preserve deterministic order for the provider-free regression fixture.
+    width = (
+        1
+        if all(r == "rules" for r in refs)
+        else (len(CAST) if any(r.startswith("openrouter:") for r in refs) else 2)
+    )
+    with ThreadPoolExecutor(max_workers=width + 1, thread_name_prefix="lantern-seat") as pool:
+        cues_worker = CueWorker(pool)
+        try:
+            while not stop.is_set():
+                check_host(api, s)
+                t = time.monotonic()
+                scene = read()
+                measure(s, "scene_read", time.monotonic() - t)
+                validate(scene)
+                refresh(s, scene, ledger)
+                elapsed = time.monotonic() - start
+                stats["elapsed"] = elapsed
+                for name in list(pending):
+                    if not pending[name].done():
+                        continue
+                    result = pending.pop(name).result()
+                    collect(s, name, result)
+                    due[name] = time.monotonic() + result.delay
+                    if result.resting:
+                        resting.add(name)
+                for audience in scene.witnesses.values():
+                    for listener in resting & audience:
+                        resting.remove(listener)
+                        due[listener] = 0
+                if shipment:
+                    if direction(s, scene, elapsed, models, api, stop, read, save, cues_worker):
+                        save()
+                        stop.wait(0.15)
+                        continue
+                    job = scene.shipment
+                    assert job
+                    paid = job.paid
+                    s["status"] = (
+                        f"The Missing Shipment · {job.delivered} of 3 intact crates delivered"
+                    )
+                    if paid:
+                        s["status"] += " · Supper and closing conversation"
+                else:
+                    paid = False
+                    direct(s, scene, api, read, models, save, stop)
+                    s["status"] = "Exploring the harbor together."
+                for name in sorted((n for n in CAST if n not in pending), key=due.__getitem__):
+                    now = time.monotonic()
+                    if stop.is_set() or due[name] > now or len(pending) >= width:
+                        break
+                    if due[name]:
+                        measure(s, "scheduler_wait", now - due[name])
+                    resting.discard(name)
+                    s["turn"] += 1
+                    pending[name] = pool.submit(
+                        work,
+                        seat_copy(s, name, paid),
+                        name,
+                        api,
+                        models,
+                        stop,
+                        ledger,
+                        interactions,
+                    )
+                    stats["parallel"] = max(stats.get("parallel", 0), len(pending))
+                stats["speech_unconfirmed"] = stats.get("speech_chosen", 0) - stats.get(
+                    "speech_committed", 0
+                )
+                save()
+                if pending:
+                    wait(pending.values(), timeout=0.25, return_when=FIRST_COMPLETED)
+                else:
+                    stop.wait(0.25)
+        finally:
+            # Fence any further submissions before waiting for already-started calls.
+            stop.set()
+            for name, future in pending.items():
+                if not future.cancel():
+                    collect(s, name, future.result())
+            save()
+
+
 def play(
     s: Data,
     api: Table,
@@ -365,153 +737,16 @@ def play(
     stop: threading.Event,
     ledger: Ledger,
 ) -> None:
-    """One writer. Independent seats deliberate while confirmed trips keep walking."""
-    oil = s["oil"]
-    start = time.monotonic() - oil.get("elapsed", 0)
-    pending: dict[str, Future[Intent]] = {}
-    heads: dict[str, int] = {}
-    due = dict.fromkeys(CAST, 0.0)
-    resting: set[str] = set()
-    with ThreadPoolExecutor(max_workers=2, thread_name_prefix="lantern-choice") as pool:
-        while not stop.is_set():
-            name = ""
-            try:
-                check_host(api, s)
-                t = time.monotonic()
-                scene = read()
-                measure(s, "scene_read", time.monotonic() - t)
-                validate(scene)
-                refresh(s, scene, ledger)
-                elapsed = time.monotonic() - start
-                oil["elapsed"] = elapsed
-                if direction(s, scene, elapsed, models, api, stop, read, save, len(pending) < 2):
-                    save()
-                    stop.wait(0.5)
-                    continue
-                if stop.is_set():
-                    break
-                job = scene.shipment
-                assert job
-                s["status"] = f"The Missing Shipment · {job.delivered} of 3 intact crates delivered"
-                if job.paid:
-                    s["status"] += " · Supper and closing conversation"
-                for audience in scene.witnesses.values():
-                    for listener in resting & audience:
-                        resting.remove(listener)
-                        due[listener] = 0
-                ready = next((n for n, f in pending.items() if f.done()), None)
-                if ready:
-                    name = ready
-                    intent = pending.pop(name).result()
-                    receive(s, name, intent)
-                    due[name] = time.monotonic() + 5
-                    if intent.choice and not stop.is_set():
-                        action, words = intent.choice
-                        if action == "say":
-                            oil["speech_chosen"] = oil.get("speech_chosen", 0) + 1
-                        reflected = False
-                        if action == "PASS":
-                            # Declining a conversation spends no engine turn.
-                            due[name] = time.monotonic()
-                        elif action == "WAIT":
-                            resting.add(name)
-                            due[name] = time.monotonic() + 20
-                            reflected = True
-                        elif job.paid and intent.view["scene"].get("shipment", {}).get("notice"):
-                            oil["stale"] = oil.get("stale", 0) + 1
-                            if action == "say":
-                                oil["speech_stale"] = oil.get("speech_stale", 0) + 1
-                        else:
-                            if dispatch(
-                                s,
-                                api,
-                                name,
-                                intent.view,
-                                action,
-                                words,
-                                heads[name] == scene.high,
-                                stop,
-                            ):
-                                due[name] = time.monotonic() + 5
-                                reflected = action == "say"
-                            else:
-                                due[name] = time.monotonic() + 0.25
-                        if (
-                            job.paid
-                            and reflected
-                            and not intent.view["scene"].get("shipment", {}).get("notice")
-                        ):
-                            oil["reflected"] = sorted({*oil.get("reflected", []), name})
-                else:
-                    for name in sorted((n for n in CAST if n not in pending), key=due.__getitem__):
-                        now = time.monotonic()
-                        if stop.is_set() or due[name] > now:
-                            break
-                        seat = s["seats"][name]
-                        if len(pending) >= 2 and not seat.get("travelling"):
-                            continue
-                        if due[name]:
-                            measure(s, "scheduler_wait", now - due[name])
-                        due[name] = now + 5
-                        resting.discard(name)
-                        if s["models"][name] == "peer":
-                            renew(api, s, seat)
-                            due[name] = now + 30
-                            continue
-                        view = observe(s, api, name)
-                        blocked = seat.pop("blocked", None)
-                        if blocked and travel_context(view)["position"] == blocked["origin"]:
-                            view = after_rejection(view, {blocked["step"]})
-                        welcome = s.get("oil_beats", {}).get("welcome")
-                        if welcome and not job.paid:
-                            view["overheard_lead"] = ledger.heard_lead(name, welcome[0], CULVERT)
-                        ctx, opts, default = plan(view, seat, name, job.paid)
-                        trip = continuing(view)
-                        if (
-                            trip
-                            and trip in opts
-                            and seat.get("travelling")
-                            and not blocked
-                            and not ctx.get("question_for_you")
-                        ):
-                            if execute(s, api, name, view, (trip, ""), stop):
-                                oil["continued"] = oil.get("continued", 0) + 1
-                                due[name] = time.monotonic() + 5
-                            break
-                        if len(pending) >= 2 or opts == ["WAIT"]:
-                            continue
-                        seat.pop("travelling", None)
-                        s["turn"] += 1
-                        if s["models"][name] != "rules":
-                            if ctx.get("overheard_lead") and not ctx["job"].get("witness"):
-                                oil["lead_users"] = sorted({*oil.get("lead_users", []), name})
-                            if topic := ctx.get("discussion"):
-                                seat.setdefault("exchanges", []).append(topic)
-                                if "question_for_you" in ctx:
-                                    seat["last_question"] = ctx["question_for_you"]
-                                oil["speech_offered"] = oil.get("speech_offered", 0) + 1
-                                opts = ["say", "PASS"]
-                            ctx["older_memories"] = ledger.memories(
-                                name, "oil shipment " + str(ctx["here"])
-                            )
-                        heads[name] = getattr(scene, "high", 0)
-                        pending[name] = pool.submit(
-                            decide, private_state(s), name, view, ctx, opts, default, models
-                        )
-                        oil["parallel"] = max(len(pending), oil.get("parallel", 0))
-                        break
-            except ObservationPending:
-                # No controller step was spent. Yield to another due seat.
-                if name:
-                    due[name] = time.monotonic() + 0.5
-                oil["projection_waits"] = oil.get("projection_waits", 0) + 1
-            except (OSError, Pending, ValueError):
-                if name:
-                    due[name] = time.monotonic() + 5
-                oil["retries"] = oil.get("retries", 0) + 1
-                stop.wait(1)
-            oil["speech_unconfirmed"] = oil.get("speech_chosen", 0) - oil.get("speech_committed", 0)
-            save()
-            # Don't sleep through a completed decision or a due traveller.
-            delay = min((due[n] for n in CAST if n not in pending), default=0) - time.monotonic()
-            stop.wait(0.05 if pending else max(0.01, min(delay, 0.35)))
+    schedule(s, api, read, models, save, stop, ledger, shipment=True)
+
+
+def explore(
+    s: Data,
+    api: Table,
+    read: Reader,
+    models: Models,
+    save: Callable[[], None],
+    stop: threading.Event,
+    ledger: Ledger,
+) -> None:
+    schedule(s, api, read, models, save, stop, ledger, shipment=False)

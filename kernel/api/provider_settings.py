@@ -49,6 +49,7 @@ def _client(
         "meta/muse-spark-1.1",
         "meta/muse-spark-1.3",
         "meta/muse-ember-1.1:free",
+        "meta/muse-ember-1.1",
     }
     if spark:
         tokens = 256 if probe else min(1024, tokens * 2)
@@ -124,16 +125,20 @@ class Providers:
         )
 
     def lantern(self, ref: str) -> OpenAICompatibleChat | None:
+        """Resolve only the requested route. The table controls the next observation."""
         if ref == LOCAL_REF:
             return self._local(OpenAICompatibleChat, 480)
         if self.router_ref(ref):
             row = self._router_profile(ref.removeprefix(ROUTER_REF), ())
-            if row is None:
-                return self._local(OpenAICompatibleChat, 480)
         else:
-            row = self.store.get(uuid.UUID(ref))
-        client = self._route(row, OpenAICompatibleChat, 480)
-        if client and row and row.kind == "OPENROUTER" and client.runtime_kind == "HOSTED_LLM":
+            try:
+                row = self.store.get(uuid.UUID(ref))
+            except (KeyError, ValueError):
+                return None
+        if not row:
+            return None
+        client = _client(row, OpenAICompatibleChat, 480)
+        if row.kind == "OPENROUTER":
             # Leave room for the response after the reasoning tokens.
             if row.model in {
                 "nvidia/nemotron-3-nano-30b-a3b",

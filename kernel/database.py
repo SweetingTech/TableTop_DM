@@ -8,6 +8,7 @@ forget to supply it.
 from __future__ import annotations
 
 import os
+import threading
 import uuid
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
@@ -71,6 +72,29 @@ def database_url() -> str:
     return value
 
 
+@dataclass
+class _RequestConnections:
+    owner: int = field(default_factory=threading.get_ident)
+    idle: dict[tuple[str, uuid.UUID | None], PgConnection] = field(default_factory=dict)
+
+
+_request: ContextVar[_RequestConnections | None] = ContextVar("peer_connections", default=None)
+
+
+@contextmanager
+def scoped_connections() -> Iterator[None]:
+    """Amortize startup only within a synchronous peer RPC or projector batch."""
+    cache = _RequestConnections()
+    token = _request.set(cache)
+    try:
+        yield
+    finally:
+        _request.reset(token)
+        for conn in cache.idle.values():
+            conn.close()
+        cache.idle.clear()
+
+
 @contextmanager
 def transaction(
     *,
@@ -90,9 +114,16 @@ def transaction(
             active.failed = True
             raise
         return
-    connection = psycopg2.connect(dsn or database_url(), application_name="tabletop-dm-kernel")
-    connection.autocommit = False
+    cache = _request.get()
+    if cache and cache.owner != threading.get_ident():
+        cache = None
+    key = (dsn or database_url(), actor_id)
+    connection = cache.idle.pop(key, None) if cache else None
+    if connection is None or connection.closed:
+        connection = psycopg2.connect(key[0], application_name="tabletop-dm-kernel")
+    reusable = False
     try:
+        connection.autocommit = False
         if isolation is not None:
             connection.set_session(isolation_level=isolation)
         if actor_id is not None:
@@ -103,11 +134,28 @@ def transaction(
                 )
         yield connection
         connection.commit()
+        reusable = True
     except BaseException:
         connection.rollback()
         raise
     finally:
-        connection.close()
+        if (
+            cache is not None
+            and reusable
+            and not connection.closed
+            and key not in cache.idle
+            and len(cache.idle) < 8
+        ):
+            try:
+                # Clear session settings, temp state and isolation before reuse.
+                connection.reset()
+            except psycopg2.Error:
+                # Commit is already definitive. Discard a broken connection.
+                connection.close()
+            else:
+                cache.idle[key] = connection
+        else:
+            connection.close()
 
 
 def execute_one(

@@ -40,6 +40,7 @@ from domains.tabletop.shipment import menu as shipment_menu
 from identity.models import UserAccount
 from kernel.contracts import ActorKind
 from kernel.control import ControllerState, ControlScope
+from kernel.database import scoped_connections
 from kernel.errors import KernelError
 from kernel.state import stable_hash
 
@@ -558,6 +559,7 @@ def register_agent_play(
         )
 
     @app.post("/a2a")
+    @scoped_connections()
     def agent_message():
         request_id = None
 

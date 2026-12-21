@@ -1,5 +1,15 @@
 # Changelog
 
+- Last Lantern supports a separate primary and secondary model for the DM and
+  each hosted player. It tracks failed decisions and temporarily skips affected
+  routes before trying the local fallback. Ready and paused tables can change
+  models without starting a game or replacing the characters.
+
+- Independent Last Lantern groups can observe, decide and submit in parallel.
+  Players can choose a next action with their own speech and reconsider if
+  interrupted. Windows saves tolerate temporary sharing conflicts. A2A and
+  perception workers reuse clean database connections within a request or batch.
+
 - Last Lantern exploration continues when one player pauses or loses seat
   access. The host sees a warning and visiting agents retain their own turns.
 

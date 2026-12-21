@@ -1,0 +1,85 @@
+"""Short-lived ordering of overlapping host requests. The kernel still owns time and legality."""
+
+from __future__ import annotations
+
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
+
+from cognition.expedition import travel_choices, travel_context
+from kernel.lantern.game import FOE
+from kernel.lantern.shipment import key
+from kernel.lantern.transport import Data
+
+
+def resources(name: str, view: Data, action: str) -> set[str]:
+    """Use the private view to identify the interaction, never a party-wide turn."""
+    ctx = travel_context(view)
+    pos = ctx["position"]
+    locks = {"actor:" + name}
+    if ctx["danger"] or action.startswith(
+        ("Try a basic melee", "Try an arcane bolt", "Take a defensive guard")
+    ):
+        locks.add("combat")
+    if target := ctx["targets"].get(action):
+        locks.add("actor:" + target)
+    step = travel_choices(view).get(action, "")
+    if step.startswith("Try to take one step "):
+        dx, dy = {"north": (0, -1), "south": (0, 1), "east": (1, 0), "west": (-1, 0)}.get(
+            step.split()[-1], (0, 0)
+        )
+        for x, y in ((pos["x"], pos["y"]), (pos["x"] + dx, pos["y"] + dy)):
+            locks.add(f"tile:{pos.get('area')}:{x}:{y}:{pos.get('z', 0)}")
+    elif action == "say":
+        # A normal-voice line is a broadcast. Nobody has invented a private
+        # addressee from the text. Serialize intersecting conversations.
+        for row in ctx["nearby"]:
+            if sum((row["position"].get(k, 0) - pos.get(k, 0)) ** 2 for k in ("x", "y", "z")) <= 64:
+                locks.add("actor:" + row["name"])
+    elif action == key("ask"):
+        locks.add("actor:" + FOE)
+    elif action.startswith("Shipment · ") and action != key("volunteer"):
+        locks.add("cargo")
+        if action in (key("deliver"), key("settle")):
+            locks.add("actor:Mira")
+    elif action.startswith(("Accept quest ", "Claim quest ")):
+        locks.add("quest:" + action.split(" ", 2)[-1])
+    elif "party" in action or "Invite nearby" in action:
+        locks.add("party")
+    return locks
+
+
+class Interactions:
+    """FIFO only for shared resources. No locks held across unrelated I/O or reasoning."""
+
+    def __init__(self) -> None:
+        self.changed = threading.Condition()
+        self.waiting: list[tuple[object, set[str]]] = []
+        self.version = 0
+        self.last: dict[str, int] = {}
+
+    def snapshot(self) -> int:
+        with self.changed:
+            return self.version
+
+    @contextmanager
+    def reserve(self, keys: set[str], since: int) -> Iterator[bool]:
+        ticket = (object(), keys)
+        with self.changed:
+            self.waiting.append(ticket)
+            self.changed.wait_for(
+                lambda: all(
+                    keys.isdisjoint(other)
+                    for _, other in self.waiting[: self.waiting.index(ticket)]
+                )
+            )
+            changed = any(self.last.get(k, 0) > since for k in keys)
+        try:
+            yield changed
+        finally:
+            with self.changed:
+                self.version += 1
+                for k in keys:
+                    self.last[k] = self.version
+                self.waiting.remove(ticket)
+                self.changed.notify_all()

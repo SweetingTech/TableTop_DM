@@ -32,7 +32,9 @@ To play [The Missing Shipment](docs/LAST_LANTERN.md#the-missing-shipment),
 pause **Explore** in Last Lantern and start a new session with the same six.
 They can investigate, recover cargo together and bring it back for a reward.
 Hosted companions can answer each other, pass on a lead they heard or stay
-quiet. Follow their decisions on the expanded map and in the session feed.
+quiet. The six can investigate different locations in parallel. A player
+can pair a promise with an optional next action. Look for its separate
+result on the expanded map and in the session feed.
 
 For a fresh [six-player Last Lantern game](docs/LAST_LANTERN.md), start Docker and run
 `python scripts/manage.py start --lantern`. Open **Admin Dashboard → Last Lantern**,
@@ -40,6 +42,9 @@ choose controllers, then select **Prepare six players** and **Start game**.
 The director uses your [OpenRouter settings](docs/OPERATIONS.md#openrouter-defaults-and-artwork)
 automatically. Choose **Use six different models** for a mixed party or
 **Rules for everyone** to play without API charges.
+Expand **Secondary models** to choose a backup for each hosted seat. A configured
+local Ollama model comes last. **Company** shows the actual model, failure counts
+and retry times. Use **Change models** while the table is ready or paused.
 
 For unscripted travel, check **Explore until I call the meeting**. The DM watches
 for repeated routes and can introduce optional work. While paused in exploration,

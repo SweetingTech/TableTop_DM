@@ -6,6 +6,7 @@ import json
 import os
 import tempfile
 import threading
+import time
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -19,7 +20,7 @@ from identity.models import AuthenticatedUser
 from identity.service import IdentityService
 from kernel.api.provider_settings import LOCAL_REF, Providers
 from kernel.lantern.company import play
-from kernel.lantern.director import check_host, refresh, run
+from kernel.lantern.director import alternate, check_host, refresh, run
 from kernel.lantern.game import CAST, SITES, begin, fresh, path, provision
 from kernel.lantern.records import read_scene
 from kernel.lantern.replay import Ledger
@@ -34,6 +35,7 @@ class Control(BaseModel):
     model_config = ConfigDict(extra="forbid")
     action: str
     models: dict[str, str] = {}
+    secondary: dict[str, str] | None = None
     seat: str = ""
     table: str = ""
     session: str = ""
@@ -48,20 +50,43 @@ class Search(BaseModel):
     before: int = 0
 
 
+# The HTTP dashboard and the director run on different threads. A Windows
+# reader can deny DELETE sharing for the entire lifetime of its file handle.
+# Keep the critical section to the read/rename, never a game or network call.
+_checkpoint_io = threading.Lock()
+
+
+def read_private(file: Path) -> Data:
+    with _checkpoint_io:
+        raw = file.read_bytes()
+    return json.loads(raw)
+
+
 def write_private(file: Path, data: Data) -> None:
-    with tempfile.NamedTemporaryFile("w", dir=file.parent, delete=False, encoding="utf8") as f:
-        tmp = Path(f.name)
-        try:
+    tmp: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile("w", dir=file.parent, delete=False, encoding="utf8") as f:
+            tmp = Path(f.name)
             json.dump(data, f)
             f.flush()
             os.fsync(f.fileno())
-        except BaseException:
-            tmp.unlink(missing_ok=True)
-            raise
-    try:
-        os.replace(tmp, file)
+        # External readers (indexers, scanners) do not share the process lock.
+        # Retry the same flushed snapshot, never the command that produced it.
+        for delay in (0, 0.01, 0.025, 0.05, 0.1, 0.2, 0.4):
+            if delay:
+                time.sleep(delay)
+            try:
+                with _checkpoint_io:
+                    assert tmp is not None
+                    os.replace(tmp, file)
+                tmp = None
+                return
+            except OSError as exc:
+                if getattr(exc, "winerror", None) not in (5, 32, 33) or delay == 0.4:
+                    raise
     finally:
-        tmp.unlink(missing_ok=True)
+        if tmp is not None:
+            tmp.unlink(missing_ok=True)
 
 
 def public(s: Data) -> Data:
@@ -79,6 +104,9 @@ def public(s: Data) -> Data:
             "pause_at",
             "shipment_started",
             "models",
+            "secondary",
+            "model_health",
+            "local_only",
             "free",
             "roster",
             "feed",
@@ -115,16 +143,49 @@ class Host:
         self.cancel = threading.Event()
         self.worker: threading.Thread | None = None
 
-    def model(self, ref: str) -> OpenAICompatibleChat:
-        chat = self.providers.lantern(ref)
-        if not chat:
-            raise HostError("Choose an available provider profile.")
-        return chat
+    def model(self, ref: str) -> OpenAICompatibleChat | None:
+        return self.providers.lantern(ref)
+
+    def routes(self, op: Control) -> Data:
+        profiles = {str(p["id"]): p for p in self.providers.store.list_profiles()}
+        options = self.providers.lantern_options()
+        allowed = set(profiles)
+        if options["local"]:
+            allowed.add(LOCAL_REF)
+        router = bool(options["router"])
+        if not valid_models(op.models, allowed, router=router):
+            raise HostError("Choose an available controller for every role.")
+
+        def hosted(ref: str) -> bool:
+            return (router and Providers.router_ref(ref)) or profiles.get(ref, {}).get("kind") in {
+                "OPENROUTER",
+                "CUSTOM",
+            }
+
+        def identity(ref: str) -> tuple[str, str]:
+            if ref in profiles:
+                return profiles[ref]["kind"], profiles[ref]["model"]
+            return "OPENROUTER", ref.removeprefix("openrouter:")
+
+        secondary = op.secondary
+        if secondary is None:
+            legacy = {"models": op.models}
+            secondary = {n: v for n in op.models if (v := alternate(legacy, n))}
+        for name, ref in secondary.items():
+            primary = op.models.get(name, "")
+            if not hosted(primary) or not hosted(ref) or identity(primary) == identity(ref):
+                raise HostError("Select two different hosted models or leave the secondary empty.")
+        local_only = [
+            n for n, v in op.models.items() if v not in {"peer", "rules"} and not hosted(v)
+        ]
+        return dict(models=op.models, secondary=secondary, local_only=local_only)
 
     def work(self, s: Data, cookie: str, action: str) -> None:
         api = Table(cookie)
         ledger = Ledger(self.file, s["id"])
         s.setdefault("sites", SITES)
+        if "secondary" not in s:
+            s["secondary"] = {n: v for n in s["models"] if (v := alternate(s, n))}
 
         def read():
             return read_scene(s, self.dsn, incremental=ledger.file.is_file())
@@ -262,13 +323,18 @@ class Host:
         for seat in s["seats"].values():
             for key in ("travelling", "blocked", "act_next", "footprints"):
                 seat.pop(key, None)
+            seat.pop("follow_up", None)
+            seat.pop("recent_work", None)
+            seat.pop("discussion_attempts", None)
+            seat.pop("exchanges", None)
+            seat.pop("last_question", None)
         del s["opening_session"]
         save()
 
     def transcript(self, table: str, *, search: str | None = None, cursor: int = 0) -> Data:
         if not self.file.is_file():
             raise HostError("Unknown table.")
-        s = json.loads(self.file.read_text(encoding="utf8"))
+        s = read_private(self.file)
         if table != s.get("id") and not any(a["id"] == table for a in s.get("archives", [])):
             raise HostError("Unknown table.")
         ledger = Ledger(self.file, table)
@@ -301,7 +367,7 @@ class Host:
         file = Ledger(self.file, target).file.with_suffix(".save")
         if not file.is_file() or file.is_symlink():
             raise HostError("The private save is unavailable.")
-        saved = json.loads(file.read_text(encoding="utf8"))
+        saved = read_private(file)
         if saved.get("id") != target or any(saved.get(k) != s[k] for k in ("owner", "actor")):
             raise HostError("The save does not belong to this host.")
         check_host(Table(cookie), saved)
@@ -351,7 +417,7 @@ class Host:
     def handle(self, user: AuthenticatedUser, op: Control | None, cookie: str) -> Data:
         with self.lock:
             running = bool(self.worker and self.worker.is_alive())
-            s = json.loads(self.file.read_text(encoding="utf8")) if self.file.exists() else {}
+            s = read_private(self.file) if self.file.exists() else {}
             action = op.action if op else ""
             if op and (
                 op.table != s.get("id", "") or (op.session and op.session != s.get("session"))
@@ -373,18 +439,36 @@ class Host:
                 if action == "new":
                     if s and s["phase"] not in ("Completed", "Retired"):
                         raise HostError("This table is still active.")
-                    profiles = {str(p["id"]) for p in self.providers.store.list_profiles()}
-                    choices = self.providers.lantern_options()
-                    if choices["local"]:
-                        profiles.add(LOCAL_REF)
-                    if not valid_models(op.models, profiles, router=bool(choices["router"])):
-                        raise HostError("Choose an available controller for every role.")
+                    settings = self.routes(op)
                     archives = self.park(s)
                     s = fresh(str(user.user_id), str(user.actor_id), op.models)
+                    s.update(settings)
                     s["archives"] = archives
                     s["free"] = op.free
                     write_private(self.file, s)
                     action = "prepare"
+                elif (
+                    action == "routes"
+                    and (op.session or (s.get("phase") == "Ready" and not s.get("session")))
+                    and s.get("phase") not in (None, "Completed", "Retired", "Preparing")
+                ):
+                    settings = self.routes(op)
+                    for name, primary in s["models"].items():
+                        new = op.models[name]
+                        if primary != new and {primary, new} & {"rules", "peer"}:
+                            raise HostError("Keep independent and rules controllers unchanged.")
+                    s.update(settings)
+                    s.pop("recovery", None)
+                    # Older checkpoints can still advertise a retired backup plan.
+                    # Preserve control warnings and the historical health counters.
+                    for name, warning in list(s.get("errors", {}).items()):
+                        if warning in {
+                            "Changing model on the next fresh observation.",
+                            "OpenRouter returned no usable decision. Switching to local Ollama.",
+                        }:
+                            s["errors"].pop(name)
+                    write_private(self.file, s)
+                    return dict(enabled=True, running=False, pending=outstanding(s), **public(s))
                 elif action == "restore" and s:
                     saved = self.restore(s, op.target, cookie)
                     return dict(

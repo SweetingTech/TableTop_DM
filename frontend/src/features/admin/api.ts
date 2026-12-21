@@ -18,7 +18,7 @@ export type ProviderSettingsData = {
 };
 
 const providers = "/admin/ai-providers";
-export type LanternAction = "new" | "prepare" | "start" | "hour" | "shipment" | "pause" | "rally" | "retire" | "continue" | "restore";
+export type LanternAction = "new" | "prepare" | "start" | "hour" | "shipment" | "pause" | "rally" | "retire" | "continue" | "restore" | "routes";
 export type Traveller = { name: string; hp: number; x: number; y: number };
 export type Receipt = {id: number; at: string; name: string; text: string; kind: string;
   position?: {x:number; y:number}};
@@ -42,6 +42,11 @@ export type LanternState = {
   status?: string;
   seconds?: number;
   models?: Record<string, string>;
+  secondary?: Record<string, string>;
+  local_only?: string[];
+  model_health?: Record<string,Record<string,{
+    model:string; attempts:number; failures:number; reasons:Record<string,number>; retry_at:number;
+  }>>;
   errors?: Record<string, string>;
   roster?: Traveller[];
   feed?: Receipt[];
@@ -68,9 +73,9 @@ export function getLantern(signal: AbortSignal) {
 }
 
 export function controlLantern(action: LanternAction, table = "", models?: Record<string,string>, free?: boolean,
-  session?: string, target?: string) {
+  session?: string, target?: string, secondary?: Record<string,string>) {
   return apiRequest<LanternState>(lantern, {
-    method: "POST", cache: "no-store", body: JSON.stringify({action, table, models, free, session, target}),
+    method: "POST", cache: "no-store", body: JSON.stringify({action, table, models, free, session, target, secondary}),
   });
 }
 

@@ -157,7 +157,10 @@ def test_model_backup_requires_fresh_menu_and_recovers_primary(play, monkeypatch
     assert api.peer.call_args.args[1]["turn"] == "fresh"
     assert restored["audit"]["Nera"]["fallback"]
     assert model.call_args.args[0] == s["models"]["Lark"]
+    # Other characters advancing turns no longer shortens this seat's cooldown.
     restored["turn"] += 72
+    until = restored["model_health"]["Nera"][s["models"]["Nera"]]["retry_at"]
+    monkeypatch.setattr("kernel.lantern.routing.time.time", lambda: until + 1)
     choose(restored, "Nera", {}, ["WAIT"], ("WAIT", ""), model)
     assert model.call_args.args[0] == s["models"]["Nera"]
     for profile in ("peer", "rules", "env:ollama", str(uuid4())):

@@ -418,7 +418,9 @@ class AgentPlayers:
                         expected_epoch=0,
                         mode="AUTONOMOUS",
                         max_steps=AGENT_STEP_WINDOW,
-                        interval_ms=5000,
+                        # Peers have their own scheduler, like directly connected
+                        # seats. Keep the slower cadence of background AI workers.
+                        interval_ms=1000 if setup.provider == "A2A" else 5000,
                         idempotency_key=f"agent-start:{user}",
                         a2a_key_hash=setup.token_hash,
                     ),

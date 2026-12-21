@@ -25,6 +25,7 @@ if TYPE_CHECKING:
     from domains.tabletop.campaign.operator.tasks import PlanningIssue
 
 _INFLIGHT = threading.BoundedSemaphore(2)
+_HOSTED_TABLE = threading.BoundedSemaphore(7)  # Six hosted players and their DM.
 _Result = TypeVar("_Result")
 DELIBERATION_CONTEXT_BYTES = 32_768
 DELIBERATION_PROMPT = "character-action-selection-1.0.0"
@@ -111,12 +112,21 @@ def operator_tool_for_prompt(tool: dict, *, repair: bool) -> dict:
 
 class ProviderRequestError(ValueError):
     def __init__(
-        self, code: str, detail: str, *, retryable: bool = False, usage: ModelUsage | None = None
+        self,
+        code: str,
+        detail: str,
+        *,
+        retryable: bool = False,
+        usage: ModelUsage | None = None,
+        http_status: int | None = None,
+        finish: str | None = None,
     ) -> None:
         super().__init__(detail)
         self.code = code
         self.retryable = retryable
         self.usage = usage
+        self.http_status = http_status
+        self.finish = finish
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -126,7 +136,8 @@ class NoRedirect(HTTPRedirectHandler):
 
 def _with_deadline(send: Callable[[], _Result], timeout: float, operation: str) -> _Result:
     # DNS and slow responses can outlast a socket timeout. Keep those workers bounded.
-    if not _INFLIGHT.acquire(blocking=False):
+    slots = _HOSTED_TABLE if operation == "lantern-hosted" else _INFLIGHT
+    if not slots.acquire(blocking=False):
         raise ProviderRequestError("provider_busy", f"{operation} provider busy")
     result: Future[_Result] = Future()
 
@@ -135,7 +146,7 @@ def _with_deadline(send: Callable[[], _Result], timeout: float, operation: str) 
             try:
                 value = send()
             finally:
-                _INFLIGHT.release()
+                slots.release()
         except ProviderRequestError as error:
             result.set_exception(error)
         except Exception:
@@ -148,7 +159,7 @@ def _with_deadline(send: Callable[[], _Result], timeout: float, operation: str) 
     try:
         threading.Thread(target=work, daemon=True, name=f"{operation}-provider").start()
     except Exception:
-        _INFLIGHT.release()
+        slots.release()
         raise ProviderRequestError(
             "provider_worker_unavailable", "provider worker unavailable"
         ) from None
@@ -238,7 +249,7 @@ class OpenAICompatibleChat:
                 retryable = True
             code = "provider_unavailable" if retryable else "provider_rejected"
             raise ProviderRequestError(
-                code, "provider request failed", retryable=retryable
+                code, "provider request failed", retryable=retryable, http_status=error.code
             ) from None
         except (URLError, OSError):
             if self.on_unavailable:
@@ -259,9 +270,12 @@ class OpenAICompatibleChat:
             measured = ModelUsage.model_validate(usage, strict=True) if usage is not None else None
         except ValidationError:
             measured = None
+        finish = None
         try:
             choice = response_body["choices"][0]
             message = choice["message"]
+            if choice.get("finish_reason") in ("length", "content_filter"):
+                finish = choice["finish_reason"]
             if choice.get("finish_reason") not in {None, "stop"} or message.get("tool_calls"):
                 raise ValueError("incomplete or unsupported provider response")
             content = message["content"]
@@ -269,7 +283,10 @@ class OpenAICompatibleChat:
                 raise ValueError("provider message must be text")
         except (AttributeError, IndexError, KeyError, TypeError, ValueError):
             raise ProviderRequestError(
-                "provider_invalid_response", "provider response invalid", usage=measured
+                "provider_invalid_response",
+                "provider response invalid",
+                usage=measured,
+                finish=finish,
             ) from None
         if not self.json_mode:
             lines = content.strip().splitlines()

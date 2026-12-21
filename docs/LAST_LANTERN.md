@@ -88,6 +88,18 @@ Use **Expand map** to follow the group. Compare the session feed with the
 tokens and cargo count. A promise to help is dialogue. Look for a subsequent
 receipt to see whether the player followed through.
 
+Explore and The Missing Shipment let separate groups act at the same time.
+A slow reply across town need not delay a walk or a conversation elsewhere.
+Shared listeners, the same crate and intersecting steps may still require a
+fresh decision. Combat follows the game's existing initiative rules.
+
+A player can choose a concrete follow-up while speaking or leave it open.
+Another person's words never enroll a player. A change in the scene can
+interrupt a commitment. Check the ledger for the separate action before
+counting a result. For example, helpers need to deal with the scavengers
+before they can steady the cart and refit its wheel. These shipment steps
+use prerequisites. The scenario does not call for a die roll at each step.
+
 ## Unattended exploration
 
 Check **Explore until I call the meeting** before preparation, or continue a
@@ -128,17 +140,26 @@ in **AI providers**, then go back to Last Lantern and select that profile.
 | Lark | Dwarf fighter and performer | `qwen/qwen3-30b-a3b-instruct-2507` |
 | Serev | Human wizard with a paladin's vow | `nvidia/nemotron-3-nano-30b-a3b` |
 | Cinder | Tiefling rogue, survivor of a burned bridge | `openai/gpt-oss-20b` |
-| Vesper | Elf ranger mapping the harbor | `meta/muse-ember-1.1:free` |
+| Vesper | Elf ranger mapping the harbor | `meta/muse-ember-1.1` (paid route) |
 
-Under **Company**, **Last decision** shows which model actually returned a usable
-choice. After an invalid or truncated choice, a mixed OpenRouter seat can use
-the Qwen or GLM preset already selected at the table for up to 72 player turns
-before trying its original model again. Look for **Backup**. The new model sees
-that character's fresh menu and personal context. It gets no other player's notes.
-An OpenRouter account or connection outage uses the configured local fallback
-for two minutes. Keep Ollama running with that model installed. Invalid replies
-can still cost money. A failed player decision in exploration leaves the rest
-of the company free to act. Independent A2A players keep their own controllers.
+**Secondary models** lets you pick a different hosted model for each hosted
+player and the DM. The mixed preset selects Qwen as backup and GLM for seats
+already using Qwen. Check the IDs before preparing. Both models can cost
+credits. Choose **None** to go directly from the primary to the configured
+Ollama fallback. Choose Ollama as primary to stay local. Keep Ollama running
+with the model installed. Independent A2A players keep their own controllers.
+On a ready or paused table, use **Change models** and **Save models**.
+Saving leaves the game stopped. Changes never replace the characters.
+
+Expand **Company** to see which model returned the last usable choice,
+attempts and failures by reason. A failed request leads to a fresh observation
+before another model acts. Invalid decisions, timeouts and output limits
+usually defer a model for 30 seconds. Two consecutive failures or at least
+half of the last eight attempts failing (minimum four) extend that to at least
+two minutes. Access, payment and missing-route errors defer the same reference
+across the table for five minutes. Rate limits defer it for two minutes.
+After a cooldown the primary is eligible again. When no model is available the
+seat waits. The director never invents a move to cover an outage.
 
 During **Explore**, a paused or unavailable seat shows **Seat unavailable**.
 The director lets the other travellers act and checks the seat again on its

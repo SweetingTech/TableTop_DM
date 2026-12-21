@@ -5,8 +5,17 @@
 The Missing Shipment shares the opted-in host's existing private volume and
 requires no new service or migration. Its three-hour limit covers active play
 across pauses. Keep Docker running and the original hosting account signed in.
-Allow for two hosted player requests in flight. A stopped director can leave
+Allow for up to six hosted players and a DM request in flight. Local inference
+keeps its separate two-request cap. More simultaneous decisions can increase
+API spend per minute. A stopped director can leave
 an unclaimed reward or undelivered crates. Check the ledger before resuming.
+
+On Windows, dashboard checkpoint reads and atomic replacement take the same
+short file lock. External readers can still block a rename. The director
+retries transient Windows errors 5, 32 and 33 for up to 785 ms of backoff,
+using the same flushed temporary file. A persistent failure leaves the last
+good save in place. Release external file locks and check directory permissions
+before resuming. A save retry never resubmits a player action.
 
 Run `python scripts/manage.py start --lantern` to opt in for this launch. The manager
 sets `TTDM_LANTERN_ENABLED=1` and supplies a loopback `TTDM_A2A_PUBLIC_URL` if unset.
@@ -85,11 +94,13 @@ another OpenRouter model with the same server key. **Rules for everyone** disabl
 model calls for that table. Changing defaults leaves prepared tables on their
 selected references. See the [mixed party guide](LAST_LANTERN.md#play-with-live-models).
 
-With a fallback model configured, an OpenRouter connection error, HTTP 401, 402, 403, 408, 429 or
+Outside Last Lantern, with a fallback model configured, an OpenRouter connection
+error, HTTP 401, 402, 403, 408, 429 or
 server error switches **subsequent** decisions on that profile to the host's Ollama
 endpoint for 120 seconds in that process. The next selection then tries OpenRouter again.
-For an unusable decision on a mixed Last Lantern table, an OpenRouter seat can
-use its [configured backup](LAST_LANTERN.md#play-with-live-models) on a fresh turn.
+Last Lantern manages its own [ordered choices](LAST_LANTERN.md#play-with-live-models).
+Check the private admin dashboard under **Company** for failure categories.
+A selected profile can incur charges even when the answer is incomplete.
 Other workflows retain their existing
 retry or deterministic fallback policy for the first failed decision.
 Provider tests and character reservations keep their requested model. The local endpoint

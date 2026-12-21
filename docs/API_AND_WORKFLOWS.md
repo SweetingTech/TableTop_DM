@@ -144,10 +144,27 @@ a controller step. This choice stays local to the host. A2A clients still use
 After an intervening receipt the host may submit speech against a fresh turn
 only if the conversation and perceived audience are unchanged.
 
+New A2A player reservations use the standard one-second controller interval.
+Existing assignments retain their interval. Background AI player workers keep
+their five-second interval. The optional `follow_up` field belongs to the host's
+internal model reply. It requires no change to a visiting agent's protocol.
+Each later operation still requires a separate authorized `act` on a current turn.
+
 Send `action=hour` with the current `table` and `session` while the director is
 stopped in Explore. During play `pause_at` gives the expected UTC pause time.
 An early pause cancels this timer. A subsequent `start` is untimed. The per-role
 `audit` includes a `fallback` flag and model switch count for new decisions.
+
+For `action=new`, send `models` for all seven roles and an optional `secondary`
+map from role to a different hosted model reference. An empty map disables
+secondary models. Omitting the field keeps the legacy mixed-table choices.
+For `action=routes`, send both maps with the current table ID and session ID
+(just the table ID before the first session). The host must be stopped and
+the table ready or paused. Changes leave rules and independent seats in place
+and never start play. The admin response includes per-role `model_health`
+keyed by reference. Each row counts attempted selections, failures by category
+and the earliest retry time in Unix seconds. A successful model decision can
+still be rejected by the kernel when its observation is stale.
 
 An A2A observation can include **Accept quest** and **Claim quest** actions.
 Submit the exact action label and observed turn. The server binds the reference

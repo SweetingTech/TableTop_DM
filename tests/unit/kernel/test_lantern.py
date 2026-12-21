@@ -446,7 +446,8 @@ def test_defaults_and_six_model_overrides_do_not_copy_the_key(routes, monkeypatc
     assert not routes.lantern("env:ollama").api_key
     monkeypatch.delenv("OPENROUTER_API_KEY")
     assert routes.lantern_options()["dm"] == "env:ollama"
-    assert routes.lantern(config["player"]).runtime_kind == "LOCAL_LLM"
+    # The resolver never substitutes local behind the director's back.
+    assert routes.lantern(config["player"]) is None
     monkeypatch.delenv("TTDM_OLLAMA_FALLBACK_MODEL")
     assert routes.lantern_options() == dict(dm="rules", player="rules", local="", router=False)
     assert routes.lantern(config["player"]) is None
@@ -501,13 +502,12 @@ def test_openrouter_outage_requires_fresh_decision_without_key_leak(
 
     with pytest.raises(Pending):
         decide()
-    assert "audit" not in table and len(sent) == (2 if status == 404 else 1)
+    assert "audit" not in table and len(sent) == 1
     assert routes.lantern("openrouter:vendor/other").runtime_kind == "HOSTED_LLM"
     assert decide() == ("say", "Welcome.")
     assert table["audit"]["DM"]["local"] == 1
     assert "private-test-only" not in json.dumps(table)
-    monkeypatch.setattr("kernel.api.provider_settings.time.monotonic", lambda: float("inf"))
-    assert routes.lantern(table["models"]["DM"]).runtime_kind == "HOSTED_LLM"
+    assert table["model_health"]["DM"][table["models"]["DM"]]["failures"] == 1
 
 
 def test_bad_reply_preserves_control_and_local_errors_remain_bounded(routes, table, monkeypatch):
@@ -518,9 +518,10 @@ def test_bad_reply_preserves_control_and_local_errors_remain_bounded(routes, tab
     )
     with pytest.raises(Pending):
         choose(table, "Nera", {}, ["say"], ("say", ""), routes.lantern)
-    with pytest.raises(ValueError, match="choice unavailable"):
+    with pytest.raises(Pending):
         choose(table, "Nera", {}, ["say"], ("say", ""), routes.lantern)
     assert "audit" not in table
+    assert table["model_health"]["Nera"]["env:ollama"]["reason"] == "Invalid decision"
 
 
 @pytest.mark.parametrize(

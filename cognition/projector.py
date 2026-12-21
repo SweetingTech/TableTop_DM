@@ -15,6 +15,7 @@ from cognition.perception import PerceptionProfile
 from cognition.postgres import PostgresMindRepository
 from cognition.store import MindStore
 from kernel.contracts import EventEnvelopeV2
+from kernel.database import scoped_connections
 from kernel.perception_contracts import PerceptionGrant
 from kernel.worker_status import WorkerHeartbeat
 
@@ -36,6 +37,7 @@ class WorldEventProjector:
         self.repository = PostgresMindRepository(dsn)
         self.pipeline = SubjectiveStatePipeline()
 
+    @scoped_connections()
     def run_once(self, *, limit: int = 20, topic: str | None = None) -> int:
         count = 0
         while count < limit:

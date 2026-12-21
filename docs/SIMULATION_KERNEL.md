@@ -75,6 +75,15 @@ NPC commands and session control. Seat operations use distinct A2A grants, offer
 actions and fresh turn references. Its local checkpoint is advisory. The final
 sheet checks the floor from each accepted movement delta and each current position.
 
+Independent Last Lantern seats can process separate observations and submit
+concurrently. A host reservation orders overlapping interactions. It grants
+no authority to change a world. Initiative, physical eligibility, visibility,
+controller epoch and the authenticated actor's fresh action menu still apply.
+The speaker may propose one later noncombat operation from its menu. The host
+remembers it only after a matching speech receipt and checks it again against
+a fresh private view. An interruption, missing choice, changed health, new
+conversation or ambiguous route returns the decision to that actor.
+
 An exploration clue is optional. The host submits a configured quest and NPC
 speech through separate authorized commands. Only the observing player can
 choose an offered acceptance or claim on their fresh menu. The quest handler
