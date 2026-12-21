@@ -178,8 +178,15 @@ class Ledger:
                     return str(words)
         return None
 
-    def memories(self, listener: str, query: str) -> list[Data]:
+    def memories(self, listener: str, query: str, *, since: int | None = None) -> list[Data]:
         """A rolling personal recap and relevant originals. Never expose host summaries."""
+        if since is not None:
+            # An active assignment supplies its own working notes. Do not mix
+            # in a generic rolling recap from a different conversation or session.
+            return [
+                dict(name=m["name"], text=m["text"])
+                for m in self.recall(listener, query, since=since)
+            ]
         with self.connect() as db:
             rows = db.execute(
                 """SELECT h.frame FROM heard a JOIN history h ON h.n=a.n
@@ -206,7 +213,7 @@ class Ledger:
             *[dict(name=m["name"], text=m["text"]) for m in matches],
         ]
 
-    def recall(self, listener: str, query: str) -> list[Data]:
+    def recall(self, listener: str, query: str, *, since: int = 0) -> list[Data]:
         """Search older personally heard words or visited places, with receipt references."""
         tokens = [
             t
@@ -245,13 +252,14 @@ class Ledger:
                 """
                 SELECT h.seq, w.name, w.text FROM words w
                 JOIN heard a ON a.n=w.rowid JOIN history h ON h.n=a.n
-                WHERE words MATCH ? AND a.listener=?
+                WHERE words MATCH ? AND a.listener=? AND h.seq>=?
                 AND h.n <= (SELECT max(n) FROM history) - ?
                 ORDER BY rank, h.n DESC LIMIT 3
             """,
                 (
                     "text : (" + " OR ".join(f'"{token}"' for token in tokens) + ")",
                     listener,
+                    since,
                     RECENT,
                 ),
             )

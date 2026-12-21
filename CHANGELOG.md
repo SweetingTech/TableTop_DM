@@ -1,5 +1,10 @@
 # Changelog
 
+- Hosted players in The Missing Shipment remember who asked a question,
+  recall their accepted replies and keep completed work separate from old
+  requests. They can reconsider a detour before retracing a journey. Local
+  transcript searches respect the listener and the start of the assignment.
+
 - In The Missing Shipment, nearby speakers can take turns listening while
   other groups keep acting. A companion taking a step within earshot can
   preserve a valid line. The private save tracks each speech choice through

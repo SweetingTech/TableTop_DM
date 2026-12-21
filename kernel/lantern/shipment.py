@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-import re
-
 from cognition.expedition import travel_choices, travel_context
 from domains.tabletop.shipment import LABELS
 from kernel.lantern.game import CAST, EAST, FOE, INN, SITES
+from kernel.lantern.recall import addressed, orient
 from kernel.lantern.transport import Data
 
 CULVERT = "East Culvert"
@@ -27,7 +26,7 @@ def key(step: str) -> str:
 def bearing(ctx: Data, job: Data, closing: bool) -> tuple[str, str]:
     """Suggestions come from the notice, the individual's own observations and carried load."""
     if closing:
-        return INN, "You may check in at the hearth, reflect on what you saw, or stay here."
+        return INN, "The job is over. Reflect on what you saw, check in or stay here."
     if job.get("carrying"):
         return INN, "You have oil. Get it to Mira at Last Lantern Hearth and hand it over."
     if job.get("holding_cart"):
@@ -81,8 +80,7 @@ def conversation(ctx: Data, seat: Data, *, closing: bool = False) -> str | None:
     heard = [
         dict(speaker=line["speaker"], text=line["text"])
         for line in ctx["heard"]
-        if "?" in line["text"]
-        and re.search(r"\b" + re.escape(ctx["name"]) + r"\b", line["text"], re.I)
+        if "?" in line["text"] and addressed(line["text"], ctx["name"])
     ]
     for question in heard:
         if question in seat.get("seen_questions", []) or question in replies:
@@ -128,6 +126,10 @@ def plan(
     view: Data, seat: Data, name: str, closing: bool
 ) -> tuple[Data, list[str], tuple[str, str]]:
     ctx = travel_context(view)
+    for i, line in enumerate(ctx["heard"]):
+        if line["text"] == OPENING:
+            ctx["heard"] = ctx["heard"][i:]
+            break
     job = dict(view["scene"].get("shipment", {}))
     if not closing and view.get("overheard_lead"):
         ctx["overheard_lead"] = view["overheard_lead"]
@@ -168,8 +170,6 @@ def plan(
     # Surface the actual menu, including different solutions. A lead is not proof.
     ctx["work_here"] = [o for o in options if o.startswith("Shipment · ")]
     ctx["recent_actions"] = seat.get("recent_work", [])
-    steps = seat.get("footprints", [])
-    repeated = len(steps) >= 4 and len(set(tuple(x) for x in steps[-6:])) <= 3
     route = next((p["action"] for p in ctx["places"] if p["name"] == target), None)
     if target in ctx["here"] or key("inspect") in options or key("deliver") in options:
         route = None
@@ -215,7 +215,6 @@ def plan(
             if k in card
         },
         your_last_lines=seat.get("recent_lines", []),
-        recent_steps=steps,
         goal=goal
         if closing
         else goal + " Pursue this one delivery as a company. Use what you heard to decide "
@@ -224,12 +223,12 @@ def plan(
         "a Shipment action to do the work. Don't invent evidence. You're free to decline, "
         "split up, wait or take another path. Consider work_here before wandering. "
         "When you reach your destination, check what you can do here. If a companion "
-        "has already relayed the witness account, weigh it before repeating the interview. "
-        + ("You are retracing your steps. Change approach." if repeated else ""),
+        "has already relayed the witness account, weigh it before repeating the interview.",
         suggested_route=route,
         destination=target,
         announce_trip=False,
     )
+    orient(ctx, seat, closing, options)
     # The offline rules controller is for a no-provider regression journey only.
     # Hosted seats never substitute this choice when the provider fails.
     priorities = (

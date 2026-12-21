@@ -330,6 +330,8 @@ class Host:
             seat.pop("last_question", None)
             seat.pop("pending_replies", None)
             seat.pop("seen_questions", None)
+            for key in ("answered", "leg", "arrivals", "route_check", "saw_empty_shelter"):
+                seat.pop(key, None)
         del s["opening_session"]
         save()
 

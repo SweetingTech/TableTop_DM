@@ -33,6 +33,7 @@ from kernel.lantern.intent import (
     remember,
     retain_follow_up,
 )
+from kernel.lantern.recall import focus, reconsider_return, remember_reply
 from kernel.lantern.records import Scene
 from kernel.lantern.replay import Ledger
 from kernel.lantern.scenes import Interactions, resources
@@ -263,13 +264,14 @@ def execute(
         raise Pending()
     remember(seat, op)
     if op["action"].startswith("Shipment · "):
-        seat["recent_work"] = [*seat.get("recent_work", []), op["action"]][-4:]
+        seat["recent_work"] = [*seat.get("recent_work", []), op["action"]][-12:]
+        seat.pop("leg", None)
     if choice[0] == "say":
         s["oil"]["speech_committed"] = s["oil"].get("speech_committed", 0) + 1
     seat["travelling"] = bool(op.get("destination"))
     if op["action"].startswith("Try to take one step "):
         pos = travel_context(view)["position"]
-        seat["footprints"] = [*seat.get("footprints", []), [pos["x"], pos["y"]]][-6:]
+        seat["footprints"] = [*seat.get("footprints", []), [pos["x"], pos["y"]]][-32:]
     return True
 
 
@@ -731,7 +733,11 @@ def company_turn(
                 if ctx.get("discussion"):
                     oil["speech_offered"] = 1
                     opts = ["say", "PASS"]
-                ctx["older_memories"] = ledger.memories(name, "oil shipment " + str(ctx["here"]))
+                query = focus(ctx, seat)
+                if welcome and (
+                    ctx.get("asked_by") or ctx.get("journey_memory", {}).get("stage") == "search"
+                ):
+                    ctx["older_memories"] = ledger.memories(name, query, since=welcome[0])
             intent = decide(private_state(s), name, view, ctx, opts, default, models)
             receive(s, name, intent)
             if ctx.get("discussion") and intent.failures:
@@ -748,6 +754,9 @@ def company_turn(
             return Result(s, 0.05, reflected=closing)
         if action == "WAIT":
             return Result(s, 5, resting=True, reflected=closing)
+        if not walking and s["models"][name] != "rules" and reconsider_return(seat, ctx, action):
+            oil["route_checks"] = 1
+            return Result(s, 0.05)
         with selected_action(oil, action, stop):
             if stop.is_set():
                 return Result(s, 0)
@@ -774,6 +783,7 @@ def company_turn(
                     finish_exchange(seat, ctx)
             return Result(s, 0.25)
         if action == "say":
+            remember_reply(seat, ctx, words)
             finish_exchange(seat, ctx)
             if not closing:
                 retain_follow_up(seat, view, ctx, words)

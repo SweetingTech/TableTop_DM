@@ -84,6 +84,21 @@ where the cart may be gives them a reason to look there without everyone
 having to question Rusk. A report can be wrong. Each player still chooses
 whether to trust it, check with the witness, or go elsewhere.
 
+During the search, the hosted players use the local transcript index to
+look up words they heard on this assignment. Each player keeps up to twelve
+of their own confirmed replies paired with the original question and its
+perceived speaker. When another question comes in, the player sees earlier
+exchanges with that speaker separately from old leads. Anonymous voices
+stay anonymous in search results. Failed drafts and passes add no reply.
+
+Each player also keeps a short record of their own completed work, load
+and travel. The game compares recent stops and up to 32 steps with the
+current waypoint. Before walking back over old ground away from the goal,
+the player can reconsider once from a fresh view. They may choose the same
+detour, take another route, talk or wait. New work or a change of objective
+starts a fresh trail. Danger takes priority over the route check. These
+notes stay in the private table save, and only accepted actions affect play.
+
 Use **Expand map** to follow the group. Compare the session feed with the
 tokens and cargo count. A promise to help is dialogue. Look for a subsequent
 receipt to see whether the player followed through.
