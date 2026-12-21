@@ -1,0 +1,54 @@
+{
+  "tested_revision": "c4d62bd5b15d4cdb8d8903e8b620caa9e689aaa2",
+  "setup": "git archive of the indicated commit with only the new regression test added",
+  "test": "tests/integration/test_plan_narration.py",
+  "test_sha256": "adaccaee398f7f8d0a40a3b2f2fe5e35ea6c54a5c095e8f30b05c4d11288f039",
+  "command": "python -m pytest -o addopts= -q -s --tb=short -m integration tests/integration/test_plan_narration.py",
+  "exit_code": 0,
+  "pytest": "1 passed in 84.27s (0:01:24)",
+  "measured": {
+    "plan": [
+      "spawn",
+      "move east",
+      "move east"
+    ],
+    "stages": {
+      "planned": {
+        "status": "QUEUED",
+        "committed_steps": 0,
+        "narration": {}
+      },
+      "first_move": {
+        "status": "QUEUED",
+        "committed_steps": 2,
+        "narration": {
+          "7597f5b4-7bc2-5322-83bd-4541befe5c9c": "Someone moves to (1, 0)."
+        }
+      },
+      "cooldown": {
+        "status": "QUEUED",
+        "committed_steps": 2,
+        "narration": {
+          "7597f5b4-7bc2-5322-83bd-4541befe5c9c": "Someone moves to (1, 0)."
+        }
+      },
+      "reloaded": {
+        "status": "QUEUED",
+        "committed_steps": 2,
+        "narration": {
+          "7597f5b4-7bc2-5322-83bd-4541befe5c9c": "Someone moves to (1, 0)."
+        }
+      },
+      "completed": {
+        "status": "COMPLETED",
+        "committed_steps": 3,
+        "narration": {
+          "7597f5b4-7bc2-5322-83bd-4541befe5c9c": "Someone moves to (1, 0).",
+          "10c13b8f-5846-5be4-b589-4fe39addfa9c": "Someone moves to (2, 0)."
+        }
+      }
+    },
+    "replay_verified": true
+  },
+  "scope": "Private three-step operator task, typed operator tools, disposable PostgreSQL, scoped narration on the same live run at each step, cooldown and worker reload. No provider or manual character actions."
+}
