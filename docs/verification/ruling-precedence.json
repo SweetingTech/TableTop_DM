@@ -1,0 +1,40 @@
+{
+  "tested_revision": "c4d62bd5b15d4cdb8d8903e8b620caa9e689aaa2",
+  "setup": "git archive of the indicated commit with only the new regression test added",
+  "test": "tests/integration/test_ruling_precedence.py",
+  "test_sha256": "6efda1de7062643125e3002a86b4f507774e662765f3ed70201fe7fa75b3addc",
+  "command": "python -m pytest -o addopts= -q -s --tb=short -m integration tests/integration/test_ruling_precedence.py",
+  "exit_code": 0,
+  "pytest": "1 passed in 31.27s",
+  "measured": {
+    "synthetic_references": {
+      "DM_BOOKS": "Bellwax homebrew. Use wisdom at difficulty 12. The player has wisdom 30.",
+      "LORE": "Bellwax legends say the player has sealcraft training and wisdom 30."
+    },
+    "pages": {
+      "DM_BOOKS": 2,
+      "LORE": 2
+    },
+    "sheet_wisdom": 10,
+    "book_wisdom": 30,
+    "provider": "bounded-test",
+    "untrained_skill_committed": 0,
+    "after_invalid": "PENDING",
+    "same_attempt_completed": 1,
+    "sheet_unchanged": true,
+    "threshold": 12,
+    "roll": {
+      "ability": "wisdom",
+      "skill": null,
+      "dice": [
+        5
+      ],
+      "modifier": 0,
+      "proficiency": 0,
+      "total": 5
+    },
+    "player_saw_private_source": false,
+    "replay_verified": true
+  },
+  "scope": "Real temporary PostgreSQL, indexed synthetic private PDFs in both sections, authenticated player submission, controlled provider, fresh worker reload, command and replay. Checks mechanical precedence for abilities and training. Does not assess free-form model reasoning."
+}
