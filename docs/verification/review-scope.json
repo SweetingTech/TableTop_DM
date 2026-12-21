@@ -1,0 +1,161 @@
+{
+  "checked_utc": "2026-12-21T05:29:43.543230Z",
+  "tested_revision": "667ed21bb3888b5831694c4302a9ea26a45049fd",
+  "base": "d56416358378c5aab6d183842f6820e6ea019776",
+  "remote_check": "git ls-remote --heads origin for the listed refs and git merge-base --is-ancestor for each against the reviewed revision",
+  "pinned_prs": [
+    {
+      "pr": 201,
+      "branch": "codex/46-general-checks",
+      "recorded_head": "9a6e37d75ca56b8d2285cb5288124adb4d0bceca",
+      "observed_remote_head": "9a6e37d75ca56b8d2285cb5288124adb4d0bceca",
+      "unchanged": true,
+      "ancestor_of_reviewed_commit": true
+    },
+    {
+      "pr": 202,
+      "branch": "codex/47-live-dm-rulings",
+      "recorded_head": "c4d62bd5b15d4cdb8d8903e8b620caa9e689aaa2",
+      "observed_remote_head": "c4d62bd5b15d4cdb8d8903e8b620caa9e689aaa2",
+      "unchanged": true,
+      "ancestor_of_reviewed_commit": true
+    },
+    {
+      "pr": 203,
+      "branch": "codex/48-npc-agency",
+      "recorded_head": "8c6aeeebda9c12a786e0104b67c78a709e0de4a1",
+      "observed_remote_head": "8c6aeeebda9c12a786e0104b67c78a709e0de4a1",
+      "unchanged": true,
+      "ancestor_of_reviewed_commit": true
+    },
+    {
+      "pr": 204,
+      "branch": "codex/49-creature-agency",
+      "recorded_head": "d56416358378c5aab6d183842f6820e6ea019776",
+      "observed_remote_head": "d56416358378c5aab6d183842f6820e6ea019776",
+      "unchanged": true,
+      "ancestor_of_reviewed_commit": true
+    },
+    {
+      "pr": 205,
+      "branch": "codex/56-ttdm-review-repairs",
+      "recorded_head": "667ed21bb3888b5831694c4302a9ea26a45049fd",
+      "observed_remote_head": "667ed21bb3888b5831694c4302a9ea26a45049fd",
+      "unchanged": true,
+      "ancestor_of_reviewed_commit": true
+    }
+  ],
+  "changed_path_count": 32,
+  "briarford_paths_in_patch": [],
+  "documentation_check": "git diff --unified=0 against the creature-agency base, with SHA-256 of each complete final file",
+  "documentation": [
+    {
+      "path": "CHANGELOG.md",
+      "sha256": "27efd0f7553d6f726ad5efe05f337701a656451b480d24c4269895b7ff344dea",
+      "added_or_revised_lines": [
+        "- Residents retain unanswered conversations and distinguish direct threats from",
+        "  warnings. Same-named actions retain separate targets. An unplaced creature waits.",
+        "  A waking witness needs a present body, a location and functioning senses.",
+        "  Opaque grid corners block sight. Existing grants and saves require no migration.",
+        "- The world clock rejects an unrepresentable initial due time and stops scanning",
+        "  at arrival. Ruling records validate the question or suggestion before display.",
+        "  Device dictation, attributed speech and conflicting book claims now have",
+        "  repeatable tests using isolated worlds."
+      ]
+    },
+    {
+      "path": "README.md",
+      "sha256": "107ab730d283b3347c0813e512e16b09c37a3dd481eb93a7430a5b908491426c",
+      "added_or_revised_lines": [
+        "  within hearing distance. A resident can distinguish a warning about a bandit",
+        "  from a direct threat. Answering one conversation leaves other requests open."
+      ]
+    },
+    {
+      "path": "docs/API_AND_WORKFLOWS.md",
+      "sha256": "0c61e582bdb93b1663876df80a84da48f8f68df78b4dd3c62ce0b9c85db929fe",
+      "added_or_revised_lines": [
+        "Five failed logins lock an account for fifteen minutes. Attempts during an active lock",
+        "do not extend it. After expiry the count restarts and five new failures can trigger another lock.",
+        "late command responses cannot populate the new viewpoint. Local actions trigger a refresh.",
+        "The visible console also polls every 2.5 seconds for changes made by other clients.",
+        "The server derives a browser user's actor from the signed-in account.",
+        "Browsers may omit `actor_id`. Sending a different one is rejected with",
+        "Registering a calibrated version requires three calls.",
+        "This example posts an AUTONOMOUS handoff to the same path. A HUMAN handoff can also",
+        "include the optional `disconnect_after_seconds` setting described below.",
+        "configured model and the prompt version used for that reply (currently `character-dialogue-1.3.0`).",
+        "Receipts omit the endpoint, key and full prompt. Exact retries after restart return the",
+        "frozen receipt without another HTTP call. Synthetic",
+        "projected. A late projection can precede a saved cursor. Keep earlier cursors for the same",
+        "run and audience. Resume from a still-authorized cursor before the gap and page forward,",
+        "deduplicating on `narration_id`. Reading the latest window alone misses a line if 32 newer",
+        "lines are already eligible. Without a suitable earlier cursor, use an authorized event history",
+        "to investigate the gap. This endpoint alone cannot guarantee complete backfill.",
+        "This fragment belongs inside `life` and already includes the `planning` key. Configure 1–8 unique lowercase"
+      ]
+    },
+    {
+      "path": "docs/ARCHITECTURE.md",
+      "sha256": "830b28b65e42facbc79d2487fe5464f3a64713f113a7d8366518276b108e2bbe",
+      "added_or_revised_lines": [
+        "statements and carry no authority. The console submits a goal and method",
+        "through the player's authenticated session, including text from device dictation.",
+        "Only opt-in attempts on an eligible run reach the enabled operator. Other checks",
+        "and requests awaiting an available provider remain open for a human DM.",
+        "The current sheet supplies scores and training even when private references",
+        "describe a different character build."
+      ]
+    },
+    {
+      "path": "docs/SIMULATION_KERNEL.md",
+      "sha256": "debf3c0a202478470ea0219fc2df3a4a567131bc82d88b39a6e0fbc7ef0a037a",
+      "added_or_revised_lines": [
+        "Stored clarification and suggestion records must include the corresponding",
+        "question or supported action before the player projection can read them.",
+        "## Perception and decision boundaries",
+        "The grid resolver counts both cells touched at an exact corner. For an event",
+        "anchored before a change, a sleeping observer who wakes during the event",
+        "needs a surviving body and position. Evaluate that observer's sensory profile",
+        "at the same post-event instant. Retain pre-existing grants as recorded.",
+        "An observation may narrow its grant mask. Retained values come from the",
+        "masked event, including nested boolean and numeric types. If the ordering",
+        "index is incomplete, order the entire observation set by event time with",
+        "the stable observation tie-break. A character's own reply consumes only",
+        "the matching conversation. Equal action labels for different targets get",
+        "distinct local references.",
+        "A policy receipt records who proposed an action. Autonomous commands carry",
+        "policy authorship. A `POLICY_ADVICE` proposal can be submitted by a human",
+        "with the ordinary controller checks and no autonomous step or retry number."
+      ]
+    },
+    {
+      "path": "docs/TESTING.md",
+      "sha256": "dc78d7ea465c6db0e37971ee6e2b5ca34551becbace3b65eee826fd5b6ef8533",
+      "added_or_revised_lines": [
+        "$testProject = \"ttdm-gate-\" + [guid]::NewGuid().ToString(\"N\")",
+        "docker compose -p $testProject --env-file .env.example -f infra/docker-compose.yml up -d postgres redis qdrant",
+        "if ($LASTEXITCODE -ne 0) { throw \"Check test ports and project before running integration tests\" }",
+        "Stop only the project created above in the same PowerShell window. Confirm that its",
+        "listed services are the disposable dependencies before removing their test volumes.",
+        "if ($testProject -notmatch '^ttdm-gate-[a-f0-9]{32}$') { throw \"Missing test project\" }",
+        "docker compose -p $testProject --env-file .env.example -f infra/docker-compose.yml ps",
+        "docker compose -p $testProject --env-file .env.example -f infra/docker-compose.yml down --volumes"
+      ]
+    }
+  ],
+  "hold": {
+    "adventure": "The Road to Briarford",
+    "decision": "Remain on hold until the general engine runs written DM instructions without chapter-specific code.",
+    "source": "Orderly get_context, task 45, existing dependency on task 55",
+    "source_task": 45,
+    "source_status": "OPEN",
+    "blocked_by": 55,
+    "dependency_kind": "BLOCKS",
+    "dependency_status": "ACTIVE",
+    "prerequisite_status": "OPEN",
+    "deployed_in_this_work": false,
+    "chapter_started_in_this_work": false,
+    "save_modified_in_this_work": false
+  }
+}
