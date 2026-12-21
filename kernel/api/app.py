@@ -1462,7 +1462,7 @@ def create_app(
             )
             g.operator_compatibility = True
             return None
-        if not database_dsn and not configured:
+        if not database_dsn and not configured and request.cookies.get("ttdm_session") is None:
             g.current_user = identity.bootstrap_admin.model_copy(
                 update={"password_change_required": False}
             )
