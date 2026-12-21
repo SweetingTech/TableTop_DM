@@ -1,5 +1,66 @@
 # Changelog
 
+- The AI DM now asks for missing decisions before using an applicable book
+  rule. A clear attempt can still use the book's ability and difficulty.
+  Existing rulings retain their original prompt version.
+
+- Residents retain unanswered conversations and distinguish direct threats from
+  warnings. Same-named actions retain separate targets. An unplaced creature waits.
+  A waking witness needs a present body, a location and functioning senses.
+  Opaque grid corners block sight. Existing grants and saves require no migration.
+- The world clock rejects an unrepresentable initial due time and stops scanning
+  at arrival. Ruling records validate the question or suggestion before display.
+  Device dictation, attributed speech and conflicting book claims now have
+  repeatable tests using isolated worlds.
+
+- Existing NPC and creature bodies can remember several caregivers and decide whether
+  to follow, stay or roam. Owners can offer, transfer or give up ownership. Handler
+  permissions, companionship and controller assignments remain separate. The clock
+  advances needs while the owner is away. Setup uses the command API and existing
+  character controller. No migration is required.
+
+- Autonomous residents can reconsider an invitation or a travel plan, ask about wages,
+  leave a party, change sides, offer a truce, yield or retreat. A speaker can voluntarily
+  deliver the words of a resolved social check to a nearby listener. Only that listener
+  receives the delivery cue. Roles and spoken promises grant neither control nor payment.
+  Existing cards and saves need no migration.
+
+- Added opt-in live AI DM rulings in the Game Console, A2A player menu
+  and autonomous decision runner. The worker uses the current scene,
+  character sheets, private books and lore. It can ask for clarification,
+  suggest an existing action, call a check or decline an unsupported
+  request. Players retain the next decision. No migration is required.
+
+- Added general attempts, voluntary help, withdrawal and DM rulings to the
+  command API. Skill training is configurable per body. A granted campaign
+  operator can inspect and resolve pending attempts. Controllers can read
+  their character's latest ruling for a specific run. No migration is needed.
+
+- Faster private turns load the acting character's history and avoid duplicate
+  host observations. In The Missing Shipment, hosted players may speak to
+  companions, respond to questions and use leads they personally heard.
+  The host rechecks pending speech when another character acts.
+
+- [The Missing Shipment](docs/LAST_LANTERN.md#the-missing-shipment) starts a
+  new session in the same harbor. Players can share clues, repair a cart together,
+  or carry separate loads. The director overlaps decisions, checks movement
+  step by step and pauses after the ending or three hours.
+
+- Last Lantern exploration now gives the DM recurring decisions when the company
+  retraces its steps or a task changes. Players can accept nearby work, choose
+  an approach and collect a reward. Added a timed hour, seat-specific backup
+  models for mixed tables and fresh observations after an unconfirmed step.
+
+- Continue a completed game from **Dungeon Master → Sessions** or restart the
+  Last Lantern director with **Continue adventure**. The next session keeps the
+  party, world and prior sheets. New playable saves can be loaded after switching
+  tables. Older replay-only archives still work as recordings.
+
+- The Last Lantern now includes a live harbor map, a searchable private ledger,
+  rolling notes and read-only replay of current and archived tables. Hosted travellers
+  remember recent conversation and places, search their own older experiences and
+  can follow a declared route on subsequent legal turns.
+
 - [The Last Lantern](docs/LAST_LANTERN.md) now ships with the Compose installation.
   Start with `--lantern` for six recreated sheets, independent or model-driven seats,
   a live host feed, exploration, pause and resume, and a verified return to the inn.

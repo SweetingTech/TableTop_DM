@@ -7,11 +7,13 @@ from uuid import UUID
 
 from cognition.outing import Challenge, Outing, Record, Resolution, Site, Traveller, plan_encounter
 from domains.tabletop.combat import AttackResult
+from domains.tabletop.quests.contracts import QUESTS
 from domains.tabletop.rules import attack_profile, capable
+from domains.tabletop.shipment import SHIPMENT, Job
 from domains.tabletop.spatial.perception import GridSpatialPerceptionResolver
 from kernel.contracts import BranchKind
 from kernel.database import transaction
-from kernel.lantern.game import CAST, FOE, INN, SITES, identity
+from kernel.lantern.game import CAST, FOE, INN, SITES, beat_key, identity
 from kernel.lantern.transport import Data, HostError
 from kernel.state import BranchState
 
@@ -28,10 +30,16 @@ class Scene:
     session_status: str
     paused: bool
     beats: dict[str, tuple[int, str]] = field(default_factory=dict)
+    witnesses: dict[int, set[str]] = field(default_factory=dict)
+    previous: int = 0
+    quests: dict[str, str] = field(default_factory=dict)
+    purse: int = 0
+    shipment: Job | None = None
+    shipment_steps: dict[str, tuple[int, str]] = field(default_factory=dict)
 
     @property
     def high(self) -> int:
-        return self.records[-1].sequence if self.records else 0
+        return self.records[-1].sequence if self.records else self.previous
 
     def sheet(self, s: Data, resolution: Resolution) -> tuple[str, str]:
         branch, run = UUID(s["scope"]["branch_id"]), UUID(s["scope"]["run_id"])
@@ -55,7 +63,7 @@ class Scene:
         ]
 
 
-def read_scene(s: Data, dsn: str) -> Scene:
+def read_scene(s: Data, dsn: str, *, incremental: bool = False) -> Scene:
     world, branch, run = (s["scope"][k] for k in ("world_id", "branch_id", "run_id"))
     members = {n: seat["entity"] for n, seat in s["seats"].items()}
     ids = {**members, FOE: identity(s, FOE), "Mira": identity(s, "Mira")}
@@ -80,6 +88,13 @@ def read_scene(s: Data, dsn: str) -> Scene:
         if not row:
             raise HostError("The original table is no longer active.")
         raw, status, session = row
+        # A full review still reads the original receipts once, on arrival home.
+        at_home = s["phase"] == "Return" and all(
+            raw["tabletop.spatial.positions"][key]["x"] == 0
+            and raw["tabletop.spatial.positions"][key]["y"] == 0
+            for key in members.values()
+        )
+        previous = s.get("through", 0) if incremental and not at_home else 0
         cur.execute(
             """SELECT c.seq_id,c.embodied_entity_id::text,c.command_type,
           CASE WHEN c.command_type='tabletop.spatial.move' THEN
@@ -89,6 +104,9 @@ def read_scene(s: Data, dsn: str) -> Scene:
                WHERE d->>'projection'='tabletop.spatial.positions' AND d->>'operation'='SET'
                AND d->>'entity_id'=c.embodied_entity_id::text LIMIT 1))
           WHEN c.command_type='tabletop.combat.attack' THEN c.result->'result'
+          WHEN c.command_type='tabletop.shipment.act' THEN c.result#>'{result,summary}'
+          WHEN c.command_type IN ('tabletop.quest.accept','tabletop.quest.claim')
+             THEN c.result#>'{result,title}'
           WHEN c.command_type='tabletop.dialogue.speak'
              AND c.result#>>'{result,volume}' IN ('NORMAL','LOUD','SHOUT')
              THEN c.result#>'{result,text}'
@@ -96,8 +114,8 @@ def read_scene(s: Data, dsn: str) -> Scene:
           c.committed_at,c.idempotency_key,c.actor_id::text
           FROM sim.command_log c WHERE c.world_id=%s AND c.branch_id=%s AND c.run_id=%s
           AND c.embodied_entity_id=ANY(%s::uuid[]) AND c.result->>'accepted'='true'
-          ORDER BY c.seq_id""",
-            (world, branch, run, list(names)),
+          AND c.seq_id > %s ORDER BY c.seq_id""",
+            (world, branch, run, list(names), previous),
         )
         events = cur.fetchall()
         cur.execute(
@@ -107,9 +125,10 @@ def read_scene(s: Data, dsn: str) -> Scene:
           JOIN sim.event_perceptions p ON p.event_id=e.event_id
           WHERE c.world_id=%s AND c.branch_id=%s AND c.run_id=%s
           AND c.command_type='tabletop.dialogue.speak' AND p.observer_entity_id=ANY(%s::uuid[])
+          AND c.seq_id > %s
           AND p.outcome='DIRECT' AND p.allowed_payload_fields @> ARRAY['text']
           AND NOT p.hidden_payload_fields && ARRAY['text'] AND p.payload_overrides='{}'::jsonb""",
-            (world, branch, run, [ids[FOE], ids["Mira"]]),
+            (world, branch, run, list(names), previous),
         )
         heard = set(cur.fetchall())
     bodies = raw["tabletop.entities"]
@@ -123,11 +142,21 @@ def read_scene(s: Data, dsn: str) -> Scene:
     records = []
     lines = []
     known: dict[str, list[str]] = {FOE: [], "Mira": []}
-    beats = {}
+    beats = dict(s.get("known_beats", {})) if previous else {}
+    shipment_steps = dict(s.get("oil_beats", {})) if previous else {}
+    witnesses: dict[int, set[str]] = {}
+    if previous:
+        for npc_name in known:
+            known[npc_name] = list(s.get("recent_heard", {}).get(npc_name, []))
+    for observer, number in heard:
+        witnesses.setdefault(number, set()).add(names[observer])
     for seq, actor, kind, detail, when, command_key, controller in events:
         if controller == s["actor"] and actor in (ids[FOE], ids["Mira"]):
+            prefix = f"lantern:{s['id']}:oil-"
+            if command_key.startswith(prefix):
+                shipment_steps[command_key[len(prefix) :]] = (seq, kind)
             for beat in ("welcome", "challenge", "verdict"):
-                if command_key == f"lantern:{s['id']}:{beat}":
+                if command_key == f"lantern:{s['id']}:{beat_key(s, beat)}":
                     beats[beat] = (seq, kind)
         place = None
         attack = None
@@ -151,8 +180,16 @@ def read_scene(s: Data, dsn: str) -> Scene:
             label = f"Rolled {attack.attack_roll} against {target} · {attack.damage} damage"
         elif kind == "tabletop.party.respond":
             label = "Joined the party" if detail == "JOINED" else "Declined the invitation"
+        elif kind == "tabletop.shipment.act":
+            label = detail
+        elif kind in ("tabletop.quest.accept", "tabletop.quest.claim"):
+            label = ("Accepted · " if kind.endswith(".accept") else "Claimed reward · ") + detail
         records.append(Record(seq, UUID(actor), kind, place, attack))
         lines.append(dict(id=seq, at=when.isoformat(), name=names[actor], text=label, kind=kind))
+        if place and place.zone == s["zone"] and place.z == 0:
+            lines[-1]["position"] = dict(x=place.x, y=place.y)
+        if attack:
+            lines[-1].update(target=names.get(str(attack.target_id)), hp=attack.hp_after)
     state = BranchState(
         world_id=UUID(world), branch_id=UUID(branch), kind=BranchKind.CANONICAL, projections=raw
     )
@@ -173,7 +210,10 @@ def read_scene(s: Data, dsn: str) -> Scene:
         ),
         damage_limits={npc.entity: damage},
         safe_site=Site(s["zone"], *SITES[INN]),
-        strikes_left=int(not any(r.attack for r in records)),
+        strikes_left=int(
+            not (previous and s.get("had_attack"))
+            and not any(r.attack and r.sequence > s.get("start", 0) for r in records)
+        ),
     )
     return Scene(
         players,
@@ -186,4 +226,14 @@ def read_scene(s: Data, dsn: str) -> Scene:
         session,
         clock["paused"],
         beats,
+        witnesses,
+        previous,
+        {
+            q["title"]: q["status"]
+            for q in raw.get(QUESTS, {}).values()
+            if q["giver_id"] == ids["Mira"] and q["run_id"] == run
+        },
+        int(bodies[ids["Mira"]].get("gold", 0)),
+        Job.model_validate(raw[SHIPMENT][run]) if run in raw.get(SHIPMENT, {}) else None,
+        shipment_steps,
     )

@@ -299,7 +299,14 @@ class OpenAICompatibleDialogue(OpenAICompatibleChat):
 class OpenAICompatibleDeliberation(OpenAICompatibleChat):
     def complete(self, request: DeliberationRequest) -> ProviderCompletion:
         content = request.model_dump_json(exclude={"seed", "prompt_contract_version"})
-        payload = self._payload(DELIBERATION_INSTRUCTIONS, content, request.seed)
+        instructions = DELIBERATION_INSTRUCTIONS
+        if "Try a new approach" in request.allowed_actions:
+            instructions += (
+                ' For "Try a new approach" only, include "approach":{"goal":"what I want",'
+                '"method":"how I try it"}. Use this for an unusual attempt beyond the other '
+                "choices. State only your intent. Never decide results or others' choices."
+            )
+        payload = self._payload(instructions, content, request.seed)
         if len(payload) > DELIBERATION_CONTEXT_BYTES:
             return ProviderCompletion(failure_code="provider_context_limit")
         deadline = time.monotonic() + self.timeout
@@ -331,6 +338,10 @@ class OpenAICompatibleDeliberation(OpenAICompatibleChat):
 @dataclass(frozen=True)
 class OpenAICompatibleOperator(OpenAICompatibleChat):
     def _planning_context(self, request: PlanningInput) -> tuple[str, dict]:
+        from domains.tabletop.campaign.operator.adjudication import INSTRUCTIONS, AdjudicationInput
+
+        if isinstance(request, AdjudicationInput):
+            return INSTRUCTIONS, request.prompt()
         routes = request.quest_routes
         if routes is not None:
             options = {route.choice: route.label for route in routes.choices}
@@ -380,7 +391,11 @@ class OpenAICompatibleOperator(OpenAICompatibleChat):
         )
 
         instructions, content = self._planning_context(request)
-        local_choice = request.quest_routes is not None and self.runtime_kind == "LOCAL_LLM"
+        from domains.tabletop.campaign.operator.adjudication import AdjudicationInput
+
+        local_choice = self.runtime_kind == "LOCAL_LLM" and (
+            request.quest_routes is not None or isinstance(request, AdjudicationInput)
+        )
         payload = self._payload(
             instructions,
             json.dumps(content, ensure_ascii=False, separators=(",", ":")),

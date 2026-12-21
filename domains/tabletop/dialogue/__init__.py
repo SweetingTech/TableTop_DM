@@ -3,10 +3,10 @@ from __future__ import annotations
 import uuid
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from kernel.command_bus import CommandDefinition
-from kernel.contracts import BranchKind, CommandProposal, CommandResult
+from kernel.contracts import BranchKind, CommandProposal, CommandResult, StateDelta
 from kernel.perception_contracts import EventEmission, SensoryModality, SpatialAnchor
 from kernel.state import BranchState
 
@@ -32,7 +32,16 @@ class ConsoleSubmissionResult(BaseModel):
     claims: tuple[DialogueClaim, ...] = ()
 
 
+class Address(BaseModel):
+    """A nearby listener. Quoting a prior check is a separate, voluntary decision."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    listener_id: uuid.UUID
+    attempt_id: uuid.UUID | None = None
+
+
 class SpeechRequest(BaseModel):
+    address: Address | None = Field(default=None, exclude_if=lambda v: v is None)
     text: str = Field(min_length=1, max_length=4_000)
     volume: Literal["WHISPER", "NORMAL", "LOUD", "SHOUT"] = "NORMAL"
     language: str = Field(default="common", min_length=1, max_length=80)
@@ -40,6 +49,10 @@ class SpeechRequest(BaseModel):
 
 
 class SpeechResult(BaseModel):
+    directed: bool = Field(default=False, exclude_if=lambda v: not v)
+    delivery: Literal["DIRECT", "ASSURED", "HESITANT", "MIXED"] | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
     speaker_entity_id: uuid.UUID
     text: str
     volume: Literal["WHISPER", "NORMAL", "LOUD", "SHOUT"]
@@ -74,15 +87,45 @@ def submit(proposal: CommandProposal, state: BranchState) -> CommandResult:
 
 
 def speak(proposal: CommandProposal, state: BranchState) -> CommandResult:
-    del state
     if proposal.embodied_entity_id is None:
         raise ValueError("in-world speech requires an embodied entity")
     request = SpeechRequest.model_validate(proposal.parameters)
     text = request.text.strip()
     if not text:
         raise ValueError("speech cannot be blank")
+    delivery = {}
+    deltas: tuple[StateDelta, ...] = ()
+    if request.address:
+        from domains.tabletop.checks import change, latest, validate_scene
+        from domains.tabletop.parties import party_contact
+
+        speaker, address = proposal.embodied_entity_id, request.address
+        party_contact(state, speaker, address.listener_id)
+        delivery["delivery"] = "DIRECT"
+        if address.attempt_id:
+            row = latest(state, proposal.run_id, speaker)
+            cues = {"SUCCESS": "ASSURED", "FAILURE": "HESITANT", "COMPLICATION": "MIXED"}
+            if (
+                not row
+                or row.voiced
+                or row.attempt_id != address.attempt_id
+                or row.participant_id != speaker
+                or row.target_id != address.listener_id
+                or row.method != text
+                or row.outcome not in cues
+                or not row.roll
+                or (row.roll.skill or "").casefold()
+                not in {"persuasion", "deception", "intimidation", "bargaining", "flirting"}
+            ):
+                raise ValueError("A matching unused social check is required.")
+            validate_scene(state, row)
+            delivery["delivery"] = cues[row.outcome]
+            deltas = change(row.model_copy(update={"voiced": True}), "Delivered.").deltas
     return CommandResult(
+        deltas=deltas,
         result={
+            **delivery,
+            **({"directed": True} if request.address else {}),
             "speaker_entity_id": str(proposal.embodied_entity_id),
             "text": text,
             "volume": request.volume,
@@ -114,6 +157,7 @@ def speech_emission(
         intensity=_SPEECH_INTENSITY[volume],
         max_range=_SPEECH_RANGE[volume],
         allowed_payload_fields=(
+            *(("delivery", "directed") if result.result.get("delivery") else ()),
             "speaker_entity_id",
             "text",
             "volume",

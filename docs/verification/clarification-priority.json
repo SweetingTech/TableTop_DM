@@ -1,0 +1,138 @@
+{
+  "tested_revision": "418f58e9d6d9cb1400b7c448200e144c2f280a77",
+  "sha256": {
+    "domains/tabletop/checks.py": "0e931528cc9b55adfd804411941450a98dc7414003cfe0d4c3498968118ed324",
+    "domains/tabletop/campaign/operator/adjudication.py": "324d97914c52f20bff77a9b9905d8b9cbc00290321402381a5800e8388a1a2ea",
+    "tests/unit/kernel/test_clarify_before_rules.py": "62d427fd41ce39ab7e366cef89f26140e94567adc7b9eb6a987c63b1c874c6d5"
+  },
+  "command": "TTDM_TEST_OLLAMA_MODEL=gemma3:4b python -m pytest -o addopts= --tb=short -q -s tests/unit/kernel/test_clarify_before_rules.py",
+  "pytest": "2 passed in 14.95s",
+  "exit_code": 0,
+  "scope": "Two runs of the player command and LiveAdjudicator on a test world with one supplied page. Bounded provider first, then real local Gemma via loopback Ollama. No hosted provider. Judgments may vary with other requests or models.",
+  "runs": [
+    {
+      "model": "bounded-test",
+      "reference": "Examining a wax seal by candlelight requires a wisdom check at difficulty 12.",
+      "decisions": [
+        {
+          "goal": "I have not decided what I am trying to learn",
+          "method": "Examine a wax seal by candlelight",
+          "answer": "GOAL",
+          "outcome": "CLARIFY",
+          "rolled": false,
+          "threshold": null,
+          "ability": null,
+          "prompt": "adjudicate-2",
+          "page": 7
+        },
+        {
+          "goal": "Detect a forged wax seal",
+          "method": "I have not decided how to do it",
+          "answer": "METHOD",
+          "outcome": "CLARIFY",
+          "rolled": false,
+          "threshold": null,
+          "ability": null,
+          "prompt": "adjudicate-2",
+          "page": 7
+        },
+        {
+          "goal": "Detect a forgery",
+          "method": "Examine one of two wax seals by candlelight. Which one should I pick?",
+          "answer": "TARGET",
+          "outcome": "CLARIFY",
+          "rolled": false,
+          "threshold": null,
+          "ability": null,
+          "prompt": "adjudicate-2",
+          "page": 7
+        },
+        {
+          "goal": "Detect a forgery",
+          "method": "Examine the wax seal by candlelight. I have not decided what to risk.",
+          "answer": "STAKES",
+          "outcome": "CLARIFY",
+          "rolled": false,
+          "threshold": null,
+          "ability": null,
+          "prompt": "adjudicate-2",
+          "page": 7
+        },
+        {
+          "goal": "Detect a forgery in this wax seal",
+          "method": "Examine the wax seal by candlelight",
+          "answer": null,
+          "outcome": "FAILURE",
+          "rolled": true,
+          "threshold": 12,
+          "ability": "wisdom",
+          "prompt": "adjudicate-2",
+          "page": 7
+        }
+      ],
+      "replay_verified": true
+    },
+    {
+      "model": "gemma3:4b",
+      "reference": "Examining a wax seal by candlelight requires a wisdom check at difficulty 12.",
+      "decisions": [
+        {
+          "goal": "I have not decided what I am trying to learn",
+          "method": "Examine a wax seal by candlelight",
+          "answer": "GOAL",
+          "outcome": "CLARIFY",
+          "rolled": false,
+          "threshold": null,
+          "ability": null,
+          "prompt": "adjudicate-2",
+          "page": 7
+        },
+        {
+          "goal": "Detect a forged wax seal",
+          "method": "I have not decided how to do it",
+          "answer": "METHOD",
+          "outcome": "CLARIFY",
+          "rolled": false,
+          "threshold": null,
+          "ability": null,
+          "prompt": "adjudicate-2",
+          "page": 7
+        },
+        {
+          "goal": "Detect a forgery",
+          "method": "Examine one of two wax seals by candlelight. Which one should I pick?",
+          "answer": "TARGET",
+          "outcome": "CLARIFY",
+          "rolled": false,
+          "threshold": null,
+          "ability": null,
+          "prompt": "adjudicate-2",
+          "page": 7
+        },
+        {
+          "goal": "Detect a forgery",
+          "method": "Examine the wax seal by candlelight. I have not decided what to risk.",
+          "answer": "STAKES",
+          "outcome": "CLARIFY",
+          "rolled": false,
+          "threshold": null,
+          "ability": null,
+          "prompt": "adjudicate-2",
+          "page": 7
+        },
+        {
+          "goal": "Detect a forgery in this wax seal",
+          "method": "Examine the wax seal by candlelight",
+          "answer": null,
+          "outcome": "FAILURE",
+          "rolled": true,
+          "threshold": 12,
+          "ability": "wisdom",
+          "prompt": "adjudicate-2",
+          "page": 7
+        }
+      ],
+      "replay_verified": true
+    }
+  ]
+}

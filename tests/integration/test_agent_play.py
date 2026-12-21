@@ -1,3 +1,4 @@
+import threading
 import time
 import uuid
 
@@ -5,6 +6,9 @@ import pytest
 
 from cognition.projector import WorldEventProjector
 from kernel.api.app import create_app
+from kernel.lantern.company import dispatch
+from kernel.lantern.transport import Table
+from kernel.postgres_control_plane import PostgresControlPlane
 from tests.integration.test_campaign_checkpoint_retention import manual_capture
 from tests.integration.test_campaign_revision_resume import activate_from
 from tests.integration.test_controller_runner import setup
@@ -21,6 +25,166 @@ from tests.unit.kernel.test_agent_play import (
 from tests.unit.kernel.test_character_binding_api import setup_bound_character
 
 pytestmark = pytest.mark.integration
+
+
+def test_shipment_keeps_private_witness_knowledge_across_restart(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    monkeypatch.setenv("TTDM_A2A_PUBLIC_URL", ORIGIN)
+    app, seat = setup(isolated_integration_stack, monkeypatch, tmp_path)
+    admin, player, card, _, path, run, _ = seat
+    scope = dict(world_id=card["world_id"], branch_id=path.split("/")[6], run_id=run)
+    mira, rusk, site = (str(uuid.uuid4()) for _ in range(3))
+    for key, name, x in [(mira, "Mira", -1), (rusk, "Rusk", 1), (site, "Culvert", 4)]:
+        response = admin.post(
+            "/api/v2/commands",
+            json=dict(
+                **scope,
+                command_type="tabletop.entity.spawn",
+                idempotency_key="npc:" + key,
+                parameters=dict(
+                    entity_id=key,
+                    name=name,
+                    entity_type="LANDMARK" if key == site else "NPC",
+                    public_state=dict(x=x, y=0, hp=8, max_hp=8, gold=1),
+                ),
+            ),
+        )
+        assert response.status_code == 200 and response.get_json()["result"]["accepted"]
+    job = dict(
+        **scope,
+        command_type="tabletop.shipment.open",
+        idempotency_key="post:oil",
+        parameters=dict(mira=mira, rusk=rusk, culvert=site, company=[card["entity_id"]]),
+    )
+    assert player.post("/api/v2/commands", json=job).status_code == 403
+    assert admin.post("/api/v2/commands", json=job).get_json()["result"]["accepted"]
+    token = connect(seat, 8)
+    projector = WorldEventProjector(isolated_integration_stack.database_url)
+    projector.run_once(limit=1000)
+    client = app.test_client()
+    before = call(client, token, {"op": "observe"})
+    assert "witness" not in before["scene"]["shipment"]
+    assert all(key not in str(before["scene"]["shipment"]) for key in (mira, rusk, site))
+    ask = next(a for a in before["actions"] if a.startswith("Shipment · Ask"))
+    turn = dict(op="act", turn=before["turn"], action=ask)
+    receipt = call(client, token, turn)
+    assert receipt["accepted"]
+    time.sleep(1.1)
+    client = create_app(artifact_root=tmp_path).test_client()
+    assert call(client, token, turn) == receipt
+    projector.run_once(limit=1000)
+    after = call(client, token, {"op": "observe"})
+    assert "East Culvert" in after["scene"]["shipment"]["witness"]
+    assert "discovery" not in after["scene"]["shipment"] and ask not in after["actions"]
+    # The private fast path must preserve the exact turn, including observations,
+    # history and the available actions, without importing other bodies' grants.
+    original = PostgresControlPlane.peer_snapshot
+    checked = []
+
+    def compare(db, source, *, auth_only=False, scope=None):
+        full = original(db, source, auth_only=auth_only)
+        if scope is not None:
+            seat_view = original(db, source, scope=scope)
+            expected = {
+                key: grant
+                for key, grant in full.perceptions.items()
+                if grant.world_id == scope.world_id
+                and grant.branch_id == scope.branch_id
+                and grant.observer_entity_id == scope.entity_id
+            }
+            assert expected and expected == seat_view.perceptions
+            assert set(seat_view.events) == {key[0] for key in expected}
+            history = [
+                entry
+                for entry in full.command_history[scope.branch_id]
+                if entry.proposal.run_id == scope.run_id
+                and entry.proposal.embodied_entity_id == scope.entity_id
+            ]
+            assert history and seat_view.command_history == {scope.branch_id: history}
+            checked.append(scope)
+        return full
+
+    monkeypatch.setattr(PostgresControlPlane, "peer_snapshot", compare)
+    assert call(client, token, {"op": "observe"}) == after
+    assert len(checked) == 1
+
+
+def test_peer_quest_tracks_contact_progress_and_reward_across_restart(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    monkeypatch.setenv("TTDM_A2A_PUBLIC_URL", ORIGIN)
+    stack = isolated_integration_stack
+    app, first = setup(stack, monkeypatch, tmp_path)
+    admin, _, card, _, path, run, _ = first
+    giver = str(uuid.uuid4())
+
+    def command(kind, parameters):
+        response = admin.post(
+            "/api/v2/commands",
+            json=dict(
+                world_id=card["world_id"],
+                branch_id=path.split("/")[6],
+                run_id=run,
+                command_type="tabletop." + kind,
+                parameters=parameters,
+                idempotency_key="test:" + kind,
+            ),
+        )
+        assert response.status_code == 200, response.get_json()
+        assert response.get_json()["result"]["accepted"]
+
+    command(
+        "entity.spawn",
+        dict(
+            entity_id=giver,
+            name="Clerk",
+            entity_type="NPC",
+            public_state=dict(x=-1, y=0, hp=8, max_hp=8, gold=1),
+        ),
+    )
+    command(
+        "quest.configure",
+        dict(
+            giver_id=giver,
+            title="Scout the bay",
+            description="Look east",
+            objectives=[dict(kind="MOVE", description="Walk east", x=1, y=0)],
+            reward_gold=1,
+        ),
+    )
+    token = connect(first, 8)
+    projector = WorldEventProjector(stack.database_url)
+    client = app.test_client()
+
+    def observe():
+        projector.run_once(limit=1000)
+        return call(client, token, {"op": "observe"})
+
+    def take(menu, prefix):
+        action = next(a for a in menu["actions"] if a.startswith(prefix))
+        op = dict(op="act", turn=menu["turn"], action=action)
+        receipt = call(client, token, op)
+        assert receipt["accepted"]
+        time.sleep(1.05)
+        return op, receipt
+
+    menu = observe()
+    assert giver not in str(menu)
+    take(menu, "Accept quest ")
+    assigned = observe()
+    assert not any(a.startswith(("Claim quest ", "Accept quest ")) for a in assigned["actions"])
+    take(assigned, "Try to take one step east")
+    away = observe()
+    assert not any(a.startswith("Claim quest ") for a in away["actions"])
+    take(away, "Try to take one step west")
+    op, receipt = take(observe(), "Claim quest ")
+    client = create_app(artifact_root=tmp_path).test_client()
+    assert call(client, token, op) == receipt
+    final = observe()
+    assert not any(a.startswith("Claim quest ") for a in final["actions"])
+    own = next(r for r in final["scene"]["surroundings"] if r["reference"] == "self")
+    assert own["quests"][0]["status"] == "CLAIMED"
 
 
 def test_independent_journeys_resume_after_restart(
@@ -80,14 +244,36 @@ def test_peer_conversation_survives_restart_and_retry(
     observe = {"op": "observe"}
     client = app.test_client()
     first_menu = call(client, opener, observe)
+    before = call(client, listener, observe)
     assert first_menu["scene"]["heard_speech"] == []
     question = normal_speech(first_menu, "Have you seen Mira tonight?")
     receipt = call(client, opener, question)
     assert receipt["accepted"]
 
+    # A new question arrived during a decision. The host must wait for the
+    # listener's projection, see the changed conversation and drop the old line.
+    transport = Table("unused")
+    codes = []
+
+    def request(method, path, body=None, *, bearer=""):
+        assert method == "POST" and bearer == listener
+        result = client.post(
+            "/a2a", json=body, headers={"Authorization": "Bearer " + bearer, "A2A-Version": "1.0"}
+        ).get_json()
+        if "error" in result:
+            codes.append(result["error"]["code"])
+            projector.run_once(limit=1000)
+        return result
+
+    monkeypatch.setattr(transport, "call", request)
+    name = second[2]["name"]
+    host = dict(oil={}, seats={name: dict(key=listener)})
+    assert not dispatch(
+        host, transport, name, before, "say", "We should order supper.", False, threading.Event()
+    )
+    assert codes == [-32002] and host["oil"]["speech_stale"] == 1
     restarted = create_app(artifact_root=tmp_path).test_client()
     assert call(restarted, opener, question) == receipt
-    projector.run_once(limit=1000)
     other_menu = call(restarted, listener, observe)
     heard = other_menu["scene"]["heard_speech"]
     assert [(row["speaker"], row["text"]) for row in heard] == [(card["name"], question["text"])]
@@ -126,10 +312,23 @@ def test_finish_closes_delegated_play_once_across_restart(
     assert "error" in rpc(again, token, {"op": "observe"}).get_json()
     public = player.get(f"/api/v2/games/{game['game_id']}/sessions").get_json()["items"][0]
     assert public["dm_notes"] is None and public["public_notes"] == notes["public_notes"]
-    assert again.patch(root, json={"status": "LIVE"}).status_code == 200
+    continuation = finish.removesuffix("finish") + "continue"
+    assert player.post(continuation, json={}).status_code == 403
+    successor = again.post(continuation, json={}).get_json()
+    assert successor["status"] == "LIVE" and successor["session_id"] != done["session_id"]
+    assert not successor["public_notes"] and not successor["dm_notes"]
+    restarted = create_app(artifact_root=tmp_path).test_client()
+    restarted.environ_base.update(admin.environ_base)
+    assert restarted.post(continuation, json={}).get_json() == successor
+    sessions = restarted.get(f"/api/v2/games/{game['game_id']}/sessions").get_json()["items"]
+    assert len(sessions) == 2 and done in sessions and successor in sessions
     assert again.post(finish, json=notes).get_json() == done
     assert again.post(finish, json={"public_notes": "Rewrite"}).status_code >= 400
     call(app.test_client(), token, {"op": "observe"})
+    second_finish = root + f"/sessions/{successor['session_id']}/finish"
+    assert restarted.post(second_finish, json={}).status_code == 200
+    assert restarted.post(continuation, json={}).status_code >= 400
+    assert "error" in rpc(restarted, token, {"op": "observe"}).get_json()
 
 
 def test_peer_restart_replay_and_limit(isolated_integration_stack, monkeypatch, tmp_path):

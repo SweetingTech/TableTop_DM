@@ -1,14 +1,91 @@
 # Architecture and invariants
 
+## General checks
+
+The live campaign operator visits pending opt-in attempts on the canonical
+branch under its world grant. It uses the configured operator model with a
+separate adjudication prompt. Only a bounded decision is accepted. This
+request cannot run the general instruction planner or arbitrary tools. The
+worker supplies identities, decision provenance, private book and lore hits
+and a fingerprint of the relevant scene. It rechecks access, the run, current
+request and references after inference. The handler checks the fingerprint
+again during commit. Ordinary speech, an invitation and an intention are
+separate commands.
+
+Player scenes expose a fixed question, a supported action suggestion or
+the character's own roll and outcome. The character's next deliberation
+receives its prior attempt in world terms. Book text, opposing rolls,
+provider responses and controller metadata stay outside that context.
+
+The player command records an intention. A nearby helper may volunteer through
+their own controller. The authorized human or service DM reads pending checks
+through world inspection and selects the terms of the ruling. Only the kernel
+reads the current scores, allocates the roll and records the result. A successful
+argument cannot change another character's allegiance or spend their gold.
+Further actions still use the existing domain commands and authority checks.
+
+Private requests stay out of ambient perception and public deltas. A
+controller's run-scoped scene reports the outcome and their own roll. The
+operator's private view includes the method and assistance. These are player
+statements and carry no authority. The console submits a goal and method
+through the player's authenticated session, including text from device dictation.
+Only opt-in attempts on an eligible run reach the enabled operator. Other checks
+and requests awaiting an available provider remain open for a human DM.
+The current sheet supplies scores and training even when private references
+describe a different character build.
+
 ## Six-player host
 
 The optional [Last Lantern director](LAST_LANTERN.md) runs one background thread per
 hosting administrator. A private atomic checkpoint tracks preparation, stage and
 seat grants. PostgreSQL remains authoritative. The DM projection reads the pinned
 world, branch, run, game and command receipts in a repeatable read. Each player
-proposal uses only its own A2A observation and the public outing goal. NPC speech
-context uses direct perceptions. The supervisor schedules one decision at a time
-while the existing world worker progresses separately.
+proposal uses its own A2A observation, personal memories and the outing goal. NPC speech
+context uses direct perceptions. Standard exploration schedules one decision at a
+time while the world worker progresses separately.
+
+In [The Missing Shipment](LAST_LANTERN.md#the-missing-shipment), two workers
+can deliberate on separate player observations. Only the host dispatches actions.
+With no intervening company receipt, the host sends the original decision straight
+to the server, which reconstructs the current private turn before committing.
+After another action, the host first asks for a fresh observation. It can rebind
+an unambiguous route or job step, or speech if the speaker, perceived company,
+conversation, health, parties, routes and speech menu still agree.
+Confirmed trips can advance a legal step while another seat deliberates.
+Directly heard speech wakes waiting seats. Host timings separate scene reads,
+queue delay, inference, observation, dispatch and submission. The host also counts
+optional exchanges, speech choices, discarded drafts, committed lines and
+avoided observation requests.
+If the peer explicitly reports incomplete observations, the host allows one
+fresh check of the proposed action. Changed conversations invalidate the line.
+A transport failure or unavailable turn never authorizes an automatic resend.
+
+The outbox projector loads the observer's mind state and beliefs plus any
+observation already recorded for that source event. It appends the new
+memory without reloading earlier memories. Player decisions still use full
+subjective history. Inspection additionally loads evidence and audit records.
+
+In exploration, pacing uses the recent accepted path of each traveller, a turn
+counter and changes in the host's quest projection. A DM turn does not advance
+the seat rotation. The host journals any pending offer and speech before sending
+their commands, with separate retry keys. The NPC only receives posted rumors
+and its own heard lines. The model can also keep quiet. A server timer signals
+the current worker to stop, and the worker closes that timer before another run.
+
+The Last Lantern ledger is a per-host, per-table SQLite projection. It consumes new
+accepted receipts in sequence, stores the board at each action and indexes words
+with FTS5. A replay read never acquires control of a seat. The director saves its
+high-water mark only after indexing, so a crash between the index commit and the
+checkpoint can safely read the same rows again. The closing sheet independently
+reviews the original PostgreSQL receipts. Host summaries are separate from a model's
+personal recap. The latter contains only that actor's own travel and directly heard
+or self-authored public speech from the same table.
+
+Finishing returns a hosted game to the lobby. Continuing takes the same game write
+lock, creates one live successor keyed by the closed session and returns the game
+to live play in one transaction. A retry can recover that successor. A late finish
+still addresses the earlier row. The director keeps its private table ID and cursor
+while resetting only the outing progress. Loading a saved table starts no worker.
 
 The director pins controller references when the table is prepared. The server
 resolves OpenRouter IDs against its fixed provider endpoint and keeps the host's
@@ -192,6 +269,26 @@ The scene presents the charter and membership to members and presents pending in
 to their intended recipient. Roster and controller access still require explicit authorization.
 The character runner and offscreen planner share the pinned character profile reader. It obtains
 character-purpose traits from the immutable blueprint, preserving motive choices after restart.
+During a resident's internal autonomous turn, [resident options](../cognition/npc_agency.py)
+combine those traits with the resident's validated experiences, branch-local relationships,
+due obligations and current perceived scene. The controller can reject unsafe invitations
+before deliberation. The provider can choose among the remaining actions. The fallback
+uses the same menu. Refusals and truces keep their selected meaning even if a dialogue
+generator is configured. Human, stand-in and inbound agent turns keep their own decision paths.
+The worker submits a single action through the ordinary body, epoch and step fences.
+
+An existing NPC or creature body can opt into [creature behavior](../domains/tabletop/creatures.py).
+The private branch projection holds dispositions, independent links, a short-lived order and
+per-person care and response memories. Health, physical inventory, sensory profiles, observations
+and position remain on the original records. Neither ownership nor a relationship supplies
+simulation authority. Identifying a creature reveals only the observer's own connection.
+
+For autonomous turns the [creature policy](../cognition/creature_agency.py) replaces the
+resident menu. It uses the body's perceived scene, pinned risk tolerance, witnessed threats,
+relationship memory and learned trust. A reasoning creature with a genuine choice can use
+the bounded deliberation gateway. Only the creature's controller submits the answer.
+Subsequent movement uses ordinary movement commands. The clock handles unattended needs
+independently of worker and model availability.
 The party leader records the shared waypoint. Each member chooses whether to follow it and moves
 through the existing controlled-body rules. Shared cache contents come from explicit deposits at
 the cache site. Character knowledge still comes from each body's frozen observations.

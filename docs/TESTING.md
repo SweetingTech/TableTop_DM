@@ -1,14 +1,66 @@
 # Testing
 
+## General checks
+
+Run `uv run python -m pytest tests/unit/kernel/test_live_adjudication.py`
+for the autonomous controller, A2A, clarification, invalid model output,
+revocation and stale-input cases. The served mobile journey uses
+`uv run python -m pytest -m e2e tests/e2e/test_live_adjudication_isolated.py`
+with the built UI, the browser preflight stack and Chromium. The browser
+test supplies deterministic proposals and uses a disposable reference app.
+
+With the isolated PostgreSQL test settings below, run
+`uv run python -m pytest -s -m integration tests/integration/test_live_adjudication.py`.
+It checks pending requests without a provider, retrieval from both PDF
+sections, the production operator loop, fresh API instances and replay.
+For a second case using real inference, start Ollama on loopback port 11434
+and set `$env:TTDM_TEST_OLLAMA_MODEL = 'gemma3:4b'` with that model installed.
+The fixture supplies synthetic documents. It requires the model to respect
+the explicit Wisdom difficulty of 12. Either rolled outcome is legitimate.
+The same real-model case then checks a vague request and a normal movement
+request. They must yield a clarification and a movement suggestion without dice.
+See the [live browser and local model results](verification/live-adjudication.md).
+
+Run `uv run python -m pytest tests/unit/kernel/test_general_checks.py` for
+authorization, assistance, direct rulings, contested rolls, complications,
+stale intentions, controller visibility and replayable randomness. With
+the disposable PostgreSQL test stack and `TTDM_INTEGRATION=1`, run
+`uv run python -m pytest -m integration tests/integration/test_general_checks.py`
+to resolve a pending attempt from a fresh application, retry it after another
+restart and verify branch replay.
+
 ## Portable Last Lantern
 
-Run `uv run python -m pytest tests/unit/kernel/test_lantern.py`. For the browser test,
+Run `uv run python -m pytest tests/unit/kernel/test_shipment.py` for cargo,
+privacy, navigation, conversation, projection delays, redundant reads and
+settlement. The agent-play
+integration suite compares scoped and unscoped turn data and checks the witness
+action and its retry after restart. Run `tests/integration/test_projector_ordering.py`
+with the integration stack to check ordered delivery, event-specific duplicate
+detection, memory retention and handoff. On a disposable installation,
+`tests/e2e/test_lantern.py::test_shipment` starts a Rules session and checks
+the new session ID, the same world, joint participation, payment and automatic
+stop. It can close the current sitting. Never target a user's live table.
+
+Run `uv run python -m pytest tests/unit/kernel/test_lantern.py tests/unit/kernel/test_lantern_story.py tests/unit/kernel/test_lantern_ledger.py tests/unit/cognition/test_expedition.py`.
+This covers announcement follow-through, duplicate speech, interruption, a transcript
+longer than the feed, scoped recall, private archives, replay and restart. For the browser test,
 use a **disposable** Compose install started with `--lantern` and change the initial
 administrator password. Set `TTDM_BASE_URL` to its numeric loopback origin,
 `TTDM_LANTERN_E2E=1` and `TTDM_LANTERN_TEST_PASSWORD` in the test process only.
 Run `uv run python -m pytest tests/e2e/test_lantern.py` with Chromium installed.
 This creates a new world and checks the no-model trip, pause, reload, resume,
-mobile layout, six causeway visits, six fresh returns and the completed sheet.
+mobile map expansion, six causeway visits, six fresh returns and the completed sheet.
+It checks the context panel, transcript search, and that seeking from opening to
+final frame and back leaves the server's completed game unchanged.
+The same browser test continues the adventure, waits for autonomous activity,
+checks that a stale request fails, closes a second outing, then switches back
+from a disposable table. The session test in `tests/integration/test_agent_play.py`
+checks the previous notes, agent access and safe retries after application restart.
+The peer quest test also checks contact, acceptance, movement evidence, reward
+and receipt replay. The story tests shorten the timer, exercise rejected and stale
+decisions, verify a backup gets a new menu and replay an interrupted DM cue.
+The browser test starts a timed hour and pauses it early.
 
 For an optional live check on an isolated installation, configure the host's
 [OpenRouter and Ollama defaults](OPERATIONS.md#openrouter-defaults-and-artwork).
@@ -181,6 +233,17 @@ Party API tests cover redacted receipts, intended-recipient and body authority, 
 membership, ordinary and hostile exits, and causal reunion. The PostgreSQL test restarts the API
 around consent, verifies an exact retry, and rebuilds the recorded outcome through replay.
 The resident-runner cases use opposing persona traits to exercise acceptance and decline.
+For [creature behavior](verification/creature-agency.md), run
+`uv run python -m pytest tests/unit/kernel/test_creature_agency.py` and, with the isolated
+integration environment below, `uv run python -m pytest -m integration tests/integration/test_creature_agency.py`.
+These tests cover control, hearing, an order revoked during deliberation, ordinary travel,
+death saves, hunger, ownership and per-person memories. Durable tests rebuild the API
+against PostgreSQL, compare bodies and belongings and verify branch replay.
+For [resident decisions and social checks](verification/npc-agency.md), run
+`uv run python -m pytest tests/unit/kernel/test_npc_agency.py` and, with the
+integration environment below, `uv run python -m pytest -m integration tests/integration/test_npc_agency.py`.
+These cases cover an altered charter during deliberation, voluntary changes of
+allegiance, pay negotiations, masked speech, morale, application restart and replay.
 The durable case restarts the worker after handoff and checks the committed `NPC_POLICY` response.
 Party coordination tests exercise separately authorized leadership, plan changes, travel agreement,
 normal movement, cache deposits and local withdrawals, and the effect of distance on testimony.
@@ -732,7 +795,9 @@ Integration tests require PostgreSQL and Redis; Qdrant is included for readiness
 only dependencies with isolated disposable credentials:
 
 ```powershell
-docker compose --env-file .env.example -f infra/docker-compose.yml up -d postgres redis qdrant
+$testProject = "ttdm-gate-" + [guid]::NewGuid().ToString("N")
+docker compose -p $testProject --env-file .env.example -f infra/docker-compose.yml up -d postgres redis qdrant
+if ($LASTEXITCODE -ne 0) { throw "Check test ports and project before running integration tests" }
 $env:TTDM_INTEGRATION = '1'
 $env:TTDM_TEST_DATABASE_ADMIN_URL = 'postgresql://postgres:postgres_dev_only@127.0.0.1:5432/postgres'
 $env:TTDM_TEST_REDIS_URL = 'redis://:redis_dev_only@127.0.0.1:6379/15'
@@ -786,10 +851,13 @@ Sensory regressions cover zero, invalid, non-finite, and sub-precision acuity, m
 and stronger indirect portal paths under reversed ordering. Reference and durable API tests
 both deny foreign-world and uncontrolled-mind reads while allowing a controller's own mind.
 
-Stop disposable dependencies:
+Stop only the project created above in the same PowerShell window. Confirm that its
+listed services are the disposable dependencies before removing their test volumes.
 
 ```powershell
-docker compose --env-file .env.example -f infra/docker-compose.yml down --volumes --remove-orphans
+if ($testProject -notmatch '^ttdm-gate-[a-f0-9]{32}$') { throw "Missing test project" }
+docker compose -p $testProject --env-file .env.example -f infra/docker-compose.yml ps
+docker compose -p $testProject --env-file .env.example -f infra/docker-compose.yml down --volumes
 ```
 
 ## Browser journeys

@@ -4,7 +4,16 @@ import json
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+
+IMPROVISE = "Try a new approach"
+
+
+class Approach(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid", str_strip_whitespace=True)
+
+    goal: str = Field(min_length=1, max_length=300)
+    method: str = Field(min_length=1, max_length=300)
 
 
 class DeliberationRequest(BaseModel):
@@ -30,6 +39,13 @@ class DeliberationResponse(BaseModel):
     action: str
     rationale: str = Field(min_length=1, max_length=2_000)
     confidence: float = Field(ge=0, le=1)
+    approach: Approach | None = Field(default=None, exclude_if=lambda value: value is None)
+
+    @model_validator(mode="after")
+    def validate_approach(self) -> DeliberationResponse:
+        if (self.action == IMPROVISE) != (self.approach is not None):
+            raise ValueError("Only a new approach requires a goal and method.")
+        return self
 
 
 class ModelUsage(BaseModel):
@@ -137,7 +153,7 @@ class TypedDeliberationGateway:
         completion: ProviderCompletion | None = None,
     ) -> DeliberationResult:
         action = min(
-            request.allowed_actions,
+            (candidate for candidate in request.allowed_actions if candidate != IMPROVISE),
             key=lambda candidate: (-fallback_scores[candidate], candidate),
         )
         return DeliberationResult(

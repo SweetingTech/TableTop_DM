@@ -178,7 +178,8 @@ class WorldEventProjector:
     def _project_grant(
         self, event: EventEnvelopeV2, grant: PerceptionGrant, actor_id: uuid.UUID
     ) -> None:
-        state, observations, relationships = self.repository.load_projection(
+        state, observations = self.repository.load_event_input(
+            event_id=event.event_id,
             world_id=event.world_id,
             branch_id=event.branch_id,
             entity_id=grant.observer_entity_id,
@@ -189,7 +190,6 @@ class WorldEventProjector:
             state,
             branch_id=event.branch_id,
             observations=observations,
-            relationships=relationships,
         )
         update = self.pipeline.process(
             event,

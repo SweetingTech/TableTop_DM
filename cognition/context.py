@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import copy
 import uuid
+from collections import Counter
 from collections.abc import Callable, Iterable
 from decimal import ROUND_HALF_UP, Decimal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from cognition.beliefs import BeliefClaim
 from cognition.engine import DecisionAction
@@ -112,7 +113,7 @@ def validated_observations(
         # A stored summary/override is not authority to add facts to physical evidence.
         # Keep any narrower recorded mask; do not reveal additional grant-allowed fields.
         payload = {
-            key: copy.deepcopy(value)
+            key: copy.deepcopy(masked.perceived_payload[key])
             for key, value in observation.perceived_payload.items()
             if key in masked.perceived_payload and value == masked.perceived_payload[key]
         }
@@ -139,18 +140,49 @@ def experience_summary(observation: Observation) -> str:
     return "An event was perceived."
 
 
+def distinguish_targets(actions: tuple[DecisionAction, ...]) -> tuple[DecisionAction, ...]:
+    """Name repeated choices by a stable local ordinal without exposing body IDs."""
+    counts = Counter(a.action for a in actions)
+    if len(counts) == len(actions):
+        return actions
+    reserved = set(counts)
+    named = list(actions)
+    for label, count in counts.items():
+        if count < 2:
+            continue
+        indexes = sorted(
+            (i for i, a in enumerate(actions) if a.action == label),
+            key=lambda i: stable_hash(actions[i].model_dump(mode="json")),
+        )
+        ordinal = 0
+        for i in indexes:
+            ordinal += 1
+            while f"{label} ({ordinal})" in reserved:
+                ordinal += 1
+            name = f"{label} ({ordinal})"
+            reserved.add(name)
+            named[i] = actions[i].model_copy(update={"action": name})
+    return tuple(named)
+
+
 class CharacterContext(BaseModel):
     model_config = ConfigDict(frozen=True)
 
-    context_version: str = "character-context-1.9.0"
+    context_version: str = "character-context-1.10.0"
     scene: PerceivedScene
     observations: tuple[Observation, ...]
     beliefs: tuple[Belief, ...]
     memories: tuple[Memory, ...]
     actions: tuple[DecisionAction, ...] = ()
+    personal_concerns: tuple[str, ...] = Field(default=(), exclude_if=lambda v: not v)
     identity: CharacterCardContent | None = None
     known_lore: tuple[KnownLore, ...] = ()
     story_offers: tuple[StoryOffer, ...] = Field(default=(), exclude_if=lambda offers: not offers)
+
+    @field_validator("actions")
+    @classmethod
+    def unique_choices(cls, actions: tuple[DecisionAction, ...]) -> tuple[DecisionAction, ...]:
+        return distinguish_targets(actions)
 
     def story_situation(self, actions: tuple[DecisionAction, ...]) -> list[dict]:
         allowed = {action.action for action in actions}
@@ -205,7 +237,7 @@ class CharacterContext(BaseModel):
             for entity in self.scene.perceived_entities
         }
         action_targets = {}
-        for action in self.actions:
+        for action in distinguish_targets(self.actions):
             key = "invitee_id" if action.command_type == "tabletop.party.invite" else "target_id"
             target = perceived_references.get(str(action.parameters.get(key)))
             if target is not None:
@@ -281,6 +313,11 @@ class CharacterContext(BaseModel):
             ],
             "action_targets": action_targets,
             **(
+                {"personal_concerns": list(self.personal_concerns)}
+                if self.personal_concerns
+                else {}
+            ),
+            **(
                 {
                     "party_invitations": [
                         {
@@ -288,6 +325,7 @@ class CharacterContext(BaseModel):
                             "name": invitation.name,
                             "goal": invitation.goal,
                             "motive": invitation.motive,
+                            "role": invitation.role,
                             "inviter": references.get(invitation.inviter_id),
                         }
                         for index, invitation in enumerate(invitations, 1)
@@ -304,6 +342,7 @@ class CharacterContext(BaseModel):
                             "name": party.name,
                             "goal": party.goal,
                             "motive": party.motive,
+                            "role": party.roles.get(observer, "COMPANION"),
                             "waypoint": party.waypoint.model_dump(exclude={"zone_id"})
                             if party.waypoint
                             else None,
@@ -365,7 +404,9 @@ def build_character_context(
         event_reader=event_reader,
         grant_reader=grant_reader,
     )
-    if event_order is not None:
+    # A partial ledger index cannot order the whole set. Retain the validated
+    # event timestamps and stable observation tie-break for all rows in that case.
+    if event_order is not None and all(row.source_event_id in event_order for row in eligible):
         eligible = tuple(sorted(eligible, key=lambda row: event_order[row.source_event_id]))
     by_id = {item.observation_id: item for item in eligible}
     beliefs: list[Belief] = []

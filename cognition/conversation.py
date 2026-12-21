@@ -42,6 +42,7 @@ def due_reply(
         != (controller.world_id, controller.branch_id, controller.entity_id)
     ):
         return None
+    answered: set[uuid.UUID] = set()
     for observation in reversed(context.observations):
         payload = observation.perceived_payload
         speaker = payload.get("speaker_entity_id")
@@ -49,6 +50,11 @@ def due_reply(
         if (
             observation.observer_entity_id != controller.entity_id
             or not speaker
+            or (
+                payload.get("directed")
+                and not payload.get("delivery")
+                and str(speaker) != str(controller.entity_id)
+            )
             or not isinstance(text, str)
             or not text.strip()
         ):
@@ -64,8 +70,13 @@ def due_reply(
         ):
             continue
         scheduled = max(event.created_at, observation.observed_at, controller.next_due)
-        if event.embodied_entity_id == controller.entity_id or scheduled > now:
-            return None
+        if scheduled > now:
+            continue
+        if event.embodied_entity_id == controller.entity_id:
+            answered.add(event.correlation_id)
+            continue
+        if event.correlation_id in answered:
+            continue
         return ReplySchedule(
             source_event_id=event.event_id,
             source_observation_id=observation.observation_id,

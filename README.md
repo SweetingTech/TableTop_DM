@@ -6,6 +6,21 @@ TableTop DM is a local-first tabletop platform with a persistent world that can 
 between sessions. Host a game with friends or play with characters whose autonomous choices draw
 on their card, backstory, and observed play history.
 
+The [general check API](docs/API_AND_WORKFLOWS.md#general-ability-and-skill-checks)
+lets a player describe a goal and method, another character offer help, and a
+DM resolve uncertainty with the current character sheets. The API records a
+ruling. Any resulting change in the world needs its own authorized action.
+
+To try a ruling, choose an AI DM model in **Admin Dashboard → AI providers**.
+In Campaign Console, open **AI DM permissions**, check **Enable the AI DM in
+this world** and save.
+Keep the Compose operator runner online. As a player on a live run, open
+**Game Console → Try a different approach**. Enter a goal and a method,
+optionally select someone nearby and press **Ask for a ruling**. The answer
+updates in place. Ordinary dialogue remains speech. See
+[live AI rulings](docs/API_AND_WORKFLOWS.md#live-ai-rulings) for privacy,
+provider use and manual recovery.
+
 [Quick start](#quick-start) · [Role setup](docs/ROLE_SETUP_GUIDE.md) ·
 [Campaign roadmap](docs/AUTONOMOUS_CAMPAIGN_CHECKLIST.md) · [Documentation](#documentation)
 [Local real-time campaign checklist](docs/REALTIME_CAMPAIGN_CHECKLIST.md)
@@ -13,12 +28,31 @@ on their card, backstory, and observed play history.
 The Campaign console's **Library** accepts private PDFs for the active world. Search the
 DM Books or Lore section and open the cited page. The local index works with the language
 model offline. See [Library uploads and lookup](docs/API_AND_WORKFLOWS.md#private-campaign-library).
+To play [The Missing Shipment](docs/LAST_LANTERN.md#the-missing-shipment),
+pause **Explore** in Last Lantern and start a new session with the same six.
+They can investigate, recover cargo together and bring it back for a reward.
+Hosted companions can answer each other, pass on a lead they heard or stay
+quiet. Follow their decisions on the expanded map and in the session feed.
+
 For a fresh [six-player Last Lantern game](docs/LAST_LANTERN.md), start Docker and run
 `python scripts/manage.py start --lantern`. Open **Admin Dashboard → Last Lantern**,
 choose controllers, then select **Prepare six players** and **Start game**.
 The director uses your [OpenRouter settings](docs/OPERATIONS.md#openrouter-defaults-and-artwork)
 automatically. Choose **Use six different models** for a mixed party or
 **Rules for everyone** to play without API charges.
+
+For unscripted travel, check **Explore until I call the meeting**. The DM watches
+for repeated routes and can introduce optional work. While paused in exploration,
+**Play for one hour** runs on the server and pauses the same table at the end.
+See [unattended play](docs/LAST_LANTERN.md#unattended-exploration).
+
+Use **Expand map** to follow the party live. **Context** keeps current play beside
+summaries, **Ledger** searches the recorded transcript, and **Replay** moves through
+past positions without affecting the game. See [watching an outing](docs/LAST_LANTERN.md#watch-and-review).
+
+After the party returns, select **Continue adventure** to play another session
+with the same characters and history. **Prepare six players** starts a different world.
+See [continuing a campaign](docs/LAST_LANTERN.md#continue-a-finished-adventure).
 
 ## What works today
 
@@ -76,9 +110,16 @@ automatically. Choose **Use six different models** for a mixed party or
   elsewhere. Changes in weather, danger, or bodily needs can interrupt and resume that activity.
 - The [party API](docs/API_AND_WORKFLOWS.md#in-world-parties) lets a controlled character form a
   party, invite a nearby resident, and accept, decline, leave, or rejoin through that body.
-  A resident with an active runner can answer based on the offered goal and their own persona.
+  Residents with an active autonomous controller can negotiate, refuse, join, stop following
+  a plan or leave. In a [local model test](docs/verification/npc-agency.md), a gardener joined
+  a watch party and left when its leader proposed burning the community garden.
   Members can agree on a waypoint, transfer leadership, contribute supplies, and share testimony
-  within hearing distance.
+  within hearing distance. A resident can distinguish a warning about a bandit
+  from a direct threat. Answering one conversation leaves other requests open.
+- The [creature API](docs/API_AND_WORKFLOWS.md#creatures-and-handlers) lets a handler ask
+  a nearby creature to follow, stay or roam. A creature can refuse, remember who fed it,
+  travel with a companion and eat from its own supplies while the party is away.
+  [Two local trials](docs/verification/creature-agency.md) show both acceptance and refusal.
 - The [unattended cast test](docs/verification/section-f/acceptance.md) verifies character recovery,
   conversation, weather interruptions, and a finite stopping condition with the production workers.
 - Commands, snapshots, replay, and isolated trials retain a history the DM can inspect. The

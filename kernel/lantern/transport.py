@@ -18,6 +18,10 @@ class Pending(Exception):
     """An observation or turn is not ready yet."""
 
 
+class ObservationPending(Pending):
+    """The peer explicitly rejected the request before a complete observation."""
+
+
 class Table:
     def __init__(self, session: str):
         self.session = session
@@ -72,11 +76,11 @@ class Table:
             bearer=bearer,
         )
         if "error" in response:
-            if response["error"]["code"] in (-32002, -32003) and operation["op"] in (
-                "observe",
-                "act",
-            ):
-                raise Pending()
+            if operation["op"] in ("observe", "act"):
+                if response["error"]["code"] == -32002:
+                    raise ObservationPending()
+                if response["error"]["code"] == -32003:
+                    raise Pending()
             raise HostError("The peer request was declined.")
         return json.loads(response["result"]["message"]["parts"][0]["text"])
 

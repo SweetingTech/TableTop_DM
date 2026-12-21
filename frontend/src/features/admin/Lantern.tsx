@@ -7,6 +7,7 @@ import {
   type LanternAction, type LanternState,
 } from "./api";
 import "./lantern.css";
+import { LanternBoard } from "./LanternBoard";
 
 const company = ["DM", "Nera", "Torren", "Lark", "Serev", "Cinder", "Vesper"];
 const router = "openrouter:";
@@ -71,7 +72,8 @@ export function Lantern() {
         const result = await collectKey(table!.id!, name);
         setGrant({ name, token: result.token });
       } else {
-        setTable(await controlLantern(action, table?.id, action === "new" ? models : undefined, free));
+        setTable(await controlLantern(action, table?.id, action === "new" ? models : undefined,
+          free, table?.session, action === "restore" ? name : undefined));
       }
     } catch (error) {
       setFault(error instanceof Error ? error.message : "Could not update the table");
@@ -92,6 +94,7 @@ export function Lantern() {
     <div className="lantern-bar">
       <h2><Flame size={22} aria-hidden /> The Last Lantern</h2>
       {phase && <Status value={phase} />}
+      {table?.session && <span>Session {table.chapter ?? 1}</span>}
       {table?.seconds != null && <span>World time · {table.seconds}s</span>}
     </div>
     {offline && <p role="alert">Updates interrupted. Retrying. {offline}</p>}
@@ -100,15 +103,29 @@ export function Lantern() {
     {table && !table.enabled && <p>Start the local stack with <code>python scripts/manage.py start --lantern</code> and refresh this page.</p>}
     {table?.enabled && <>
       {phase && <p role="status">{table.running ? "Running" : setup ? "Stopped" : "At rest"} · {table.status}</p>}
+      {table.running && table.pause_at && <p>Automatic pause at <time dateTime={table.pause_at}>
+        {new Date(table.pause_at).toLocaleTimeString()}</time></p>}
       {Object.entries(table.errors ?? {}).map(([name, message]) =>
         <p role="alert" key={name}>{name} · {message}</p>)}
+      {phase === "Completed" && table.session && <fieldset className="lantern-bar" disabled={busy || !!offline || table.running}>
+        <button className="button primary" onClick={() => control("continue")}>
+          <Play size={15}/>Continue adventure</button>
+        <span>Start the next session here with the same party, world and memories. Hosted models can spend credits.</span>
+      </fieldset>}
       {!setup && <fieldset className="lantern-bar" disabled={busy || !!offline || !!grant}>
         {table.running ? !preparing && !ready && <button className="button" onClick={() => control("pause")}>
           <Pause size={15}/>Pause game</button> : <>
           {preparing ? <button className="button" onClick={() => control("prepare")}>Retry preparation</button> :
             <button className="button primary" disabled={!!table.pending.length} onClick={() => control("start")}>
               <Play size={15}/>{ready ? "Start game" : "Resume game"}</button>}
-          {phase === "Explore" && <button className="button" onClick={() => control("rally")}>Call the causeway meeting</button>}
+          {phase === "Explore" && <>
+            {!table.shipment_started && <>
+              <button className="button" aria-describedby="shipment-help" onClick={() => control("shipment")}>Play The Missing Shipment</button>
+              <span id="shipment-help">Ends this session and starts a new one at the hearth with the same six. Plays up to three hours. Hosted models can spend credits.</span>
+            </>}
+            <button className="button" onClick={() => control("hour")}>Play for one hour</button>
+            <button className="button" onClick={() => control("rally")}>Call the causeway meeting</button>
+          </>}
           {table.pending.map(name => <button key={name} className="button"
             onClick={() => control("claim", name)}>Reveal {name} key once</button>)}
           <button className="button" onClick={() => control("retire")}>Retire director</button>
@@ -122,7 +139,20 @@ export function Lantern() {
       </div>}
       {ready && Object.values(table.models ?? {}).includes("peer") &&
         <p>Connect visiting agents to the host’s <code>/a2a</code> endpoint. They must play their own turns, meet at East Causeway and walk back to Last Lantern Hearth.</p>}
-      {phase && <div className="lantern-stage">
+      {phase && table.id && table.sites && <LanternBoard key={table.session ?? table.id} table={table} offline={offline} />}
+      {table.previous_sheet && <details><summary>Previous session sheet</summary>
+        <pre>{table.previous_sheet}</pre>
+      </details>}
+      {!!table.archives?.length && <details><summary>Saved tables</summary>
+        <p>Pause before switching. Loading a save leaves the director at rest.</p>
+        {table.archives.map(save => <div key={save.id} className="lantern-bar">
+          <span>{new Date(save.created).toLocaleString()} · {save.phase} · {save.entries} entries</span>
+          {save.saved ? <button className="button"
+            disabled={busy || !!offline || table.running || ready || preparing || !!grant}
+            onClick={() => control("restore", save.id)}>Load table</button> : <span>Replay only</span>}
+        </div>)}
+      </details>}
+      {phase && <details className="lantern-models"><summary>Company · controllers and last decisions</summary>
         <div>
           <h3>Company</h3>
           {Object.entries(table.models ?? {}).sort(([a], [b]) => company.indexOf(a)-company.indexOf(b)).map(([name, model]) => {
@@ -130,20 +160,11 @@ export function Lantern() {
             const last = table.audit?.[name];
             return <div key={name} className="lantern-seat"><div><strong>{name}</strong> {hero && <span>{hero.hp} HP · ({hero.x}, {hero.y})</span>}</div>
               <small>{modelName(model)}</small>
-              {last && <div><small>Last decision · {last.runtime === "LOCAL_LLM" ? "Local" : "Hosted"} · {last.model}</small></div>}
+              {last && <div><small>Last decision · {last.runtime === "LOCAL_LLM" ? "Local" : "Hosted"} · {last.model}{last.fallback && " · Backup"}</small></div>}
             </div>;
           })}
         </div>
-        <div>
-          <h3>Session feed · newest first</h3>
-          {table.feed?.length ? <ol className="lantern-feed" aria-label="Session feed" tabIndex={0}>
-            {[...table.feed].reverse().map(line => <li key={line.id}>
-              <time dateTime={line.at}>{new Date(line.at).toLocaleTimeString()}</time>
-              <div><strong>{line.name}</strong> {line.text}</div>
-            </li>)}
-          </ol> : <p>Committed actions and public speech will appear here.</p>}
-        </div>
-      </div>}
+      </details>}
       {phase === "Completed" && table.sheet && <details><summary>Session sheet</summary>
         <pre>{table.sheet}</pre>
         <a download="last-lantern.txt" href={"data:text/plain;charset=utf-8," + encodeURIComponent(table.sheet)}>Download sheet</a>

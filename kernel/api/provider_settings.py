@@ -140,6 +140,7 @@ class Providers:
                 "openai/gpt-oss-20b",
                 "qwen/qwen3.7-flash",
                 "z-ai/glm-5.3-flash",
+                "deepseek/deepseek-v4-flash",
             }:
                 return replace(client, reasoning_effort="low", max_tokens=960)
         return client

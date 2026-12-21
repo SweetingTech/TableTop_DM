@@ -24,7 +24,7 @@ def party_result(response):
     return response.get_json()["result"]["result"]
 
 
-def create_and_invite(game):
+def create_and_invite(game, *, role="COMPANION"):
     admin, player, card, _, _, target, base = game
     created = party_command(
         player,
@@ -42,7 +42,7 @@ def create_and_invite(game):
         base,
         card["entity_id"],
         "invite",
-        {"party_id": party_id, "invitee_id": target},
+        {"party_id": party_id, "invitee_id": target, "role": role},
         "invite-resident",
     )
     invitation_id = party_result(invited)["invitation_id"]

@@ -19,9 +19,18 @@ function metadata(input: RequestInfo | URL): Response | null {
   });
   return null;
 }
-afterEach(() => vi.useRealTimers());
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe("scene projection barrier", () => {
+  it("discards a personal ruling from another run", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => String(input).includes("viewpoints")
+      ? ok({items: [{entity_id: "hero", name: "Nyra", entity_type: "PLAYER_CHARACTER", can_act: true}],
+        timeline: {branch_id: "branch", continuation_epoch: 0, run: {run_id: "new", status: "ACTIVE"}}})
+      : ok({...scene(true), last_check: {run_id: "old", outcome: "SUCCESS"}})));
+    const { data } = await loadGameState("world", "hero");
+    expect(data.last_check).toBeUndefined();
+    expect(vi.mocked(fetch).mock.calls.at(-1)?.[0]).toContain("/scene?run_id=new");
+  });
   it("waits for both the accepted canonical version and projected observation", async () => {
     vi.useFakeTimers();
     const read = vi.fn().mockResolvedValueOnce(scene(true, 1)).mockResolvedValueOnce(scene(false)).mockResolvedValue(scene(true));
@@ -108,7 +117,7 @@ describe("live scene API", () => {
     const result = await loadGameState("world", "hero", cursor);
     expect(result.data).toMatchObject({ continuation_epoch: 1, run: { run_id: "successor" }, projection_version: 1 });
     expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual([
-      "/api/v2/worlds/world/viewpoints", "/api/v2/worlds/world/branches/restored/entities/hero/scene",
+      "/api/v2/worlds/world/viewpoints", "/api/v2/worlds/world/branches/restored/entities/hero/scene?run_id=successor",
     ]);
   });
 

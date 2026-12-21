@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 import uuid
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, datetime
 from functools import partial
 from typing import Literal
@@ -24,17 +25,22 @@ from cognition.choices import ChoiceProfile
 from cognition.context import CharacterContext
 from cognition.control import REPLAN_LIMIT, ControllerRepository
 from cognition.conversation import due_reply
+from cognition.creature_agency import creature_options
 from cognition.deliberation import DeliberationProvider
-from cognition.dialogue_generation import DialogueProvider
+from cognition.dialogue_generation import DialogueProvider, fiction
+from cognition.npc_agency import resident_options
 from cognition.recovery import CharacterStalled, progress_constraints
 from cognition.store import MindStore
 from domains.tabletop.action_time import wait_seconds
+from domains.tabletop.campaign.operator.principal import grant_status, principal_id
 from domains.tabletop.character_bindings import CharacterBinding, CharacterBindingRepository
 from domains.tabletop.character_context import (
     ProfileReader,
     ResolvedCharacterContext,
     resolve_character_context,
 )
+from domains.tabletop.checks import latest
+from domains.tabletop.creatures import CREATURES, Creature
 from domains.tabletop.portal import PortalRepository
 from domains.tabletop.rules import incapacitated
 from domains.tabletop.spatial.service import build_perceived_scene
@@ -52,7 +58,24 @@ from kernel.errors import (
 )
 from kernel.worker_status import WorkerHeartbeat
 from persona.models import CompiledPersona
+from population.life import due_obligation
 from population.routines import uses_offscreen_routine
+
+
+def attempt_context(source: SimulationApplication, scope: ControlScope) -> tuple[bool, dict | None]:
+    world = scope.world_id
+    active = grant_status(world, source.world_authorities.get((world, principal_id(world)))).enabled
+    current = latest(source.states.get(scope.branch_id), scope.run_id, scope.entity_id)
+    if not current:
+        return active, None
+    # Keep tools, thresholds, costs, books and controller details out of character knowledge.
+    return active and current.outcome != "PENDING", {
+        "goal": fiction(current.goal),
+        "method": fiction(current.method),
+        "outcome": current.outcome,
+        "clarify": current.question,
+        **({"possible_action": current.action} if current.action else {}),
+    }
 
 
 class CharacterDecisionService:
@@ -150,6 +173,7 @@ class CharacterDecisionService:
         actor_id: uuid.UUID,
         *,
         autonomous: bool,
+        resident_turn: bool = False,
     ) -> ResolvedCharacterContext:
         proposal_scope = CharacterProposalScope.model_validate(scope.model_dump())
         require_character_proposal_authority(source, proposal_scope, actor_id)
@@ -185,6 +209,36 @@ class CharacterDecisionService:
             raise BodyIncapacitated("body is incapacitated")
         if wait_seconds(branch, scope.entity_id):
             raise BodyActionPending("body is still completing its previous action")
+        if resident_turn:
+            raw = branch.projections.get(CREATURES, {}).get(str(scope.entity_id))
+            if raw:
+                row = Creature.model_validate(raw)
+                if row.order and row.order.run_id != scope.run_id:
+                    row = row.model_copy(update={"order": None})
+                context = creature_options(
+                    resolved.context,
+                    resolved.profile,
+                    row,
+                    lambda who: minds.relationship(scope.entity_id, who, branch_id=scope.branch_id),
+                )
+                return replace(resolved, context=context)
+            now = (
+                branch.projections.get("tabletop.clock", {}).get("singleton", {}).get("seconds", 0)
+            )
+            context = resident_options(
+                resolved.context,
+                resolved.profile,
+                relationship=lambda who: minds.relationship(
+                    scope.entity_id, who, branch_id=scope.branch_id
+                ),
+                obligation=due_obligation(branch, str(scope.entity_id), now) is not None,
+                event_order={
+                    key: index
+                    for index, (key, event) in enumerate(source.events.items())
+                    if event.run_id == scope.run_id and event.branch_id == scope.branch_id
+                },
+            )
+            return replace(resolved, context=context)
         return resolved
 
     def decide(
@@ -199,12 +253,31 @@ class CharacterDecisionService:
 
         def prepare() -> Callable[[], CharacterProposalReceipt]:
             source = self.snapshot()
-            resolved = self.resolve_turn(source, scope, actor_id, autonomous=controller is not None)
+            entity = source.entities.get((scope.branch_id, scope.entity_id))
+            resident_turn = (
+                controller is not None
+                and entity is not None
+                and entity.entity_type != "PLAYER_CHARACTER"
+            )
+            resolved = self.resolve_turn(
+                source,
+                scope,
+                actor_id,
+                autonomous=controller is not None,
+                resident_turn=resident_turn,
+            )
             assert resolved.binding is not None and resolved.profile is not None
             body = (
                 source.states.get(scope.branch_id)
                 .projections.get("tabletop.entities", {})
                 .get(str(scope.entity_id), {})
+            )
+            creature = (
+                source.states.get(scope.branch_id)
+                .projections.get(CREATURES, {})
+                .get(str(scope.entity_id))
+                if resident_turn
+                else None
             )
             plan = (
                 select_character_plan(
@@ -216,12 +289,12 @@ class CharacterDecisionService:
                         source, controller, proposal_scope, resolved.binding
                     ),
                 )
-                if controller is not None
+                if controller is not None and not creature
                 else None
             )
             reply = None
             recovery = None
-            if controller is not None:
+            if controller is not None and not creature:
                 reply = due_reply(
                     resolved.context, controller, source.events.get, now=datetime.now(UTC)
                 )
@@ -251,8 +324,21 @@ class CharacterDecisionService:
                         if getattr(planner, "runtime_kind", None) == "LOCAL_LLM"
                         else "HOSTED_LLM"
                     )
+            can_try, recent = (False, None) if creature else attempt_context(source, scope)
+            if creature and not (
+                creature["intelligence"] == "REASONING"
+                and len(resolved.context.actions) > 1
+                and all(
+                    a.command_type == "tabletop.creature.answer" for a in resolved.context.actions
+                )
+            ):
+                deliberation = None
             return partial(
                 propose_for_character,
+                creature_turn=bool(creature),
+                resident_turn=resident_turn,
+                can_improvise=can_try,
+                recent_attempt=recent,
                 scope=proposal_scope,
                 actor_id=actor_id,
                 key=key,

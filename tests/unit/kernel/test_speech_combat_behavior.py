@@ -233,7 +233,7 @@ def test_unseen_attacker_never_becomes_an_executable_target(monkeypatch, tmp_pat
     assert all(row["parameters"].get("target_id") != target for row in context["action_candidates"])
 
 
-@pytest.mark.parametrize("hidden", ["wall", "attacker", "target", "none"])
+@pytest.mark.parametrize("hidden", ["wall", "attacker", "target", "corner", "none"])
 def test_combat_grants_freeze_modality_and_subject_visibility(monkeypatch, tmp_path, hidden):
     app = _app(monkeypatch, tmp_path)
     admin, _, card, _, _, target, base = setup_scene(app)
@@ -249,7 +249,7 @@ def test_combat_grants_freeze_modality_and_subject_visibility(monkeypatch, tmp_p
             "controller_actor_id": str(actor),
             "public_state": {
                 "x": -2 if hidden == "wall" else 0,
-                "y": 0 if hidden == "wall" else 3 if hidden == "target" else 1,
+                "y": {"wall": 0, "target": 4, "corner": 3}.get(hidden, 1),
             },
         },
     )
@@ -265,8 +265,9 @@ def test_combat_grants_freeze_modality_and_subject_visibility(monkeypatch, tmp_p
                 "sound_attenuation": 1,
             }
         }
-    elif hidden == "target":
-        # The attacker sees its victim; only the witness's line of sight is blocked.
+    elif hidden in {"corner", "target"}:
+        # At y=3 the ray to (1, 0) grazes the opaque corner at (0.5, 1.5).
+        # At y=4 that ray clears the screen while the victim remains hidden.
         state.projections["tabletop.spatial.occluders"] = {
             "screen": {"zone_id": "world", "x": 0, "y": 1, "sight_opacity": 1}
         }
@@ -276,6 +277,9 @@ def test_combat_grants_freeze_modality_and_subject_visibility(monkeypatch, tmp_p
         ] = True
     provoke(admin, base, target, card, "masked-combat")
     event = list(source.events.values())[-1]
+    if hidden == "corner":
+        assert (event.event_id, witness) not in source.perceptions
+        return
     grant = source.perceptions[(event.event_id, witness)]
     observed = PerceptionEngine().observe(
         event, PerceptionProfile(observer_entity_id=witness, observer_actor_id=actor), grant=grant

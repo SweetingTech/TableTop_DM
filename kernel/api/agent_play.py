@@ -25,14 +25,18 @@ from cognition.character_decisions import (
 )
 from cognition.choice_state import choice_frame
 from cognition.control import ControllerRepository, HandoffRequest
+from cognition.deliberation import IMPROVISE, Approach
 from cognition.dialogue_generation import fiction
+from cognition.engine import DecisionAction
 from cognition.journeys import routes
-from cognition.runner import CharacterDecisionService
+from cognition.runner import CharacterDecisionService, attempt_context
 from domains.tabletop.agent_creation import Concept, Create, Roll, character_schema
 from domains.tabletop.character_actions import peer_actions
 from domains.tabletop.character_state import project_character_state
+from domains.tabletop.checks import ATTEMPT
 from domains.tabletop.portal import TabletopPortalService
 from domains.tabletop.rules import RULES_VERSION
+from domains.tabletop.shipment import menu as shipment_menu
 from identity.models import UserAccount
 from kernel.contracts import ActorKind
 from kernel.control import ControllerState, ControlScope
@@ -45,7 +49,9 @@ if TYPE_CHECKING:
 
 
 class PeerSnapshot(Protocol):
-    def __call__(self, *, auth_only: bool = False) -> SimulationApplication: ...
+    def __call__(
+        self, *, auth_only: bool = False, scope: ControlScope | None = None
+    ) -> SimulationApplication: ...
 
 
 class Connect(BaseModel):
@@ -67,6 +73,7 @@ class Play(BaseModel):
     turn: str = Field(default="", pattern=r"^[0-9a-f]{64}$")
     action: str = Field(default="", min_length=1, max_length=256)
     text: str = Field(default="", min_length=1, max_length=800)
+    approach: Approach | None = Field(default=None, exclude_if=lambda v: v is None)
     destination: str | None = Field(
         default=None, pattern=r"^route-[1-9][0-9]{0,6}$", exclude_if=lambda value: value is None
     )
@@ -119,6 +126,7 @@ def agent_card(origin: str) -> dict[str, Any]:
                 "description": (
                     'Send {"op":"observe"} then {"op":"act","turn":"<turn>",'
                     '"action":"<exact choice>"}. Add "text" for speech only. '
+                    'For "Try a new approach" only add "approach":{"goal":"...","method":"..."}. '
                     "Observe again after each action."
                 ),
             },
@@ -232,7 +240,7 @@ class AgentPlay:
     def play(self, state: ControllerState, body: Play, token: str) -> dict[str, Any]:
         scope, actor = state.scope, state.executor_actor_id
         proposal_scope = CharacterProposalScope.model_validate(scope.model_dump())
-        source = self.peer_snapshot()
+        source = self.peer_snapshot(scope=scope)
         if (
             source.worlds[scope.world_id].canonical_branch_id != scope.branch_id
             or source.controller_states.get(scope.key) != state
@@ -247,12 +255,21 @@ class AgentPlay:
                 raise ValueError
             resolved = self.decisions.resolve_turn(source, scope, actor, autonomous=True)
             context = resolved.context
-            context = context.model_copy(
-                update={"actions": peer_actions(context.scene, context.actions)}
+            actions = peer_actions(context.scene, context.actions, state=branch)
+            can_try, recent = attempt_context(source, scope)
+            if actions and can_try:
+                actions += (DecisionAction(action=IMPROVISE, command_type=ATTEMPT),)
+            shipment, work = (
+                shipment_menu(branch, scope.run_id, scope.entity_id) if actions else ({}, ())
             )
+            context = context.model_copy(update={"actions": actions + work})
             resolved = replace(resolved, context=context)
             assert resolved.binding
             scene = context.situation()
+            if recent is not None:
+                scene["recent_attempt"] = recent
+            if shipment:
+                scene["shipment"] = shipment
             names = {
                 str(row.entity_id): row.name
                 for row in context.scene.perceived_entities
@@ -380,6 +397,14 @@ class AgentPlay:
                 raise ValueError
             selected = next((a for a in resolved.context.actions if a.action == body.action), None)
             if selected is None:
+                raise ValueError
+            if selected.command_type == ATTEMPT:
+                if not body.approach or body.destination or body.text:
+                    raise ValueError
+                selected = selected.model_copy(
+                    update={"parameters": {**body.approach.model_dump(), "ask_dm": True}}
+                )
+            elif body.approach:
                 raise ValueError
             journey = None
             if body.destination is not None:

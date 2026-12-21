@@ -17,16 +17,19 @@ from cognition.choices import ChoiceProfile, weighted_choices, weighted_story_ro
 from cognition.context import CharacterContext, require_projected_experience
 from cognition.context import CharacterContextPending as CharacterContextPending
 from cognition.conversation import ReplySchedule
-from cognition.deliberation import DeliberationProvider
+from cognition.creature_agency import VERSION as CREATURE_POLICY
+from cognition.deliberation import IMPROVISE, DeliberationProvider
 from cognition.dialogue_generation import DialogueProvider, DialogueReceipt, generate_dialogue
-from cognition.engine import DecisionOutcome, DecisionRequest, LayeredDecisionEngine
+from cognition.engine import DecisionAction, DecisionOutcome, DecisionRequest, LayeredDecisionEngine
 from cognition.journeys import Journey
 from cognition.models import Observation
+from cognition.npc_agency import VERSION as RESIDENT_POLICY
 from cognition.openai_compatible import DELIBERATION_PROMPT
 from cognition.recovery import RecoveryConstraints, RecoveryReceipt
 from cognition.store import MindStore
 from domains.tabletop.character_actions import ACTION_CATALOG_VERSION
 from domains.tabletop.character_bindings import CharacterBinding
+from domains.tabletop.checks import ATTEMPT
 from kernel.application import SimulationApplication
 from kernel.contracts import BranchKind, DecisionOrigin
 from kernel.control import ControllerState
@@ -149,9 +152,18 @@ class CharacterProposalReceipt(BaseModel):
             or self.behavior.persona_version != self.outcome.trace.persona_version
         ):
             raise ValueError("behavior profile lineage is inconsistent with its character decision")
+        # Advice is authored by the policy but handed to the human for submission.
+        # Only that explicit origin may carry a human command, never a controller step.
+        advice = proposal.input_origin == "POLICY_ADVICE"
         if (
             (proposal.world_id, proposal.branch_id, proposal.run_id, proposal.embodied_entity_id)
             != self.scope.key
+            or proposal.decision_authorship != ("HUMAN" if advice else self.authorship)
+            or (
+                advice
+                and (proposal.control_step is not None or proposal.control_attempt is not None)
+            )
+            or (not advice and proposal.input_origin not in {"STAND_IN", "NPC_MODEL", "NPC_POLICY"})
             or proposal.actor_id != self.actor_id
             or proposal.seed != self.seed
             or proposal.decision_trace_id != self.decision_id
@@ -231,6 +243,10 @@ def propose_for_character(
     deliberation_kind: Literal["LOCAL_LLM", "HOSTED_LLM"] = "HOSTED_LLM",
     reply: ReplySchedule | None = None,
     recovery_constraints: RecoveryConstraints | None = None,
+    can_improvise: bool = False,
+    recent_attempt: dict | None = None,
+    resident_turn: bool = False,
+    creature_turn: bool = False,
 ) -> CharacterProposalReceipt:
     if (
         binding.scope != scope.key
@@ -244,8 +260,11 @@ def propose_for_character(
         raise ValueError("a valid pinned character context is required")
     if not context.actions:
         raise ValueError("no supported character actions are currently available")
+    policy = PROPOSAL_POLICY_VERSION + ("-" + RESIDENT_POLICY if resident_turn else "")
+    if creature_turn:
+        policy = PROPOSAL_POLICY_VERSION + "-" + CREATURE_POLICY
     identity = {
-        "policy": PROPOSAL_POLICY_VERSION,
+        "policy": policy,
         "scope": scope.model_dump(mode="json"),
         "actor": str(actor_id),
         "key": key,
@@ -256,11 +275,13 @@ def propose_for_character(
     seed = int(
         stable_hash({**identity, "run_seed": run_seed if run_seed is not None else 0})[:16], 16
     ) & ((1 << 63) - 1)
-    actions = weighted_choices(
-        weighted_actions(context.actions, behavior) if behavior else context.actions,
-        choices,
-    )
-    actions = weighted_story_routes(actions, context, choices)
+    actions = context.actions
+    if not creature_turn:
+        actions = weighted_choices(
+            weighted_actions(context.actions, behavior) if behavior else context.actions,
+            choices,
+        )
+        actions = weighted_story_routes(actions, context, choices)
     if plan is not None and plan.allowed_actions:
         actions = tuple(action for action in actions if action.action in plan.allowed_actions)
     recovery = None
@@ -277,6 +298,23 @@ def propose_for_character(
         )
     use_deliberation = deliberation_provider is not None and not (plan and plan.allowed_actions)
     situation = context.situation()
+    if recent_attempt is not None:
+        situation["recent_attempt"] = recent_attempt
+    offer = bool(
+        can_improvise
+        and use_deliberation
+        and actions
+        and controller
+        and not plan
+        and not reply
+        and not recovery
+    )
+    if offer:
+        actions += (
+            DecisionAction(
+                action=IMPROVISE, command_type=ATTEMPT, utility_factors={"requires_intent": -1.0}
+            ),
+        )
     story_opportunities = context.story_situation(actions)
     if story_opportunities:
         situation["story_opportunities"] = story_opportunities
@@ -294,10 +332,22 @@ def propose_for_character(
         situation=situation,
         actions=actions,
         allow_llm=use_deliberation,
-        novel_or_ambiguous=use_deliberation and bool(story_opportunities),
+        novel_or_ambiguous=use_deliberation
+        and bool(
+            story_opportunities
+            or creature_turn
+            or offer
+            or (
+                resident_turn
+                and any(
+                    a.command_type.startswith("tabletop.party.") or a.action.startswith("Respond: ")
+                    for a in actions
+                )
+            )
+        ),
         utility_margin=0.15 if use_deliberation else 0,
         llm_runtime_kind=deliberation_kind,
-        prompt_contract_version=DELIBERATION_PROMPT,
+        prompt_contract_version=DELIBERATION_PROMPT + ("-approach-1" if offer else ""),
     )
     decision_engine = engine or LayeredDecisionEngine()
     outcome = (
@@ -305,6 +355,18 @@ def propose_for_character(
         if use_deliberation
         else decision_engine.decide(request)
     )
+    if offer and outcome.proposal.command_type == ATTEMPT:
+        if (
+            not outcome.deliberation
+            or not outcome.deliberation.used_model
+            or not outcome.deliberation.response.approach
+        ):
+            raise ValueError("Missing voluntary approach.")
+        approach = outcome.deliberation.response.approach
+        proposal = outcome.proposal.model_copy(
+            update={"parameters": {**approach.model_dump(), "ask_dm": True}}
+        )
+        outcome = outcome.model_copy(update={"proposal": proposal})
     scheduled = reply if outcome.proposal.command_type == "tabletop.dialogue.speak" else None
     if scheduled is not None:
         outcome = outcome.model_copy(
@@ -317,7 +379,9 @@ def propose_for_character(
                 )
             }
         )
-    cadence = choices.speech_cadence if choices is not None else None
+    # A refusal or truce must not be rewritten into a different social decision.
+    fixed_response = resident_turn and outcome.trace.chosen_action.startswith("Respond: ")
+    cadence = choices.speech_cadence if choices is not None and not fixed_response else None
     if cadence is not None and outcome.proposal.command_type == "tabletop.dialogue.speak":
         parameters = outcome.proposal.parameters
         outcome = outcome.model_copy(
@@ -333,7 +397,11 @@ def propose_for_character(
             }
         )
     dialogue = None
-    if dialogue_provider is not None and outcome.proposal.command_type == "tabletop.dialogue.speak":
+    if (
+        dialogue_provider is not None
+        and not fixed_response
+        and outcome.proposal.command_type == "tabletop.dialogue.speak"
+    ):
         text, dialogue = generate_dialogue(
             context,
             outcome.proposal.parameters,
@@ -392,6 +460,7 @@ def propose_for_character(
         )
     outcome = outcome.model_copy(update={"trace": trace, "proposal": proposal})
     return CharacterProposalReceipt(
+        proposal_policy_version=policy,
         decision_id=decision_id,
         scope=scope,
         actor_id=actor_id,

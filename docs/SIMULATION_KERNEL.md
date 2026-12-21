@@ -1,9 +1,97 @@
 # Simulation-kernel contract
 
+## Check resolution
+
+An attempt with `ask_dm` opted in may be resolved by the enabled campaign
+operator on a live canonical run. An accepted AI ruling binds its model,
+prompt version, seed, source page citations and scene hash to that attempt.
+Replay uses the recorded command and trusted dice without contacting a model.
+The resolution handler validates the actor's current origin, the scene hash,
+live participant capabilities, visible conditions and voluntary help.
+`CLARIFY`, `SUGGEST` and `UNSUPPORTED` finish the attempt without rolling,
+choosing a follow-up for the player or applying the suggested action.
+Stored clarification and suggestion records must include the corresponding
+question or supported action before the player projection can read them.
+The `adjudicate-2` prompt prioritizes unresolved player decisions over a matching
+rule. Language interpretation is model-dependent. The kernel enforces the typed
+result, so a clarification cannot include a roll or apply a separate action.
+Historical `adjudicate-1` source records remain valid for replay.
+
+## Perception and decision boundaries
+
+The grid resolver counts both cells touched at an exact corner. For an event
+anchored before a change, a sleeping observer who wakes during the event
+needs a surviving body and position. Evaluate that observer's sensory profile
+at the same post-event instant. Retain pre-existing grants as recorded.
+
+An observation may narrow its grant mask. Retained values come from the
+masked event, including nested boolean and numeric types. If the ordering
+index is incomplete, order the entire observation set by event time with
+the stable observation tie-break. A character's own reply consumes only
+the matching conversation. Equal action labels for different targets get
+distinct local references.
+
+A policy receipt records who proposed an action. Autonomous commands carry
+policy authorship. A `POLICY_ADVICE` proposal can be submitted by a human
+with the ordinary controller checks and no autonomous step or retry number.
+
+`tabletop.checks` stores one latest record per run and body in the branch.
+The stable attempt event ID binds help, withdrawal and the final ruling to
+one intention. A late response cannot resolve a later attempt. An idempotent
+retry returns the original receipt. Earlier attempts and rulings remain in the
+command history. No new database tables are required.
+
+Player commands follow ordinary body control, initiative and action timing.
+The DM resolves an existing proposal without taking over its author. Resolution
+rechecks the participant's capability and origin, and any target or helper's
+contact, mutual visibility and encounter membership. Withdraw stale assistance
+or cancel and submit a new intention when circumstances change.
+
+The command bus allocates randomness from the trusted run seed and branch
+sequence. Direct rulings use no dice. A check rolls one d20, or two keeping
+the higher with help, then applies the ability modifier and any trained skill
+bonus. An opponent rolls separately. The check projection cannot change
+other projections such as payment, health or party membership.
+
+`tabletop.shipment.open` reserves one gold for the run. The manager can use
+the campaign's validated opening placements for that exact company.
+`tabletop.shipment.act` rechecks control, capability, contact or location as
+appropriate. The run projection tracks discovered clues per actor, distinct
+participants for cart repair, custody of each load and one settlement.
+The paid state records light, supper and any full-recovery provisions.
+Movement and speech alone cannot advance the cargo count.
+Only the speaker's own choice can commit a line. A listener may follow a
+reported lead without acquiring the interview, inspection or reward flags.
+
+For a durable peer turn, the disposable view loads the body's entire branch
+perception history including prior runs, with source events in sequence order.
+It retains that body's run commands across control epochs for exact retries and
+travel continuity. The usual identity checks, grant validation, projection
+checks and command authorization still run. This partial view cannot write
+replay offsets. Full hydration and snapshot reconstruction remain unfiltered.
+
 The [Last Lantern host](LAST_LANTERN.md) uses the manager's normal API for setup,
 NPC commands and session control. Seat operations use distinct A2A grants, offered
 actions and fresh turn references. Its local checkpoint is advisory. The final
 sheet checks the floor from each accepted movement delta and each current position.
+
+An exploration clue is optional. The host submits a configured quest and NPC
+speech through separate authorized commands. Only the observing player can
+choose an offered acceptance or claim on their fresh menu. The quest handler
+rechecks contact, ownership, evidence and payout. Follow-up leads depend on the
+committed claim. The host's pacing notes and the model's dialogue cannot qualify.
+
+Continuing play retains the existing canonical world, branch and run. The new
+outing starts at the current receipt sequence. Its encounter commands use the
+successor session ID in their retry keys, so an earlier verdict or arrival
+cannot close the new outing. Each character still requires its original grant.
+
+The harbor chart uses roster coordinates and committed movement results. Replaying
+an earlier frame changes only the host's view. Saying a destination spends a speech
+turn and may establish a trip using the current observation's offered route key.
+Each subsequent step requires a fresh menu. An interruption or threat cancels
+automatic continuation. Search matches, captions and summary notes cannot authorize
+movement, change HP, resolve a quest or satisfy an arrival condition.
 
 The travelling-party host policy only proposes registered party, movement, speech
 and combat actions. A companion threat requires both identities from the same
@@ -162,6 +250,34 @@ retains the personal reason for replay and inspection under the existing world a
 Travel agreement is scoped to the exact plan event. Coordination commands change the charter and
 the cache. Individual steps use ordinary movement, and cache exchanges commit the body inventory
 or gold together with the party delta under one idempotency key.
+
+An accepted role is scoped to current membership. Leaving clears the role and the body's
+follow agreement. Each resident acceptance pins the goal it read and requires both the
+invitation and the charter to still match. Changing sides requires separate exit and
+acceptance events. NPC turns use the versioned resident policy and the normal proposal ledger.
+
+Creature registration attaches a private `tabletop.creatures` record to an existing body.
+An order requires the issuer's controlled body, an explicit handler link, adjacent mutual
+visibility and a sound grant to the creature. The issuing event ID identifies the order.
+One unanswered request can be outstanding per creature. The answer checks run, ID, expiry
+and permission again. A follow step also checks its origin, the current order or travel link,
+the companion's identified position and ordinary movement rules. Loss of sight stops pursuit.
+
+Care spends one unit of food atomically with hunger relief and an individual trust memory.
+Replaying a receipt spends nothing further. Actual death removes live links and pending
+ownership or orders involving the dead participant. Memory and inventory persist through
+death. Zero HP during death saves keeps the relationship intact.
+Each simulated minute the clock advances hunger and fatigue for capable, otherwise idle
+creatures, skipping existing resident routines and active work. It can consume a ration
+from that body at four hours of hunger or reduce fatigue when ready. All changes use
+the normal projection deltas and replay ledger.
+
+Addressed speech requires mutual contact. A speaker can attach a single matching social
+roll to the exact attempted words. The kernel writes the speech and the private record's
+`voiced` flag in one command. The hearing grant includes the delivery cue only for the
+addressed listener. Other hearers can know the line was directed elsewhere. Ordinary
+unaddressed speech retains its previous shape. Only the listener's later authorized
+command can change their party membership.
 
 Migration 020 extends the append-only human-choice rows with a bounded support option set derived
 from the body's validated observations and current scene. Source checks still require a matching

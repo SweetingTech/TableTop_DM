@@ -11,9 +11,11 @@ from domains.tabletop.campaign.story import CHOOSE, ChooseRoute, StoryOffer
 from domains.tabletop.combat import AttackRequest
 from domains.tabletop.combat import command_definition as attack_definition
 from domains.tabletop.dialogue import SpeechRequest
+from domains.tabletop.economy import contact
 from domains.tabletop.magic.tactical import InvokeRequest
 from domains.tabletop.parties import CreateParty, InviteMember, RespondToInvitation
 from domains.tabletop.party_coordination import FollowPlan
+from domains.tabletop.quests.contracts import QUESTS, QuestReference
 from domains.tabletop.rules import DEFAULT_SPELLS
 from domains.tabletop.spatial import MoveRequest, command_definition
 from domains.tabletop.spatial.scene import (
@@ -22,6 +24,7 @@ from domains.tabletop.spatial.scene import (
     actionable_party_invitations,
 )
 from kernel.contracts import Actor, BranchKind
+from kernel.state import BranchState
 from persona.models import CompiledPersona
 
 ACTION_CATALOG_VERSION = "tabletop-character-actions-1.9.0"
@@ -113,8 +116,57 @@ def _speech_actions() -> tuple[DecisionAction, ...]:
     )
 
 
+def _quest_actions(scene: PerceivedScene, state: BranchState) -> tuple[DecisionAction, ...]:
+    """Only an observed offer or an owned, ready task with a visible contact."""
+    result = []
+    seen = set()
+    for row in scene.perceived_entities:
+        if row.knowledge_state != "VISIBLE" or row.entity_id == scene.observer_entity_id:
+            continue
+        for offer in row.quest_offers:
+            if offer.quest_id in seen:
+                continue
+            seen.add(offer.quest_id)
+            result.append(
+                DecisionAction(
+                    action=f"Accept quest {len(seen)} · {offer.title}",
+                    command_type="tabletop.quest.accept",
+                    parameters=QuestReference(quest_id=offer.quest_id).model_dump(mode="json"),
+                )
+            )
+    own = next(
+        (r for r in scene.perceived_entities if r.entity_id == scene.observer_entity_id), None
+    )
+    if own:
+        for index, task in enumerate(own.quests, 1):
+            if task.status != "READY":
+                continue
+            raw = state.projections.get(QUESTS, {}).get(str(task.quest_id))
+            if not raw or raw.get("owner_id") != str(own.entity_id):
+                continue
+            for giver in scene.perceived_entities:
+                if giver.knowledge_state != "VISIBLE" or str(giver.entity_id) not in (
+                    raw["giver_id"],
+                    *raw.get("alternate_giver_ids", ()),
+                ):
+                    continue
+                try:
+                    contact(state, own.entity_id, giver.entity_id)
+                except ValueError:
+                    continue
+                result.append(
+                    DecisionAction(
+                        action=f"Claim quest {index} · {task.title}",
+                        command_type="tabletop.quest.claim",
+                        parameters=QuestReference(quest_id=task.quest_id).model_dump(mode="json"),
+                    )
+                )
+                break
+    return tuple(result)
+
+
 def peer_actions(
-    scene: PerceivedScene, actions: tuple[DecisionAction, ...]
+    scene: PerceivedScene, actions: tuple[DecisionAction, ...], *, state: BranchState | None = None
 ) -> tuple[DecisionAction, ...]:
     """Let a delegated player initiate speech without changing stand-in reply cadence.
 
@@ -123,6 +175,8 @@ def peer_actions(
     """
     if not actions:
         return actions
+    if state is not None:
+        actions += _quest_actions(scene, state)
     origin = next(
         (
             row.position

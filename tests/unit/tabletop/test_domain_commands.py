@@ -52,7 +52,8 @@ def domain():
                     "inventory": {"herb": 5},
                 },
             },
-            "tabletop.obstacles": {"rock": {"x": 1, "y": 2}},
+            # A low rock blocks a step without obscuring the adjacent merchant.
+            "tabletop.obstacles": {"rock": {"x": 1, "y": 2, "sight_opacity": 0}},
         },
     )
     store = InMemoryStateStore()
@@ -127,6 +128,16 @@ def test_blocked_movement_rolls_back(domain):
     assert domain["state"].state_hash == before
 
 
+def test_opaque_corner_prevents_contact_with_a_diagonal_merchant(domain):
+    from domains.tabletop.economy import contact
+
+    state = domain["state"]
+    state.projections["tabletop.entities"][str(domain["merchant"])].update(x=2, y=2)
+    state.projections["tabletop.obstacles"]["rock"]["sight_opacity"] = 1
+    with pytest.raises(ValueError, match="perceived counterparty"):
+        contact(state, domain["hero"], domain["merchant"])
+
+
 def test_trade_conserves_gold_and_inventory(domain):
     entities = domain["state"].projections["tabletop.entities"]
     entities[str(domain["merchant"])].update({"x": 2, "y": 2})
@@ -172,6 +183,10 @@ def test_every_tabletop_command_exposes_a_typed_contract(domain):
         "tabletop.battlefield.set_control_mode",
         "tabletop.onboarding.act",
         "tabletop.console.submit",
+        "tabletop.check.attempt",
+        "tabletop.check.help",
+        "tabletop.check.withdraw",
+        "tabletop.check.resolve",
         "tabletop.dialogue.speak",
         "tabletop.entity.spawn",
         "tabletop.entity.set_controllers",
@@ -226,7 +241,16 @@ def test_every_tabletop_command_exposes_a_typed_contract(domain):
         "tabletop.quest.claim",
         "tabletop.quest.offer_transfer",
         "tabletop.quest.cancel",
+        "tabletop.shipment.open",
+        "tabletop.shipment.act",
         "tabletop.party.create",
+        "tabletop.creature.configure",
+        "tabletop.creature.link",
+        "tabletop.creature.care",
+        "tabletop.creature.ownership",
+        "tabletop.creature.order",
+        "tabletop.creature.answer",
+        "tabletop.creature.wait",
         "tabletop.party.invite",
         "tabletop.party.respond",
         "tabletop.party.leave",

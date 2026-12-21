@@ -76,6 +76,7 @@ from cognition.relationships import (
 from cognition.runner import CharacterDecisionService, CharacterRunner
 from cognition.store import MindStore
 from domains.tabletop.campaign.operator.planning import OperatorPlanningProvider
+from domains.tabletop.campaign.operator.principal import grant_status, principal_id
 from domains.tabletop.campaign.story import CHOOSE
 from domains.tabletop.campaign.story import visible_offers as visible_story_offers
 from domains.tabletop.character_actions import ACTION_CATALOG_VERSION
@@ -87,6 +88,7 @@ from domains.tabletop.character_bindings import (
 from domains.tabletop.character_context import resolve_character_context
 from domains.tabletop.character_identity import CharacterIdentity
 from domains.tabletop.character_state import CharacterBodyUnavailable, project_character_state
+from domains.tabletop.checks import latest as latest_check
 from domains.tabletop.magic.tactical import StartingResources
 from domains.tabletop.portal import (
     InMemoryPortalRepository,
@@ -717,10 +719,12 @@ def create_app(
         fresh.goal_input_reader = simulation.goal_input_reader
         return fresh
 
-    def peer_snapshot(*, auth_only: bool = False) -> SimulationApplication:
+    def peer_snapshot(
+        *, auth_only: bool = False, scope: ControlScope | None = None
+    ) -> SimulationApplication:
         if durable_control is None:
             return simulation
-        return durable_control.peer_snapshot(simulation, auth_only=auth_only)
+        return durable_control.peer_snapshot(simulation, auth_only=auth_only, scope=scope)
 
     def controller_minds(scope: ControlScope, actor_id: uuid.UUID) -> MindStore:
         if mind_repository is None:
@@ -2212,6 +2216,10 @@ def create_app(
             )
         )
 
+    @app.post("/api/v2/dm/games/<uuid:game_id>/sessions/<uuid:session_id>/continue")
+    def continue_hosted_session(game_id: uuid.UUID, session_id: uuid.UUID):
+        return _json(portal.continue_session(current_user(), game_id, session_id))
+
     @app.get("/healthz")
     @app.get("/api/v2/health/live")
     def live():
@@ -2644,6 +2652,22 @@ def create_app(
         source = controller_snapshot()
         scene, observed_minds = read_scene(world_id, branch_id, observer_entity_id, source)
         payload = scene.model_dump(mode="json")
+        requested_run = request.args.get("run_id")
+        if (
+            requested_run
+            and observer_entity_id
+            in source.authority(world_id, current_actor_id()).controlled_entity_ids
+        ):
+            run_id = uuid.UUID(requested_run)
+            run = source.runs.get(run_id)
+            if not run or (run.world_id, run.branch_id) != (world_id, branch_id):
+                raise ValueError("Invalid scene run.")
+            check = latest_check(source.states.get(branch_id), run_id, observer_entity_id)
+            payload["dm_authorized"] = grant_status(
+                world_id, source.world_authorities.get((world_id, principal_id(world_id)))
+            ).enabled
+            if check is not None:
+                payload["last_check"] = check.personal()
         story_offers = visible_story_offers(source.states.get(branch_id), observer_entity_id)
         if story_offers:
             payload["story_opportunities"] = [

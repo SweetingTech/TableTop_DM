@@ -1,6 +1,121 @@
 # API and user workflows
 
+## General ability and skill checks
+
+Use the standard `POST /api/v2/commands` envelope with world, branch, run
+and idempotency key. Give the acting body in `embodied_entity_id`. A human
+or authorized controller can use these commands.
+
+1. Call `tabletop.check.attempt` with a plain-language `goal` and `method`
+   of up to 300 characters each. Set `target_id` only for an adjacent,
+   mutually visible participant. Keep the returned `attempt_id` and
+   `participant_id`. An actor may have one pending attempt per run.
+2. To assist, a different nearby character can submit `tabletop.check.help`
+   with both IDs and their own `method`. The target cannot help. Only one
+   helper can be attached. The helper can withdraw help or the initiator
+   can cancel the attempt using `tabletop.check.withdraw` with both IDs.
+3. The DM can inspect `pending_checks` through `world.inspect`. Resolve
+   using `tabletop.check.resolve` with the same IDs and no acting body.
+   This requires world-wide read and entity control in the same world.
+   The granted campaign operator also has this tool. Set `ask_dm` to
+   `true` for [automatic adjudication](#live-ai-rulings).
+4. Read the result through the DM receipt or the acting character's
+   `GET /api/v2/worlds/{world_id}/branches/{branch_id}/entities/{entity_id}/scene?run_id={run_id}`.
+   Only a controller receives `last_check`. It omits other rolls, difficulty,
+   private text and RNG provenance. A ruling never substitutes for an action
+   such as moving an item or accepting an invitation.
+
+## Live AI rulings
+
+1. Choose the AI DM model in **Admin Dashboard → AI providers**. An administrator
+   can grant access under **Campaign Console → AI DM permissions**. Enable the
+   AI DM for this world and save. Timeline permissions are unnecessary.
+2. Start a live session with an assigned character and the operator runner.
+   Open **Game Console** as the character's controller. In **Try a different
+   approach**, type or use your device's dictation to describe your **Goal**
+   and **Method**. Select an adjacent visible character only when relevant.
+   Press **Ask for a ruling**. Normal speech stays in the conversation.
+3. Read your result in the same panel. A clarification closes that attempt.
+   Edit the retained fields to answer it and submit a fresh attempt. A suggestion
+   points to a normal action, which you can choose or ignore. An unsupported
+   request, refusal or failed roll grants nothing. A separate consequence
+   still requires a legal action by an authorized participant.
+4. A pending request can be withdrawn. The table DM can resolve it directly.
+   An unavailable provider, revoked grant, paused world or moved participant
+   may leave it pending. Withdraw stale requests before trying again.
+
+The AI DM asks about an unclear goal, method, required target or meaningful risk
+before it applies a matching rule. For example, if two seals are on the table
+and the player has yet to choose one, the DM should ask which one to examine.
+When the player specifies the seal and how they inspect it, a matching book rule
+can supply the ability and difficulty. The kernel rolls against the current sheet.
+See the [local model test](verification/clarification-priority.md).
+
+The console sends `ask_dm: true`. The command API defaults to manual rulings.
+An operator grant enables the worker to pick up outstanding opted-in attempts
+on that world's active canonical timeline. A private request sends its goal,
+method, selected sheet and scene details and relevant private reference excerpts
+to the configured provider. Select a local operator model to keep inference on
+your machine. World managers can see the latest grounding pages under
+`world.inspect` → `check_sources`. Those are the sources supplied, not proof
+that every passage influenced the result. Each section contributes up to two hits.
+
+The worker handles one attempt per enabled world per pass. It makes at most
+three model calls for an attempt in the current worker process, including
+answers discarded after a scene change. A restart clears that backoff. Use one operator
+runner per installation. A retry may incur an additional provider charge.
+Ruling calls are distinct from queued campaign instruction planning. The
+planning reservation limit does not cover them.
+
+For example, the player can submit these attempt parameters.
+
+```json
+{"goal":"Find a concealed seam","method":"Compare the grain across the panels","ask_dm":true}
+```
+
+The DM can supply these resolution parameters using the IDs from the receipt.
+
+```json
+{
+  "attempt_id":"<attempt UUID>",
+  "participant_id":"<acting body UUID>",
+  "mode":"CHECK",
+  "test":{"ability":"wisdom","skill":"observation"},
+  "difficulty":14,
+  "complication_margin":2,
+  "complication":"The inspection takes extra time."
+}
+```
+
+Under the initial homebrew rules, use one of the six lower-case ability
+names. A check total includes the d20, the ability modifier rounded down
+from (score − 10) / 2 and the body's proficiency bonus if the named skill
+is trained. A body without scores defaults to 10. Configure a list of up to
+64 case-insensitive skill names in `tabletop.body.configure.trained_skills`
+alongside the existing body fields. Omitting the list preserves training.
+
+Meet or exceed a difficulty of 1–40. For a contest replace `difficulty` with
+an `opposition` object such as `{"ability":"wisdom","skill":"insight"}`.
+The declared target wins a tie. A predeclared complication margin of 1–5
+allows a narrow miss to count as success with a cost, recorded as
+`COMPLICATION`. Omit both cost and margin for ordinary failure. Resolve
+any actual consequences separately. For a clear decision send just the two
+IDs and `mode` set to `AUTOMATIC`, `REFUSED` or `IMPOSSIBLE`.
+
 ## Last Lantern
+
+The hosting administrator can read the current map, roster, latest 250 feed
+entries, total entry count, rolling notes and prior table IDs. All transcript
+routes require the same browser session and opt-in as the host controls.
+
+- `GET /api/v2/admin/lantern?replay=TABLE&cursor=N` reads the opening roster,
+  sites, total count and a page of up to 48 frames around N. Zero selects the
+  opening. Frame numbers start at one. Each frame also carries its original
+  command sequence, time, speaker or actor, label and roster.
+- `POST /api/v2/admin/lantern/search` accepts `table`, `query` (up to 160
+  characters) and optional `before` (exclusive frame number). An empty query
+  lists entries. Search uses all word prefixes, newest first, with up to 48
+  matches and a `more` flag. Searches are reads. Terms stay out of URLs.
 
 `GET /api/v2/admin/lantern` returns availability and the signed-in host's current
 table. POST accepts `action` and the current `table` ID, empty on first use. For `new`,
@@ -16,6 +131,39 @@ its token once. `start` starts or resumes, `pause` pauses the game, `rally` resu
 from stopped exploration into the outing, and `retire` releases a stopped director
 without completing the game. Administrator browser sessions only. The ordinary
 status response and feed never contain grants.
+
+Send `action=shipment` with the current `table` and `session` from stopped Explore
+to close the current sitting and open a new one for The Missing Shipment.
+`shipment_started` prevents relaunch. Phase `Shipment` accepts pause and resume.
+The host reserves a reward and the A2A scene presents a personal `shipment`
+notice with actions for that actor. Deliveries and payment appear in the feed
+only after the kernel accepts them.
+The hosted player can pass on a conversation opportunity without consuming
+a controller step. This choice stays local to the host. A2A clients still use
+`observe` and `act` with a matching turn and one of the offered actions.
+After an intervening receipt the host may submit speech against a fresh turn
+only if the conversation and perceived audience are unchanged.
+
+Send `action=hour` with the current `table` and `session` while the director is
+stopped in Explore. During play `pause_at` gives the expected UTC pause time.
+An early pause cancels this timer. A subsequent `start` is untimed. The per-role
+`audit` includes a `fallback` flag and model switch count for new decisions.
+
+An A2A observation can include **Accept quest** and **Claim quest** actions.
+Submit the exact action label and observed turn. The server binds the reference
+to the visible offer or personal task and rejects a stale menu.
+
+After closure, send `action=continue` with the current `table` and hosted
+`session` IDs. The host opens the next session in free exploration. A stale
+session ID is rejected. To load an entry marked `saved` in `archives`, send
+`action=restore` with the current `table` and the saved table ID as `target`.
+Pause active play first. A successful load leaves the director stopped.
+
+`POST /api/v2/dm/games/{game_id}/sessions/{session_id}/continue` requires
+management access to that game. It appends one live session to a waiting game
+after the most recent played session has finished. A retry returns the existing
+live successor. It cannot reopen an older ending or replace another live session.
+The predecessor's dates and notes remain unchanged.
 
 ## AI providers
 
@@ -91,6 +239,19 @@ for the envelope. Use `{"op":"observe"}` to obtain the turn, scene and menu. Ret
 `{"op":"act","turn":"…","action":"…"}` with optional `text` required only for speech.
 Transport context IDs carry no authority. Retry pending projections after a delay.
 Observe again on a stale choice. Take control through the usual handoff endpoint.
+
+If the menu offers `Try a new approach`, the agent can supply its own goal
+and method. The agent sends its latest observed turn. Do not combine an
+approach with speech or travel in the same operation.
+
+```json
+{"op":"act","turn":"<observed turn>","action":"Try a new approach","approach":{"goal":"Find a draft","method":"Watch the candle flame"}}
+```
+
+Observe again for `scene.recent_attempt`. Peers keep their own models.
+When using the internal character runner, a configured deliberation model
+may independently choose a new approach on an eligible turn. This does
+not enable freeform choices in a scenario's separate, restricted action menu.
 
 An A2A observation includes `speech_actions`, a subset of `actions`. With another visible,
 conscious character in the same zone, a ready peer may initiate a conversation or follow up
@@ -289,9 +450,14 @@ and the usual run, branch, and idempotency fields.
 - `tabletop.party.create` takes `{name, goal, motive?}`. The founding body becomes the first
   member and leader. The motive is `DUTY`, `CURIOSITY`, `CARE` (the default), or `RECOVERY`.
   The `party_id` is returned in the result.
-- `tabletop.party.invite` takes `{party_id, invitee_id}`. A member can invite a capable body
+- `tabletop.party.invite` takes `{party_id, invitee_id, role?}`. A member can invite a capable body
   within one grid step when both can see each other. The invitation carries the offered goal.
-- `tabletop.party.respond` takes `{invitation_id, accept}` from the invited body's controller.
+  Roles are `COMPANION` (default), `FRIEND`, `RIVAL`, `HIRELING` or `DEPENDENT`. The party's
+  optional `roles` map records non-default roles by member ID until departure. An invitation
+  role describes the proposed arrangement. It cannot set trust, attraction, control or pay.
+- `tabletop.party.respond` takes `{invitation_id, accept, expected_goal?}` from the invited body's controller.
+  Supply the offered goal on acceptance to reject a changed charter, as the NPC runner does.
+  When `terms_changed` is true, decline and request a fresh invitation.
   Accepting requires a still-present, perceivable inviter who remains a member. Declining
   consumes the invitation without adding the body. A fresh accepted invitation after a
   departure produces a reunion event with the prior departure event ID.
@@ -322,6 +488,103 @@ character witnessed. A resident can accept or decline through its existing auton
 The model sees up to eight nearby invitations with their offered goals and local references.
 Absent or distant inviters leave room for nearby choices. The server owns the invitation ID,
 command parameters, and authorization.
+
+### Creatures and handlers
+
+Use the existing command API. This release has no dedicated creature editor.
+
+1. Configure the branch clock for the run. When forking a trial, bind its copied clock
+   to the new run before attempting a timed action. Choose a living, capable `NPC` or `CREATURE`
+   body with HP and a position. Keep its entity ID. For autonomous decisions, attach a
+   character card, pin its character persona and enable the body's autonomous controller
+   as for a resident. Start the clock, projector and character worker. Choose a creature
+   without an active population routine if you want this controller to handle offscreen turns.
+2. With `entity.control`, submit `tabletop.creature.configure` once. For an ownerless hound,
+   use the following parameters, replacing the placeholder with its existing UUID.
+
+   ```json
+   {
+     "target_id": "<hound>",
+     "intelligence": "REASONING",
+     "temperament": "STEADY",
+     "instinct": "SOCIAL",
+     "training": ["FOLLOW", "STAY"]
+   }
+   ```
+
+   Optional `owner_id` names another body. Intelligence can also be `INSTINCTIVE`.
+   Other temperaments are `TIMID` and `BOLD`. Other instincts are `EXPLORE` and `SHELTER`.
+   Limits are 64 creatures per branch and 64 linked or remembered contacts per creature.
+3. Grant a handler with `tabletop.creature.link` and parameters
+   `{"target_id":"<hound>","person_id":"<handler>","kind":"HANDLER","grant":true}`.
+   Use `false` to revoke only that link and cancel its outstanding order.
+   `TRAVEL` can guide social creatures toward a visible companion. `RIDER`, `SUMMONER`,
+   `MAGIC` and `CARETAKER` record independent relationships. Physical riding and timed
+   summons are separate work. These links never grant account or body control.
+4. From the adjacent handler's controlled body, send `tabletop.creature.order` with
+   `{"target_id":"<hound>","instruction":"FOLLOW"}`. Alternatives are `STAY` and `ROAM`.
+   Both participants must see each other and the creature must hear the signal.
+   A successful request returns `ASKED` and an `order_id`. Watch the visible entity's
+   `creature` view for `pending_order_id` and your own `last_answer`. Earlier answers can
+   remain visible while a new request is pending. The creature can refuse. A controller
+   answering directly uses `tabletop.creature.answer` with `order_id` and boolean `accept`
+   from the creature's body. The original request and any accepted instruction expire after
+   120 simulated seconds. The creature can wait with `tabletop.creature.wait` or take
+   ordinary steps. Only committed movement changes its position.
+5. To feed a hungry creature, use `tabletop.creature.care` with `target_id` from an
+   adjacent body carrying `food`. Each meal grants 20 trust and 10 loyalty to that
+   caregiver, both capped at 100. To adopt an ownerless creature, earn 20 trust and send
+   `tabletop.creature.ownership` with `target_id` and `action` set to `ADOPT`.
+   An owner can `ABANDON`, `OFFER` to a nearby `successor_id`, or `CANCEL` an offer.
+   The offered successor accepts with `ADOPT` while near both participants. Transfer
+   leaves independent handler grants intact. Revoke a grant explicitly when needed.
+
+The operator catalog exposes registration, links, care, ownership and requests with
+their normal authority checks. The creature's answer and wait are excluded from that menu.
+The DM can inspect traits and roles with `world.inspect`. Player scenes omit other
+people's relationships, private bond scores and unseen creatures' current activity.
+
+### Playing with autonomous residents
+
+Use an NPC that has a character card, pinned character persona, authorized autonomous
+controller and running world clock. Run the normal character runner and projector. Invite
+the resident through the party commands above. A party seat never starts a controller.
+The runner defers to the offscreen routine when that routine owns the resident's time.
+The six-seat demonstration host has its own cast and does not enable every background extra.
+
+The resident considers its own evidence, visible threats and losses, plans, due commitments
+and the offer. With deliberation configured it may pick a permitted option. Otherwise
+the scored policy decides. A departing member can accept another party's invitation
+on a later turn. A truce or surrender is a spoken offer and stops the resident's attacks
+while remembered, until attacked again. Other combatants still decide what to do.
+An encounter stays open until ended through the normal encounter controls.
+
+For a direct appeal use `tabletop.dialogue.speak`. For example, after offering a
+`HIRELING` role send the following parameters, replacing the placeholder with the
+resident's entity UUID.
+
+```json
+{
+  "text": "I will pay you five gold.",
+  "address": { "listener_id": "<nearby resident UUID>" }
+}
+```
+
+The fallback recognizes a limited set of English phrases. For pay use “pay you”,
+“offer you” or “wages of” with a positive amount and gold, silver, copper or coins.
+The NPC can ask for terms or decline. State the offer after the invitation and
+before the next decision if possible. Use normal trade actions for actual payment.
+
+To use an existing social roll, give the exact words as the method of a
+`tabletop.check.attempt` targeting that listener. After a DM resolves a rolled
+Persuasion, Deception, Intimidation, Bargaining or Flirting check, add its `attempt_id`
+inside `address` on the speech command. The server rechecks contact and the original
+scene. A new command cannot reuse the delivery. A retry with the same key returns
+the original receipt. The listener hears an assured, hesitant or mixed delivery only
+if the sound reaches them. Nearby people may hear the words. The goal, roll, skill and
+listener identifier are excluded from the sensory payload. A confident lie remains
+testimony. Interest requires the listener's own positive attraction and willingness.
+No check obliges an NPC or a player to agree.
 
 Quest contract `tabletop-quests-2.1.0` uses `POST /api/v2/commands`.
 
@@ -668,9 +931,8 @@ disabled, or be deleted by anyone. Disabled administrators do not count toward t
 a disabled administrator cannot administer anything. Password resets revoke the user's active
 sessions and require another password change.
 
-Five failed logins lock an account for fifteen minutes. Attempts made during a lock are not
-recorded, so they neither extend nor renew it, and the failure count restarts once the window
-lapses — an account cannot be held locked by guessing at its username.
+Five failed logins lock an account for fifteen minutes. Attempts during an active lock
+do not extend it. After expiry the count restarts and five new failures can trigger another lock.
 
 ## Player workflow
 
@@ -794,8 +1056,8 @@ coordinates. Unpositioned entities stay in the list without an invented location
 configured extents it explicitly auto-fits a coordinate grid to known positions rather than
 clamping different coordinates onto an edge.
 World/viewpoint changes cancel pending reads and clear drafts, focus selection, and receipt state;
-late command responses cannot populate the new viewpoint. This is per-action refresh, not yet
-cross-client continuous updates.
+late command responses cannot populate the new viewpoint. Local actions trigger a refresh.
+The visible console also polls every 2.5 seconds for changes made by other clients.
 
 ## Dungeon Master workflow
 
@@ -924,8 +1186,8 @@ entity set and return `BattlefieldControlInput` values for translation into thes
 commands. Camera mode does not grant event or entity visibility. See
 [Battlefield control modes and renderer hooks](BATTLEFIELD_CONTROL_AND_RENDERER_HOOKS.md).
 
-The acting actor is never taken from the request. A browser session always acts as the actor its
-account owns, so `actor_id` may be omitted; sending a different one is rejected with
+The server derives a browser user's actor from the signed-in account.
+Browsers may omit `actor_id`. Sending a different one is rejected with
 `permission_denied`. Only the operator token may name another actor, through the request body or
 `X-TTDM-Actor-ID`, because automation has no account of its own. The same rule governs every route
 that resolves authority or visibility from an actor: `GET /api/v2/events`,
@@ -1382,7 +1644,7 @@ GET      /api/v2/reports/{report_id}
 POST     /api/v2/trials/compare
 ```
 
-Calibration is deliberately two-step:
+Registering a calibrated version requires three calls.
 
 1. `POST /api/v2/calibration/compare` creates a proposal from synthetic metrics and versioned
    evidence.
@@ -1539,7 +1801,8 @@ choices are eligible for the existing human preference profiles.
 controller status for the body owner or a world-scoped `mind.write.all` operator. An unconfigured
 body returns `control: null`; use expected epoch zero for its first handoff.
 
-`POST` to the same path accepts only:
+This example posts an AUTONOMOUS handoff to the same path. A HUMAN handoff can also
+include the optional `disconnect_after_seconds` setting described below.
 
 ```json
 {
@@ -1805,8 +2068,9 @@ every sentence: generated text remains fallible testimony and creates no automat
 or canonical facts beyond the act of speaking.
 
 Private receipts add `dialogue.status` (GENERATED/FALLBACK), source-event references, output hash,
-configured model and prompt version `character-dialogue-1.0.0`. They store no endpoint/key or full
-prompt. Exact retries/restart return the frozen receipt without another HTTP call. Synthetic
+configured model and the prompt version used for that reply (currently `character-dialogue-1.3.0`).
+Receipts omit the endpoint, key and full prompt. Exact retries after restart return the
+frozen receipt without another HTTP call. Synthetic
 speech never trains human evidence. Outages do not retry within a decision; request a new key
 after recovery for fresh generation. Existing budgets, projection barriers and epoch fences apply.
 Generation is serialized within proposal creation and bounded by timeout; slow providers can delay
@@ -1836,8 +2100,11 @@ to request later lines from the same scope. A cursor outside that scope returns 
 Each entry has a stable `narration_id`, `source_event_id`, timestamp, and rendering `version`.
 Viewpoint entries include the `source_observation_id`. Speech is quoted as testimony. With
 durable asynchronous projection, a witnessed event becomes eligible after its observation is
-projected. When consuming a stream, read the latest window again if a newly projected line may
-have an event earlier than your saved cursor.
+projected. A late projection can precede a saved cursor. Keep earlier cursors for the same
+run and audience. Resume from a still-authorized cursor before the gap and page forward,
+deduplicating on `narration_id`. Reading the latest window alone misses a line if 32 newer
+lines are already eligible. Without a suitable earlier cursor, use an authorized event history
+to investigate the gap. This endpoint alone cannot guarantee complete backfill.
 
 `GET /api/v2/worlds/{world_id}/branches/{branch_id}/narration/{narration_id}` retrieves a
 retained entry for the requesting actor under current world and viewpoint permissions. Both
@@ -2161,7 +2428,7 @@ current `expected_version` as usual. Existing life plans without this field reta
 }
 ```
 
-This is the nested `planning` value, not a standalone command. Configure 1–8 unique lowercase
+This fragment belongs inside `life` and already includes the `planning` key. Configure 1–8 unique lowercase
 goal IDs (letters, digits and underscores; start with a letter, at most 40 characters), WEED or
 REST kinds, local same-elevation destinations, daily durations of 1–86400 seconds, priorities
 1–100 and a 10–3600 second retry interval. These are intentions, not guaranteed outcomes. The

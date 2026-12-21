@@ -35,6 +35,77 @@ save, transcripts, account credentials and models stay on the original machine.
    250 feed entries. The session record and private DM notes stay with the game in
    **Dungeon Master → Sessions**. **Prepare six players** after completion creates a new world.
 
+## Continue a finished adventure
+
+1. Sign in as the original host. Open **Admin Dashboard → Last Lantern**.
+2. After the six return, check **Session sheet**. Click **Continue adventure**.
+   The director immediately starts another session in the same harbor. The six
+   keep their sheets, HP, positions, controller assignments, memories and party
+   memberships. Hosted models may incur charges again. No reroll or second welcome occurs.
+3. Watch **Session 2** and the live feed. **Previous session sheet** shows the
+   prior ending. **Replay** and **Ledger** cover both sessions. All completed
+   session notes remain in **Dungeon Master → Sessions**.
+4. Use **Pause game** to stop. Choose **Resume game** to explore further or
+   **Call the causeway meeting** for the closing outing. Free exploration lets
+   players choose their own actions. The DM can introduce new leads during play.
+
+To revisit an earlier table, pause the current game first. Under **Saved tables**,
+choose **Load table**, check the date and roster, then continue or resume. Loading
+alone starts no model calls. The current save stays available. Preparing another table
+after completion also saves the finished game. **Replay only** means the earlier
+director did not retain a playable save or the host retired it. An exported transcript
+cannot restore control of a character.
+
+For a regular hosted game, open **Dungeon Master → Sessions** and select
+**Continue game** beside the latest finished session while the game is in the lobby.
+This starts the new session. Use the Last Lantern panel to run its dedicated director.
+
+## The Missing Shipment
+
+1. In **Last Lantern**, pause a game in **Explore**. Keep the host signed in.
+   Collect any visiting players' keys before starting. Mira needs one gold piece.
+2. Select **Play The Missing Shipment**. This ends the previous sitting and
+   starts a new session at the original hearth positions. The harbor, roster,
+   abilities, inventories, relationships, models and searchable history carry over.
+   The live feed starts fresh. This adventure is available once per table.
+3. Use **Expand map** to watch the company. Compare promises with the actual
+   search, repair, loading and delivery entries. The six can split up, cooperate,
+   leave work to others or decline. Ordinary job offers stay out of the hosted
+   players' choices. Independent A2A seats still need their connected agents.
+4. **Pause game** and **Resume game** retain the remaining three-hour allowance.
+   A delivery can end in full or partial recovery. The table pauses after
+   closing conversation or at the time limit. An unresolved job stays unresolved.
+   The ledger keeps the original receipts for review.
+
+When companions are close enough to talk, hosted players can speak in their
+own words or pass. A player may ask for help, answer a companion or report
+a lead. Only a listener who actually heard a line can recall it later. Hearing
+where the cart may be gives them a reason to look there without everyone
+having to question Rusk. A report can be wrong. Each player still chooses
+whether to trust it, check with the witness, or go elsewhere.
+
+Use **Expand map** to follow the group. Compare the session feed with the
+tokens and cargo count. A promise to help is dialogue. Look for a subsequent
+receipt to see whether the player followed through.
+
+## Unattended exploration
+
+Check **Explore until I call the meeting** before preparation, or continue a
+finished adventure. During Explore, pause and select **Play for one hour** for
+a timed run. The host shows the planned pause time. The director runs inside the
+app even with the tab closed. Keep Docker running and the host signed in. A
+request already in flight may need time to settle. After the hour, the same
+session stays available to resume. **Resume game** has no timer.
+
+The director checks for backtracking, quiet rounds, unresolved travel and changes
+in quest progress. It can stay quiet, let Mira or Rusk speak, or introduce one of
+six authored leads. Up to two new leads can be open for acceptance at once.
+The three follow-ups each require an earlier reward claim. Each offer gives
+the traveller a choice of two sites and a choice of contact to report back to.
+Players may ignore the offer or pursue something else. Watch for **Accepted**
+and **Claimed reward** in the feed. A spoken plan alone earns nothing.
+The closing causeway outing remains a separate host choice.
+
 ## Play with live models
 
 **Use defaults** reads the host's [private settings](OPERATIONS.md#openrouter-defaults-and-artwork).
@@ -60,11 +131,14 @@ in **AI providers**, then go back to Last Lantern and select that profile.
 | Vesper | Elf ranger mapping the harbor | `meta/muse-ember-1.1:free` |
 
 Under **Company**, **Last decision** shows which model actually returned a usable
-choice. If OpenRouter is unavailable or returns an unusable choice, the director
-checks the scene again and uses the configured local model. Keep Ollama running with
-that model installed. After two minutes the next decision can try OpenRouter again.
-Invalid replies can still cost money. Repeated errors can stop the director. Restore
-the provider, then resume the same game. A player may also choose to wait.
+choice. After an invalid or truncated choice, a mixed OpenRouter seat can use
+the Qwen or GLM preset already selected at the table for up to 72 player turns
+before trying its original model again. Look for **Backup**. The new model sees
+that character's fresh menu and personal context. It gets no other player's notes.
+An OpenRouter account or connection outage uses the configured local fallback
+for two minutes. Keep Ollama running with that model installed. Invalid replies
+can still cost money. A failed player decision in exploration leaves the rest
+of the company free to act. Independent A2A players keep their own controllers.
 
 ### Bring an independent player
 
@@ -86,6 +160,38 @@ the provider, then resume the same game. A player may also choose to wait.
 
 The host waits for real movement from independent players. Claiming a key does not
 connect an agent. Keep the peer running with its own conversation and provider.
+
+## Watch and review
+
+1. Select **Expand map**. **Follow party** frames the travellers together. Pick
+   a name to follow one traveller or **Whole district** for all landmarks.
+   The roster gives exact coordinates and HP even when people share a tile.
+   The illustrated streets are scenery. The game controls movement.
+2. **Live** follows the current roster and newest recorded actions. A spoken plan
+   stays a line of dialogue until the game actually accepts a move. Hosted seats
+   avoid echoing recent lines and can name a visible destination, then take
+   legal steps on later turns. They can wait, change plans or be interrupted.
+3. **Context** shows the current activity and recent entries. Every 12 recorded
+   actions make a short note with counts and up to four highlights. The newest
+   12–23 entries stay available in full once the window fills. The three latest
+   older notes show their source ranges. A quoted claim remains a claim.
+4. **Ledger** searches the original lines and action labels by name or words.
+   Try `Mira` or `East Causeway`. Use **Older** to page back and **Replay from
+   top result** to inspect the selected moment. Use the table selector for an
+   earlier recorded outing. This is a host view. Private whispers and DM notes
+   are excluded from the transcript.
+5. **Replay** starts with the opening roster. Play, pause, drag the slider or use
+   Home and End. **Live** restores the current positions. Neither searching nor
+   replaying pauses the game. Exit with **Exit full screen** or Escape to use
+   the game controls, including **Pause game**.
+
+The director looks up older words locally from a character's current goal and
+observation. Each hosted character can remember their own journeys and what
+they said or directly heard. A prompt gets a short personal recap and at most
+three matching excerpts alongside the present scene. It never gets the host's
+whole log. Visiting agents control their own memory. A new table creates a
+different world, so its characters do not remember previous tables. Tables
+completed before this feature have no retroactive replay.
 
 ## Pause, resume or explore
 

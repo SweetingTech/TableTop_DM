@@ -1209,6 +1209,49 @@ class TabletopPortalService:
             )
             return finished
 
+    def continue_session(
+        self, actor: UserAccount, game_id: uuid.UUID, session_id: uuid.UUID
+    ) -> HostedSession:
+        """Append one playable successor. A late finish still refers to the closed row."""
+        with self.repository.game_write(game_id, actor.actor_id):
+            game = self._hosted(actor, game_id)
+            sessions = {s.session_id: s for s in self.repository.list_sessions(game_id)}
+            prior = sessions.get(session_id)
+            if prior is None:
+                raise KeyError(session_id)
+            if prior.status != "COMPLETED" or not prior.ended_at or not prior.started_at:
+                raise ValueError("a finished session is required")
+            successor = uuid.uuid5(session_id, "ttdm:continuation")
+            # A response can be lost after commit but before the host saves its checkpoint.
+            current = sessions.get(successor)
+            if current is not None:
+                if game.status == current.status == "LIVE" and not any(
+                    s.status == "LIVE" and s.session_id != successor for s in sessions.values()
+                ):
+                    return current
+                raise ValueError("that continuation is no longer live")
+            if game.status != "LOBBY" or any(
+                s.session_id != session_id
+                and (s.status == "LIVE" or (s.started_at and s.started_at >= prior.started_at))
+                for s in sessions.values()
+            ):
+                raise ValueError("continue only the latest finished session in a waiting game")
+            now = datetime.now(UTC)
+            row = HostedSession(
+                session_id=successor,
+                game_id=game_id,
+                title=f"Session {1 + sum(s.started_at is not None for s in sessions.values())}",
+                status="LIVE",
+                public_notes="",
+                dm_notes="",
+                started_at=now,
+                created_at=now,
+                updated_at=now,
+            )
+            self.repository.save_session(row, update=False)
+            self.repository.save_game(game.model_copy(update={"status": "LIVE", "updated_at": now}))
+            return row
+
     def _write_session(
         self, game_id: uuid.UUID, payload: dict[str, Any], session_id: uuid.UUID | None
     ) -> HostedSession:

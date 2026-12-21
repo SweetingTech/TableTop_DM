@@ -2,6 +2,12 @@
 
 ## Last Lantern host
 
+The Missing Shipment shares the opted-in host's existing private volume and
+requires no new service or migration. Its three-hour limit covers active play
+across pauses. Keep Docker running and the original hosting account signed in.
+Allow for two hosted player requests in flight. A stopped director can leave
+an unclaimed reward or undelivered crates. Check the ledger before resuming.
+
 Run `python scripts/manage.py start --lantern` to opt in for this launch. The manager
 sets `TTDM_LANTERN_ENABLED=1` and supplies a loopback `TTDM_A2A_PUBLIC_URL` if unset.
 For a desktop launcher that calls ordinary `start`, keep both settings in the host's
@@ -16,6 +22,19 @@ The signed-in administrator's cookie exists only in process memory. Back up this
 volume privately with PostgreSQL. Never copy its contents into a checkout or ticket.
 After restart the host must sign in and choose resume. Personal playtest folders are
 excluded from the Docker build.
+
+Each new Last Lantern table creates a private SQLite transcript index beside the
+checkpoint. Preserve older indexes if you want archived replays. Stop the stack
+for a consistent volume copy, including SQLite journal files. Keep disk space
+available for one frame and search entry per action. FTS5 ships in the Compose
+app's Python runtime. No extra model, network service or PostgreSQL migration
+is required for notes or search. A missing current index can be rebuilt from the
+original receipts on resume. Backups retain the original phase labels and archived tables.
+
+Preserve private `.save` files in the same directory. When switching tables the
+director parks the earlier checkpoint there, including the original seat grants.
+Never share these files as replays. An older recording with no private checkpoint
+can still be viewed. The transcript alone cannot reconnect the six controllers.
 
 ## Private AI provider settings
 
@@ -69,8 +88,9 @@ selected references. See the [mixed party guide](LAST_LANTERN.md#play-with-live-
 With a fallback model configured, an OpenRouter connection error, HTTP 401, 402, 403, 408, 429 or
 server error switches **subsequent** decisions on that profile to the host's Ollama
 endpoint for 120 seconds in that process. The next selection then tries OpenRouter again.
-The director also handles invalid hosted choices this way. It reads fresh state
-before asking the local model to decide. Other workflows retain their existing
+For an unusable decision on a mixed Last Lantern table, an OpenRouter seat can
+use its [configured backup](LAST_LANTERN.md#play-with-live-models) on a fresh turn.
+Other workflows retain their existing
 retry or deterministic fallback policy for the first failed decision.
 Provider tests and character reservations keep their requested model. The local endpoint
 receives no OpenRouter key. External A2A peers continue to run their own models.

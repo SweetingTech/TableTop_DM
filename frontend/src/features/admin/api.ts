@@ -18,32 +18,59 @@ export type ProviderSettingsData = {
 };
 
 const providers = "/admin/ai-providers";
-export type LanternAction = "new" | "prepare" | "start" | "pause" | "rally" | "retire";
+export type LanternAction = "new" | "prepare" | "start" | "hour" | "shipment" | "pause" | "rally" | "retire" | "continue" | "restore";
+export type Traveller = { name: string; hp: number; x: number; y: number };
+export type Receipt = {id: number; at: string; name: string; text: string; kind: string;
+  position?: {x:number; y:number}};
+export type LedgerLine = Receipt & {n:number; phase:string};
+export type Replay = {id:string; sites:Record<string, number[]>; total:number; opening:Traveller[];
+  events:(LedgerLine & {roster: Traveller[]})[]};
+export type LedgerPage = {items:LedgerLine[]; more:boolean};
 export type LanternState = {
   enabled: boolean;
   environment?: {router: boolean; dm: string; player: string; local: string};
-  audit?: Record<string,{model: string; runtime: "HOSTED_LLM" | "LOCAL_LLM"}>;
+  audit?: Record<string,{model: string; runtime: "HOSTED_LLM" | "LOCAL_LLM"; fallback?: boolean}>;
+  pause_at?: string;
+  shipment_started?: boolean;
   running: boolean;
   pending: string[];
   id?: string;
+  session?: string;
+  chapter?: number;
+  previous_sheet?: string;
   phase?: string;
   status?: string;
   seconds?: number;
   models?: Record<string, string>;
   errors?: Record<string, string>;
-  roster?: { name: string; hp: number; x: number; y: number }[];
-  feed?: { id: number; name: string; at: string; text: string; kind: string }[];
+  roster?: Traveller[];
+  feed?: Receipt[];
+  sites?: Record<string,number[]>;
+  entries?:number;
+  archives?:{id:string; created:string; entries:number; phase:string; saved?:boolean}[];
+  memory?:{recent:number; notes:{first:number; last:number; phase:string; counts:string; highlights:string[]}[]};
   sheet?: string;
 };
 const lantern = "/admin/lantern";
+
+export function replayLantern(replay:string, cursor:number, signal:AbortSignal) {
+  return apiRequest<Replay>(lantern + "?" + new URLSearchParams({replay,cursor:String(cursor)}),
+    {cache:"no-store",signal});
+}
+
+export function searchLantern(replay:string, q:string, before:number, signal:AbortSignal) {
+  return apiRequest<LedgerPage>(lantern + "/search",
+    {method:"POST", body:JSON.stringify({table:replay,query:q,before}),cache:"no-store",signal});
+}
 
 export function getLantern(signal: AbortSignal) {
   return apiRequest<LanternState>(lantern, { cache: "no-store", signal });
 }
 
-export function controlLantern(action: LanternAction, table = "", models?: Record<string,string>, free?: boolean) {
+export function controlLantern(action: LanternAction, table = "", models?: Record<string,string>, free?: boolean,
+  session?: string, target?: string) {
   return apiRequest<LanternState>(lantern, {
-    method: "POST", cache: "no-store", body: JSON.stringify({action, table, models, free}),
+    method: "POST", cache: "no-store", body: JSON.stringify({action, table, models, free, session, target}),
   });
 }
 
