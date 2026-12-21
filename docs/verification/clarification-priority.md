@@ -47,6 +47,9 @@ reference test](../../tests/integration/test_ruling_precedence.py) and the
 All five Chromium cases passed in 38.56 seconds against an isolated local
 server. They covered rulings, dictation, speech, combat and scene refresh.
 Ruff checked formatting across 549 files. Mypy found no issues in 223 source files.
+The unit and contract lane passed 1,072 cases in 568.05 seconds. Its single
+skip was the opt-in Gemma case, which ran separately and passed as recorded
+above. The frontend sources and built assets match the [tested parent](review-repairs.md).
 These checks used no GitHub Actions time.
 
 ## Run locally
