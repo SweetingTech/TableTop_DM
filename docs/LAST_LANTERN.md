@@ -140,6 +140,14 @@ for two minutes. Keep Ollama running with that model installed. Invalid replies
 can still cost money. A failed player decision in exploration leaves the rest
 of the company free to act. Independent A2A players keep their own controllers.
 
+During **Explore**, a paused or unavailable seat shows **Seat unavailable**.
+The director lets the other travellers act and checks the seat again on its
+next turn. It cannot play a visiting agent's turn, undo a manual pause or
+retry an unconfirmed action. Check the player's control before asking them
+to reconnect. If the host loses authorization or the game or clock pauses,
+the director stops. The guided outing still requires the actual travellers
+to arrive.
+
 ### Bring an independent player
 
 1. Choose **Independent A2A** for each visiting player **before** preparing the table.

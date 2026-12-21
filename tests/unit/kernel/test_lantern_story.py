@@ -10,11 +10,11 @@ import pytest
 from cognition.outing import Site, Traveller
 from domains.tabletop.quests.contracts import ConfigureQuest
 from kernel.api.lantern import Host
-from kernel.lantern.director import alternate, choose, direct, turn
+from kernel.lantern.director import alternate, choose, direct, run, step, turn
 from kernel.lantern.game import CAST, FOE, fresh, identity
 from kernel.lantern.records import Scene
 from kernel.lantern.story import LEADS, pacing, possibilities
-from kernel.lantern.transport import Pending
+from kernel.lantern.transport import HostError, Pending
 
 pytestmark = pytest.mark.unit
 
@@ -163,6 +163,118 @@ def test_model_backup_requires_fresh_menu_and_recovers_primary(play, monkeypatch
     for profile in ("peer", "rules", "env:ollama", str(uuid4())):
         s["models"]["Nera"] = profile
         assert alternate(s, "Nera") is None
+
+
+@pytest.mark.parametrize("problem", ["manual", "changed", "declined", "offline", "hosted"])
+def test_exploration_keeps_rotating_without_playing_for_a_missing_seat(play, monkeypatch, problem):
+    s, scene, api = play
+    s["scope"] = dict(world_id="world", branch_id="branch", run_id="run")
+    s["seats"] = {"Nera": {"entity": "n"}, "Torren": {"key": "torren"}}
+    s["models"]["Nera"] = "peer"
+    control = dict(driver="A2A", mode="PAUSED", last_error="manual")
+    if problem == "changed":
+        # The control projection omits driver when there is no A2A grant.
+        del control["driver"]
+    if problem == "hosted":
+        s["models"]["Nera"] = "rules"
+        s["seats"]["Nera"]["key"] = "nera"
+    auth = api.call.return_value
+
+    def request(method, path):
+        assert method == "GET"
+        if path == "/auth/session":
+            return auth
+        if problem == "declined":
+            raise HostError("private diagnostic")
+        if problem == "offline":
+            raise OSError("private diagnostic")
+        return {"control": control}
+
+    api.call.side_effect = request
+    action = "Try to take one step east"
+    view = dict(
+        actions=[action],
+        speech_actions=[],
+        turn="torren-menu",
+        scene=dict(
+            identity=dict(name="Torren"),
+            surroundings=[dict(reference="self", position={"x": 0, "y": 0})],
+        ),
+    )
+    api.peer.side_effect = ([Pending()] if problem == "hosted" else []) + [
+        view,
+        dict(accepted=True, turn="torren-menu", action=action),
+    ]
+    monkeypatch.setattr("kernel.lantern.director.direct", Mock())
+    decide = Mock(return_value=("MOVE east", ""))
+    monkeypatch.setattr("kernel.lantern.director.choose", decide)
+    saved = []
+    stop = Event()
+
+    def save():
+        saved.append(json.loads(json.dumps(s)))
+        if len(saved) == 2:
+            stop.set()
+
+    run(s, api, lambda: scene, Mock(), save, stop)
+    assert [frame["turn"] for frame in saved] == [19, 20]
+    assert "Seat unavailable" in saved[0]["errors"]["Nera"]
+    assert "private diagnostic" not in json.dumps(saved)
+    assert [call.args[1] for call in decide.call_args_list] == ["Torren"]
+    assert [(c.args[0], c.args[1]["op"]) for c in api.peer.call_args_list] == (
+        ([("nera", "observe")] if problem == "hosted" else [])
+        + [("torren", "observe"), ("torren", "act")]
+    )
+    assert api.peer.call_args.args[1]["turn"] == "torren-menu"
+    if problem != "hosted":
+        s["turn"] = 24
+        api.call.side_effect = None
+        api.call.return_value = dict(control=dict(driver="A2A", mode="AUTONOMOUS"))
+        step(s, api, lambda: scene, Mock(), Mock(), Event())
+        assert "Nera" not in s["errors"] and s["models"]["Nera"] == "peer"
+        decide.assert_called_once()
+
+
+def test_declined_continuation_does_not_retry_or_take_over_peer(play, monkeypatch):
+    s, scene, api = play
+    s["models"]["Nera"] = "peer"
+    s["scope"] = dict(world_id="world", branch_id="branch", run_id="run")
+    s["seats"] = {"Nera": {"entity": "n", "user": "visitor"}}
+    monkeypatch.setattr("kernel.lantern.director.direct", Mock())
+    control = dict(
+        driver="A2A",
+        mode="PAUSED",
+        last_error="step_limit",
+        step=10,
+        max_steps=10,
+        epoch=7,
+        next_due="2020-01-01T00:00:00+00:00",
+    )
+    api.call.side_effect = [{"control": control}, HostError("conflict"), api.call.return_value]
+    with pytest.raises(Pending):
+        step(s, api, lambda: scene, Mock(), Mock(), Event())
+    assert [c.args for c in api.call.call_args_list if c.args[0] == "POST"] == [
+        ("POST", "/dm/games/game/ai-players/visitor/continue", {"expected_epoch": 7})
+    ]
+    assert s["turn"] == 19 and "Nera" in s["errors"]
+    api.peer.assert_not_called()
+
+
+def test_seat_renewal_cannot_hide_rejected_host_or_skip_required_travel(play, monkeypatch):
+    s, scene, api = play
+    s["models"]["Nera"] = "peer"
+    s["scope"] = dict(world_id="world", branch_id="branch", run_id="run")
+    s["seats"] = {"Nera": {"entity": "n"}}
+    monkeypatch.setattr("kernel.lantern.director.direct", Mock())
+    api.call.side_effect = [HostError("seat"), HostError("host")]
+    with pytest.raises(HostError, match="host"):
+        step(s, api, lambda: scene, Mock(), Mock(), Event())
+    s.update(phase="Outward", turn=0)
+    api.call.side_effect = HostError("required")
+    with pytest.raises(HostError, match="required"):
+        step(s, api, lambda: scene, Mock(), Mock(), Event())
+    api.peer.assert_not_called()
+    assert not s["errors"]
 
 
 def test_timer_is_server_owned_pauses_game_and_can_resume(play, tmp_path, monkeypatch):

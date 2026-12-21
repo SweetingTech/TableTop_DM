@@ -70,6 +70,20 @@ for each seat and verify six return receipts in the sheet. A completed trip alon
 does not establish which models answered. Use the provider failure tests in
 `tests/unit/kernel/test_lantern.py` for offline recovery coverage.
 
+For the independent-seat check, start a separate empty loopback Last Lantern
+installation. Use the base URL and password settings above, set
+`TTDM_LANTERN_RECOVERY_E2E=1` and run
+`uv run python -m pytest -m e2e -s tests/e2e/test_lantern_recovery.py`.
+The browser prepares six seats, reserves Nera for a synthetic A2A visitor
+and pauses that controller through the host API. It checks the warning, all
+five other seats getting turns and the director returning to Nera. At least
+two companions must commit actions. The report lists anyone scheduled without
+a receipt separately. Nera must remain paused on the same epoch when the host
+pauses the table. Use a fresh installation for each run. For live local
+decisions, set `TTDM_OLLAMA_FALLBACK_MODEL` on the server and
+`TTDM_LANTERN_TEST_LOCAL=1` in the test process. The DM, Torren and Cinder
+must record local decisions. The other three use Rules.
+
 ## Hosted outings
 
 Run `uv run python -m pytest tests/unit/cognition/test_outing.py tests/unit/cognition/test_character_actions.py tests/unit/kernel/test_agent_play.py`

@@ -1,5 +1,8 @@
 # Changelog
 
+- Last Lantern exploration continues when one player pauses or loses seat
+  access. The host sees a warning and visiting agents retain their own turns.
+
 - The AI DM now asks for missing decisions before using an applicable book
   rule. A clear attempt can still use the book's ability and difficulty.
   Existing rulings retain their original prompt version.
