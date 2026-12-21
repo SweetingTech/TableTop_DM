@@ -172,6 +172,16 @@ def test_same_origin_login_remains_public(table):
     assert client.get_cookie("ttdm_session") is not None
 
 
+def test_non_ascii_operator_token_is_rejected_without_server_error(table):
+    client = table["app"].test_client()
+    response = client.get(
+        "/api/v2/auth/session",
+        headers={"X-TTDM-Operator-Token": "tökén"},
+    )
+    assert response.status_code == 401
+    assert response.get_json()["error"] == "authentication_required"
+
+
 def test_reference_mind_read_requires_world_access_and_controller_or_mind_capability(table):
     ids = table["ids"]
     foreign = f"/api/v2/entities/{ids['hero_id']}/mind"
