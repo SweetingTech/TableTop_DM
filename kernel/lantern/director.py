@@ -6,7 +6,8 @@ import hashlib
 import json
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from datetime import datetime
 from functools import partial
 
@@ -385,7 +386,7 @@ def renew(api: Table, s: Data, seat: Data) -> None:
     scope = s["scope"]
     root = f"/worlds/{scope['world_id']}/branches/{scope['branch_id']}/entities/{seat['entity']}"
     control = api.call("GET", root + "/control?run_id=" + scope["run_id"])["control"]
-    if not control or control["driver"] != "A2A":
+    if not control or control.get("driver") != "A2A":
         raise HostError("The seat changed hands. Check the player roster.")
     if control["mode"] != "PAUSED":
         return
@@ -408,6 +409,22 @@ def check_host(api: Table, s: Data) -> None:
         or user["actor_id"] != s["actor"]
     ):
         raise HostError("Sign in as the original hosting administrator.")
+
+
+@contextmanager
+def seat_access(api: Table, s: Data, name: str) -> Iterator[None]:
+    """Only an individual seat request can yield its slot during free play."""
+    try:
+        yield
+    except (HostError, OSError):
+        if s["phase"] != "Explore":
+            raise
+        # Renewal also uses the host cookie. Never mask loss of host authority.
+        check_host(api, s)
+        s["errors"][name] = "Seat unavailable. Check player control. The group can continue."
+        s["status"] = f"Waiting for {name} · Explore"
+        # No takeover or resend. The next rotation starts with a fresh read.
+        raise Pending() from None
 
 
 def options_for(view: Data, phase: str, name: str) -> tuple[list[str], str, tuple[str, str]]:
@@ -512,11 +529,12 @@ def turn(
     recall: Callable[[str, str], list[Data]] | None = None,
 ) -> bool:
     seat = s["seats"][name]
-    try:
-        view = api.peer(seat["key"], {"op": "observe"})
-    except Pending:
-        renew(api, s, seat)
-        raise
+    with seat_access(api, s, name):
+        try:
+            view = api.peer(seat["key"], {"op": "observe"})
+        except Pending:
+            renew(api, s, seat)
+            raise
     card = view["scene"]["identity"]
     if card["name"] != name:
         raise HostError("The bound character changed.")
@@ -589,12 +607,13 @@ def turn(
     check_host(api, s)
     if stop.is_set():
         raise Pending()
-    try:
-        result = api.peer(seat["key"], payload)
-    except Pending:
-        if exploring and payload["action"].startswith("Try to take one step "):
-            seat["blocked"] = dict(origin=context["position"], step=payload["action"])
-        raise
+    with seat_access(api, s, name):
+        try:
+            result = api.peer(seat["key"], payload)
+        except Pending:
+            if exploring and payload["action"].startswith("Try to take one step "):
+                seat["blocked"] = dict(origin=context["position"], step=payload["action"])
+            raise
     if (
         result.get("turn") != view["turn"]
         or result.get("action") != payload["action"]
@@ -772,7 +791,9 @@ def step(
     if s["models"][name] == "peer":
         # Never decide for a visiting agent, including while it is disconnected.
         if phase in ("Explore", "Outward", "Return"):
-            renew(api, s, s["seats"][name])
+            with seat_access(api, s, name):
+                renew(api, s, s["seats"][name])
+            s["errors"].pop(name, None)
         s["status"] = f"Waiting for {name} via A2A · {phase}"
         if phase not in ("Outward", "Return", "Explore"):
             s["markers"][str(len(s["markers"]))] = name

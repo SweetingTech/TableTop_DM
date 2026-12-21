@@ -1,0 +1,223 @@
+{
+  "tested_source": "52191c7349d551f0f6285cd2a2965991af61e2a2",
+  "base": "d3f7b0ad9bcd0d57c497d80d4cfb75d1007de9d4",
+  "file_sha256": {
+    "kernel/lantern/director.py": "46409d655b66a033ca192e098af5a4b936093035df3712de50607fddd03efc9f",
+    "tests/unit/kernel/test_lantern_story.py": "b4aa5c353f2c10f1282fcb37b3b5d72f3caf51e202d4b0befd3ebed3a580fa9c",
+    "tests/e2e/test_lantern_recovery.py": "b8a634490d0ae82b12e5ed62004d7a80c972bbfd805759b2c96dfa00f36466a3",
+    "tests/unit/kernel/test_lantern.py": "a7bd3df797ddf66aff542a5f34db648016f0257c64148953ceedeb06a4c5d843",
+    "tests/integration/test_agent_play.py": "b01acb838f97bc4ce172fbd5c3c11fa9ffd88b3cb871a944d704c7af37774eff"
+  },
+  "commands": {
+    "uv run ruff check .": "All checks passed!",
+    "uv run ruff format --check .": "551 files already formatted",
+    "uv run mypy kernel persona cognition population experiments domains identity infra main.py": "Success: no issues found in 223 source files",
+    "uv run python -m pytest -m \"unit or contracts\" tests": "1079 passed, 1 skipped, 382 deselected in 520.42s (0:08:40)",
+    "uv run python -m pytest tests/unit/kernel/test_lantern_story.py tests/unit/kernel/test_lantern.py tests/unit/kernel/test_lantern_ledger.py tests/unit/kernel/test_shipment.py tests/unit/cognition/test_expedition.py": "84 passed in 12.17s",
+    "uv run python -m pytest -m integration tests/integration/test_agent_play.py": {
+      "postgres_16_16_utc": "7 passed in 144.56s (0:02:24)",
+      "postgres_16_16_eastern": "1 failed, 6 passed in 143.75s (0:02:23)",
+      "difference": "Equivalent UTC and Eastern instants serialized differently on session continuation retry."
+    },
+    "npm --prefix frontend run lint": "exit 0",
+    "npm --prefix frontend run test": "Tests  101 passed (101)",
+    "npm --prefix frontend run build": "583ms"
+  },
+  "targeted_passes": [
+    {
+      "suite": "tests.unit.kernel.test_lantern_story",
+      "test": "test_pacing_distinguishes_retracing_progress_and_quiet",
+      "duration_seconds": 0.002
+    },
+    {
+      "suite": "tests.unit.kernel.test_lantern_story",
+      "test": "test_dm_can_offer_but_never_move_accept_or_resolve_for_anyone",
+      "duration_seconds": 0.001
+    },
+    {
+      "suite": "tests.unit.kernel.test_lantern_story",
+      "test": "test_quiet_or_invalidated_decision_cannot_mutate_world[wait]",
+      "duration_seconds": 0.001
+    },
+    {
+      "suite": "tests.unit.kernel.test_lantern_story",
+      "test": "test_quiet_or_invalidated_decision_cannot_mutate_world[stop]",
+      "duration_seconds": 0.001
+    },
+    {
+      "suite": "tests.unit.kernel.test_lantern_story",
+      "test": "test_quiet_or_invalidated_decision_cannot_mutate_world[changed]",
+      "duration_seconds": 0
+    },
+    {
+      "suite": "tests.unit.kernel.test_lantern_story",
+      "test": "test_mid_cue_restart_reuses_offer_and_exact_speech",
+      "duration_seconds": 0.001
+    },
+    {
+      "suite": "tests.unit.kernel.test_lantern_story",
+      "test": "test_model_backup_requires_fresh_menu_and_recovers_primary",
+      "duration_seconds": 0.001
+    },
+    {
+      "suite": "tests.unit.kernel.test_lantern_story",
+      "test": "test_exploration_keeps_rotating_without_playing_for_a_missing_seat[manual]",
+      "duration_seconds": 0.802
+    },
+    {
+      "suite": "tests.unit.kernel.test_lantern_story",
+      "test": "test_exploration_keeps_rotating_without_playing_for_a_missing_seat[changed]",
+      "duration_seconds": 0.807
+    },
+    {
+      "suite": "tests.unit.kernel.test_lantern_story",
+      "test": "test_exploration_keeps_rotating_without_playing_for_a_missing_seat[declined]",
+      "duration_seconds": 0.806
+    },
+    {
+      "suite": "tests.unit.kernel.test_lantern_story",
+      "test": "test_exploration_keeps_rotating_without_playing_for_a_missing_seat[offline]",
+      "duration_seconds": 0.809
+    },
+    {
+      "suite": "tests.unit.kernel.test_lantern_story",
+      "test": "test_exploration_keeps_rotating_without_playing_for_a_missing_seat[hosted]",
+      "duration_seconds": 0.806
+    },
+    {
+      "suite": "tests.unit.kernel.test_lantern_story",
+      "test": "test_declined_continuation_does_not_retry_or_take_over_peer",
+      "duration_seconds": 0.001
+    },
+    {
+      "suite": "tests.unit.kernel.test_lantern_story",
+      "test": "test_seat_renewal_cannot_hide_rejected_host_or_skip_required_travel",
+      "duration_seconds": 0.001
+    },
+    {
+      "suite": "tests.unit.kernel.test_lantern_story",
+      "test": "test_timer_is_server_owned_pauses_game_and_can_resume",
+      "duration_seconds": 0.076
+    },
+    {
+      "suite": "tests.unit.kernel.test_lantern",
+      "test": "test_director_never_plays_for_disconnected_peer",
+      "duration_seconds": 0.001
+    },
+    {
+      "suite": "tests.unit.kernel.test_lantern",
+      "test": "test_openrouter_outage_requires_fresh_decision_without_key_leak[401]",
+      "duration_seconds": 0.005
+    },
+    {
+      "suite": "tests.unit.kernel.test_lantern",
+      "test": "test_openrouter_outage_requires_fresh_decision_without_key_leak[402]",
+      "duration_seconds": 0.004
+    },
+    {
+      "suite": "tests.unit.kernel.test_lantern",
+      "test": "test_openrouter_outage_requires_fresh_decision_without_key_leak[403]",
+      "duration_seconds": 0.004
+    },
+    {
+      "suite": "tests.unit.kernel.test_lantern",
+      "test": "test_openrouter_outage_requires_fresh_decision_without_key_leak[404]",
+      "duration_seconds": 0.005
+    },
+    {
+      "suite": "tests.unit.kernel.test_lantern",
+      "test": "test_openrouter_outage_requires_fresh_decision_without_key_leak[429]",
+      "duration_seconds": 0.004
+    },
+    {
+      "suite": "tests.unit.kernel.test_lantern",
+      "test": "test_openrouter_outage_requires_fresh_decision_without_key_leak[503]",
+      "duration_seconds": 0.004
+    }
+  ],
+  "chromium": {
+    "command": "uv run python -m pytest -m e2e -s tests/e2e/test_lantern_recovery.py",
+    "setup": "Fresh loopback PostgreSQL 16.16 (UTC), local threaded app, public admin controls, no remote models. Initial two runs counted waits or receipts, repeat additionally requires revisiting the paused seat and distinguishes scheduling from committed actions.",
+    "rules": {
+      "metrics": {
+        "after_warning": [
+          "Cinder",
+          "Lark",
+          "Serev",
+          "Torren",
+          "Vesper"
+        ],
+        "host_pause": true,
+        "ledger_after": 22,
+        "ledger_before": 8,
+        "local_decisions": {},
+        "map_visible": true,
+        "page_errors": 0,
+        "player_events": 12,
+        "visitor_actions": 0,
+        "visitor_mode": "PAUSED",
+        "visitor_unchanged": true,
+        "waited_without_action": []
+      },
+      "result": "1 passed in 170.99s (0:02:50)"
+    },
+    "gemma3_4b": {
+      "metrics": {
+        "after_warning": [
+          "Cinder",
+          "Lark",
+          "Serev",
+          "Torren",
+          "Vesper"
+        ],
+        "host_pause": true,
+        "ledger_after": 29,
+        "ledger_before": 8,
+        "local_decisions": {
+          "Cinder": 2,
+          "DM": 5,
+          "Torren": 4
+        },
+        "map_visible": true,
+        "page_errors": 0,
+        "player_events": 17,
+        "visitor_actions": 0,
+        "visitor_mode": "PAUSED",
+        "visitor_unchanged": true,
+        "waited_without_action": []
+      },
+      "result": "1 passed in 211.94s (0:03:31)"
+    },
+    "repeat": {
+      "metrics": {
+        "after_warning": [
+          "Lark",
+          "Serev",
+          "Torren",
+          "Vesper"
+        ],
+        "host_pause": true,
+        "ledger_after": 12,
+        "ledger_before": 7,
+        "local_decisions": {
+          "Cinder": 1,
+          "DM": 3,
+          "Torren": 2
+        },
+        "map_visible": true,
+        "page_errors": 0,
+        "player_events": 4,
+        "scheduled_without_receipt": [
+          "Cinder"
+        ],
+        "visitor_actions": 0,
+        "visitor_mode": "PAUSED",
+        "visitor_revisited": true,
+        "visitor_unchanged": true
+      },
+      "result": "1 passed in 116.76s (0:01:56)"
+    }
+  },
+  "hosted_requests": 0,
+  "github_test_reruns": 0
+}
