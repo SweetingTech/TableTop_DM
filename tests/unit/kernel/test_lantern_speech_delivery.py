@@ -185,3 +185,39 @@ def test_distant_footsteps_do_not_change_audible_group_until_someone_joins():
     assert company.reaffirm(old, fresh, "say") == "say"
     fresh["scene"]["surroundings"][-1]["position"]["x"] = 9
     assert company.reaffirm(old, fresh, "say") is None
+
+
+def test_closing_words_never_offer_a_trip_after_the_final_turn(monkeypatch):
+    view, api = player_view(), Mock()
+    view["scene"].pop("shipment")
+    view["scene"]["heard_speech"] = []
+    view["scene"]["destinations"] = [
+        dict(
+            key="inn",
+            name="Last Lantern Hearth",
+            x=4,
+            y=2,
+            steps=view["actions"],
+            here=False,
+            continuing=False,
+        )
+    ]
+    api.peer.side_effect = [
+        view,
+        dict(accepted=True, turn=view["turn"], action=view["speech_actions"][0]),
+    ]
+    monkeypatch.setattr(company, "check_host", Mock())
+    pick = Mock(return_value=("say", "Thank you, Lark."))
+    monkeypatch.setattr(company, "choose", pick)
+    state = dict(
+        seats={"Nera": dict(key="test")},
+        oil=dict(paid=True),
+        models={"Nera": "hosted"},
+        turn=1,
+        errors={},
+    )
+    result = company.company_turn(state, "Nera", api, Mock(), Event(), Mock(), Interactions())
+    ctx = pick.call_args.args[2]
+    assert ctx["discussion"] == "supper" and not ctx.get("possible_next_actions")
+    assert result.reflected and state["oil"]["speech_committed"] == 1
+    assert "follow_up" not in state["seats"]["Nera"]

@@ -724,7 +724,10 @@ def company_turn(
             if s["models"][name] != "rules":
                 if ctx.get("overheard_lead") and not ctx["job"].get("witness"):
                     oil["heard_lead"] = True
-                offer_follow_up(ctx, opts)
+                # A closing reply is this player's last turn. Travel remains a
+                # current choice, but a scheduled second action cannot run.
+                if not closing:
+                    offer_follow_up(ctx, opts)
                 if ctx.get("discussion"):
                     oil["speech_offered"] = 1
                     opts = ["say", "PASS"]
@@ -772,7 +775,8 @@ def company_turn(
             return Result(s, 0.25)
         if action == "say":
             finish_exchange(seat, ctx)
-            retain_follow_up(seat, view, ctx, words)
+            if not closing:
+                retain_follow_up(seat, view, ctx, words)
             if "follow_up" in seat:
                 oil["promised"] = 1
         if follow:

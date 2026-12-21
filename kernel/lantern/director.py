@@ -77,10 +77,11 @@ def propose(
                 "Keep earlier speakers' requests separate. If you reply, respond to "
                 "that person's question using only what you know. You may pass."
             )
-        if context["discussion"] == "supper":
+        if context["discussion"] in ("supper", "reply-supper"):
             guide += (
-                " The work is over. You may share a personal moment with a companion, "
-                "respond to what they said or simply rest. No new assignments."
+                " The delivery is over. This is your closing remark. You may reflect "
+                "on your experience, respond to a nearby companion or simply pass. "
+                "Use your actual location. Don't reopen the search or promise new work."
             )
     follow = context.get("possible_next_actions", [])
     if follow:

@@ -112,8 +112,9 @@ when the audience, speech, danger and relevant facts stay the same. A new
 voice or a departing listener can require another decision. Every submission
 still needs the game's current authorized turn. Leaving trading distance
 alone does not invalidate a conversation. Physical work still requires its
-own reach and eligibility checks. At supper each character can
-respond or decline, then rest while the others finish.
+own reach and eligibility checks. At supper each character can respond or
+decline, then rest while the others finish. A closing remark cannot schedule
+a second action after that character's final turn.
 
 For diagnostics, the private session save counts stale drafts
 (`speech_stale`, `dm_stale`), failed routes during conversation
