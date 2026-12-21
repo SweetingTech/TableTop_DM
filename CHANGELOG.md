@@ -1,5 +1,9 @@
 # Changelog
 
+- The AI DM now asks for missing decisions before using an applicable book
+  rule. A clear attempt can still use the book's ability and difficulty.
+  Existing rulings retain their original prompt version.
+
 - Residents retain unanswered conversations and distinguish direct threats from
   warnings. Same-named actions retain separate targets. An unplaced creature waits.
   A waking witness needs a present body, a location and functioning senses.

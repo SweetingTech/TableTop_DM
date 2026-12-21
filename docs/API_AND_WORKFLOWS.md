@@ -44,6 +44,13 @@ or authorized controller can use these commands.
    An unavailable provider, revoked grant, paused world or moved participant
    may leave it pending. Withdraw stale requests before trying again.
 
+The AI DM asks about an unclear goal, method, required target or meaningful risk
+before it applies a matching rule. For example, if two seals are on the table
+and the player has yet to choose one, the DM should ask which one to examine.
+When the player specifies the seal and how they inspect it, a matching book rule
+can supply the ability and difficulty. The kernel rolls against the current sheet.
+See the [local model test](verification/clarification-priority.md).
+
 The console sends `ask_dm: true`. The command API defaults to manual rulings.
 An operator grant enables the worker to pick up outstanding opted-in attempts
 on that world's active canonical timeline. A private request sends its goal,

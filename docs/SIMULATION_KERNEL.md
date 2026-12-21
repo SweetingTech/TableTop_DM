@@ -12,6 +12,10 @@ live participant capabilities, visible conditions and voluntary help.
 choosing a follow-up for the player or applying the suggested action.
 Stored clarification and suggestion records must include the corresponding
 question or supported action before the player projection can read them.
+The `adjudicate-2` prompt prioritizes unresolved player decisions over a matching
+rule. Language interpretation is model-dependent. The kernel enforces the typed
+result, so a clarification cannot include a roll or apply a separate action.
+Historical `adjudicate-1` source records remain valid for replay.
 
 ## Perception and decision boundaries
 
