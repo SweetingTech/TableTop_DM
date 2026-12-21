@@ -102,8 +102,8 @@ def agent_card(origin: str) -> dict[str, Any]:
         "supportedInterfaces": [
             {"protocolBinding": "JSONRPC", "protocolVersion": "1.0", "url": origin + "/a2a"}
         ],
-        "securitySchemes": {"bearer": {"type": "http", "scheme": "bearer"}},
-        "security": [{"bearer": []}],
+        "securitySchemes": {"bearer": {"httpAuthSecurityScheme": {"scheme": "Bearer"}}},
+        "securityRequirements": [{"schemes": {"bearer": {"list": []}}}],
         "capabilities": {"streaming": False, "pushNotifications": False},
         "defaultInputModes": ["text/plain"],
         "defaultOutputModes": ["text/plain"],

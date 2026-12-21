@@ -1,5 +1,10 @@
 # Changelog
 
+- The A2A agent card declares bearer authentication with the A2A 1.0
+  `securitySchemes` and `securityRequirements` fields, so version 1.0
+  clients can discover that the `/a2a` endpoint requires a key. No
+  migration is required.
+
 - Last Lantern exploration continues when one player pauses or loses seat
   access. The host sees a warning and visiting agents retain their own turns.
 
