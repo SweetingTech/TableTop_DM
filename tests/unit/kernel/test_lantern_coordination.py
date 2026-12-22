@@ -49,6 +49,238 @@ def test_reports_are_personal_and_do_not_change_work_or_set_a_destination():
         assert ctx["destination"] == "Crossing"
 
 
+def test_settlement_retires_stale_requests_but_keeps_new_questions_and_receipts():
+    from kernel.lantern.intent import reconsider
+    from kernel.lantern.recall import focus, for_model
+
+    seat = {}
+    view = briefing()
+    job = view["scene"]["escort"]
+    job.update(stage="standoff", scouted="An armed group blocks the crossing.")
+    old = "Lark, can you negotiate?"
+    view["scene"]["heard_speech"][0]["text"] = old
+    ctx, _, _ = escort_plan(view, seat, "Lark", False)
+    share(ctx, seat)
+    assert ctx["question_for_you"] == old
+    seat.update(
+        follow_up=dict(name="Lark", words=old, escort_stage="standoff"),
+        answered=[dict(speaker="Torren", asked=old, you_said="Yes")],
+        travelling=True,
+        recent_lines=[old],
+    )
+    question = "Lark, wait here with me?"
+    view["scene"]["heard_speech"].append(dict(speaker="Torren", text=question))
+    job.update(
+        stage="crossing",
+        mustering=True,
+        outcome="negotiate",
+        witnessed_work=[dict(worker="Nera", completed="The road is still blocked.")],
+    )
+    ctx, opts, _ = escort_plan(view, seat, "Lark", False)
+    share(ctx, seat)
+    assert reconsider(seat, view, ctx, opts) is None
+    assert "travelling" not in seat
+    assert focus(ctx, seat) == question
+    prompt = for_model(ctx)
+    assert prompt["destination"] == "Crossing" and prompt["discussion"] == "muster"
+    assert old not in str(prompt) and "blocked" not in str(prompt)
+    assert prompt["companion_reports"] == [dict(speaker="Torren", text=question)]
+    assert seat["answered"][0]["asked"] == old
+    assert view["scene"]["heard_speech"][0]["text"] == old
+    ctx, _, _ = escort_plan(view, seat, "Lark", False)
+    assert ctx["question_for_you"] == question and len(ctx["heard"]) == 1
+    job.update(mustering=False)
+    ctx, _, _ = escort_plan(view, seat, "Lark", False)
+    assert ctx["destination"] == "Quay" and not ctx["heard"]
+    assert "question_for_you" not in ctx
+
+
+def test_a_separated_scout_does_not_learn_the_outcome_or_lose_a_report():
+    seat = {}
+    view = briefing()
+    ctx, _, _ = escort_plan(view, seat, "Lark", False)
+    share(ctx, seat)
+    job = view["scene"]["escort"]
+    del job["stage"], job["traveller_here"]
+    ctx, _, _ = escort_plan(view, seat, "Lark", False)
+    share(ctx, seat)
+    assert "settled" not in ctx["job"] and ctx["companion_reports"]
+    assert ctx["job"]["last_sighting"]["stage"] == "outbound"
+
+
+def test_arriving_at_the_quay_alone_is_not_completing_the_escort():
+    view = briefing()
+    job = view["scene"]["escort"]
+    job.update(stage="crossing", traveller_here={"x": 5, "y": 1}, mustering=False)
+    view["scene"]["surroundings"][0]["position"].update(x=5, y=4)
+    view["actions"].extend(["Try to take one step north", "Try to take one step south"])
+    ctx, options, _ = escort_plan(view, {}, "Lark", False)
+    assert ctx["escort_distance"] == 3
+    assert ctx["steps_toward_traveller"] == ["MOVE north"]
+    assert {"MOVE north", "MOVE south", "WAIT"} <= set(options)
+    assert "outside escort range" in ctx["goal"]
+    job["traveller_here"]["y"] = 2
+    assert escort_plan(view, {}, "Lark", False)[0]["escort_distance"] == 2
+    job["own"] = ["decline"]
+    assert "escort_distance" not in escort_plan(view, {}, "Lark", False)[0]
+    del job["stage"], job["traveller_here"]
+    job["own"] = ["join"]
+    assert "steps_toward_traveller" not in escort_plan(view, {}, "Lark", False)[0]
+
+
+def test_success_removes_the_old_itinerary_from_the_active_prompt_only():
+    view = briefing()
+    view["scene"]["escort"].update(stage="safe", outcome="negotiate")
+    seat = {"recent_work": ["Rally at the crossing for the last leg"]}
+    ctx, options, _ = escort_plan(view, seat, "Lark", False)
+    assert "Crossing" not in ctx["goal"] and "Quay" in ctx["goal"]
+    assert "route" not in ctx["job"] and ctx["recent_actions"] == []
+    assert "WAIT" in options and seat["recent_work"]
+    assert view["scene"]["escort"]["route"] == ["Inn", "Crossing", "Quay"]
+
+
+def test_arrivals_supersede_old_plans_even_when_a_line_is_rebound():
+    from kernel.lantern.coordination import obsolete_draft
+
+    view = briefing()
+    view["scene"]["escort"].update(stage="crossing", mustering=True)
+    here = view["scene"]["surroundings"][0]["position"]
+    words = "Vesper and Cinder are still on their way — we wait here a moment longer."
+    assert not obsolete_draft(view, words)
+    for name in ("Vesper", "Cinder"):
+        view["scene"]["surroundings"].append(dict(reference=name, name=name, position=here))
+    ctx, _, _ = escort_plan(view, {}, "Lark", False)
+    assert ctx["beside_you_now"] == ["Cinder", "Vesper"]
+    assert obsolete_draft(view, words)
+    assert obsolete_draft(view, "Captain, name your toll!")
+    for line in (
+        "Vesper and Cinder are on their way to the quay.",
+        "Vesper and Cinder were on their way.",
+        "Vesper, are you on your way?",
+        "Torren is still on his way.",
+        "We secured safe passage.",
+    ):
+        assert not obsolete_draft(view, line)
+    api = Mock()
+    s = dict(seats={"Lark": {}}, oil={})
+    assert not company.execute(s, api, "Lark", view, ("say", words), threading.Event())
+    api.peer.assert_not_called()
+    assert s["oil"] == {"speech_obsolete": 1} and "follow_up" not in s["seats"]["Lark"]
+    view["scene"]["escort"]["stage"] = "standoff"
+    assert not obsolete_draft(view, "Captain, name your toll!")
+
+
+def test_stranded_traveller_can_call_once_without_moving_anyone():
+    from cognition.outing import Site, Traveller
+    from kernel.lantern.game import ROYAL
+    from kernel.lantern.travel import cue
+
+    apart = Traveller(uuid4(), "Lark", Site("road", 5, 4), 10)
+    job = SimpleNamespace(stage="crossing", hold_until=10, members=lambda _: [apart.entity])
+    scene = SimpleNamespace(
+        convoy=job,
+        players={ROYAL: Traveller(uuid4(), ROYAL, Site("road", 5, 1), 10), "Lark": apart},
+        seconds=9,
+        recovering=set(),
+    )
+    save = {"history": ["escort-crossing"]}
+    assert cue(save, scene) is None
+    scene.seconds = 10
+    beat, ctx = cue(save, scene)
+    assert ctx["name"] == ROYAL and "Lark" not in str(ctx)
+    assert beat == "escort-separated"
+    save["history"].append(beat)
+    assert cue(save, scene) is None
+    save["history"].pop()
+    scene.players["Lark"] = Traveller(apart.entity, "Lark", Site("road", 5, 3), 10)
+    assert cue(save, scene) is None
+
+
+def test_slow_dm_never_blocks_seats_and_cannot_revive_an_old_scene(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from kernel.lantern.game import CAPTAIN, ROYAL
+
+    release = threading.Event()
+    stop = threading.Event()
+    started = threading.Event()
+
+    def slow(*args):
+        started.set()
+        assert release.wait(5)
+        return ("say", "Give her up!")
+
+    monkeypatch.setattr(company, "choose", slow)
+    api = Mock()
+    s = dict(oil={}, history=[], errors={}, id=uuid4().hex)
+    role = SimpleNamespace(ready=True, position=SimpleNamespace(x=5, y=-1))
+    scene = SimpleNamespace(
+        convoy=SimpleNamespace(stage="standoff"),
+        players={CAPTAIN: role, ROYAL: role},
+        recovering=set(),
+        heard={CAPTAIN: []},
+        seconds=10,
+    )
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        worker = company.CueWorker(pool)
+        args = s, scene, 12, Mock(), api, stop
+        try:
+            assert not worker.escort(*args) and started.wait(2)
+            assert not worker.escort(*args)
+            assert pool.submit(lambda: "seat").result(timeout=2) == "seat"
+            scene.convoy.stage = "crossing"
+        finally:
+            release.set()
+        worker.pending.result(timeout=2)
+        assert not worker.escort(*args)
+    assert s["oil"]["dm_superseded"] == 1
+    api.command.assert_not_called()
+
+
+@pytest.mark.parametrize("wait_out", [False, True])
+def test_only_volunteers_matter_and_no_straggler_can_trap_the_group(wait_out):
+    from cognition.outing import Site, Traveller
+    from kernel.lantern import travel
+    from kernel.lantern.game import EAST, ROYAL, SITES
+
+    here = Site("road", *SITES[EAST])
+    far = Site("road", 0, 0)
+    lead = Traveller(uuid4(), "Lark", here, 10)
+    other = Traveller(uuid4(), "Nera", far, 10)
+    job = SimpleNamespace(
+        stage="crossing",
+        hold_until=0,
+        revision=7,
+        members=lambda deed: [lead.entity] if deed == "rally" else [lead.entity, other.entity],
+    )
+    scene = SimpleNamespace(
+        seconds=20,
+        convoy=job,
+        recovering=set(),
+        players={
+            ROYAL: Traveller(uuid4(), ROYAL, here, 10),
+            "Lark": lead,
+            "Nera": other,
+            "Serev": Traveller(uuid4(), "Serev", far, 10),
+        },
+    )
+    save = {"oil": {}, "history": [], "id": uuid4().hex}
+    api = Mock()
+    args = Mock(), api, threading.Event(), Mock()
+    assert not travel.direction(save, scene, 20, *args)
+    api.command.assert_not_called()
+    if not wait_out:
+        scene.players["Nera"] = Traveller(other.entity, "Nera", here, 10)
+    assert travel.direction(save, scene, 111 if wait_out else 21, *args)
+    assert save["oil"]["assembled_at_crossing"] is not wait_out
+    job.stage = "safe"
+    assert not travel.direction(save, scene, 120, *args)
+    assert ("closing" in save["oil"]) is not wait_out
+    assert not travel.direction(save, scene, 211, *args)
+    assert save["oil"]["assembled_at_end"] is not wait_out
+    api.command.assert_called_once()
+
+
 @pytest.mark.parametrize("changed", [False, True])
 def test_revalidate_one_definite_refusal_without_repeating_observation(monkeypatch, changed):
     before = briefing()

@@ -60,6 +60,15 @@ def propose(
         "The only valid action strings are " + json.dumps(choices)
     )
     speech_only = choices in (["say"], ["STAND_DOWN"])
+    if context.get("job", {}).get("traveller"):
+        guide += (
+            " Treat settled matters as finished, even if someone repeats an old concern. "
+            "Speak about a current need, invite those present to meet at the current waypoint, "
+            "or pass if there is nothing to add. Respect refusals and don't claim the group "
+            "is together until you see them. Everyone in beside_you_now is on your tile "
+            "already, even if you remember them saying they were on their way. Your own "
+            "arrival differs from the traveller's."
+        )
     if context.get("discussion"):
         guide += (
             ". Take a moment with your companions before acting. Decide whether you have "
@@ -69,10 +78,11 @@ def propose(
             "opinion or volunteer help. If the others already covered your idea, don't "
             "repeat it. Don't invent facts or speak for anyone else. "
             "A promise is not proof that work has started. Check your job and goal first. "
-            "Share a discovery, propose a meeting point or ask whether a role is covered. "
             "Distinguish firsthand evidence from a report. Avoid repeating completed work. "
             "To stay silent choose action PASS with empty text. Never speak the action label."
         )
+        if context.get("job", {}).get("stage") not in ("safe", "withdrawn"):
+            guide += " Share a discovery, propose a meeting point or ask whether a role is covered."
         if context.get("question_for_you"):
             guide += (
                 " The current question is question_for_you. It came from asked_by. "
@@ -260,14 +270,16 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-10"
+        prompt="lantern-12"
+        if context.get("job", {}).get("traveller")
+        else "lantern-10"
         if "journey_memory" in context
         else "lantern-7"
         if context.get("discussion")
         else "lantern-6"
         if context.get("possible_next_actions")
         else "lantern-4",
-        policy="escort-1"
+        policy="escort-2"
         if context.get("job", {}).get("traveller")
         else "shipment-6"
         if "journey_memory" in context

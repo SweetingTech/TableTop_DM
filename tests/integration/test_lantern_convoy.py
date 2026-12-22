@@ -70,4 +70,6 @@ def test_private_escort_after_restart(isolated_integration_stack, monkeypatch, t
     projector.run_once(limit=1000)
     after = call(client, token, {"op": "observe"})
     assert after["scene"]["escort"]["own"] == ["join"]
+    assert "mustering" not in after["scene"]["escort"]
+    assert "scouted" not in after["scene"]["escort"]
     assert join not in after["actions"]

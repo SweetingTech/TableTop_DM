@@ -25,17 +25,16 @@ def remember_reply(seat: Data, ctx: Data, words: str) -> None:
 
 def focus(ctx: Data, seat: Data) -> str:
     """Retrieve by speaker from masked exchanges, by subject from the private index."""
+    exchanges = [
+        pair for pair in seat.get("answered", []) if pair not in seat.get("exchange_start", ())
+    ]
     speaker = ctx.get("asked_by")
     if speaker:
-        ctx["earlier_exchange"] = [
-            pair for pair in seat.get("answered", []) if pair["speaker"] == speaker
-        ][-2:]
+        ctx["earlier_exchange"] = [pair for pair in exchanges if pair["speaker"] == speaker][-2:]
         return str(ctx["question_for_you"])
     if ctx.get("discussion"):
         nearby = ctx.get("companions_nearby", [])
-        ctx["earlier_exchange"] = [
-            pair for pair in seat.get("answered", []) if pair["speaker"] in nearby
-        ][-2:]
+        ctx["earlier_exchange"] = [pair for pair in exchanges if pair["speaker"] in nearby][-2:]
         ctx["said_to_you"] = [
             line
             for line in ctx["heard"]
@@ -51,6 +50,18 @@ def for_model(ctx: Data) -> Data:
     if "journey_memory" not in ctx:
         return ctx
     scene = dict(ctx)
+    if ctx["job"].get("settled"):
+        # A former scout report or failed check is history. Leave the receipts
+        # in the ledger, and give active planning the current resolution.
+        job = dict(ctx["job"])
+        job.pop("scouted", None)
+        if "witnessed_work" in job:
+            job["witnessed_work"] = [
+                work
+                for work in job["witnessed_work"]
+                if "safe passage" in work["completed"] or "Regrouped" in work["completed"]
+            ]
+        scene["job"] = job
     if speaker := ctx.get("asked_by"):
         scene["heard"] = [
             line
@@ -64,7 +75,7 @@ def for_model(ctx: Data) -> Data:
         scene.pop("your_last_lines", None)
         scene.pop("overheard_lead", None)
     if ctx["journey_memory"]["stage"] in ("return", "closed"):
-        job = dict(ctx["job"])
+        job = dict(scene["job"])
         job.pop("notice", None)
         if not speaker:
             for key in ("witness", "discovery"):

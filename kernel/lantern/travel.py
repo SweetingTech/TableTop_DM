@@ -5,10 +5,10 @@ from __future__ import annotations
 import threading
 
 from domains.tabletop.convoy import ENDED
-from kernel.lantern.director import Models, Reader, announce
+from kernel.lantern.director import Models, Reader
 from kernel.lantern.game import CAPTAIN, CAST, EAST, INN, QUAY, ROYAL, SITES, identity
 from kernel.lantern.records import Scene
-from kernel.lantern.transport import Data, HostError, Pending, Table
+from kernel.lantern.transport import Data, HostError, Table
 
 
 def prepare(s: Data, api: Table) -> None:
@@ -52,34 +52,52 @@ def prepare(s: Data, api: Table) -> None:
     s["escort_ready"] = True
 
 
-def direction(
-    s: Data,
-    scene: Scene,
-    elapsed: float,
-    models: Models,
-    api: Table,
-    stop: threading.Event,
-    read: Reader,
-) -> bool:
-    """Return whether the host should read again before scheduling the next seats."""
+def near_traveller(scene: Scene, deed: str) -> bool:
+    assert scene.convoy
+    pos = scene.players[ROYAL].position
+    members = scene.convoy.members(deed)
+    return any(
+        p.entity in members
+        and p.ready
+        and p.position.zone == pos.zone
+        and p.position.z == pos.z
+        and abs(p.position.x - pos.x) + abs(p.position.y - pos.y) <= 2
+        for p in scene.players.values()
+    )
+
+
+def cue(s: Data, scene: Scene) -> tuple[str, Data] | None:
+    """Prepare a private NPC prompt. Only the host can commit the eventual line."""
     job = scene.convoy
     if not job:
         raise HostError("The escort contract is unavailable.")
-    stats = s["oil"]
     stage = job.stage
-    stats["stage"] = stage
-    s["status"] = "Princess escort · " + stage
-    traveller = scene.players[ROYAL]
+    pos = scene.players[ROYAL].position
+    if stage == "crossing" and (pos.x, pos.y) != SITES[EAST]:
+        if scene.seconds < job.hold_until or near_traveller(scene, "join"):
+            return None
+        stage = "separated"
     speeches = {
         "outbound": (
             ROYAL,
             "Ask for willing escorts through East Causeway to Wardens' Quay. Let them choose "
-            "their roles.",
+            "their roles. Suggest meeting at East Causeway, then at the quay.",
         ),
         "standoff": (
             CAPTAIN,
             "You block the crossing. Demand the princess. You might negotiate. Do not claim a "
             "fight or surrender.",
+        ),
+        "crossing": (
+            ROYAL,
+            "Passage is secured. Invite willing escorts to gather beside you at East Causeway "
+            "before walking to Wardens' Quay. Make no claims about who has arrived.",
+        ),
+        "separated": (
+            ROYAL,
+            "Passage is already secured. You cannot walk alone to Wardens' Quay. "
+            "Call out once for a willing companion to come back within two steps of you. "
+            "Do not assign anyone or claim they answered.",
         ),
         "safe": (
             ROYAL,
@@ -90,17 +108,60 @@ def direction(
             "You retreated to the inn. Acknowledge the return without claiming success.",
         ),
     }
-    if stage in speeches and "escort-" + stage not in s["history"] and traveller.ready:
-        role, goal = speeches[stage]
-        if scene.players[role].ready and elapsed >= stats.get("cue_due", 0):
-            try:
-                announce(s, api, scene, read, models, stop, role, "escort-" + stage, goal, "")
-                return True
-            except Pending:
-                stats["cue_due"] = elapsed + 3
+    if stage not in speeches or "escort-" + stage in s["history"]:
+        return None
+    role, goal = speeches[stage]
+    if not scene.players[role].ready or role in scene.recovering:
+        return None
+    return "escort-" + stage, dict(
+        name=role,
+        goal=goal,
+        world_seconds=scene.seconds,
+        heard=scene.heard[role][-6:] if stage in ("outbound", "standoff") else [],
+    )
+
+
+def assembled(scene: Scene, radius: int) -> bool:
+    """Physical attendance is a host pacing signal. Never send the roster to a seat."""
+    assert scene.convoy
+    pos = scene.players[ROYAL].position
+    escorts = scene.convoy.members("join")
+    return all(
+        p.position.zone == pos.zone
+        and p.position.z == pos.z
+        and abs(p.position.x - pos.x) + abs(p.position.y - pos.y) <= radius
+        for p in scene.players.values()
+        if p.entity in escorts and p.ready
+    )
+
+
+def direction(
+    s: Data,
+    scene: Scene,
+    elapsed: float,
+    models: Models,
+    api: Table,
+    stop: threading.Event,
+    read: Reader,
+) -> bool:
+    """Wait briefly for volunteers without moving them or requiring unanimity."""
+    job = scene.convoy
+    if not job:
+        raise HostError("The escort contract is unavailable.")
+    stats = s["oil"]
+    stage = job.stage
+    stats["stage"] = stage
+    s["status"] = "Princess escort · " + stage
+    traveller = scene.players[ROYAL]
     if stage in ENDED:
         finish = stats.setdefault("arrived", elapsed)
-        if len(stats.get("reflected", [])) == len(CAST) or elapsed - finish > 75:
+        if stage in ("safe", "withdrawn") and "closing" not in stats:
+            if not assembled(scene, 1) and elapsed - finish < 90:
+                s["status"] += " · Gathering the escort"
+                return False
+            stats["assembled_at_end"] = assembled(scene, 1)
+        closing = stats.setdefault("closing", elapsed)
+        if len(stats.get("reflected", [])) == len(CAST) or elapsed - closing > 75:
             stats["finished"] = True
             stop.set()
         return False
@@ -117,14 +178,14 @@ def direction(
                 return False
             pos = traveller.position
             deed = "rally" if stage == "crossing" and (pos.x, pos.y) == SITES[EAST] else "join"
-            if not any(
-                p.entity in job.members(deed)
-                and p.ready
-                and p.position.zone == pos.zone
-                and p.position.z == pos.z
-                and abs(p.position.x - pos.x) + abs(p.position.y - pos.y) <= 2
-                for p in scene.players.values()
-            ):
+            if deed == "rally":
+                began = stats.setdefault("muster", elapsed)
+                if not assembled(scene, 2) and elapsed - began < 90:
+                    s["status"] += " · Regrouping at " + EAST
+                    return False
+            if not near_traveller(scene, deed):
+                if stage == "crossing" and deed == "join":
+                    s["status"] += " · Waiting for a nearby escort"
                 return False
     if stop.is_set():
         return False
@@ -145,5 +206,9 @@ def direction(
             fresh.players[n] == scene.players[n] for n in CAST if scene.players[n].entity in members
         ):
             raise
+    else:
+        if stage == "crossing" and "departed" not in stats:
+            stats["departed"] = elapsed
+            stats["assembled_at_crossing"] = assembled(scene, 2)
     stats["step_due"] = elapsed + 5
     return True

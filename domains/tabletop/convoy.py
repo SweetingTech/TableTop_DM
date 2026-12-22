@@ -177,7 +177,7 @@ def allowed(c: Convoy, state: BranchState, a: UUID, visible: dict[UUID, float]) 
             ops.append("hold")
         if c.stage in ("outbound", "standoff"):
             ops.append("guard")
-        if c.stage == "crossing":
+        if c.stage == "crossing" and distance(state, c.traveller, c.checkpoint) == 0:
             ops.append("rally")
         if c.stage == "standoff" and c.challenger in visible:
             ops.extend(["assist", "divert", "negotiate", "slip"])
@@ -205,7 +205,9 @@ def menu(state: BranchState, run: UUID, actor: UUID) -> tuple[dict, tuple[Decisi
             waiting=now(state) < c.hold_until,
             outcome=c.outcome,
         )
-    if "scout" in c.deeds.get(actor, ()):
+        if c.stage == "crossing":
+            info["mustering"] = distance(state, c.traveller, c.checkpoint) == 0
+    if "scout" in c.deeds.get(actor, ()) and info.get("stage") in ("outbound", "standoff"):
         info["scouted"] = "An armed group blocks the crossing. They want the traveller."
     opts = [
         DecisionAction(action=PREFIX + ACTIONS[k], command_type=ACT, parameters={"step": k})

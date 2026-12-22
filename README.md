@@ -31,7 +31,9 @@ model offline. See [Library uploads and lookup](docs/API_AND_WORKFLOWS.md#privat
 For a shorter [princess escort](docs/LAST_LANTERN.md#the-princess-escort),
 prepare six model-controlled players, then select **Play the princess escort**
 while the table is **Ready**. Expand the map to watch the traveller and the
-company. Hosted models can spend credits for up to 30 minutes of play.
+company. Watch for a gathering at East Causeway and another at the quay.
+Volunteers choose whether to catch up or go their own way. Hosted models
+can spend credits for up to 30 minutes of play.
 
 To play [The Missing Shipment](docs/LAST_LANTERN.md#the-missing-shipment),
 pause **Explore** in Last Lantern and start a new session with the same six.

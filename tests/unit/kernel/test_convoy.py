@@ -75,10 +75,15 @@ def test_only_present_helpers_change_a_roll_and_departure_is_voluntary(road):
     summary = take(b, "negotiate")
     assert "[20, 9]" in summary and "vs 8" in summary
     assert current(state, run).stage == "crossing"
+    assert menu(state, run, b)[0]["mustering"]
+    assert "scouted" not in menu(state, run, b)[0]
     with pytest.raises(ValueError):
         take(t)
     take(b, "rally")
     take(t)
+    info, choices = menu(state, run, a)
+    assert not info["mustering"]
+    assert all(choice.parameters.get("step") != "rally" for choice in choices)
     with pytest.raises(ValueError):
         take(t)
     points[str(a)]["x"] = 3

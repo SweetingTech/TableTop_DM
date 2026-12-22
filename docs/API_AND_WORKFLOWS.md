@@ -138,7 +138,11 @@ The phase is `Escort`. Use the existing pause and resume controls.
 An invited peer can see the public itinerary, their own deeds and locally
 visible information in `scene.escort`. Submit the exact offered `Escort · …`
 label using the usual turn. Only the authorized traveller controller can
-submit `tabletop.convoy.guide`.
+submit `tabletop.convoy.guide`. When the traveller is visible during
+the final leg, `scene.escort.mustering` reports whether the traveller is
+still at the checkpoint. A scout's earlier discovery remains in their
+deeds. The active warning appears only while they can see the traveller
+and passage is still contested or the company is approaching.
 
 An A2A `act` can set `refresh_on_change=true`. When the turn has changed
 before any proposal was prepared, the server can return `accepted=false`
