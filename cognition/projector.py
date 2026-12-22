@@ -15,7 +15,7 @@ from cognition.perception import PerceptionProfile
 from cognition.postgres import PostgresMindRepository
 from cognition.store import MindStore
 from kernel.contracts import EventEnvelopeV2
-from kernel.database import scoped_connections
+from kernel.database import scoped_connections, transaction, unit_of_work
 from kernel.perception_contracts import PerceptionGrant
 from kernel.worker_status import WorkerHeartbeat
 
@@ -59,7 +59,9 @@ class WorldEventProjector:
 
     def _claim(self, limit: int, *, topic: str | None = None) -> tuple[ClaimedWorldEvent, ...]:
         claim_owner = f"{self.worker_id}:{uuid.uuid4()}"
-        with psycopg2.connect(self.dsn) as connection:
+        # Keep claims and row locks in separate transactions. Reuse the idle,
+        # unscoped connection within this batch instead of reconnecting per event.
+        with transaction(dsn=self.dsn) as connection:
             with connection.cursor(cursor_factory=RealDictCursor) as cursor:
                 cursor.execute(
                     """
@@ -108,7 +110,7 @@ class WorldEventProjector:
         return tuple(claimed)
 
     def _process_claim(self, item: ClaimedWorldEvent) -> None:
-        with psycopg2.connect(self.dsn) as connection, connection.cursor() as cursor:
+        with transaction(dsn=self.dsn) as connection, connection.cursor() as cursor:
             # Hold the row lock through projection. A replacement may reclaim
             # expired idle work, but cannot interleave with an already applying event.
             cursor.execute(
@@ -165,7 +167,7 @@ class WorldEventProjector:
                 self._project_grant(item.event, grant, projection_actor)
 
     def _projection_actor(self, world_id: uuid.UUID) -> uuid.UUID | None:
-        with psycopg2.connect(self.dsn) as connection, connection.cursor() as cursor:
+        with transaction(dsn=self.dsn) as connection, connection.cursor() as cursor:
             cursor.execute(
                 "SELECT a.id FROM sim.actor_capabilities c JOIN sim.actors a "
                 "ON a.id=c.actor_id AND a.is_active WHERE c.world_id=%s "
@@ -178,6 +180,14 @@ class WorldEventProjector:
             return uuid.UUID(str(row[0])) if row else None
 
     def _project_grant(
+        self, event: EventEnvelopeV2, grant: PerceptionGrant, actor_id: uuid.UUID
+    ) -> None:
+        # One grant, one actor, one commit. A failed permission check must roll
+        # back before retrying under the projection actor's own RLS identity.
+        with unit_of_work(actor_id=actor_id, dsn=self.dsn):
+            self._apply_grant(event, grant, actor_id)
+
+    def _apply_grant(
         self, event: EventEnvelopeV2, grant: PerceptionGrant, actor_id: uuid.UUID
     ) -> None:
         state, observations = self.repository.load_event_input(

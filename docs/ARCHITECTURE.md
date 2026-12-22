@@ -68,6 +68,11 @@ queue delay, inference, observation, dispatch and submission. The host also coun
 optional exchanges, speech choices, discarded drafts, committed lines and
 avoided observation requests.
 
+The escort DM uses the extra worker while the seats continue. The director
+discards a late announcement when its speaker or milestone is no longer
+eligible. Attendance affects how long the traveller waits. Each player's
+prompt still uses their own sight, speech and remembered itinerary.
+
 One synchronous A2A request or projector batch may reuse up to eight idle
 PostgreSQL connections, partitioned by DSN and actor. A nested transaction
 cannot borrow an active connection. Each ordinary transaction still commits
@@ -78,10 +83,19 @@ If the peer explicitly reports incomplete observations, the host allows one
 fresh check of the proposed action. Changed conversations invalidate the line.
 A transport failure or unavailable turn never authorizes an automatic resend.
 
+Peer authorization reads identities without loading branch maps. A scoped
+turn reads the active branch in a repeatable-read transaction, including
+every body on it and the observer's frozen grants across runs. Full hydration
+remains available for replay. The host checks outstanding observations per
+witness. The peer still enforces complete, matching evidence before acting.
+
 The outbox projector loads the observer's mind state and beliefs plus any
 observation already recorded for that source event. It appends the new
 memory without reloading earlier memories. Player decisions still use full
 subjective history. Inspection additionally loads evidence and audit records.
+Each grant reads and writes under one actor in one transaction. Publication
+still waits for the entire event. The claim and row lock use independent
+transactions on a reusable worker connection.
 
 In exploration, pacing uses the recent accepted path of each traveller, a turn
 counter and changes in the host's quest projection. A DM turn does not advance

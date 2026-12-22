@@ -116,6 +116,8 @@ def retain_follow_up(seat: Data, view: Data, context: Data, words: str) -> None:
     goal = next((r for r in current["places"] if r["action"] == choice), None)
     seat["follow_up"] = dict(
         choice=choice,
+        escort_stage=view["scene"].get("escort", {}).get("stage"),
+        mustering=view["scene"].get("escort", {}).get("mustering"),
         goal=goal,
         name=view["scene"]["identity"]["name"],
         position=current["position"],
@@ -133,6 +135,13 @@ def reconsider(seat: Data, view: Data, context: Data, choices: list[str]) -> str
     ctx = travel_context(view)
     if view["scene"]["identity"]["name"] != plan["name"]:
         return None
+    if escort := view["scene"].get("escort"):
+        if (plan.get("escort_stage"), plan.get("mustering")) != (
+            escort.get("stage"),
+            escort.get("mustering"),
+        ):
+            # A promise belongs to the situation in which the player made it.
+            return None
     context["prior_promise"] = plan["words"]
     context["reconsider"] = "The situation changed. Reconsider your promise or change course."
     if (

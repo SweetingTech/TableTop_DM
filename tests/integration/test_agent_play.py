@@ -86,6 +86,14 @@ def test_shipment_keeps_private_witness_knowledge_across_restart(
         full = original(db, source, auth_only=auth_only)
         if scope is not None:
             seat_view = original(db, source, scope=scope)
+            auth = original(db, source, auth_only=True)
+            assert not auth.entities and not list(auth.states.all())
+            assert auth.actors == full.actors and auth.runs == full.runs
+            assert auth.worlds == full.worlds
+            assert {state.branch_id for state in seat_view.states.all()} == {scope.branch_id}
+            assert seat_view.entities == {
+                key: body for key, body in full.entities.items() if key[0] == scope.branch_id
+            }
             expected = {
                 key: grant
                 for key, grant in full.perceptions.items()

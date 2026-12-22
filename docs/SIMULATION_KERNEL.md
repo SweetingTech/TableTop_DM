@@ -92,6 +92,10 @@ requires another present helper. A majority of those who joined can choose
 retreat or surrender. No vote moves a player. A `tabletop.convoy.guide` step
 checks the traveller controller, current revision, hold time, proximity and
 movement constraints together. Its receipt records the actual position.
+Rally is available beside the traveller only while they are at the
+checkpoint with passage secured. The host can delay departure for volunteers
+and the closing scene for late arrivals. Neither timer satisfies a required
+rally, moves a player or supplies evidence that anyone arrived.
 
 An exploration clue is optional. The host submits a configured quest and NPC
 speech through separate authorized commands. Only the observing player can

@@ -1,5 +1,6 @@
 """One utterance must stay one observation per intended witness after a crash."""
 
+from dataclasses import replace
 from decimal import ROUND_HALF_UP, Decimal
 
 import pytest
@@ -7,6 +8,7 @@ import pytest
 from cognition.projector import WorldEventProjector
 from kernel.api.app import create_app
 from kernel.database import transaction
+from kernel.lantern.records import pending_observers
 from tests.integration.test_campaign_status import status_path
 from tests.integration.test_controller_runner import setup
 from tests.unit.kernel.test_world_time import api_command
@@ -55,6 +57,20 @@ def test_four_witnesses_survive_interrupted_delivery(
     assert set(expected) == witnesses
     assert any(round(n, 4) != n for n in expected.values())
     assert sum(g.controller_actor_id is None for g in item.perceptions) == 3
+
+    def waiting():
+        host = app.extensions["demo_ids"]["actor_id"]
+        with (
+            transaction(dsn=stack.database_url, actor_id=host) as db,
+            db.cursor() as cur,
+        ):
+            return pending_observers(cur, world, branch, [*witnesses, distant])
+
+    assert waiting() == witnesses
+    first = item.perceptions[0]
+    projector._project(replace(item, perceptions=(first,)))
+    # Publishing the whole outbox row must not be a barrier to this witness.
+    assert waiting() == witnesses - {str(first.observer_entity_id)}
     original = projector._project
 
     def crash_after_writes(claim):

@@ -450,7 +450,17 @@ class PostgresControlPlane:
         simulation.world_authorities.clear()
         branch_base_snapshot_ids: dict[uuid.UUID, uuid.UUID] = {}
         snapshot_projection_versions: dict[uuid.UUID, int] = {}
-        with transaction(actor_id=self.actor_id, dsn=self.dsn) as connection:
+        # A scoped turn needs one playable branch, including all of its bodies.
+        # The peer authorization check only consults actor, world and run identity.
+        # Never load unrelated campaign maps or private bodies on either path.
+        branch_filter = (
+            purpose != "peer_auth",
+            str(scope.world_id) if scope else None,
+            str(scope.branch_id) if scope else None,
+        )
+        with transaction(
+            actor_id=self.actor_id, dsn=self.dsn, isolation="REPEATABLE READ" if scope else None
+        ) as connection:
             with connection.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cursor:
                 cursor.execute("SELECT to_regclass('sim.campaign_continuations') AS continuations")
                 schema = cursor.fetchone()
@@ -500,8 +510,11 @@ class PostgresControlPlane:
                     LEFT JOIN sim.snapshots snapshot
                       ON snapshot.world_id = branch.world_id
                      AND snapshot.id = branch.base_snapshot_id
+                    WHERE %s AND branch.world_id=coalesce(%s::uuid, branch.world_id)
+                      AND branch.id=coalesce(%s::uuid, branch.id)
                     ORDER BY branch.created_at, branch.id
-                    """
+                    """,
+                    branch_filter,
                 )
                 for row in cursor.fetchall():
                     branch_id = _uuid(row["id"])
@@ -544,8 +557,12 @@ class PostgresControlPlane:
 
                 cursor.execute(
                     """
-                    SELECT * FROM sim.entities ORDER BY world_id, branch_id, id
-                    """
+                    SELECT * FROM sim.entities
+                    WHERE %s AND world_id=coalesce(%s::uuid, world_id)
+                      AND branch_id=coalesce(%s::uuid, branch_id)
+                    ORDER BY world_id, branch_id, id
+                    """,
+                    branch_filter,
                 )
                 controlled: dict[tuple[uuid.UUID, uuid.UUID], set[uuid.UUID]] = {}
                 for row in cursor.fetchall():

@@ -69,6 +69,15 @@ separately. These figures do not measure those changes.
 Exercise the escort and turn recovery with
 `uv run pytest tests/unit/kernel/test_convoy.py tests/unit/kernel/test_lantern_coordination.py`.
 Include `tests/integration/test_lantern_convoy.py` in the PostgreSQL lane.
+Also run `tests/integration/test_four_witnesses.py` for independent delivery
+before publication and recovery after a crash, and
+`tests/integration/test_agent_play.py` for parity between scoped and full
+observations. Check the escort with both a slow DM and a separated volunteer.
+Measure witness checks, observation requests and scheduler delay separately.
+Use the committed positions at departure and arrival to verify attendance.
+See the [escort walkthrough](LAST_LANTERN.md#the-princess-escort).
+
+The convoy integration case exercises the authenticated player connection.
 It tests access, refresh before proposal, duplicate receipts and restored
 membership across app reconstruction. For a live model run, follow the
 [escort instructions](LAST_LANTERN.md#the-princess-escort) and compare the

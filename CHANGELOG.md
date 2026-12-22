@@ -1,5 +1,10 @@
 # Changelog
 
+- Escort volunteers can regroup at the crossing and after arrival. The
+  director retires superseded requests and processes NPC speech while other
+  seats act. Player observations skip unrelated maps and can proceed once
+  their own evidence is ready.
+
 - A fresh Last Lantern table can play a princess escort. Players decide
   whether to join, scout, guard, help, negotiate, attack or withdraw.
   Companions remember who shared a report. The director can refresh a

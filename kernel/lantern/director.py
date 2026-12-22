@@ -60,6 +60,13 @@ def propose(
         "The only valid action strings are " + json.dumps(choices)
     )
     speech_only = choices in (["say"], ["STAND_DOWN"])
+    if context.get("job", {}).get("traveller"):
+        guide += (
+            " Treat settled matters as finished, even if someone repeats an old concern. "
+            "Speak about a current need, invite those present to meet at the current waypoint, "
+            "or pass if there is nothing to add. Respect refusals and don't claim the group "
+            "is together until you see them. Your own arrival differs from the traveller's."
+        )
     if context.get("discussion"):
         guide += (
             ". Take a moment with your companions before acting. Decide whether you have "
@@ -260,14 +267,16 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-10"
+        prompt="lantern-11"
+        if context.get("job", {}).get("traveller")
+        else "lantern-10"
         if "journey_memory" in context
         else "lantern-7"
         if context.get("discussion")
         else "lantern-6"
         if context.get("possible_next_actions")
         else "lantern-4",
-        policy="escort-1"
+        policy="escort-2"
         if context.get("job", {}).get("traveller")
         else "shipment-6"
         if "journey_memory" in context

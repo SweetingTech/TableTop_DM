@@ -26,7 +26,7 @@ from kernel.lantern.director import (
     turn,
     validate,
 )
-from kernel.lantern.game import CAST, FOE, identity
+from kernel.lantern.game import CAST, FOE, beat_key, identity
 from kernel.lantern.intent import (
     offer_follow_up,
     player_operation,
@@ -47,6 +47,7 @@ from kernel.lantern.transport import (
     Pending,
     Table,
 )
+from kernel.lantern.travel import cue as escort_cue
 from kernel.lantern.travel import direction as escort_direction
 
 
@@ -231,17 +232,22 @@ def reaffirm(old: Data, now: Data, choice: str) -> str | None:
     return None
 
 
-def check_witness(api: Table, seat: Data) -> None:
+def check_witness(api: Table, seat: Data, s: Data) -> None:
     ready = getattr(api, "witness_ready", None)
-    if ready and "entity" in seat and not ready(seat["entity"]):
-        raise ObservationPending()
+    if ready and "entity" in seat:
+        started = time.monotonic()
+        try:
+            if not ready(seat["entity"]):
+                raise ObservationPending()
+        finally:
+            measure(s, "witness_gate", time.monotonic() - started)
 
 
 def observe(s: Data, api: Table, name: str) -> Data:
     seat = s["seats"][name]
     start = time.monotonic()
     try:
-        check_witness(api, seat)
+        check_witness(api, seat, s)
         view = api.peer(seat["key"], {"op": "observe"})
     except ObservationPending:
         raise
@@ -272,7 +278,7 @@ def execute(
         return False
     start = time.monotonic()
     try:
-        check_witness(api, seat)
+        check_witness(api, seat, s)
         if stop.is_set():
             return False
         result = api.peer(seat["key"], op)
@@ -628,6 +634,55 @@ class CueWorker:
         self.job: Job | None = None
         self.asker: str | None = None
 
+    def escort(
+        self,
+        s: Data,
+        scene: Scene,
+        elapsed: float,
+        models: Models,
+        api: Table,
+        stop: threading.Event,
+    ) -> bool:
+        """Deliberate off the scheduler. Only commit a still-current NPC beat here."""
+        assert scene.convoy
+        oil = s["oil"]
+        ctx = escort_cue(s, scene)
+        stage = scene.convoy.stage
+        if self.pending is None:
+            if ctx and not stop.is_set() and elapsed >= oil.get("cue_due", 0):
+                self.context = dict(stage=stage)
+                self.pending = self.pool.submit(
+                    decide, private_state(s), "DM", {}, ctx, ["say"], ("WAIT", ""), models
+                )
+            return False
+        if not self.pending.done():
+            return False
+        result = self.pending.result()
+        self.pending = None
+        measure(s, "dm_model", result.duration)
+        merge_role(s, result.state, "DM")
+        if stop.is_set():
+            return False
+        if not ctx or self.context["stage"] != stage:
+            oil["dm_superseded"] = oil.get("dm_superseded", 0) + 1
+            return False
+        if not result.choice or result.choice[0] != "say" or not result.choice[1]:
+            oil["cue_due"] = elapsed + 3
+            return False
+        beat = "escort-" + stage
+        check_host(api, s)
+        if stop.is_set():
+            return False
+        api.command(
+            s,
+            "dialogue.speak",
+            beat_key(s, beat),
+            dict(text=result.choice[1], volume="NORMAL", language="common", claims=[]),
+            identity(s, ctx["name"]),
+        )
+        s["history"].append(beat)
+        return True
+
     def submit(self, s: Data, ctx: Data, scene: Scene, models: Models, asker: str | None) -> None:
         self.job, self.context, self.asker = scene.shipment, ctx, asker
         self.pending = self.pool.submit(decide_cue, private_state(s), ctx, models)
@@ -969,10 +1024,13 @@ def schedule(
                         resting.remove(listener)
                         due[listener] = 0
                 if shipment and s.get("phase") == "Escort":
+                    if cues_worker.escort(s, scene, elapsed, models, api, stop):
+                        save()
+                        continue
                     if escort_direction(s, scene, elapsed, models, api, stop, read):
                         save()
                         continue
-                    paid = "arrived" in stats
+                    paid = "closing" in stats
                 elif shipment:
                     if direction(s, scene, elapsed, models, api, stop, read, save, cues_worker):
                         save()

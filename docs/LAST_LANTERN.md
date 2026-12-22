@@ -81,8 +81,16 @@ This starts the new session. Use the Last Lantern panel to run its dedicated dir
    Nearby scouts and guards each reduce the target by two, once per role.
    Three failed checks can cost the party the traveller. A guard in position
    allows one more attempt. Safe passage still requires someone to rally with
-   Elara before the party can leave the crossing.
-5. Watch the closing remarks and check **Replay**. The director pauses
+   Elara before the party can leave the crossing. After passage is secured,
+   Elara allows up to 90 active seconds for capable volunteers to gather
+   within two steps. A volunteer can rally, wait, leave or go ahead. A
+   straggler cannot waive the need for a nearby escort who rallied.
+   The DM can deliberate while the players act. Once a player sees the
+   change, earlier questions and promises leave their active agenda. The
+   transcript stays available in replay.
+5. At the quay or after retreat, the director gives volunteers up to 90
+   active seconds to gather within one step before closing remarks.
+   Check **Replay** for where each person actually ended. The director pauses
    after the ending or at 30 minutes of active play. An unresolved crossing
    stays unresolved. **Pause game** and **Resume game** also work mid-escort.
    Hosting can spend model credits. Closing a browser tab does not pause play.

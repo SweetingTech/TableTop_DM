@@ -16,7 +16,7 @@ from domains.tabletop.rules import attack_profile, capable
 from domains.tabletop.shipment import SHIPMENT, Job
 from domains.tabletop.spatial.perception import GridSpatialPerceptionResolver
 from kernel.contracts import BranchKind
-from kernel.database import transaction
+from kernel.database import scoped_connections, transaction
 from kernel.lantern.game import CAPTAIN, CAST, FOE, INN, ROYAL, SITES, beat_key, identity
 from kernel.lantern.transport import Data, HostError
 from kernel.state import BranchState
@@ -71,16 +71,25 @@ class Scene:
 
 
 def pending_observers(cur, world: str, branch: str, entities: list[str]) -> set[str]:
+    # A grant is committed independently of later witnesses of the same event.
+    # Don't queue its recipient behind the rest of the crowd. The peer still
+    # verifies completeness of the actual masked evidence on every request.
     cur.execute(
         """SELECT DISTINCT p.observer_entity_id::text
            FROM sim.outbox w JOIN sim.event_perceptions p ON p.event_id=w.event_id
            WHERE w.topic=%s AND w.published_at IS NULL
-           AND p.observer_entity_id=ANY(%s::uuid[])""",
+           AND p.observer_entity_id=ANY(%s::uuid[])
+           AND NOT EXISTS (
+             SELECT 1 FROM cognition.observations o
+             WHERE o.world_id=p.world_id AND o.branch_id=p.branch_id
+               AND o.observer_entity_id=p.observer_entity_id AND o.source_event_id=p.event_id
+           )""",
         (f"world.{world}.branch.{branch}", entities),
     )
     return {key for (key,) in cur.fetchall()}
 
 
+@scoped_connections()
 def await_projection(s: Data, dsn: str, entity: str, stop: threading.Event) -> bool:
     """A different player may have committed after scheduling this seat.
 
@@ -89,6 +98,7 @@ def await_projection(s: Data, dsn: str, entity: str, stop: threading.Event) -> b
     """
     scope = s["scope"]
     until = time.monotonic() + 1.5
+    delay = 0.025
     while not stop.is_set():
         with transaction(actor_id=UUID(s["actor"]), dsn=dsn) as db, db.cursor() as cur:
             if not pending_observers(cur, scope["world_id"], scope["branch_id"], [entity]):
@@ -96,7 +106,8 @@ def await_projection(s: Data, dsn: str, entity: str, stop: threading.Event) -> b
         remaining = until - time.monotonic()
         if remaining <= 0:
             break
-        stop.wait(min(0.15, remaining))
+        stop.wait(min(delay, remaining))
+        delay = min(0.15, delay * 2)
     return False
 
 
