@@ -2,12 +2,90 @@
 
 from __future__ import annotations
 
+import re
+
 from cognition.expedition import travel_choices, travel_context
 from domains.tabletop.convoy import PREFIX
 from kernel.lantern.game import CAST
 from kernel.lantern.recall import orient
 from kernel.lantern.shipment import conversation
 from kernel.lantern.transport import Data
+
+
+def alongside(ctx: Data) -> list[str]:
+    """Only named companions the observer sees on their own tile."""
+    here = ctx["position"]
+    return sorted(
+        row["name"]
+        for row in ctx["nearby"]
+        if row["name"] in CAST
+        and all(row["position"].get(k) == here[k] for k in ("area", "x", "y"))
+        and row["position"].get("z", 0) == here.get("z", 0)
+    )
+
+
+def escort_spacing(ctx: Data, options: list[str]) -> None:
+    """Give a volunteer the geometry of their own choice, including a one-step return."""
+    job = ctx["job"]
+    traveller = job.get("traveller_here")
+    if (
+        not traveller
+        or "join" not in job["own"]
+        or job.get("stage") not in ("outbound", "crossing", "returning")
+    ):
+        return
+    pos = ctx["position"]
+    dx, dy = traveller["x"] - pos["x"], traveller["y"] - pos["y"]
+    steps = abs(dx) + abs(dy)
+    closer = []
+    if dx:
+        closer.append("MOVE east" if dx > 0 else "MOVE west")
+    if dy:
+        closer.append("MOVE south" if dy > 0 else "MOVE north")
+    ctx["escort_distance"] = steps
+    ctx["steps_toward_traveller"] = [k for k in closer if k in options]
+    if steps > 2:
+        ctx["goal"] += (
+            f" You are {steps} steps from {job['traveller']}, outside escort range. "
+            "Your arrival does not bring the traveller with you. If you want to close "
+            "the gap, steps_toward_traveller offers individual steps. You can also "
+            "coordinate with someone nearby or pursue your own plan."
+        )
+    elif steps == 2:
+        ctx["goal"] += (
+            " You are at the edge of escort range. Another step away breaks contact. "
+            "You can wait for the traveller, stay alongside or go ahead independently."
+        )
+
+
+def obsolete_draft(view: Data, words: str) -> bool:
+    """Catch unambiguous present-tense coordination mistakes on the fresh menu.
+
+    Applies only to hosted drafts. Reports, questions about other destinations,
+    reminiscences and human or peer-authored speech remain available.
+    """
+    job = view["scene"].get("escort")
+    if not job:
+        return False
+    line = words.strip().casefold().replace("’", "'")
+    if job.get("stage") in ("crossing", "safe") and re.match(
+        r"^(?:captain[,!]?\s+)?(?:name your (?:toll|price|terms)\b|"
+        r"what (?:is|are) your (?:toll|terms)\?|"
+        r"we (?:still )?(?:must|need to) (?:secure|negotiate|ensure) safe passage[.!]?$)",
+        line,
+    ):
+        return True
+    match = re.match(
+        r"^(\w+(?:(?:,\s*(?:and\s+)?|\s+and\s+)\w+)*)\s+(?:is|are)\s+"
+        r"(?:still\s+)?(?:on (?:the|their|his|her) way|missing|not here yet)"
+        r"(?=$|[.!,—;]|\s+[—-])",
+        line,
+    )
+    if not match:
+        return False
+    names = set(re.findall(r"\w+", match[1])) - {"and"}
+    present = {name.casefold() for name in alongside(travel_context(view))}
+    return bool(names) and names <= present
 
 
 def share(ctx: Data, seat: Data) -> None:
@@ -123,6 +201,16 @@ def escort_plan(
         "separated": "You have lost sight of the traveller. Check reports and where you last "
         "saw them before deciding where to meet.",
     }.get(stage, "")
+    if stage in ("safe", "withdrawn"):
+        # The itinerary is historical. Keep all movement choices without
+        # presenting a completed leg as the next job or proposing a new one.
+        job.pop("route", None)
+        goal = (
+            f"The escort is over. {job['traveller']} has reached {target}. "
+            f"The final gathering is at {target}. Check your own location. "
+            "If already there, you can wait, welcome arrivals or reflect. "
+            "Do not direct the party back to earlier waypoints to finish this escort."
+        )
     if closing:
         goal = "The outing is ending. Reflect only on what you know from here."
     if stage in ("crossing", "safe", "returning", "withdrawn"):
@@ -143,19 +231,22 @@ def escort_plan(
     )
     ctx.update(
         name=name,
+        beside_you_now=alongside(ctx),
         job=job,
         card=view["scene"]["identity"],
         goal=goal,
         your_last_lines=[
             line for line in seat.get("recent_lines", []) if line not in seat.get("line_start", [])
         ],
-        recent_actions=seat.get("recent_work", []),
+        recent_actions=[] if stage in ("safe", "withdrawn") else seat.get("recent_work", []),
         work_here=[o for o in options if o.startswith(PREFIX)],
         suggested_route=route,
         destination=target,
         announce_trip=False,
     )
     orient(ctx, seat, closing, options)
+    if not closing:
+        escort_spacing(ctx, options)
     if "say" in options and (topic := conversation(ctx, seat, closing=closing)):
         ctx["discussion"] = topic
     # Provider-free seats may wait. No default assigns a role or accepts the mission.

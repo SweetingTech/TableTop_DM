@@ -52,12 +52,31 @@ def prepare(s: Data, api: Table) -> None:
     s["escort_ready"] = True
 
 
-def cue(s: Data, scene: Scene) -> Data | None:
+def near_traveller(scene: Scene, deed: str) -> bool:
+    assert scene.convoy
+    pos = scene.players[ROYAL].position
+    members = scene.convoy.members(deed)
+    return any(
+        p.entity in members
+        and p.ready
+        and p.position.zone == pos.zone
+        and p.position.z == pos.z
+        and abs(p.position.x - pos.x) + abs(p.position.y - pos.y) <= 2
+        for p in scene.players.values()
+    )
+
+
+def cue(s: Data, scene: Scene) -> tuple[str, Data] | None:
     """Prepare a private NPC prompt. Only the host can commit the eventual line."""
     job = scene.convoy
     if not job:
         raise HostError("The escort contract is unavailable.")
     stage = job.stage
+    pos = scene.players[ROYAL].position
+    if stage == "crossing" and (pos.x, pos.y) != SITES[EAST]:
+        if scene.seconds < job.hold_until or near_traveller(scene, "join"):
+            return None
+        stage = "separated"
     speeches = {
         "outbound": (
             ROYAL,
@@ -74,6 +93,12 @@ def cue(s: Data, scene: Scene) -> Data | None:
             "Passage is secured. Invite willing escorts to gather beside you at East Causeway "
             "before walking to Wardens' Quay. Make no claims about who has arrived.",
         ),
+        "separated": (
+            ROYAL,
+            "Passage is already secured. You cannot walk alone to Wardens' Quay. "
+            "Call out once for a willing companion to come back within two steps of you. "
+            "Do not assign anyone or claim they answered.",
+        ),
         "safe": (
             ROYAL,
             "You have arrived at Wardens' Quay. Thank those who helped without inventing details.",
@@ -88,10 +113,7 @@ def cue(s: Data, scene: Scene) -> Data | None:
     role, goal = speeches[stage]
     if not scene.players[role].ready or role in scene.recovering:
         return None
-    pos = scene.players[ROYAL].position
-    if stage == "crossing" and (pos.x, pos.y) != SITES[EAST]:
-        return None
-    return dict(
+    return "escort-" + stage, dict(
         name=role,
         goal=goal,
         world_seconds=scene.seconds,
@@ -161,14 +183,9 @@ def direction(
                 if not assembled(scene, 2) and elapsed - began < 90:
                     s["status"] += " · Regrouping at " + EAST
                     return False
-            if not any(
-                p.entity in job.members(deed)
-                and p.ready
-                and p.position.zone == pos.zone
-                and p.position.z == pos.z
-                and abs(p.position.x - pos.x) + abs(p.position.y - pos.y) <= 2
-                for p in scene.players.values()
-            ):
+            if not near_traveller(scene, deed):
+                if stage == "crossing" and deed == "join":
+                    s["status"] += " · Waiting for a nearby escort"
                 return False
     if stop.is_set():
         return False

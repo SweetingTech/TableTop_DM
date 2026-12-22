@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 from cognition.expedition import after_rejection, continuing, travel_context
 from domains.tabletop.shipment import Job
-from kernel.lantern.coordination import escort_plan, share
+from kernel.lantern.coordination import escort_plan, obsolete_draft, share
 from kernel.lantern.director import (
     Models,
     Reader,
@@ -266,6 +266,12 @@ def execute(
     s: Data, api: Table, name: str, view: Data, choice: tuple[str, str], stop: threading.Event
 ) -> bool:
     seat = s["seats"][name]
+    if choice[0] == "say" and obsolete_draft(view, choice[1]):
+        # Discard only the draft. No new action, provider retry or receipt.
+        s["oil"]["speech_obsolete"] = s["oil"].get("speech_obsolete", 0) + 1
+        seat["recheck_company"] = True
+        seat["defer_discussion"] = True
+        return False
     op = player_operation(view, seat, *choice, exploring=True)
     if not op:
         if choice[0] == "say":
@@ -646,11 +652,11 @@ class CueWorker:
         """Deliberate off the scheduler. Only commit a still-current NPC beat here."""
         assert scene.convoy
         oil = s["oil"]
-        ctx = escort_cue(s, scene)
-        stage = scene.convoy.stage
+        cue = escort_cue(s, scene)
+        beat, ctx = cue if cue else ("", {})
         if self.pending is None:
             if ctx and not stop.is_set() and elapsed >= oil.get("cue_due", 0):
-                self.context = dict(stage=stage)
+                self.context = dict(beat=beat)
                 self.pending = self.pool.submit(
                     decide, private_state(s), "DM", {}, ctx, ["say"], ("WAIT", ""), models
                 )
@@ -663,13 +669,12 @@ class CueWorker:
         merge_role(s, result.state, "DM")
         if stop.is_set():
             return False
-        if not ctx or self.context["stage"] != stage:
+        if not ctx or self.context["beat"] != beat:
             oil["dm_superseded"] = oil.get("dm_superseded", 0) + 1
             return False
         if not result.choice or result.choice[0] != "say" or not result.choice[1]:
             oil["cue_due"] = elapsed + 3
             return False
-        beat = "escort-" + stage
         check_host(api, s)
         if stop.is_set():
             return False
@@ -721,6 +726,7 @@ SPEECH_OUTCOMES = (
     "committed",
     "stale",
     "repeat",
+    "obsolete",
     "invalid",
     "projection",
     "rejected",
@@ -787,6 +793,8 @@ def company_turn(
     escort = s.get("phase") == "Escort"
     planner = escort_plan if escort else plan
     ctx, opts, default = planner(view, seat, name, oil["paid"])
+    if escort and seat.pop("recheck_company", False):
+        ctx["goal"] += " Check who is beside you and what is already settled before speaking."
     if "heard" in ctx:
         share(ctx, seat)
     decided_at = None
@@ -800,6 +808,9 @@ def company_turn(
         and not blocked
         and not ctx.get("question_for_you")
         and not (escort and (ctx.get("discussion") or ctx["job"].get("stage") == "standoff"))
+        # Before an automatic step can separate an escort, let that player
+        # reconsider once at the boundary. The same route remains available.
+        and ctx.get("escort_distance") != 2
         and "prior_promise" not in ctx
     )
     # Only a dedicated exchange waits for another speaker. Established trips,
@@ -878,6 +889,7 @@ def company_turn(
             if (
                 action == "say"
                 and not stop.is_set()
+                and not seat.get("recheck_company")
                 and not ctx.get("question_for_you")
                 and (topic := ctx.get("discussion"))
             ):

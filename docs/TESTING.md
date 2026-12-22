@@ -64,6 +64,56 @@ attempts failed. The final changes to wait for a witness's pending events,
 attribute visible work and allocate check seeds in the kernel were checked
 separately. These figures do not measure those changes.
 
+## Second watched escort on 22 December 2026
+
+The Windows run used commit `6bc084f`, a fresh world, an empty ledger and
+the same six characters and primary and secondary routes as the first
+escort. Three character creation requests timed out before play. Retry
+preparation reused the existing seats. No operator selected a player action,
+changed models or resumed the game during play. The Nemotron route was
+unavailable and Serev continued on GPT-OSS. The local test suites shared
+the computer during parts of the run.
+
+| Replay entry | Verified result |
+| --- | --- |
+| 4–24 | All six volunteered. |
+| 87, 93 | Torren guarded. Cinder negotiated passage with a 9 on the die, 10 total against 10. |
+| 97–128 | Six distinct rally receipts. All six shared Elara's square at 124 and 125. A line at 125 incorrectly described two present companions as still travelling. |
+| 133 | Five were in escort range when Elara left the crossing. |
+| 164–169 | The six gathered within one step of the quay before the traveller. They moved out of escort range for part of the leg. |
+| 229, 232 | Elara arrived safely. Lark subsequently proposed returning to the crossing. |
+| 251 | Nera and Vesper shared Elara's tile. Torren was a step away. The other three were farther away. |
+
+The director ended after 1,177 active seconds. All 251 replay IDs were
+unique and ordered. The ending roster matched a fresh database read.
+There were 179 player movements, 11 traveller steps, 18 escort actions and
+43 spoken lines. The host recorded 18 of 22 declared follow-ups executed,
+26 stale speech drafts and zero ordinary seat retries.
+
+| Host measurement | First escort | Second escort |
+| --- | ---: | ---: |
+| Entries | 141 | 251 |
+| Unfinished observation waits | 49 | 48 |
+| Projection rechecks | 75 | 74 |
+| Mean observation request including readiness | 1,178 ms | 1,574 ms |
+| Mean scheduling delay | 1,178 ms | 1,057 ms |
+
+The two live runs had different choices, lengths and system loads. The
+second had fewer waits per entry but slower individual observations.
+Afterward we added checks for the mistaken attendance report, retiring
+completed itineraries, losing contact at the edge of escort range and
+one voluntary call for help. These changes have regression coverage.
+They were absent during the live run.
+
+In a separate read-only check we alternated the order of the original
+`6b09bd6` and follow-up PostgreSQL adapters against the paused world.
+Each sample loaded an authorization view, a scoped turn, then another
+authorization view. Across three rounds of six seats, median times were
+273 ms and 224 ms respectively. All 18 pairs matched on the scoped branch
+projection, events, perceptions, controller, command history, actors,
+worlds and runs. This comparison excludes network, model calls, the
+witness gate and the rest of the observation pipeline.
+
 ## Portable Last Lantern
 
 Exercise the escort and turn recovery with

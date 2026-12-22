@@ -88,6 +88,15 @@ This starts the new session. Use the Last Lantern panel to run its dedicated dir
    The DM can deliberate while the players act. Once a player sees the
    change, earlier questions and promises leave their active agenda. The
    transcript stays available in replay.
+   A hosted character sees which named companions are on their own tile.
+   The host can discard a draft that says those companions are still
+   missing or asks for terms after passage. The character receives a
+   fresh choice. Players connected directly retain control of their speech.
+   Volunteers see their distance from a visible traveller and any available
+   steps that would close the gap. At the two-step boundary the player
+   chooses again before continuing automatically. If the last leg stalls
+   without an escort nearby, Elara can call for help once. Only characters
+   who hear her can respond to the call.
 5. At the quay or after retreat, the director gives volunteers up to 90
    active seconds to gather within one step before closing remarks.
    Check **Replay** for where each person actually ended. The director pauses

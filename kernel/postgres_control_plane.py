@@ -454,7 +454,6 @@ class PostgresControlPlane:
         # The peer authorization check only consults actor, world and run identity.
         # Never load unrelated campaign maps or private bodies on either path.
         branch_filter = (
-            purpose != "peer_auth",
             str(scope.world_id) if scope else None,
             str(scope.branch_id) if scope else None,
         )
@@ -500,6 +499,39 @@ class PostgresControlPlane:
 
                 cursor.execute(
                     """
+                    SELECT actor.id, actor.actor_kind, actor.display_name
+                    FROM sim.actors actor
+                    WHERE actor.is_active
+                    ORDER BY actor.created_at, actor.id
+                    """
+                )
+                actor_rows = list(cursor.fetchall())
+                for row in actor_rows:
+                    actor_id = _uuid(row["id"])
+                    simulation.actors[actor_id] = Actor(
+                        actor_id=actor_id,
+                        kind=ActorKind(row["actor_kind"]),
+                        display_name=row["display_name"],
+                    )
+
+                cursor.execute("SELECT * FROM sim.runs ORDER BY created_at, id")
+                for row in cursor.fetchall():
+                    run_id = _uuid(row["id"])
+                    simulation.runs[run_id] = RunRecord(
+                        run_id=run_id,
+                        world_id=_uuid(row["world_id"]),
+                        branch_id=_uuid(row["branch_id"]),
+                        kind=RunKind(row["run_kind"]),
+                        status=row["status"],
+                        seed=row["seed"],
+                        started_at=row["started_at"] or row["created_at"],
+                    )
+
+                if purpose == "peer_auth":
+                    return
+
+                cursor.execute(
+                    """
                     SELECT branch.id, branch.world_id, branch.branch_kind,
                            branch.base_snapshot_id, projection.version,
                            projection.state, snapshot.state_hash AS base_snapshot_hash
@@ -510,7 +542,7 @@ class PostgresControlPlane:
                     LEFT JOIN sim.snapshots snapshot
                       ON snapshot.world_id = branch.world_id
                      AND snapshot.id = branch.base_snapshot_id
-                    WHERE %s AND branch.world_id=coalesce(%s::uuid, branch.world_id)
+                    WHERE branch.world_id=coalesce(%s::uuid, branch.world_id)
                       AND branch.id=coalesce(%s::uuid, branch.id)
                     ORDER BY branch.created_at, branch.id
                     """,
@@ -540,25 +572,8 @@ class PostgresControlPlane:
 
                 cursor.execute(
                     """
-                    SELECT actor.id, actor.actor_kind, actor.display_name
-                    FROM sim.actors actor
-                    WHERE actor.is_active
-                    ORDER BY actor.created_at, actor.id
-                    """
-                )
-                actor_rows = list(cursor.fetchall())
-                for row in actor_rows:
-                    actor_id = _uuid(row["id"])
-                    simulation.actors[actor_id] = Actor(
-                        actor_id=actor_id,
-                        kind=ActorKind(row["actor_kind"]),
-                        display_name=row["display_name"],
-                    )
-
-                cursor.execute(
-                    """
                     SELECT * FROM sim.entities
-                    WHERE %s AND world_id=coalesce(%s::uuid, world_id)
+                    WHERE world_id=coalesce(%s::uuid, world_id)
                       AND branch_id=coalesce(%s::uuid, branch_id)
                     ORDER BY world_id, branch_id, id
                     """,
@@ -640,22 +655,6 @@ class PostgresControlPlane:
                 for row in cursor.fetchall():
                     controller = ControllerState.model_validate(row["payload"])
                     simulation.controller_states[controller.key] = controller
-                cursor.execute("SELECT * FROM sim.runs ORDER BY created_at, id")
-                for row in cursor.fetchall():
-                    run_id = _uuid(row["id"])
-                    simulation.runs[run_id] = RunRecord(
-                        run_id=run_id,
-                        world_id=_uuid(row["world_id"]),
-                        branch_id=_uuid(row["branch_id"]),
-                        kind=RunKind(row["run_kind"]),
-                        status=row["status"],
-                        seed=row["seed"],
-                        started_at=row["started_at"] or row["created_at"],
-                    )
-
-                if purpose == "peer_auth":
-                    return
-
                 full_history = purpose == "full"
                 cursor.execute(
                     """

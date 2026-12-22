@@ -108,6 +108,94 @@ def test_a_separated_scout_does_not_learn_the_outcome_or_lose_a_report():
     assert ctx["job"]["last_sighting"]["stage"] == "outbound"
 
 
+def test_arriving_at_the_quay_alone_is_not_completing_the_escort():
+    view = briefing()
+    job = view["scene"]["escort"]
+    job.update(stage="crossing", traveller_here={"x": 5, "y": 1}, mustering=False)
+    view["scene"]["surroundings"][0]["position"].update(x=5, y=4)
+    view["actions"].extend(["Try to take one step north", "Try to take one step south"])
+    ctx, options, _ = escort_plan(view, {}, "Lark", False)
+    assert ctx["escort_distance"] == 3
+    assert ctx["steps_toward_traveller"] == ["MOVE north"]
+    assert {"MOVE north", "MOVE south", "WAIT"} <= set(options)
+    assert "outside escort range" in ctx["goal"]
+    job["traveller_here"]["y"] = 2
+    assert escort_plan(view, {}, "Lark", False)[0]["escort_distance"] == 2
+    job["own"] = ["decline"]
+    assert "escort_distance" not in escort_plan(view, {}, "Lark", False)[0]
+    del job["stage"], job["traveller_here"]
+    job["own"] = ["join"]
+    assert "steps_toward_traveller" not in escort_plan(view, {}, "Lark", False)[0]
+
+
+def test_success_removes_the_old_itinerary_from_the_active_prompt_only():
+    view = briefing()
+    view["scene"]["escort"].update(stage="safe", outcome="negotiate")
+    seat = {"recent_work": ["Rally at the crossing for the last leg"]}
+    ctx, options, _ = escort_plan(view, seat, "Lark", False)
+    assert "Crossing" not in ctx["goal"] and "Quay" in ctx["goal"]
+    assert "route" not in ctx["job"] and ctx["recent_actions"] == []
+    assert "WAIT" in options and seat["recent_work"]
+    assert view["scene"]["escort"]["route"] == ["Inn", "Crossing", "Quay"]
+
+
+def test_arrivals_supersede_old_plans_even_when_a_line_is_rebound():
+    from kernel.lantern.coordination import obsolete_draft
+
+    view = briefing()
+    view["scene"]["escort"].update(stage="crossing", mustering=True)
+    here = view["scene"]["surroundings"][0]["position"]
+    words = "Vesper and Cinder are still on their way — we wait here a moment longer."
+    assert not obsolete_draft(view, words)
+    for name in ("Vesper", "Cinder"):
+        view["scene"]["surroundings"].append(dict(reference=name, name=name, position=here))
+    ctx, _, _ = escort_plan(view, {}, "Lark", False)
+    assert ctx["beside_you_now"] == ["Cinder", "Vesper"]
+    assert obsolete_draft(view, words)
+    assert obsolete_draft(view, "Captain, name your toll!")
+    for line in (
+        "Vesper and Cinder are on their way to the quay.",
+        "Vesper and Cinder were on their way.",
+        "Vesper, are you on your way?",
+        "Torren is still on his way.",
+        "We secured safe passage.",
+    ):
+        assert not obsolete_draft(view, line)
+    api = Mock()
+    s = dict(seats={"Lark": {}}, oil={})
+    assert not company.execute(s, api, "Lark", view, ("say", words), threading.Event())
+    api.peer.assert_not_called()
+    assert s["oil"] == {"speech_obsolete": 1} and "follow_up" not in s["seats"]["Lark"]
+    view["scene"]["escort"]["stage"] = "standoff"
+    assert not obsolete_draft(view, "Captain, name your toll!")
+
+
+def test_stranded_traveller_can_call_once_without_moving_anyone():
+    from cognition.outing import Site, Traveller
+    from kernel.lantern.game import ROYAL
+    from kernel.lantern.travel import cue
+
+    apart = Traveller(uuid4(), "Lark", Site("road", 5, 4), 10)
+    job = SimpleNamespace(stage="crossing", hold_until=10, members=lambda _: [apart.entity])
+    scene = SimpleNamespace(
+        convoy=job,
+        players={ROYAL: Traveller(uuid4(), ROYAL, Site("road", 5, 1), 10), "Lark": apart},
+        seconds=9,
+        recovering=set(),
+    )
+    save = {"history": ["escort-crossing"]}
+    assert cue(save, scene) is None
+    scene.seconds = 10
+    beat, ctx = cue(save, scene)
+    assert ctx["name"] == ROYAL and "Lark" not in str(ctx)
+    assert beat == "escort-separated"
+    save["history"].append(beat)
+    assert cue(save, scene) is None
+    save["history"].pop()
+    scene.players["Lark"] = Traveller(apart.entity, "Lark", Site("road", 5, 3), 10)
+    assert cue(save, scene) is None
+
+
 def test_slow_dm_never_blocks_seats_and_cannot_revive_an_old_scene(monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
 
