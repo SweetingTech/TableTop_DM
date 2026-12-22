@@ -17,6 +17,7 @@ PRIVATE_PROJECTIONS = frozenset(
         "tabletop.quest_contracts",
         "tabletop.checks",
         "tabletop.harbor_shipment",
+        "tabletop.convoys",
         "tabletop.trade_offers",
         "tabletop.parties",
         "tabletop.creatures",
@@ -38,7 +39,8 @@ def present_command_result(result: CommandResult, *, include_private: bool) -> d
     if include_private:
         return result.model_dump(mode="json")
     campaign_setup = any(
-        delta.projection in (DEFINITION, "tabletop.harbor_shipment") for delta in result.deltas
+        delta.projection in (DEFINITION, "tabletop.harbor_shipment", "tabletop.convoys")
+        for delta in result.deltas
     )
     private = {
         index

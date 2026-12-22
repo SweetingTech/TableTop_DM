@@ -15,6 +15,7 @@ from domains.tabletop.campaign.story import command_definitions as campaign_stor
 from domains.tabletop.checks import command_definitions as checks
 from domains.tabletop.combat import command_definition as combat
 from domains.tabletop.combat.tactics import command_definition as guard
+from domains.tabletop.convoy import command_definitions as convoys
 from domains.tabletop.creatures import command_definitions as creatures
 from domains.tabletop.creatures import with_creature_deaths
 from domains.tabletop.dialogue import command_definitions as dialogue
@@ -88,6 +89,7 @@ def command_definitions(
         divine(),
         *quests(),
         *shipments(),
+        *convoys(),
         *parties(),
         *creatures(),
         *party_coordination(),

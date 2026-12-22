@@ -95,7 +95,10 @@ def offer_follow_up(context: Data, choices: list[str]) -> None:
         context["possible_next_actions"] = [
             action
             for action in choices
-            if action.startswith(("Shipment · ", "GO ", "Accept quest ", "Claim quest "))
+            if action.startswith(
+                ("Shipment · ", "Escort · ", "GO ", "Accept quest ", "Claim quest ")
+            )
+            and not action.startswith("Escort · Strike")
         ]
 
 

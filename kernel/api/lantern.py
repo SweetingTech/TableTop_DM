@@ -22,10 +22,11 @@ from kernel.api.provider_settings import LOCAL_REF, Providers
 from kernel.lantern.company import play
 from kernel.lantern.director import alternate, check_host, refresh, run
 from kernel.lantern.game import CAST, SITES, begin, fresh, path, provision
-from kernel.lantern.records import read_scene
+from kernel.lantern.records import await_projection, read_scene
 from kernel.lantern.replay import Ledger
 from kernel.lantern.shipment import DEADLINE
 from kernel.lantern.transport import Data, HostError, Table
+from kernel.lantern.travel import prepare as prepare_escort
 
 API = "/api/v2/admin/lantern"
 HOUR = 3600
@@ -217,9 +218,21 @@ class Host:
             expired = threading.Event()
             timer = None
             s.pop("pause_at", None)
-            shipment = s["phase"] == "Shipment"
+            escort = s["phase"] == "Escort"
+            if escort and not s.get("escort_ready"):
+                prepare_escort(s, api)
+                save()
+            shipment = s["phase"] == "Shipment" or escort
+            if shipment:
+                api.witness_ready = lambda entity: await_projection(
+                    s, self.dsn, entity, self.cancel
+                )
             if action == "hour" or shipment:
-                duration = max(0, DEADLINE - s["oil"].get("elapsed", 0)) if shipment else HOUR
+                duration = (
+                    max(0, (1800 if escort else DEADLINE) - s["oil"].get("elapsed", 0))
+                    if shipment
+                    else HOUR
+                )
 
                 def expire() -> None:
                     expired.set()
@@ -251,7 +264,14 @@ class Host:
                     if expired.is_set()
                     else "Director paused. Resume to continue."
                 )
-                if shipment:
+                if escort:
+                    stage = final.convoy.stage if final.convoy else "unavailable"
+                    ended = expired.is_set() or s["oil"].get("finished")
+                    if ended:
+                        s["phase"] = "Explore"
+                    why = "Time limit" if expired.is_set() else "Ended" if ended else "Paused"
+                    s["status"] = f"Princess escort · {stage} · {why}. Game paused."
+                elif shipment:
                     job = final.shipment
                     total = job.delivered if job else 0
                     if job and job.paid:
@@ -498,6 +518,15 @@ class Host:
                     return {"token": key}
                 elif action == "prepare" and s.get("phase") == "Preparing":
                     pass
+                elif action == "escort" and s.get("phase") == "Ready" and not s.get("session"):
+                    if outstanding(s):
+                        raise HostError("Collect the independent agents’ keys first.")
+                    if any(model == "rules" for model in s["models"].values()):
+                        raise HostError(
+                            "Choose a model for the DM and a model or agent for each player."
+                        )
+                    s.update(escort_started=True, oil={"elapsed": 0}, timing={})
+                    write_private(self.file, s)
                 elif action == "rally" and s.get("phase") == "Explore":
                     s.update(phase="Outward", status="Meet on the East Causeway.")
                     write_private(self.file, s)

@@ -133,6 +133,10 @@ export function Lantern() {
           {preparing ? <button className="button" onClick={() => control("prepare")}>Retry preparation</button> :
             <button className="button primary" disabled={!!table.pending.length || changing} onClick={() => control("start")}>
               <Play size={15}/>{ready ? "Start game" : "Resume game"}</button>}
+          {ready && !changing && <>
+            <button className="button" disabled={!!table.pending.length} aria-describedby="escort-help" onClick={() => control("escort")}>Play the princess escort</button>
+            <span id="escort-help">From the hearth to Wardens’ Quay. Plays up to 30 minutes. Hosted models can spend credits.</span>
+          </>}
           {!preparing && !changing && routeKey && <button className="button" onClick={() => {
             setChoices(table.models ?? {});
             setBackups(table.secondary ?? {});

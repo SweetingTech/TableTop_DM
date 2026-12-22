@@ -69,7 +69,8 @@ def propose(
             "opinion or volunteer help. If the others already covered your idea, don't "
             "repeat it. Don't invent facts or speak for anyone else. "
             "A promise is not proof that work has started. Check your job and goal first. "
-            "If you saw an empty shelter, don't suggest loading crates there again. "
+            "Share a discovery, propose a meeting point or ask whether a role is covered. "
+            "Distinguish firsthand evidence from a report. Avoid repeating completed work. "
             "To stay silent choose action PASS with empty text. Never speak the action label."
         )
         if context.get("question_for_you"):
@@ -78,9 +79,9 @@ def propose(
                 "Keep earlier speakers' requests separate. If you reply, respond to "
                 "that person's question using only what you know. You may pass."
             )
-        if context["discussion"] in ("supper", "reply-supper"):
+        if context["discussion"] in ("supper", "reply-supper", "end", "reply-end"):
             guide += (
-                " The delivery is over. This is your closing remark. You may reflect "
+                " The outing is over. This is your closing remark. You may reflect "
                 "on your experience, respond to a nearby companion or simply pass. "
                 "Keep location claims precise. If asked whether you arrived or where you are, "
                 "name your actual landmark from current_location if known. "
@@ -131,8 +132,8 @@ def propose(
         guide += (
             " Your recent_actions are already done. Only credit another person for work "
             "you saw them complete in witnessed_work. Being nearby or promising help "
-            "doesn't establish who did it. A repaired wheel no longer needs bracing. "
-            "If you saw the shelter empty, there is nothing left to load. "
+            "doesn't establish who did it. Don't claim someone has arrived or taken a role "
+            "based only on a promise. "
             "Your current job, load and goal take "
             "precedence over old requests, promises or leads. Earlier exchanges are past "
             "conversation. Speak only to someone now within earshot. A route marked retrace "
@@ -259,14 +260,18 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-9"
+        prompt="lantern-10"
         if "journey_memory" in context
         else "lantern-7"
         if context.get("discussion")
         else "lantern-6"
         if context.get("possible_next_actions")
         else "lantern-4",
-        policy="shipment-5" if "journey_memory" in context else "outing-4",
+        policy="escort-1"
+        if context.get("job", {}).get("traveller")
+        else "shipment-6"
+        if "journey_memory" in context
+        else "outing-4",
     )
     return decision
 

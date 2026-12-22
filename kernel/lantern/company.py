@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 from cognition.expedition import after_rejection, continuing, travel_context
 from domains.tabletop.shipment import Job
+from kernel.lantern.coordination import escort_plan, share
 from kernel.lantern.director import (
     Models,
     Reader,
@@ -38,7 +39,15 @@ from kernel.lantern.records import Scene
 from kernel.lantern.replay import Ledger
 from kernel.lantern.scenes import Interactions, resources
 from kernel.lantern.shipment import CULVERT, OPENING, cues, plan
-from kernel.lantern.transport import Data, HostError, ObservationPending, Pending, Table
+from kernel.lantern.transport import (
+    ChangedView,
+    Data,
+    HostError,
+    ObservationPending,
+    Pending,
+    Table,
+)
+from kernel.lantern.travel import direction as escort_direction
 
 
 def measure(s: Data, kind: str, seconds: float) -> None:
@@ -163,6 +172,8 @@ def speech_change(old: Data, now: Data) -> str | None:
     audience = listeners(old)
     if audience != listeners(now):
         return "audience"
+    if old["scene"].get("escort") != now["scene"].get("escort"):
+        return "escort"
     if old["scene"].get("shipment") != now["scene"].get("shipment"):
         # This contact list uses trade distance. Ignore a change only for
         # known companions still in the same audible group. The shipment
@@ -197,6 +208,7 @@ def reaffirm(old: Data, now: Data, choice: str) -> str | None:
         or a["heard"] != b["heard"]
         or old["scene"]["identity"] != now["scene"]["identity"]
         or old["scene"].get("shipment") != now["scene"].get("shipment")
+        or old["scene"].get("escort") != now["scene"].get("escort")
     ):
         return None
     if choice.startswith("GO "):
@@ -209,19 +221,32 @@ def reaffirm(old: Data, now: Data, choice: str) -> str | None:
             ]
             if len(matches) == 1:
                 return matches[0]
-    if choice.startswith("Shipment · ") and choice in now["actions"] and choice in old["actions"]:
+    if (
+        choice.startswith(("Shipment · ", "Escort · "))
+        and not choice.startswith("Escort · Strike")
+        and choice in now["actions"]
+        and choice in old["actions"]
+    ):
         return choice
     return None
+
+
+def check_witness(api: Table, seat: Data) -> None:
+    ready = getattr(api, "witness_ready", None)
+    if ready and "entity" in seat and not ready(seat["entity"]):
+        raise ObservationPending()
 
 
 def observe(s: Data, api: Table, name: str) -> Data:
     seat = s["seats"][name]
     start = time.monotonic()
     try:
+        check_witness(api, seat)
         view = api.peer(seat["key"], {"op": "observe"})
     except ObservationPending:
         raise
     except Pending:
+        s["oil"]["observe_declined"] = 1
         renew(api, s, seat)
         raise
     finally:
@@ -247,6 +272,9 @@ def execute(
         return False
     start = time.monotonic()
     try:
+        check_witness(api, seat)
+        if stop.is_set():
+            return False
         result = api.peer(seat["key"], op)
     except ObservationPending:
         raise
@@ -257,13 +285,15 @@ def execute(
     finally:
         measure(s, "commit_request", time.monotonic() - start)
     if not result.get("accepted"):
+        if isinstance(result.get("refreshed"), dict):
+            raise ChangedView(result["refreshed"])
         raise Pending()
     if result.get("turn") != view["turn"] or result.get("action") != op["action"]:
         if choice[0] == "say":
             s["oil"]["speech_mismatch"] = s["oil"].get("speech_mismatch", 0) + 1
         raise Pending()
     remember(seat, op)
-    if op["action"].startswith("Shipment · "):
+    if op["action"].startswith(("Shipment · ", "Escort · ")):
         seat["recent_work"] = [*seat.get("recent_work", []), op["action"]][-12:]
         seat.pop("leg", None)
     if choice[0] == "say":
@@ -285,13 +315,16 @@ def dispatch(
     unchanged: bool,
     stop: threading.Event,
 ) -> bool:
-    """Recheck once on explicit projection lag. Never retry an uncertain delivery."""
+    """Recheck once on a definite pre-proposal refusal. Never replay uncertain delivery."""
     oil = s["oil"]
+    refreshed = None
     for attempt in range(2):
         if stop.is_set():
             return False
         try:
-            if unchanged and attempt == 0:
+            if refreshed is not None:
+                fresh = refreshed
+            elif unchanged and attempt == 0:
                 # The server reconstructs the private scene and verifies the turn.
                 fresh = prior
                 oil["saved_observations"] = oil.get("saved_observations", 0) + 1
@@ -309,6 +342,17 @@ def dispatch(
             if accepted and action == "say" and fresh["turn"] != prior["turn"]:
                 oil["speech_rebound"] = oil.get("speech_rebound", 0) + 1
             return accepted
+        except ChangedView as change:
+            oil["turn_changes"] = oil.get("turn_changes", 0) + 1
+            if change.view.get("scene", {}).get("identity", {}).get("name") != name:
+                raise
+            if attempt:
+                oil["stale"] = oil.get("stale", 0) + 1
+                if action == "say":
+                    oil["speech_stale"] = oil.get("speech_stale", 0) + 1
+                    oil["stale_churn"] = oil.get("stale_churn", 0) + 1
+                return False
+            refreshed = change.view
         except ObservationPending:
             if attempt:
                 raise
@@ -685,7 +729,11 @@ def company_turn(
     welcome = s.get("oil_beats", {}).get("welcome")
     if welcome and not oil["paid"]:
         view["overheard_lead"] = ledger.heard_lead(name, welcome[0], CULVERT)
-    ctx, opts, default = plan(view, seat, name, oil["paid"])
+    escort = s.get("phase") == "Escort"
+    planner = escort_plan if escort else plan
+    ctx, opts, default = planner(view, seat, name, oil["paid"])
+    if "heard" in ctx:
+        share(ctx, seat)
     decided_at = None
     closing = oil["paid"] and not view["scene"].get("shipment", {}).get("notice")
     follow = reconsider(seat, view, ctx, opts)
@@ -696,6 +744,7 @@ def company_turn(
         and seat.get("travelling")
         and not blocked
         and not ctx.get("question_for_you")
+        and not (escort and (ctx.get("discussion") or ctx["job"].get("stage") == "standoff"))
         and "prior_promise" not in ctx
     )
     # Only a dedicated exchange waits for another speaker. Established trips,
@@ -814,7 +863,7 @@ def work(
                 renew(api, local, local["seats"][name])
                 local["errors"].pop(name, None)
                 return Result(local, 30)
-            if local["phase"] == "Shipment":
+            if local["phase"] in ("Shipment", "Escort"):
                 return company_turn(local, name, api, models, stop, ledger, interactions)
             acted = turn(local, api, name, models, stop, ledger.memories, interactions)
             local["errors"].pop(name, None)
@@ -825,9 +874,12 @@ def work(
     except Pending:
         # The server declined this turn. Observe from scratch, never replay an act.
         local["oil"]["retries"] = 1
-        return Result(local, 0.65)
+        if not local["oil"].get("observe_declined"):
+            local["oil"]["submission_declined"] = 1
+        return Result(local, 1.05)
     except (OSError, ValueError, TimeoutError):
         local["oil"]["retries"] = 1
+        local["oil"]["local_faults"] = 1
         local["errors"].setdefault(name, "Seat waiting for a fresh observation.")
         return Result(local, 2)
     return Result(local, 5)
@@ -849,7 +901,9 @@ def collect(s: Data, name: str, result: Result) -> None:
     local = result.state
     merge_role(s, local, name)
     s["seats"][name] = local["seats"][name]
-    oil = s.setdefault("oil" if s.get("phase", "Shipment") == "Shipment" else "exploration", {})
+    oil = s.setdefault(
+        "oil" if s.get("phase", "Shipment") in ("Shipment", "Escort") else "exploration", {}
+    )
     for k, value in local["oil"].items():
         if k == "heard_lead":
             oil["lead_users"] = sorted({*oil.get("lead_users", []), name})
@@ -889,6 +943,7 @@ def schedule(
         if all(r == "rules" for r in refs)
         else (len(CAST) if any(r.startswith("openrouter:") for r in refs) else 2)
     )
+    api.refresh_on_change = shipment
     with ThreadPoolExecutor(max_workers=width + 1, thread_name_prefix="lantern-seat") as pool:
         cues_worker = CueWorker(pool)
         try:
@@ -913,7 +968,12 @@ def schedule(
                     for listener in resting & audience:
                         resting.remove(listener)
                         due[listener] = 0
-                if shipment:
+                if shipment and s.get("phase") == "Escort":
+                    if escort_direction(s, scene, elapsed, models, api, stop, read):
+                        save()
+                        continue
+                    paid = "arrived" in stats
+                elif shipment:
                     if direction(s, scene, elapsed, models, api, stop, read, save, cues_worker):
                         save()
                         stop.wait(0.15)
@@ -931,6 +991,16 @@ def schedule(
                     direct(s, scene, api, read, models, save, stop)
                     s["status"] = "Exploring the harbor together."
                 for name in sorted((n for n in CAST if n not in pending), key=due.__getitem__):
+                    if name in getattr(scene, "recovering", ()) or (
+                        name in getattr(scene, "players", {}) and not scene.players[name].ready
+                    ):
+                        # Readiness is a branch-clock condition. An unavailable
+                        # body must not spend its turn polling the peer service.
+                        due[name] = 0
+                        continue
+                    if name in getattr(scene, "projecting", ()):
+                        # Only affected observers wait for pending sensory work.
+                        continue
                     if paid and name in stats.get("reflected", ()):
                         # Already spoke or deliberately rested during the closing scene.
                         continue

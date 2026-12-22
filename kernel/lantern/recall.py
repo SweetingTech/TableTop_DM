@@ -82,6 +82,12 @@ def for_model(ctx: Data) -> Data:
             "at_the_hearth": INN in ctx["here"],
         }
         where = ", ".join(ctx["here"]) or "between landmarks"
+        if ctx["job"].get("traveller"):
+            scene["goal"] = (
+                f"The outing is ending. Your present location is {where}. Reflect on what you "
+                "witnessed."
+            )
+            return scene
         scene["goal"] = f"The delivery is over. Your present location is {where}."
         if INN not in ctx["here"]:
             scene["goal"] += " You are away from the hearth, even though the oil has arrived."
@@ -91,7 +97,7 @@ def for_model(ctx: Data) -> Data:
 def orient(ctx: Data, seat: Data, closing: bool, options: list[str]) -> None:
     """Compare reached places with the current leg. Route keys change between observations."""
     job = ctx["job"]
-    stage = "search"
+    stage = job.get("stage", "search")
     if closing:
         stage = "closed"
     elif job.get("carrying") or job.get("returned") or job.get("saw_empty_shelter"):

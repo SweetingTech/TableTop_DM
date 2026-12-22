@@ -13,6 +13,9 @@ INN = "Last Lantern Hearth"
 EAST = "East Causeway"
 FOE = "Rusk the Toll Collector"
 TITLE = "The Last Lantern"
+ROYAL = "Princess Elara"
+CAPTAIN = "Road captain"
+QUAY = "Wardens' Quay"
 SITES = {
     INN: (0, 0),
     EAST: (5, -1),
@@ -287,7 +290,8 @@ def seed(api: Table, s: Data) -> None:
 def begin(api: Table, s: Data, save: Callable[[], None]) -> None:
     api.call("PATCH", path(s), {"status": "LIVE"})
     sessions = api.call("GET", f"/games/{s['game']}/sessions")["items"]
-    title = "The last crossing"
+    escort = s.get("escort_started")
+    title = "The princess escort" if escort else "The last crossing"
     if sessions:
         if len(sessions) != 1 or sessions[0]["status"] != "LIVE" or sessions[0]["title"] != title:
             raise HostError("The active session changed.")
@@ -296,7 +300,9 @@ def begin(api: Table, s: Data, save: Callable[[], None]) -> None:
         row = api.call("POST", path(s) + "/sessions", dict(title=title, status="LIVE"))
     s.update(
         session=row["session_id"],
-        phase="Hearth",
-        status="A failed summons brings Cinder and Vesper to Mira’s kitchen door.",
+        phase="Escort" if escort else "Hearth",
+        status="A request at the hearth."
+        if escort
+        else "A failed summons brings Cinder and Vesper to Mira’s kitchen door.",
     )
     save()

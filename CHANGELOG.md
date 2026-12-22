@@ -1,5 +1,10 @@
 # Changelog
 
+- A fresh Last Lantern table can play a princess escort. Players decide
+  whether to join, scout, guard, help, negotiate, attack or withdraw.
+  Companions remember who shared a report. The director can refresh a
+  changed turn before making a proposal.
+
 - Hosted players in The Missing Shipment remember who asked a question,
   recall their accepted replies and keep completed work separate from old
   requests. They can reconsider a detour before retracing a journey. Local

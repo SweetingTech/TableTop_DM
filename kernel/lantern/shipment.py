@@ -107,6 +107,7 @@ def conversation(ctx: Data, seat: Data, *, closing: bool = False) -> str | None:
         topic = "recovery"
     elif job.get("witness") or ctx.get("overheard_lead"):
         topic = "lead"
+    topic = job.get("topic", topic)
     pending = replies[0] if replies else None
     seen = seat.get("exchanges", [])
     if topic in seen:

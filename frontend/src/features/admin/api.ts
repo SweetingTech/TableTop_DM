@@ -18,7 +18,7 @@ export type ProviderSettingsData = {
 };
 
 const providers = "/admin/ai-providers";
-export type LanternAction = "new" | "prepare" | "start" | "hour" | "shipment" | "pause" | "rally" | "retire" | "continue" | "restore" | "routes";
+export type LanternAction = "new" | "prepare" | "start" | "hour" | "shipment" | "escort" | "pause" | "rally" | "retire" | "continue" | "restore" | "routes";
 export type Traveller = { name: string; hp: number; x: number; y: number };
 export type Receipt = {id: number; at: string; name: string; text: string; kind: string;
   position?: {x:number; y:number}};

@@ -29,7 +29,51 @@ the disposable PostgreSQL test stack and `TTDM_INTEGRATION=1`, run
 to resolve a pending attempt from a fresh application, retry it after another
 restart and verify branch replay.
 
+## Escort rehearsal on 22 December 2026
+
+The Windows rehearsal began with an empty ledger, the six original
+characters and their previous hosted model routes. The operator started
+the game and resumed it twice during diagnosis. No player action was
+supplied by the operator. The map showed eight tokens including the two
+NPCs. This was a development run with fixes in flight.
+
+| Replay entry | Observed result |
+| --- | --- |
+| 3, 5, 7, 11 | Torren, Cinder, Vesper and Nera joined voluntarily. |
+| 12, 43, 45 | Cinder guarded, Vesper scouted and Torren guarded. |
+| 52 | Cinder negotiated. The d20 showed 14 for a total of 15 against 8. Both scout and guard were present. |
+| 57, 62, 83, 90, 95 | Torren requested a hold. Four characters independently rallied. |
+| 101, 113, 130 | Vesper and Cinder requested holds. Lark joined late. |
+| 134–141 | Elara reached the quay and thanked the escorts. Four players ended at the quay, Nera was on the road and Serev remained at the hearth. |
+
+Elara arrived after 478 active seconds. The director paused after 525 active
+seconds. All 141 entries had distinct ordered receipt IDs. The final roster
+matched the durable world after reload. Ledger search found the negotiation.
+There were 90 player steps, 11 traveller steps, 16 escort actions, 21 player
+lines and three NPC lines. Nine of eleven declared follow-ups were executed.
+The group disagreed about where to meet. Some comments still referred to the
+roadblock after passage was granted.
+
+The first two stops were premature traveller steps. The host had treated five
+wall seconds as enough for a six-second world action. Of 15 refused requests
+counted as retries, 14 occurred before the readiness fix. The remaining one
+was a contested submission. Separate counters recorded 49 observation waits
+and 14 stale speech drafts. A local Gemma fallback failed during play.
+The separate fallback tests passed with the model warm after the first cold
+attempts failed. The final changes to wait for a witness's pending events,
+attribute visible work and allocate check seeds in the kernel were checked
+separately. These figures do not measure those changes.
+
 ## Portable Last Lantern
+
+Exercise the escort and turn recovery with
+`uv run pytest tests/unit/kernel/test_convoy.py tests/unit/kernel/test_lantern_coordination.py`.
+Include `tests/integration/test_lantern_convoy.py` in the PostgreSQL lane.
+It tests access, refresh before proposal, duplicate receipts and restored
+membership across app reconstruction. For a live model run, follow the
+[escort instructions](LAST_LANTERN.md#the-princess-escort) and compare the
+feed, replay and ending with committed actions. An independent decision to
+decline or withdraw is a valid result.
 
 Run `uv run python -m pytest tests/unit/kernel/test_lantern_routing.py` and
 `npm --prefix frontend run test -- src/features/admin/LanternRouting.test.tsx`

@@ -2,18 +2,22 @@
 
 from __future__ import annotations
 
+import threading
+import time
 from dataclasses import dataclass, field
 from uuid import UUID
 
 from cognition.outing import Challenge, Outing, Record, Resolution, Site, Traveller, plan_encounter
+from domains.tabletop.action_time import wait_seconds
 from domains.tabletop.combat import AttackResult
+from domains.tabletop.convoy import STORE, Convoy
 from domains.tabletop.quests.contracts import QUESTS
 from domains.tabletop.rules import attack_profile, capable
 from domains.tabletop.shipment import SHIPMENT, Job
 from domains.tabletop.spatial.perception import GridSpatialPerceptionResolver
 from kernel.contracts import BranchKind
 from kernel.database import transaction
-from kernel.lantern.game import CAST, FOE, INN, SITES, beat_key, identity
+from kernel.lantern.game import CAPTAIN, CAST, FOE, INN, ROYAL, SITES, beat_key, identity
 from kernel.lantern.transport import Data, HostError
 from kernel.state import BranchState
 
@@ -36,6 +40,9 @@ class Scene:
     purse: int = 0
     shipment: Job | None = None
     shipment_steps: dict[str, tuple[int, str]] = field(default_factory=dict)
+    projecting: frozenset[str] = frozenset()
+    convoy: Convoy | None = None
+    recovering: frozenset[str] = frozenset()
 
     @property
     def high(self) -> int:
@@ -59,14 +66,46 @@ class Scene:
         return [
             dict(name=name, x=p.position.x, y=p.position.y, hp=p.hp)
             for name, p in self.players.items()
-            if name in CAST
+            if name in CAST or name in (ROYAL, CAPTAIN)
         ]
+
+
+def pending_observers(cur, world: str, branch: str, entities: list[str]) -> set[str]:
+    cur.execute(
+        """SELECT DISTINCT p.observer_entity_id::text
+           FROM sim.outbox w JOIN sim.event_perceptions p ON p.event_id=w.event_id
+           WHERE w.topic=%s AND w.published_at IS NULL
+           AND p.observer_entity_id=ANY(%s::uuid[])""",
+        (f"world.{world}.branch.{branch}", entities),
+    )
+    return {key for (key,) in cur.fetchall()}
+
+
+def await_projection(s: Data, dsn: str, entity: str, stop: threading.Event) -> bool:
+    """A different player may have committed after scheduling this seat.
+
+    Give that specific witness's outbox time to drain before another expensive
+    peer snapshot. No transaction spans a sleep. The peer still validates it.
+    """
+    scope = s["scope"]
+    until = time.monotonic() + 1.5
+    while not stop.is_set():
+        with transaction(actor_id=UUID(s["actor"]), dsn=dsn) as db, db.cursor() as cur:
+            if not pending_observers(cur, scope["world_id"], scope["branch_id"], [entity]):
+                return not stop.is_set()
+        remaining = until - time.monotonic()
+        if remaining <= 0:
+            break
+        stop.wait(min(0.15, remaining))
+    return False
 
 
 def read_scene(s: Data, dsn: str, *, incremental: bool = False) -> Scene:
     world, branch, run = (s["scope"][k] for k in ("world_id", "branch_id", "run_id"))
     members = {n: seat["entity"] for n, seat in s["seats"].items()}
     ids = {**members, FOE: identity(s, FOE), "Mira": identity(s, "Mira")}
+    if s.get("escort_ready"):
+        ids.update({name: identity(s, name) for name in (ROYAL, CAPTAIN)})
     names = {v: k for k, v in ids.items()}
     with (
         transaction(actor_id=UUID(s["actor"]), dsn=dsn, isolation="REPEATABLE READ") as db,
@@ -104,6 +143,8 @@ def read_scene(s: Data, dsn: str, *, incremental: bool = False) -> Scene:
                WHERE d->>'projection'='tabletop.spatial.positions' AND d->>'operation'='SET'
                AND d->>'entity_id'=c.embodied_entity_id::text LIMIT 1))
           WHEN c.command_type='tabletop.combat.attack' THEN c.result->'result'
+          WHEN c.command_type IN ('tabletop.convoy.act','tabletop.convoy.guide')
+              THEN c.result->'result'
           WHEN c.command_type='tabletop.shipment.act' THEN c.result#>'{result,summary}'
           WHEN c.command_type IN ('tabletop.quest.accept','tabletop.quest.claim')
              THEN c.result#>'{result,title}'
@@ -131,6 +172,9 @@ def read_scene(s: Data, dsn: str, *, incremental: bool = False) -> Scene:
             (world, branch, run, list(names), previous),
         )
         heard = set(cur.fetchall())
+        projecting = frozenset(
+            names[key] for key in pending_observers(cur, world, branch, list(members.values()))
+        )
     bodies = raw["tabletop.entities"]
     players = {}
     for name, key in ids.items():
@@ -142,6 +186,8 @@ def read_scene(s: Data, dsn: str, *, incremental: bool = False) -> Scene:
     records = []
     lines = []
     known: dict[str, list[str]] = {FOE: [], "Mira": []}
+    if s.get("escort_ready"):
+        known.update({ROYAL: [], CAPTAIN: []})
     beats = dict(s.get("known_beats", {})) if previous else {}
     shipment_steps = dict(s.get("oil_beats", {})) if previous else {}
     witnesses: dict[int, set[str]] = {}
@@ -180,6 +226,10 @@ def read_scene(s: Data, dsn: str, *, incremental: bool = False) -> Scene:
             label = f"Rolled {attack.attack_roll} against {target} · {attack.damage} damage"
         elif kind == "tabletop.party.respond":
             label = "Joined the party" if detail == "JOINED" else "Declined the invitation"
+        elif kind in ("tabletop.convoy.act", "tabletop.convoy.guide"):
+            label = detail["summary"]
+            if pos := detail.get("position"):
+                place = Site(s["zone"], pos["x"], pos["y"])
         elif kind == "tabletop.shipment.act":
             label = detail
         elif kind in ("tabletop.quest.accept", "tabletop.quest.claim"):
@@ -236,4 +286,7 @@ def read_scene(s: Data, dsn: str, *, incremental: bool = False) -> Scene:
         int(bodies[ids["Mira"]].get("gold", 0)),
         Job.model_validate(raw[SHIPMENT][run]) if run in raw.get(SHIPMENT, {}) else None,
         shipment_steps,
+        projecting,
+        Convoy.model_validate(raw[STORE][run]) if run in raw.get(STORE, {}) else None,
+        frozenset(name for name, p in players.items() if wait_seconds(state, p.entity)),
     )

@@ -37,6 +37,7 @@ def travel_choices(view: Menu) -> dict[str, str]:
                 "Accept quest ",
                 "Claim quest ",
                 "Shipment · ",
+                "Escort · ",
             )
         ):
             choices[action] = action

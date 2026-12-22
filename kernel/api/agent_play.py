@@ -34,6 +34,8 @@ from domains.tabletop.agent_creation import Concept, Create, Roll, character_sch
 from domains.tabletop.character_actions import peer_actions
 from domains.tabletop.character_state import project_character_state
 from domains.tabletop.checks import ATTEMPT
+from domains.tabletop.convoy import ACT as ESCORT_ACT
+from domains.tabletop.convoy import menu as escort_menu
 from domains.tabletop.portal import TabletopPortalService
 from domains.tabletop.rules import RULES_VERSION
 from domains.tabletop.shipment import ACT as SHIPMENT_ACT
@@ -72,6 +74,8 @@ class ContinuePeer(BaseModel):
 class Play(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     op: Literal["observe", "act"]
+    # Transport preference only, excluded from idempotency keys.
+    refresh_on_change: bool = Field(default=False, exclude=True)
     turn: str = Field(default="", pattern=r"^[0-9a-f]{64}$")
     action: str = Field(default="", min_length=1, max_length=256)
     text: str = Field(default="", min_length=1, max_length=800)
@@ -264,33 +268,41 @@ class AgentPlay:
             shipment, work = (
                 shipment_menu(branch, scope.run_id, scope.entity_id) if actions else ({}, ())
             )
-            context = context.model_copy(update={"actions": actions + work})
+            escort, tasks = (
+                escort_menu(branch, scope.run_id, scope.entity_id) if actions else ({}, ())
+            )
+            context = context.model_copy(update={"actions": actions + work + tasks})
             resolved = replace(resolved, context=context)
             assert resolved.binding
             scene = context.situation()
             if recent is not None:
                 scene["recent_attempt"] = recent
-            if shipment:
+            for job, label, kind in (
+                (shipment, "shipment", SHIPMENT_ACT),
+                (escort, "escort", ESCORT_ACT),
+            ):
+                if not job:
+                    continue
                 # Only use a name and work summary granted together at event time.
                 # Neither current proximity nor a spoken claim can identify a worker.
                 seen = []
                 for item in context.observations:
                     payload = item.perceived_payload
-                    worker, summary = payload.get("shipment_worker"), payload.get("summary")
+                    worker, summary = payload.get(label + "_worker"), payload.get("summary")
                     if not isinstance(worker, str) or not isinstance(summary, str):
                         continue
                     event = source.events.get(item.source_event_id)
                     if (
                         event
-                        and event.event_type == SHIPMENT_ACT
+                        and event.event_type == kind
                         and event.run_id == scope.run_id
                         and fiction(worker)
                         and fiction(summary)
                     ):
                         seen.append({"worker": fiction(worker), "completed": fiction(summary)})
                 if seen:
-                    shipment["witnessed_work"] = seen[-8:]
-                scene["shipment"] = shipment
+                    job["witnessed_work"] = seen[-8:]
+                scene[label] = job
             names = {
                 str(row.entity_id): row.name
                 for row in context.scene.perceived_entities
@@ -411,10 +423,16 @@ class AgentPlay:
             raise ValueError
         prepared = False
 
+        class Changed(Exception):
+            def __init__(self, view: dict[str, Any]):
+                self.view = view
+
         def choose():
             nonlocal prepared
             resolved, menu, paths = current()
             if body.turn != menu["turn"]:
+                if body.refresh_on_change:
+                    raise Changed(menu)
                 raise ValueError
             selected = next((a for a in resolved.context.actions if a.action == body.action), None)
             if selected is None:
@@ -482,7 +500,13 @@ class AgentPlay:
                 }
             )
 
-        receipt = self.decisions.proposals.get_or_create(proposal_scope, actor, key, choose)
+        try:
+            receipt = self.decisions.proposals.get_or_create(proposal_scope, actor, key, choose)
+        except Changed as change:
+            # No proposal was prepared. Recheck the exact observer as for op=observe.
+            if self.authenticate(token) != state:
+                raise PermissionError from None
+            return {"accepted": False, "refreshed": change.view}
         proposal = receipt.outcome.proposal
         # A proposal may have persisted immediately before a crash. Validate an
         # uncommitted choice again. A completed step reuses the kernel receipt.

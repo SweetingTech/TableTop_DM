@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from http.client import HTTPConnection
 from typing import Any
 from uuid import uuid4
@@ -22,7 +23,17 @@ class ObservationPending(Pending):
     """The peer explicitly rejected the request before a complete observation."""
 
 
+class ChangedView(Pending):
+    """A fresh observation received before the peer prepared a proposal."""
+
+    def __init__(self, view: Data):
+        self.view = view
+
+
 class Table:
+    refresh_on_change = False
+    witness_ready: Callable[[str], bool] | None = None
+
     def __init__(self, session: str):
         self.session = session
 
@@ -58,6 +69,8 @@ class Table:
     def peer(self, bearer: str, operation: Data) -> Data:
         if not bearer:
             raise HostError("This seat belongs to an independent agent.")
+        if operation["op"] == "act" and self.refresh_on_change:
+            operation = {**operation, "refresh_on_change": True}
         msg = {
             "messageId": uuid4().hex,
             "role": "ROLE_USER",

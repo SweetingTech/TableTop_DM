@@ -28,6 +28,11 @@ provider use and manual recovery.
 The Campaign console's **Library** accepts private PDFs for the active world. Search the
 DM Books or Lore section and open the cited page. The local index works with the language
 model offline. See [Library uploads and lookup](docs/API_AND_WORKFLOWS.md#private-campaign-library).
+For a shorter [princess escort](docs/LAST_LANTERN.md#the-princess-escort),
+prepare six model-controlled players, then select **Play the princess escort**
+while the table is **Ready**. Expand the map to watch the traveller and the
+company. Hosted models can spend credits for up to 30 minutes of play.
+
 To play [The Missing Shipment](docs/LAST_LANTERN.md#the-missing-shipment),
 pause **Explore** in Last Lantern and start a new session with the same six.
 They can investigate, recover cargo together and bring it back for a reward.

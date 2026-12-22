@@ -183,23 +183,45 @@ class GridSpatialPerceptionResolver:
             overrides = emission.payload_overrides
             # A close, clear view of physical work can identify its performer.
             # Freeze the visible name here. Never look it up at recall time.
+            step = proposal.parameters.get("step")
+            label = None
+            if proposal.command_type == "tabletop.shipment.act" and step in {
+                "brace",
+                "repair",
+                "carry",
+                "cart",
+                "bargain",
+                "divert",
+                "guard",
+                "deliver",
+            }:
+                label = "shipment_worker"
+            elif proposal.command_type == "tabletop.convoy.act" and step in {
+                "guard",
+                "scout",
+                "assist",
+                "divert",
+                "negotiate",
+                "slip",
+                "rally",
+                "hold",
+            }:
+                label = "escort_worker"
             if (
-                proposal.command_type == "tabletop.shipment.act"
-                and proposal.parameters.get("step")
-                in {"brace", "repair", "carry", "cart", "bargain", "divert", "guard", "deliver"}
+                label is not None
                 and emission.modalities == (SensoryModality.SIGHT,)
                 and emission.anchor.entity_id == proposal.embodied_entity_id == origin.entity_id
                 and confidence >= 0.75
                 and allowed_fields is not None
                 and "summary" in allowed_fields
-                and not emission.hidden_payload_fields.intersection({"summary", "shipment_worker"})
+                and not emission.hidden_payload_fields.intersection({"summary", label})
             ):
                 worker = perception_state.projections.get("tabletop.entities", {}).get(
                     str(origin.entity_id), {}
                 )
                 name = worker.get("name")
                 if isinstance(name, str) and name.strip() and name.isprintable():
-                    overrides = {**overrides, "shipment_worker": name}
+                    overrides = {**overrides, label: name}
             if (
                 proposal.command_type == "tabletop.dialogue.speak"
                 and allowed_fields

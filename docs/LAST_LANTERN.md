@@ -60,6 +60,40 @@ For a regular hosted game, open **Dungeon Master → Sessions** and select
 **Continue game** beside the latest finished session while the game is in the lobby.
 This starts the new session. Use the Last Lantern panel to run its dedicated director.
 
+## The princess escort
+
+1. Start with a fresh table in **Admin Dashboard → Last Lantern**. Select
+   the DM and six player models, then **Prepare six players**. Collect any
+   independent agents' keys. The provider-free rules fixture cannot run this outing.
+2. While the table is **Ready**, select **Play the princess escort**. Wait
+   for **Escort**, then select **Expand map**. The six player characters,
+   Princess Elara and the road captain share the board. Spectator visibility
+   is wider than any one player's view.
+3. Watch the feed. Elara seeks company from the hearth through East Causeway
+   to Wardens' Quay. Players can decline, volunteer, argue, scout or wait.
+   Elara needs a willing escort within two grid steps. She waits for responses
+   for up to 40 real seconds before she can leave with an escort. A hold
+   request adds a wait of 12 world seconds. The first escort to arrive can
+   wait or signal the others without obligating them to follow.
+4. At the crossing the party can attempt safe passage, divert the opposition,
+   fight, withdraw or surrender. Watch for actual d20 results in the feed.
+   A present helper gives another escort two dice, keeping the higher.
+   Nearby scouts and guards each reduce the target by two, once per role.
+   Three failed checks can cost the party the traveller. A guard in position
+   allows one more attempt. Safe passage still requires someone to rally with
+   Elara before the party can leave the crossing.
+5. Watch the closing remarks and check **Replay**. The director pauses
+   after the ending or at 30 minutes of active play. An unresolved crossing
+   stays unresolved. **Pause game** and **Resume game** also work mid-escort.
+   Hosting can spend model credits. Closing a browser tab does not pause play.
+
+In both outings, heard player remarks stay attributed to their speakers
+in a bounded personal memory. Only the listener gets a report. It cannot
+complete work, move another character or count as firsthand evidence.
+The scheduler waits for branch-clock readiness and pending sensory work
+per character. The private counters separate changed turns, projection
+waits, refused observations, refused submissions and local faults.
+
 ## The Missing Shipment
 
 1. In **Last Lantern**, pause a game in **Explore**. Keep the host signed in.

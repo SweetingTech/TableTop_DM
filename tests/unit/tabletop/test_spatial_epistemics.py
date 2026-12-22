@@ -370,11 +370,11 @@ def test_only_clear_work_sight_freezes_the_performers_visible_name():
         allowed_payload_fields=("summary",),
     )
 
-    def grants(step="brace"):
+    def grants(step="brace", command_type="tabletop.shipment.act"):
         resolution = GridSpatialPerceptionResolver().resolve(
             event_id=uuid.uuid4(),
             proposal=CommandProposal(
-                command_type="tabletop.shipment.act",
+                command_type=command_type,
                 world_id=fixture["world"],
                 branch_id=fixture["branch"],
                 run_id=fixture["run"],
@@ -391,12 +391,18 @@ def test_only_clear_work_sight_freezes_the_performers_visible_name():
 
     # One tile away receives a partial summary without the name.
     assert grants()[listener] == {}
+    assert grants("scout", "tabletop.convoy.act")[listener] == {}
     state.projections["tabletop.entities"][str(listener)]["x"] = 1
     direct = grants()
     assert direct[listener] == {"shipment_worker": "NPC 1"}
     assert fixture["back_room"] not in direct
     assert grants("ask")[listener] == {}
+    escort = grants("guard", "tabletop.convoy.act")
+    assert escort[listener] == {"escort_worker": "NPC 1"}
+    assert grants("yield", "tabletop.convoy.act")[listener] == {}
     state.projections["tabletop.entities"][str(worker)]["name"] = "Later name"
     profiles[str(listener)]["blinded"] = True
     assert listener not in grants()
+    assert listener not in grants("guard", "tabletop.convoy.act")
+    assert escort[listener] == {"escort_worker": "NPC 1"}
     assert direct[listener] == {"shipment_worker": "NPC 1"}

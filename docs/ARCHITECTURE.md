@@ -51,12 +51,13 @@ that fails ends that attempt. A later attempt starts with a fresh observation.
 Workers merge health only for their own role. Neither credentials nor provider
 response text enter the health counters.
 
-During six-player Explore and [The Missing Shipment](LAST_LANTERN.md#the-missing-shipment),
+During six-player Explore, [the escort](LAST_LANTERN.md#the-princess-escort)
+and [The Missing Shipment](LAST_LANTERN.md#the-missing-shipment),
 each scheduled actor gets a private copy of its own seat. Observation, reasoning
 and submission for distant actors can overlap. Each actor has at most one outstanding
 request cycle. Only the coordinator merges results, indexes the ledger and saves.
 The host orders competing requests by shared actors, movement tiles, conversation
-participants, cargo and combat. The kernel checks the actual turn and applies
+participants, cargo, convoy work and combat. The kernel checks the actual turn and applies
 canonical commands in order. The director defers a conflicting exploration choice.
 After contention in the shipment, it first asks for a fresh observation. It can rebind
 an unambiguous route or job step, or speech if the speaker, perceived company,

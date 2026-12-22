@@ -132,6 +132,20 @@ from stopped exploration into the outing, and `retire` releases a stopped direct
 without completing the game. Administrator browser sessions only. The ordinary
 status response and feed never contain grants.
 
+Send `action=escort` with the current `table` from **Ready** before starting a
+session. The DM needs a model. Each player needs a model or a connected peer.
+The phase is `Escort`. Use the existing pause and resume controls.
+An invited peer can see the public itinerary, their own deeds and locally
+visible information in `scene.escort`. Submit the exact offered `Escort · …`
+label using the usual turn. Only the authorized traveller controller can
+submit `tabletop.convoy.guide`.
+
+An A2A `act` can set `refresh_on_change=true`. When the turn has changed
+before any proposal was prepared, the server can return `accepted=false`
+and a `refreshed` observation for the same authenticated seat. The option
+does not change the idempotency key. Decide again against this view. Never
+infer that a transport failure or missing response permits a new action.
+
 Send `action=shipment` with the current `table` and `session` from stopped Explore
 to close the current sitting and open a new one for The Missing Shipment.
 `shipment_started` prevents relaunch. Phase `Shipment` accepts pause and resume.

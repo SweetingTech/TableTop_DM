@@ -36,6 +36,10 @@ def resources(name: str, view: Data, action: str) -> set[str]:
         for row in ctx["nearby"]:
             if sum((row["position"].get(k, 0) - pos.get(k, 0)) ** 2 for k in ("x", "y", "z")) <= 64:
                 locks.add("actor:" + row["name"])
+    elif action.startswith("Escort · "):
+        locks.add("convoy")
+        if "Strike" in action:
+            locks.add("combat")
     elif action == key("ask"):
         locks.add("actor:" + FOE)
     elif action.startswith("Shipment · ") and action != key("volunteer"):

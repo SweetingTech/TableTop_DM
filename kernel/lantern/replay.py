@@ -102,7 +102,8 @@ class Ledger:
                     roster = scene.roster()
                     # The recipe pins each spawn. This also handles pre-index saved games.
                     for hero in roster:
-                        hero["x"], hero["y"] = CAST[hero["name"]][-1]
+                        if hero["name"] in CAST:
+                            hero["x"], hero["y"] = CAST[hero["name"]][-1]
                         for record in scene.records:
                             if (
                                 record.attack

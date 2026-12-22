@@ -84,6 +84,15 @@ remembers it only after a matching speech receipt and checks it again against
 a fresh private view. An interruption, missing choice, changed health, new
 conversation or ambiguous route returns the decision to that actor.
 
+The escort uses a run-scoped private projection. `tabletop.convoy.open`
+binds a traveller, challenger, route and invited company. A controlled
+participant uses `tabletop.convoy.act` for a personal choice. Guard and scout
+bonuses require a capable escort in range when the check resolves. Assistance
+requires another present helper. A majority of those who joined can choose
+retreat or surrender. No vote moves a player. A `tabletop.convoy.guide` step
+checks the traveller controller, current revision, hold time, proximity and
+movement constraints together. Its receipt records the actual position.
+
 An exploration clue is optional. The host submits a configured quest and NPC
 speech through separate authorized commands. Only the observing player can
 choose an offered acceptance or claim on their fresh menu. The quest handler

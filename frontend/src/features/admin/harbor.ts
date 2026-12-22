@@ -2,6 +2,7 @@
 // never infer movement or passability from the illustrated streets below.
 export const colors: Record<string, string> = {
   Nera: "#ff878e", Torren: "#6be2ce", Lark: "#ffd05e",
+  "Princess Elara": "#fff3aa", "Road captain": "#fe725d",
   Serev: "#c4abff", Cinder: "#ffa36c", Vesper: "#72bfff",
 };
 

@@ -23,6 +23,14 @@ describe("Last Lantern model routes", () => {
       presets:{ OLLAMA:"", LM_STUDIO:"", OPENROUTER:"" } });
   });
 
+  it("offers an independent escort outing on a fresh table", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getLantern).mockResolvedValue({...base, id:"fresh", phase:"Ready"});
+    render(<Lantern/>);
+    await user.click(await screen.findByRole("button", {name:"Play the princess escort"}));
+    await waitFor(() => expect(vi.mocked(controlLantern).mock.calls[0][0]).toBe("escort"));
+  });
+
   it("sets distinct backups and leaves independent and local seats out", async () => {
     const user = userEvent.setup();
     render(<Lantern/>);
