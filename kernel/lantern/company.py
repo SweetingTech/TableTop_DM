@@ -7,7 +7,7 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from copy import deepcopy
 from dataclasses import dataclass
 
@@ -209,7 +209,11 @@ def reaffirm(old: Data, now: Data, choice: str) -> str | None:
     if old["turn"] == now["turn"]:
         return choice
     job = old["scene"].get("escort") or {}
-    if "join" in job.get("own", ()) and (traveller := job.get("traveller_here")):
+    if (
+        "join" in job.get("own", ())
+        and job.get("stage") not in ("safe", "withdrawn", "declined", "lost", "surrendered")
+        and (traveller := job.get("traveller_here"))
+    ):
         if company_in_reach(travel_context(old), traveller) != company_in_reach(
             travel_context(now), traveller
         ):
@@ -237,6 +241,12 @@ def reaffirm(old: Data, now: Data, choice: str) -> str | None:
             ]
             if len(matches) == 1:
                 return matches[0]
+    if choice.startswith("MOVE ") and a == b and old["actions"] == now["actions"]:
+        # A different global turn alone does not invalidate an identical
+        # private step. Never choose a new direction on the player's behalf.
+        step = "Try to take one step " + choice.removeprefix("MOVE ")
+        if step in now["actions"] and old["scene"] == now["scene"]:
+            return choice
     if (
         choice.startswith(("Shipment · ", "Escort · "))
         and not choice.startswith("Escort · Strike")
@@ -861,7 +871,8 @@ def company_turn(
     optional = not (closing or ctx.get("question_for_you")) and any(
         option not in ("say", "WAIT") for option in opts
     )
-    with interactions.discussion(audience, stop, optional=optional) as floor:
+    with ExitStack() as voice:
+        floor = voice.enter_context(interactions.discussion(audience, stop, optional=optional))
         if floor == "occupied":
             oil["parallel_actions"] = 1
             ctx.pop("discussion", None)
@@ -870,6 +881,11 @@ def company_turn(
             oil["discussion_waits"] = 1
             if floor == "busy":
                 seat["defer_discussion"] = True
+            return Result(s, 0.05)
+        elif audience and interactions.speech_since(name, since):
+            # Another line landed during observation. Refresh before spending
+            # an inference on an exchange that already moved on.
+            oil["speech_refreshes"] = 1
             return Result(s, 0.05)
         if follow:
             action, words = follow, ""
@@ -904,6 +920,10 @@ def company_turn(
                 return Result(s, 1.0)
             action, words = intent.choice
             decided_at = intent.done
+        if action != "say":
+            # The player won't be speaking. Let someone else start a draft
+            # now, even if this action needs to wait for a contested tile.
+            voice.close()
         if action == "PASS":
             remember_intention(seat, ctx)
             oil["speech_passed"] = oil.get("speech_passed", 0) + 1
@@ -930,8 +950,8 @@ def company_turn(
         if not accepted:
             if "reviewing" in seat:
                 seat["reviewing"].setdefault("reason", "changed_before_submit")
-            # Limit unsolicited chatter after two unsuccessful drafts. A direct
-            # question remains eligible while the speaker and question are present.
+            # Yield one turn after two unsuccessful unsolicited drafts. A
+            # failed delivery never marks the topic as heard or answered.
             if (
                 action == "say"
                 and not stop.is_set()
@@ -942,7 +962,8 @@ def company_turn(
                 attempts = seat.setdefault("discussion_attempts", {})
                 attempts[topic] = attempts.get(topic, 0) + 1
                 if attempts[topic] >= 2:
-                    finish_exchange(seat, ctx)
+                    seat["defer_discussion"] = True
+                    attempts.pop(topic)
             return Result(s, 0.25)
         remember_intention(seat, ctx)
         if "reviewing" in seat:
@@ -953,6 +974,7 @@ def company_turn(
             )
             resolve_promise(seat, oil, s["turn"], outcome)
         if action == "say":
+            interactions.spoke(audience)
             remember_reply(seat, ctx, words)
             finish_exchange(seat, ctx)
             if not closing:
@@ -1053,6 +1075,7 @@ def schedule(
     start = time.monotonic() - stats.get("elapsed", 0)
     pending: dict[str, Future[Result]] = {}
     due = dict.fromkeys(CAST, 0.0)
+    recovering: set[str] = set()
     resting: set[str] = set()
     interactions = Interactions()
     refs = [s["models"][n] for n in CAST]
@@ -1116,8 +1139,9 @@ def schedule(
                     if name in getattr(scene, "recovering", ()) or (
                         name in getattr(scene, "players", {}) and not scene.players[name].ready
                     ):
-                        # Readiness is a branch-clock condition. An unavailable
-                        # body must not spend its turn polling the peer service.
+                        # Preserve the deadline. Time ineligible to act is
+                        # distinct from time spent queuing for a worker.
+                        recovering.add(name)
                         continue
                     if name in getattr(scene, "projecting", ()):
                         # Only affected observers wait for pending sensory work.
@@ -1126,6 +1150,11 @@ def schedule(
                         # Already spoke or deliberately rested during the closing scene.
                         continue
                     now = time.monotonic()
+                    if name in recovering:
+                        recovering.remove(name)
+                        if due[name] and now >= due[name]:
+                            measure(s, "recovery_wait", now - due[name])
+                            due[name] = now
                     if stop.is_set() or due[name] > now or len(pending) >= width:
                         break
                     if due[name]:

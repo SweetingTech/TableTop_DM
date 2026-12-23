@@ -62,10 +62,22 @@ class Interactions:
         self.waiting: list[tuple[object, set[str]]] = []
         self.version = 0
         self.last: dict[str, int] = {}
+        self.spoken: dict[str, int] = {}
 
     def snapshot(self) -> int:
         with self.changed:
             return self.version
+
+    def spoke(self, audience: set[str]) -> None:
+        """Invalidate overlapping drafts without distributing words or granting hearing."""
+        with self.changed:
+            self.version += 1
+            for name in audience:
+                self.spoken[name] = self.version
+
+    def speech_since(self, name: str, since: int) -> bool:
+        with self.changed:
+            return self.spoken.get(name, 0) > since
 
     @contextmanager
     def discussion(

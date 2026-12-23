@@ -206,3 +206,88 @@ def test_brief_world_recovery_does_not_cancel_a_seat_delay(monkeypatch):
     state = dict(oil={}, turn=0, seats={n: {} for n in CAST}, models=dict.fromkeys(CAST, "hosted"))
     company.play(state, Mock(), lambda: scene, Mock(), Mock(), stop, Mock())
     assert ran == ["Vesper"]
+
+
+def test_voice_is_released_before_waiting_on_a_silent_submission(monkeypatch):
+    api, gate = Mock(), Interactions()
+    view = briefing()
+    view["scene"]["heard_speech"] = []
+    action = view["actions"][0]
+    state = promise(view, action)
+    state["seats"]["Lark"] = {"key": "opaque", "exchanges": ["outbound"]}
+
+    def choose(*args):
+        assert "say" in args[3] and "Torren" in gate.talking
+        return action, ""
+
+    def submit(*args):
+        assert not gate.talking
+        return True
+
+    api.peer.return_value = view
+    monkeypatch.setattr(company, "choose", choose)
+    monkeypatch.setattr(company, "dispatch", submit)
+    step(state, api, gate)
+    assert not gate.speech_since("Torren", 0)
+
+
+def test_new_line_during_observation_defers_only_the_affected_draft(monkeypatch):
+    gate, view, api = Interactions(), briefing(), Mock()
+    state = promise(view, view["actions"][0])
+    seat = state["seats"]["Lark"] = {"key": "opaque"}
+
+    def observe(*args):
+        gate.spoke({"Torren", "Lark"})
+        return view
+
+    pick = Mock(side_effect=AssertionError("already stale"))
+    monkeypatch.setattr(company, "choose", pick)
+    api.peer.side_effect = observe
+    step(state, api, gate)
+    assert state["oil"]["speech_refreshes"] == 1
+    assert not pick.called and seat["pending_replies"] and not gate.talking
+    assert not gate.speech_since("Nera", 0)
+
+
+def test_unsuccessful_drafts_defer_an_exchange_without_consuming_it(monkeypatch):
+    api, view = Mock(), briefing()
+    view["scene"]["heard_speech"] = []
+    api.peer.return_value = view
+    state = promise(view, view["actions"][0])
+    seat = state["seats"]["Lark"] = {"key": "opaque"}
+    pick = Mock(side_effect=[("say", "Hello."), ("say", "Hello."), ("WAIT", ""), ("PASS", "")])
+    monkeypatch.setattr(company, "choose", pick)
+    monkeypatch.setattr(company, "dispatch", Mock(return_value=False))
+    for _ in range(3):
+        step(state, api)
+        assert not seat.get("exchanges")
+    assert "say" not in pick.call_args.args[3]
+    step(state, api)
+    assert seat["exchanges"] == ["outbound"]
+
+
+def test_finished_escort_has_no_handoff_but_still_checks_the_audience():
+    from copy import deepcopy
+
+    view = briefing()
+    view["scene"]["escort"].update(stage="safe", traveller_here=dict(x=5, y=0))
+    fresh = deepcopy(view)
+    fresh["turn"] = "two"
+    friend = fresh["scene"]["surroundings"][1]
+    friend["position"]["x"] = 7
+    assert company.reaffirm(view, fresh, "say") == "say"
+    friend["position"]["x"] = 15
+    assert company.reaffirm(view, fresh, "say") is None
+
+
+def test_an_independent_step_can_rebind_only_on_identical_private_evidence():
+    from copy import deepcopy
+
+    view = briefing()
+    view["actions"].append("Try to take one step north")
+    fresh = deepcopy(view)
+    fresh["turn"] = "two"
+    assert company.reaffirm(view, fresh, "MOVE north") == "MOVE north"
+    assert company.reaffirm(view, fresh, "MOVE east") is None
+    fresh["scene"]["surroundings"][1]["position"]["x"] += 1
+    assert company.reaffirm(view, fresh, "MOVE north") is None
