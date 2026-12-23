@@ -19,6 +19,7 @@ from cognition.openai_compatible import OpenAICompatibleChat
 from identity.models import AuthenticatedUser
 from identity.service import IdentityService
 from kernel.api.provider_settings import LOCAL_REF, Providers
+from kernel.database import IdleConnections, scoped_connections
 from kernel.lantern.company import play
 from kernel.lantern.director import alternate, check_host, refresh, run
 from kernel.lantern.game import CAST, SITES, begin, fresh, path, provision
@@ -183,11 +184,13 @@ class Host:
 
     def work(self, s: Data, cookie: str, action: str) -> None:
         api = Table(cookie)
+        reads = IdleConnections(limit=4)
         ledger = Ledger(self.file, s["id"])
         s.setdefault("sites", SITES)
         if "secondary" not in s:
             s["secondary"] = {n: v for n in s["models"] if (v := alternate(s, n))}
 
+        @scoped_connections(reads)
         def read():
             return read_scene(s, self.dsn, incremental=ledger.file.is_file())
 
@@ -225,7 +228,7 @@ class Host:
             shipment = s["phase"] == "Shipment" or escort
             if shipment:
                 api.witness_ready = lambda entity: await_projection(
-                    s, self.dsn, entity, self.cancel
+                    s, self.dsn, entity, self.cancel, reads
                 )
             if action == "hour" or shipment:
                 duration = (
@@ -298,6 +301,8 @@ class Host:
                 "Director stopped safely (" + type(e).__name__ + "). Check the stack and resume."
             )
             save()
+        finally:
+            reads.close()
 
     def open_shipment(self, s: Data, api: Table, scene, save: Callable[[], None]) -> None:
         """Finish the previous sitting and open its idempotent successor without a free turn."""

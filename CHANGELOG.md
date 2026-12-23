@@ -1,5 +1,12 @@
 # Changelog
 
+- Hosted escort volunteers remember their own plans through pauses and
+  changes of scene. They can reconsider a handoff if companions move,
+  compare spoken offers with witnessed work and choose to go their own way.
+- The optional Last Lantern host reuses clean PostgreSQL connections while
+  rebuilding each observation. Private timings separate the peer request
+  from waiting for witness evidence. No schema changes are required.
+
 - [Two six-player escort runs](docs/verification/last-lantern/2026-12-22-escort.md)
   reached the quay. After the second run, hosted volunteers gained a fresh
   choice at the edge of escort range. The director can reject a mistaken

@@ -13,7 +13,13 @@ from dataclasses import dataclass
 
 from cognition.expedition import after_rejection, continuing, travel_context
 from domains.tabletop.shipment import Job
-from kernel.lantern.coordination import escort_plan, obsolete_draft, share
+from kernel.lantern.coordination import (
+    company_in_reach,
+    escort_plan,
+    obsolete_draft,
+    remember_intention,
+    share,
+)
 from kernel.lantern.director import (
     Models,
     Reader,
@@ -200,6 +206,13 @@ def reaffirm(old: Data, now: Data, choice: str) -> str | None:
     """Never reuse old turn tokens. Rebind only unchanged, still legal intentions."""
     if old["turn"] == now["turn"]:
         return choice
+    job = old["scene"].get("escort") or {}
+    if "join" in job.get("own", ()) and (traveller := job.get("traveller_here")):
+        if company_in_reach(travel_context(old), traveller) != company_in_reach(
+            travel_context(now), traveller
+        ):
+            # A potential handoff changed while this player was deliberating.
+            return None
     if choice == "say":
         return None if speech_change(old, now) else choice
     a, b = travel_context(old), travel_context(now)
@@ -248,7 +261,11 @@ def observe(s: Data, api: Table, name: str) -> Data:
     start = time.monotonic()
     try:
         check_witness(api, seat, s)
-        view = api.peer(seat["key"], {"op": "observe"})
+        requested = time.monotonic()
+        try:
+            view = api.peer(seat["key"], {"op": "observe"})
+        finally:
+            measure(s, "observe_rpc", time.monotonic() - requested)
     except ObservationPending:
         raise
     except Pending:
@@ -347,7 +364,7 @@ def dispatch(
                 oil["stale"] = oil.get("stale", 0) + 1
                 if action == "say":
                     oil["speech_stale"] = oil.get("speech_stale", 0) + 1
-                    reason = "stale_" + str(speech_change(prior, fresh))
+                    reason = "stale_" + str(speech_change(prior, fresh) or "coverage")
                     oil[reason] = oil.get(reason, 0) + 1
                 return False
             accepted = execute(s, api, name, fresh, (confirmed, words), stop)
@@ -800,6 +817,10 @@ def company_turn(
     decided_at = None
     closing = oil["paid"] and not view["scene"].get("shipment", {}).get("notice")
     follow = reconsider(seat, view, ctx, opts)
+    if follow and follow.startswith("GO ") and "responsibility" in ctx:
+        # Reconsider a spoken route if taking it could abandon the traveller.
+        if ctx.get("escort_distance", 3) >= 2:
+            follow = None
     trip = continuing(view)
     walking = (
         trip
@@ -810,7 +831,7 @@ def company_turn(
         and not (escort and (ctx.get("discussion") or ctx["job"].get("stage") == "standoff"))
         # Before an automatic step can separate an escort, let that player
         # reconsider once at the boundary. The same route remains available.
-        and ctx.get("escort_distance") != 2
+        and ("responsibility" not in ctx or ctx.get("escort_distance", 3) < 2)
         and "prior_promise" not in ctx
     )
     # Only a dedicated exchange waits for another speaker. Established trips,
@@ -864,10 +885,12 @@ def company_turn(
             action, words = intent.choice
             decided_at = intent.done
         if action == "PASS":
+            remember_intention(seat, ctx)
             oil["speech_passed"] = oil.get("speech_passed", 0) + 1
             finish_exchange(seat, ctx)
             return Result(s, 0.05, reflected=closing)
         if action == "WAIT":
+            remember_intention(seat, ctx)
             return Result(s, 5, resting=True, reflected=closing)
         if not walking and s["models"][name] != "rules" and reconsider_return(seat, ctx, action):
             oil["route_checks"] = 1
@@ -898,6 +921,7 @@ def company_turn(
                 if attempts[topic] >= 2:
                     finish_exchange(seat, ctx)
             return Result(s, 0.25)
+        remember_intention(seat, ctx)
         if action == "say":
             remember_reply(seat, ctx, words)
             finish_exchange(seat, ctx)

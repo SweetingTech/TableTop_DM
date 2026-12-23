@@ -1,3 +1,4 @@
+import json
 import threading
 from copy import deepcopy
 from types import SimpleNamespace
@@ -27,6 +28,83 @@ def briefing():
     view["scene"]["heard_speech"] = [dict(speaker="Torren", text="Lark, meet at the crossing?")]
     view["actions"] = ["Escort · Shield the traveller at close range"]
     return view
+
+
+def test_private_intention_survives_a_reload_and_separation_until_known_resolution():
+    from kernel.lantern.coordination import remember_intention
+    from kernel.lantern.director import propose
+
+    seat = {}
+    view = briefing()
+    ctx, opts, _ = escort_plan(view, seat, "Lark", False)
+    client = Mock(timeout=1)
+    client._payload.return_value = b"{}"
+    client._chat.return_value = '{"action":"WAIT","intention":"stay alongside","text":""}', None
+    assert propose(client, "Lark", ctx, opts, 9) == ("WAIT", "")
+    assert "escort_intention" not in seat
+    remember_intention(seat, ctx)
+    seat = json.loads(json.dumps(seat))
+    job = view["scene"]["escort"]
+    del job["stage"], job["traveller_here"]
+    ctx, _, _ = escort_plan(view, seat, "Lark", False)
+    assert ctx["responsibility"]["your_intention"] == "stay alongside"
+    assert ctx["responsibility"]["contact"] == "out of sight"
+    assert "visible_volunteers_in_reach" not in ctx["responsibility"]
+    assert (
+        escort_plan(view, {}, "Lark", False)[0]["responsibility"]["your_intention"] == "undecided"
+    )
+    job.update(stage="crossing", traveller_here=dict(x=5, y=0), mustering=False)
+    ctx, choices, _ = escort_plan(view, seat, "Lark", False)
+    assert ctx["responsibility"]["last_contact"] == "out of sight"
+    assert ctx["suggested_route"] is None and "WAIT" in choices
+    remember_intention(seat, {**ctx, "selected_intention": "act independently"})
+    assert seat["escort_intention"] == "act independently"
+    job.update(stage="safe")
+    ctx, _, _ = escort_plan(view, seat, "Lark", False)
+    assert "responsibility" not in ctx and "escort_intention" not in seat
+
+
+def test_handoff_needs_witnessed_volunteering_and_current_proximity():
+    view = briefing()
+    seat = {}
+    job = view["scene"]["escort"]
+    job.update(stage="crossing", traveller_here=dict(x=5, y=-1), mustering=False)
+    view["scene"]["heard_speech"] = [dict(speaker="Torren", text="I'll take over!")]
+    ctx, _, _ = escort_plan(view, seat, "Lark", False)
+    share(ctx, seat)
+    assert ctx["heard_plans"][0]["speaker"] == "Torren"
+    assert ctx["responsibility"]["visible_companions_in_reach"] == ["Torren"]
+    assert not ctx["responsibility"]["visible_volunteers_in_reach"]
+    job["witnessed_work"] = [dict(worker="Torren", completed="Joined the escort.")]
+    ctx, _, _ = escort_plan(view, seat, "Lark", False)
+    assert ctx["responsibility"]["visible_volunteers_in_reach"] == ["Torren"]
+    job.pop("witnessed_work")
+    view["scene"]["surroundings"][1]["position"]["x"] = 10
+    view["scene"]["heard_speech"] = [dict(speaker="Torren", text="Hello.")]
+    ctx, _, _ = escort_plan(view, seat, "Lark", False)
+    share(ctx, seat)
+    assert ctx["heard_plans"][0]["text"] == "I'll take over!"
+    assert ctx["responsibility"]["witnessed_volunteers"] == ["Torren"]
+    assert not ctx["responsibility"]["visible_volunteers_in_reach"]
+    job["own"] = ["decline"]
+    assert "responsibility" not in escort_plan(view, {}, "Lark", False)[0]
+
+
+def test_rejected_speech_cannot_change_a_volunteers_intention(monkeypatch):
+    from kernel.lantern.scenes import Interactions
+
+    seat = dict(key="private", escort_intention="stay alongside")
+    s = dict(phase="Escort", seats={"Lark": seat}, oil={"paid": False}, models={"Lark": "hosted"})
+    monkeypatch.setattr(company, "observe", lambda *_: briefing())
+
+    def pick(s, name, ctx, *args):
+        ctx["selected_intention"] = "go ahead"
+        return "say", "I can go on ahead."
+
+    monkeypatch.setattr(company, "choose", pick)
+    monkeypatch.setattr(company, "dispatch", lambda *_: False)
+    company.company_turn(s, "Lark", Mock(), Mock(), threading.Event(), Mock(), Interactions())
+    assert seat["escort_intention"] == "stay alongside"
 
 
 def test_reports_are_personal_and_do_not_change_work_or_set_a_destination():
@@ -126,6 +204,20 @@ def test_arriving_at_the_quay_alone_is_not_completing_the_escort():
     del job["stage"], job["traveller_here"]
     job["own"] = ["join"]
     assert "steps_toward_traveller" not in escort_plan(view, {}, "Lark", False)[0]
+
+
+def test_handoff_drafts_recheck_companions_leaving_reach_within_earshot():
+    view = briefing()
+    job = view["scene"]["escort"]
+    job.update(stage="crossing", traveller_here=dict(x=5, y=0), mustering=False)
+    fresh = deepcopy(view)
+    fresh["turn"] = "two"
+    fresh["scene"]["surroundings"][1]["position"]["x"] = 7
+    assert company.listeners(view) == company.listeners(fresh)
+    assert company.reaffirm(view, fresh, "say") is None
+    assert company.reaffirm(view, fresh, view["actions"][0]) is None
+    fresh["scene"]["surroundings"][1]["position"]["x"] = 5
+    assert company.reaffirm(view, fresh, "say") == "say"
 
 
 def test_success_removes_the_old_itinerary_from_the_active_prompt_only():

@@ -119,6 +119,21 @@ Who actually stayed nearby? The six can reach the quay ahead of her.
 The [December escort review](verification/last-lantern/2026-12-22-escort.md)
 shows how those answers differed in play.
 
+### Watching the group make decisions
+
+A hosted volunteer can decide to stay alongside, go ahead, bring others
+together or act independently. Their choice carries over to later turns
+and survives a pause or restart. They can change their mind. The intention
+is private until they communicate or take an action others can observe.
+
+Watch how the party reacts when one person offers relief. A listener can
+remember the offer and their own replies. They can compare it with who
+they actually saw join or rally and who is currently close to Elara.
+Someone standing nearby might have another purpose. A warning about a gap
+leaves the same legal moves available, including leaving the group.
+If Elara drops out of sight, the character has a last sighting and reports.
+They learn about success through their own observations.
+
 In both outings, heard player remarks stay attributed to their speakers
 in a bounded personal memory. Only the listener gets a report. It cannot
 complete work, move another character or count as firsthand evidence.

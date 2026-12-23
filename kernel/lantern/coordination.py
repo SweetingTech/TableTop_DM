@@ -11,6 +11,80 @@ from kernel.lantern.recall import orient
 from kernel.lantern.shipment import conversation
 from kernel.lantern.transport import Data
 
+INTENTIONS = ("stay alongside", "go ahead", "bring people together", "act independently")
+
+
+def remember_intention(seat: Data, ctx: Data) -> None:
+    """Accept private intent only with a confirmed choice. Never enqueue an action."""
+    if "responsibility" in ctx and ctx.get("selected_intention") in INTENTIONS:
+        seat["escort_intention"] = ctx["selected_intention"]
+
+
+def company_in_reach(ctx: Data, traveller: Data) -> list[str]:
+    """Presence near the visible traveller, without assigning anyone a role."""
+    return sorted(
+        row["name"]
+        for row in ctx["nearby"]
+        if row["name"] in CAST
+        and row["position"].get("z", 0) == ctx["position"].get("z", 0)
+        and sum(abs(row["position"][k] - traveller[k]) for k in ("x", "y")) <= 2
+    )
+
+
+def responsibility(ctx: Data, seat: Data, closing: bool) -> None:
+    """Reconstruct a volunteer's duty from their own deeds and witnessed work."""
+    job = ctx["job"]
+    stage = job.get("stage", "separated")
+    if stage in {"safe", "withdrawn", "lost", "declined", "surrendered"}:
+        for key in ("escort_intention", "seen_volunteers", "contact"):
+            seat.pop(key, None)
+        return
+    if closing or "join" not in job["own"]:
+        return
+
+    seen = set(seat.get("seen_volunteers", []))
+    for work in job.get("witnessed_work", []):
+        if (
+            work["worker"] in CAST
+            and work["worker"] != ctx["name"]
+            and work["completed"]
+            in {
+                "Joined the escort.",
+                "Regrouped with the traveller for the last leg.",
+            }
+        ):
+            seen.add(work["worker"])
+    seat["seen_volunteers"] = sorted(seen)
+    duty = ctx["responsibility"] = dict(
+        volunteered_for=job["traveller"],
+        your_intention=seat.get("escort_intention", "undecided"),
+        witnessed_volunteers=sorted(seen),
+        last_contact=seat.get("contact", "unknown"),
+    )
+    traveller = job.get("traveller_here")
+    if not traveller:
+        duty["contact"] = "out of sight"
+    else:
+        gap = sum(abs(ctx["position"][k] - traveller[k]) for k in ("x", "y"))
+        duty["contact"] = "in reach" if gap <= 2 else "out of reach"
+        nearby = company_in_reach(ctx, traveller)
+        duty["visible_companions_in_reach"] = nearby
+        duty["visible_volunteers_in_reach"] = [name for name in nearby if name in seen]
+        if gap >= 2 and not duty["visible_volunteers_in_reach"]:
+            ctx["goal"] += (
+                " You cannot confirm another volunteer is in reach. Leaving may strand "
+                "the traveller. Consider a handoff, waiting or closing the gap."
+            )
+        if stage in ("crossing", "outbound", "returning") and not job.get("mustering"):
+            # The destination belongs to the traveller. Keep every legal route
+            # available without recommending a race to the end of the leg.
+            ctx["suggested_route"] = None
+            ctx["goal"] += (
+                " The destination is the traveller's goal. Your responsibility continues "
+                "on the road even after a rally or reaching the destination yourself."
+            )
+    seat["contact"] = duty["contact"]
+
 
 def alongside(ctx: Data) -> list[str]:
     """Only named companions the observer sees on their own tile."""
@@ -101,6 +175,21 @@ def share(ctx: Data, seat: Data) -> None:
     # A useful remark from a separated scout survives more recent chatter.
     latest = {r["speaker"]: r for r in reports}
     ctx["companion_reports"] = list(latest.values())
+    if "responsibility" in ctx:
+        # Preserve the paired conversation even after the immediate window
+        # rolls over. A reply can be a refusal, and never transfers authority.
+        ctx["exchanges_this_leg"] = [
+            pair for pair in seat.get("answered", []) if pair not in seat.get("exchange_start", [])
+        ][-3:]
+        if reports:
+            ctx["heard_plans"] = [
+                line
+                for line in reports
+                if "?" in line["text"]
+                or re.search(
+                    r"\b(?:I['’]ll|I will|let['’]s|we can|I can|I won't)\b", line["text"], re.I
+                )
+            ][-4:]
     ctx["goal"] += " Companion reports are fallible. Compare them with your own observations."
     if not ctx.get("job", {}).get("traveller"):
         ctx["goal"] += (
@@ -244,9 +333,19 @@ def escort_plan(
         destination=target,
         announce_trip=False,
     )
+    responsibility(ctx, seat, closing)
     orient(ctx, seat, closing, options)
     if not closing:
         escort_spacing(ctx, options)
+        # Backtracking toward a separated traveller can be intentional even
+        # when the volunteer is standing on the final destination.
+        trail = ctx["journey_memory"]
+        if "away_over_old_ground" in trail and ctx.get("steps_toward_traveller"):
+            trail["away_over_old_ground"] = [
+                step
+                for step in trail["away_over_old_ground"]
+                if step not in ctx["steps_toward_traveller"]
+            ]
     if "say" in options and (topic := conversation(ctx, seat, closing=closing)):
         ctx["discussion"] = topic
     # Provider-free seats may wait. No default assigns a role or accepts the mission.

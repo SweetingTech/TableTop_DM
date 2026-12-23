@@ -4,7 +4,7 @@ from uuid import uuid4
 
 import pytest
 
-from kernel.database import scoped_connections, transaction
+from kernel.database import IdleConnections, scoped_connections, transaction
 
 pytestmark = pytest.mark.integration
 
@@ -56,3 +56,41 @@ def test_peer_scope_closes_even_on_interruption(integration_stack):
             assert not conn.closed
         raise ValueError("interrupted")
     assert conn.closed
+
+
+def test_host_reuses_only_clean_sessions_between_requests(integration_stack):
+    dsn = integration_stack.database_url
+    actor, other = uuid4(), uuid4()
+    pool = IdleConnections(limit=2)
+    try:
+        with scoped_connections(pool), transaction(actor_id=actor, dsn=dsn) as first:
+            with first.cursor() as cur:
+                cur.execute("CREATE TEMP TABLE test_private_session (n int)")
+                cur.execute("PREPARE test_private_query AS SELECT 1")
+                cur.execute("SELECT txid_current()")
+                old = cur.fetchone()[0]
+        with scoped_connections(pool), transaction(actor_id=other, dsn=dsn) as separate:
+            assert separate is not first
+        with scoped_connections(pool), transaction(actor_id=actor, dsn=dsn) as reused:
+            assert reused is first
+            with reused.cursor() as cur:
+                cur.execute(
+                    "SELECT txid_current(), current_setting('app.actor_id'), "
+                    "to_regclass('pg_temp.test_private_session'), "
+                    "EXISTS(SELECT FROM pg_prepared_statements WHERE name='test_private_query')"
+                )
+                txid, who, temp, prepared = cur.fetchone()
+                assert txid != old and who == str(actor)
+                assert temp is None and not prepared
+            with scoped_connections(pool), transaction(actor_id=actor, dsn=dsn) as concurrent:
+                assert concurrent is not first
+        assert separate.closed
+        first.close()
+        with pytest.raises(ValueError), scoped_connections(pool):
+            with transaction(actor_id=actor, dsn=dsn) as failed:
+                assert failed is not first
+                raise ValueError("rollback")
+        assert failed.closed
+    finally:
+        pool.close()
+    assert concurrent.closed

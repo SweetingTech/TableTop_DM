@@ -84,12 +84,24 @@ uses normal speech delivery, so a distant volunteer may miss it.
 The [escort review](verification/last-lantern/2026-12-22-escort.md)
 distinguishes player decisions, committed movement and director timing.
 
+A confirmed volunteer's personal plan lives in their private director
+checkpoint. The model can maintain or revise it with a successful action,
+an intentional wait or a passed speaking opportunity. Failed drafts never
+change it. The plan grants no authority, selects no route and sends no
+message. The host compares attributed reports, the player's own exchanges,
+earlier witnessed participation and current visible distance separately.
+The arrival of a companion or a change in possible relief can invalidate
+a pending choice. The next decision still belongs to that character.
+
 One synchronous A2A request or projector batch may reuse up to eight idle
 PostgreSQL connections, partitioned by DSN and actor. A nested transaction
 cannot borrow an active connection. Each ordinary transaction still commits
 independently and reapplies its actor context. Successful connections reset
-before reuse. Failed transactions discard their connection. The scope closes
-all remaining handles on exit.
+before reuse. Failed transactions discard their connection. By default
+the scope closes its remaining handles on exit. When Last Lantern is
+enabled, A2A requests can return clean connections to a bounded application
+pool. The host also keeps a smaller pool for scene and witness reads.
+See [connection lifetime and limits](OPERATIONS.md#last-lantern-host).
 If the peer explicitly reports incomplete observations, the host allows one
 fresh check of the proposed action. Changed conversations invalidate the line.
 A transport failure or unavailable turn never authorizes an automatic resend.

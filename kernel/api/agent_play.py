@@ -43,7 +43,7 @@ from domains.tabletop.shipment import menu as shipment_menu
 from identity.models import UserAccount
 from kernel.contracts import ActorKind
 from kernel.control import ControllerState, ControlScope
-from kernel.database import scoped_connections
+from kernel.database import IdleConnections, scoped_connections
 from kernel.errors import KernelError
 from kernel.state import stable_hash
 
@@ -566,6 +566,7 @@ def register_agent_play(
     if not origin:
         return ""
     service = AgentPlay(portal, controllers, decisions, agents, peer_snapshot)
+    connections = IdleConnections() if os.getenv("TTDM_LANTERN_ENABLED") == "1" else None
 
     @app.get("/.well-known/agent-card.json")
     def discover_agent():
@@ -603,7 +604,7 @@ def register_agent_play(
         )
 
     @app.post("/a2a")
-    @scoped_connections()
+    @scoped_connections(connections)
     def agent_message():
         request_id = None
 

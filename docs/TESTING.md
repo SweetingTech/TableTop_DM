@@ -130,6 +130,12 @@ Measure witness checks, observation requests and scheduler delay separately.
 Use the committed positions at departure, arrival and the last frame to verify
 attendance. Count volunteers and rallies separately. Record preparation
 timeouts apart from retries during play. A stale draft has no speech receipt.
+For a handoff, check the speaker, listener, witness and grid distance. A
+heard offer can be remembered even if the listener never saw the speaker
+volunteer. Replay intervals outside every volunteer's two-step reach using
+the [coverage method](verification/last-lantern/2026-12-22-escort.md#how-long-the-traveller-was-alone).
+Record the director's full observation duration separately from the peer
+request. Repeat latency measurements with the same model settings.
 See the [escort walkthrough](LAST_LANTERN.md#the-princess-escort).
 
 The convoy integration case exercises the authenticated player connection.
@@ -152,7 +158,9 @@ independent arrivals while another actor blocks, shared interaction ordering,
 promise cancellation, and save contention. The real open-handle test requires
 Windows. Run `tests/integration/test_lantern_transaction_reuse.py` with the
 PostgreSQL integration stack to check new transactions, rollback, session
-reset and per-actor isolation inside one request.
+reset and per-actor isolation inside one request. Include the host reuse
+case to exercise cleanup between requests, eviction, dead connections,
+rollback, independent transaction IDs and nested access.
 
 Run `uv run python -m pytest tests/unit/kernel/test_shipment.py` for cargo,
 privacy, navigation, conversation, projection delays, redundant reads and

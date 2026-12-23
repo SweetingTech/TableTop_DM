@@ -15,6 +15,7 @@ from cognition.dialogue_generation import fiction
 from cognition.expedition import after_rejection, continuing, travel_choices, travel_context
 from cognition.openai_compatible import OpenAICompatibleChat, ProviderRequestError, _with_deadline
 from cognition.outing import Site
+from kernel.lantern.coordination import INTENTIONS
 from kernel.lantern.game import CAST, EAST, FOE, INN, SITES, beat_key, identity, path
 from kernel.lantern.intent import (
     offer_follow_up,
@@ -154,6 +155,16 @@ def propose(
                 " Check your route. You have already been this way on the same errand. "
                 "Avoid circling unless you have a reason to return. You can still turn back."
             )
+    if "responsibility" in context:
+        guide += (
+            " Return intention as your own continuing plan from "
+            + json.dumps(INTENTIONS)
+            + " or an empty string to keep it. It is private. Only speech communicates it. "
+            "Decide how your action fits that plan. Compare heard plans and your replies "
+            "with current contact. A person nearby may have other business. Before leaving "
+            "someone alone consider asking for relief and checking for a reply. You may "
+            "decline, change plans or leave. Nobody else is obliged to agree."
+        )
     prompt = json.dumps({"scene": for_model(context), "actions": choices}, ensure_ascii=False)
     payload = client._payload(guide, prompt, seed)
     request = json.loads(payload)
@@ -174,8 +185,11 @@ def propose(
         },
     }
 
+    schema = request["response_format"]["json_schema"]["schema"]
+    if "responsibility" in context:
+        schema["properties"]["intention"] = {"type": "string", "enum": ["", *INTENTIONS]}
+        schema["required"].append("intention")
     if follow:
-        schema = request["response_format"]["json_schema"]["schema"]
         schema["properties"]["follow_up"] = {"type": "string", "enum": ["", *follow]}
         schema["required"].append("follow_up")
 
@@ -196,6 +210,8 @@ def propose(
     if not isinstance(result, dict) or result.get("action") not in choices:
         raise ValueError("choice unavailable")
     choice = result["action"]
+    if "responsibility" in context and result.get("intention") in INTENTIONS:
+        context["selected_intention"] = result["intention"]
     # Some schema providers fill every field even for silent actions. A spare
     # value must neither create a second operation nor discard a legal move.
     if choice == "say" and result.get("follow_up"):
@@ -270,7 +286,7 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-12"
+        prompt="lantern-13"
         if context.get("job", {}).get("traveller")
         else "lantern-10"
         if "journey_memory" in context
@@ -279,7 +295,7 @@ def choose(
         else "lantern-6"
         if context.get("possible_next_actions")
         else "lantern-4",
-        policy="escort-2"
+        policy="escort-3"
         if context.get("job", {}).get("traveller")
         else "shipment-6"
         if "journey_memory" in context

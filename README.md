@@ -46,6 +46,12 @@ See the [GUI walkthrough](docs/GUI_PLAYTEST_GUIDE.md#play-the-last-lantern-demo)
 and [what happened in two escort runs](docs/verification/last-lantern/2026-12-22-escort.md).
 Hosted decisions can spend API credits.
 
+On the escort, each hosted volunteer can keep a private intention across
+turns and change it as the trip unfolds. Companions learn through speech
+and visible work. Watch for someone staying with Elara, checking for
+relief or choosing to leave. A volunteer reaching the quay alone cannot
+finish her journey.
+
 The director uses your [OpenRouter settings](docs/OPERATIONS.md#openrouter-defaults-and-artwork)
 automatically. Choose **Use six different models** for a mixed party or
 **Rules for everyone** to play without API charges.

@@ -16,7 +16,7 @@ from domains.tabletop.rules import attack_profile, capable
 from domains.tabletop.shipment import SHIPMENT, Job
 from domains.tabletop.spatial.perception import GridSpatialPerceptionResolver
 from kernel.contracts import BranchKind
-from kernel.database import scoped_connections, transaction
+from kernel.database import IdleConnections, scoped_connections, transaction
 from kernel.lantern.game import CAPTAIN, CAST, FOE, INN, ROYAL, SITES, beat_key, identity
 from kernel.lantern.transport import Data, HostError
 from kernel.state import BranchState
@@ -89,8 +89,9 @@ def pending_observers(cur, world: str, branch: str, entities: list[str]) -> set[
     return {key for (key,) in cur.fetchall()}
 
 
-@scoped_connections()
-def await_projection(s: Data, dsn: str, entity: str, stop: threading.Event) -> bool:
+def await_projection(
+    s: Data, dsn: str, entity: str, stop: threading.Event, pool: IdleConnections | None = None
+) -> bool:
     """A different player may have committed after scheduling this seat.
 
     Give that specific witness's outbox time to drain before another expensive
@@ -100,7 +101,11 @@ def await_projection(s: Data, dsn: str, entity: str, stop: threading.Event) -> b
     until = time.monotonic() + 1.5
     delay = 0.025
     while not stop.is_set():
-        with transaction(actor_id=UUID(s["actor"]), dsn=dsn) as db, db.cursor() as cur:
+        with (
+            scoped_connections(pool),
+            transaction(actor_id=UUID(s["actor"]), dsn=dsn) as db,
+            db.cursor() as cur,
+        ):
             if not pending_observers(cur, scope["world_id"], scope["branch_id"], [entity]):
                 return not stop.is_set()
         remaining = until - time.monotonic()

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import threading
+import time
 import uuid
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
@@ -72,8 +73,58 @@ def database_url() -> str:
     return value
 
 
+class IdleConnections:
+    """Bounded idle PostgreSQL sessions for a running host. Never cache a transaction."""
+
+    def __init__(self, limit: int = 16):
+        self.limit = limit
+        self._lock = threading.Lock()
+        self._idle: list[tuple[float, tuple[str, uuid.UUID | None], PgConnection]] = []
+
+    def borrow(self, key: tuple[str, uuid.UUID | None]) -> PgConnection | None:
+        with self._lock:
+            cutoff = time.monotonic() - 30
+            while self._idle and self._idle[0][0] < cutoff:
+                self._idle.pop(0)[2].close()
+            for i in reversed(range(len(self._idle))):
+                if self._idle[i][1] == key:
+                    conn = self._idle.pop(i)[2]
+                    break
+            else:
+                return None
+        # A database restart may have invalidated an otherwise clean socket.
+        # Only reconnect before beginning a transaction, never replay a query.
+        try:
+            conn.reset()
+        except psycopg2.Error:
+            conn.close()
+            return None
+        return conn
+
+    def release(self, key: tuple[str, uuid.UUID | None], conn: PgConnection) -> None:
+        try:
+            # reset() alone leaves temporary tables and prepared statements.
+            conn.autocommit = True
+            with conn.cursor() as cur:
+                cur.execute("DISCARD ALL")
+        except psycopg2.Error:
+            conn.close()
+            return
+        with self._lock:
+            self._idle.append((time.monotonic(), key, conn))
+            if len(self._idle) > self.limit:
+                self._idle.pop(0)[2].close()
+
+    def close(self) -> None:
+        with self._lock:
+            for _, _, conn in self._idle:
+                conn.close()
+            self._idle.clear()
+
+
 @dataclass
 class _RequestConnections:
+    pool: IdleConnections | None = None
     owner: int = field(default_factory=threading.get_ident)
     idle: dict[tuple[str, uuid.UUID | None], PgConnection] = field(default_factory=dict)
 
@@ -82,16 +133,19 @@ _request: ContextVar[_RequestConnections | None] = ContextVar("peer_connections"
 
 
 @contextmanager
-def scoped_connections() -> Iterator[None]:
-    """Amortize startup only within a synchronous peer RPC or projector batch."""
-    cache = _RequestConnections()
+def scoped_connections(pool: IdleConnections | None = None) -> Iterator[None]:
+    """Give a synchronous RPC exclusive use of its checked-out connections."""
+    cache = _RequestConnections(pool=pool)
     token = _request.set(cache)
     try:
         yield
     finally:
         _request.reset(token)
-        for conn in cache.idle.values():
-            conn.close()
+        for key, conn in cache.idle.items():
+            if pool is None:
+                conn.close()
+            else:
+                pool.release(key, conn)
         cache.idle.clear()
 
 
@@ -119,6 +173,8 @@ def transaction(
         cache = None
     key = (dsn or database_url(), actor_id)
     connection = cache.idle.pop(key, None) if cache else None
+    if connection is None and cache and cache.pool:
+        connection = cache.pool.borrow(key)
     if connection is None or connection.closed:
         connection = psycopg2.connect(key[0], application_name="tabletop-dm-kernel")
     reusable = False

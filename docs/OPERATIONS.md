@@ -24,6 +24,24 @@ For a stalled crossing, check the rally receipt, who is close to Elara and
 whether the world clock has passed any hold. Waiting for a volunteer is a
 possible gameplay outcome. See the [escort rules](LAST_LANTERN.md#the-princess-escort).
 
+With `TTDM_LANTERN_ENABLED=1`, budget for up to 16 idle PostgreSQL
+connections per application for A2A traffic, plus up to four idle scene
+and witness connections per running director. Active transactions need
+additional capacity. Checkout discards connections idle for over 30 seconds.
+An idle connection can stay open until the next checkout. Director reads
+release their pool when the director stops.
+
+Reuse requires the same database configuration and actor. Between scopes
+the host discards session state, including temporary tables and prepared
+statements. It refreshes the connection before starting another transaction.
+It never reuses an observation, grant or open transaction. A lost connection
+after a query starts still requires the normal receipt checks.
+
+For local diagnosis, compare the director's private `observe` timing
+(including readiness) with `observe_rpc` (the peer request). The
+`witness_gate` counter includes checks before submissions too. The three
+averages have different denominators. Keep the checkpoint private.
+
 On Windows, dashboard checkpoint reads and atomic replacement take the same
 short file lock. External readers can still block a rename. The director
 retries transient Windows errors 5, 32 and 33 for up to 785 ms of backoff,
