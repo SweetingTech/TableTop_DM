@@ -7,7 +7,7 @@ import re
 from cognition.expedition import travel_choices, travel_context
 from domains.tabletop.convoy import PREFIX
 from kernel.lantern.game import CAST
-from kernel.lantern.recall import orient
+from kernel.lantern.recall import addressed, orient
 from kernel.lantern.shipment import conversation
 from kernel.lantern.transport import Data
 
@@ -365,5 +365,26 @@ def escort_plan(
             ]
     if "say" in options and (topic := conversation(ctx, seat, closing=closing)):
         ctx["discussion"] = topic
+    elif "say" in options and not ctx["danger"]:
+        # The actor can respond to an addressed comment even after the
+        # milestone discussion. The ordinary action menu stays available.
+        nearby = {
+            row["name"]
+            for row in ctx["nearby"]
+            if row["name"] in CAST
+            and sum(
+                (row["position"].get(k, 0) - ctx["position"].get(k, 0)) ** 2
+                for k in ("x", "y", "z")
+            )
+            <= 64
+        }
+        recent = []
+        for line in reversed(ctx["heard"]):
+            if line["speaker"] == name:
+                break
+            if line["speaker"] in nearby and addressed(line["text"], name):
+                recent.append(line)
+        if recent:
+            ctx["said_to_you"] = list(reversed(recent[:2]))
     # Provider-free seats may wait. No default assigns a role or accepts the mission.
     return ctx, options, ("WAIT", "")

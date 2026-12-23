@@ -75,6 +75,13 @@ def propose(
             "already, even if you remember them saying they were on their way. Your own "
             "arrival differs from the traveller's."
         )
+        if "say" in choices and not context.get("discussion"):
+            guide += (
+                " You may speak or act. Consider whether a nearby companion needs a reply, "
+                "a warning or information you have. If present, said_to_you contains recent "
+                "remarks addressed to you. If you speak about an arrival or a plan, "
+                "name who or what you mean. You can stay silent and act instead."
+            )
     if context.get("discussion"):
         guide += (
             ". Take a moment with your companions before acting. Decide whether you have "
@@ -291,7 +298,7 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-14"
+        prompt="lantern-15"
         if context.get("job", {}).get("traveller")
         else "lantern-11"
         if "journey_memory" in context
@@ -300,9 +307,9 @@ def choose(
         else "lantern-6"
         if context.get("possible_next_actions")
         else "lantern-4",
-        policy="escort-4"
+        policy="escort-5"
         if context.get("job", {}).get("traveller")
-        else "shipment-7"
+        else "shipment-8"
         if "journey_memory" in context
         else "outing-4",
     )
