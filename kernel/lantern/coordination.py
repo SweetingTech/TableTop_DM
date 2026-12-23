@@ -7,7 +7,7 @@ import re
 from cognition.expedition import travel_choices, travel_context
 from domains.tabletop.convoy import PREFIX
 from kernel.lantern.game import CAST
-from kernel.lantern.recall import orient
+from kernel.lantern.recall import addressed, orient
 from kernel.lantern.shipment import conversation
 from kernel.lantern.transport import Data
 
@@ -313,10 +313,27 @@ def escort_plan(
         job.pop("route", None)
         goal = (
             f"The escort is over. {job['traveller']} has reached {target}. "
-            f"The final gathering is at {target}. Check your own location. "
-            "If already there, you can wait, welcome arrivals or reflect. "
+            f"The final gathering is at {target}. "
             "Do not direct the party back to earlier waypoints to finish this escort."
         )
+        if traveller := job.get("traveller_here"):
+            distance = sum(abs(traveller[k] - ctx["position"][k]) for k in ("x", "y"))
+            job["gathering"] = {"place": target, "your_distance": distance}
+            # Hearing a companion is not evidence of their arrival. Include
+            # only party members the player can currently see on this level.
+            job["visible_steps_to_gathering"] = {
+                row["name"]: sum(abs(row["position"][k] - traveller[k]) for k in ("x", "y"))
+                for row in ctx["nearby"]
+                if row["name"] in CAST
+                and row["position"].get("z", 0) == ctx["position"].get("z", 0)
+            }
+            if distance:
+                goal += (
+                    f" You are still {distance} steps from {target}. You can join the others "
+                    "or go your own way. Speak from your actual position."
+                )
+            else:
+                goal += f" You are at {target}. Check who is beside you before naming arrivals."
     if closing:
         goal = "The outing is ending. Reflect only on what you know from here."
     if stage in ("crossing", "safe", "returning", "withdrawn"):
@@ -365,5 +382,26 @@ def escort_plan(
             ]
     if "say" in options and (topic := conversation(ctx, seat, closing=closing)):
         ctx["discussion"] = topic
+    elif "say" in options and not ctx["danger"]:
+        # The actor can respond to an addressed comment even after the
+        # milestone discussion. The ordinary action menu stays available.
+        nearby = {
+            row["name"]
+            for row in ctx["nearby"]
+            if row["name"] in CAST
+            and sum(
+                (row["position"].get(k, 0) - ctx["position"].get(k, 0)) ** 2
+                for k in ("x", "y", "z")
+            )
+            <= 64
+        }
+        recent = []
+        for line in reversed(ctx["heard"]):
+            if line["speaker"] == name:
+                break
+            if line["speaker"] in nearby and addressed(line["text"], name):
+                recent.append(line)
+        if recent:
+            ctx["said_to_you"] = list(reversed(recent[:2]))
     # Provider-free seats may wait. No default assigns a role or accepts the mission.
     return ctx, options, ("WAIT", "")

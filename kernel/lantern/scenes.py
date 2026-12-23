@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+from collections import Counter
 from collections.abc import Iterator
 from contextlib import contextmanager
 
@@ -58,7 +59,8 @@ class Interactions:
 
     def __init__(self) -> None:
         self.changed = threading.Condition()
-        self.talking: set[str] = set()
+        self.exchanges: set[str] = set()
+        self.considering: Counter[str] = Counter()
         self.waiting: list[tuple[object, set[str]]] = []
         self.version = 0
         self.last: dict[str, int] = {}
@@ -67,6 +69,17 @@ class Interactions:
     def snapshot(self) -> int:
         with self.changed:
             return self.version
+
+    def changed_since(self, keys: set[str], since: int) -> bool:
+        """A hint for speculative reads only. Never authorizes an action."""
+        with self.changed:
+            return any(self.last.get(k, 0) > since for k in keys)
+
+    @property
+    def talking(self) -> set[str]:
+        """All current audiences, including seats still choosing an action."""
+        with self.changed:
+            return self.exchanges.union(self.considering)
 
     def spoke(self, audience: set[str]) -> None:
         """Invalidate overlapping drafts without distributing words or granting hearing."""
@@ -81,16 +94,24 @@ class Interactions:
 
     @contextmanager
     def discussion(
-        self, audience: set[str], stop: threading.Event, *, optional: bool = False
+        self,
+        audience: set[str],
+        stop: threading.Event,
+        *,
+        optional: bool = False,
+        mixed: bool = False,
     ) -> Iterator[str]:
-        """Only overlapping optional discussions take turns before drafting.
+        """Only a dedicated conversation holds the floor during deliberation.
 
-        Movement and other actions never acquire this reservation. A waiter
-        observes again after the speaker finishes, even if they chose silence.
+        Several players can weigh speech alongside actions. Their chosen
+        broadcasts still serialize at reserve() and require a current view.
         """
         with self.changed:
-            if self.talking.isdisjoint(audience):
-                self.talking.update(audience)
+            if self.exchanges.isdisjoint(audience):
+                if mixed:
+                    self.considering.update(audience)
+                else:
+                    self.exchanges.update(audience)
                 state = "ready"
             elif optional:
                 # A player with ordinary actions can keep thinking and acting
@@ -98,7 +119,7 @@ class Interactions:
                 state = "occupied"
             else:
                 released = self.changed.wait_for(
-                    lambda: stop.is_set() or self.talking.isdisjoint(audience), timeout=4
+                    lambda: stop.is_set() or self.exchanges.isdisjoint(audience), timeout=4
                 )
                 state = "refresh" if released else "busy"
         try:
@@ -106,8 +127,14 @@ class Interactions:
         finally:
             if state == "ready" and audience:
                 with self.changed:
-                    self.talking.difference_update(audience)
-                    self.changed.notify_all()
+                    if mixed:
+                        for name in audience:
+                            self.considering[name] -= 1
+                            if not self.considering[name]:
+                                del self.considering[name]
+                    else:
+                        self.exchanges.difference_update(audience)
+                        self.changed.notify_all()
 
     @contextmanager
     def reserve(self, keys: set[str], since: int) -> Iterator[bool]:

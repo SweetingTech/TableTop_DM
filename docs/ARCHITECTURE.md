@@ -72,8 +72,12 @@ In the two hosted missions, the scene reader checks controller due times
 for all seats in the same run-scoped snapshot as body readiness. A short
 world recovery no longer erases the worker's scheduling delay. Witness
 projection, authorization and action eligibility still gate the actual turn.
-The host releases a voice reservation as soon as a player chooses a silent
-action. A local counter invalidates a potential speaker's view if another
+Between passes the scheduler waits for a completed worker, the next
+eligible seat deadline or the 250 ms idle poll, whichever comes first.
+Multiple mixed action menus can include speech for the same audience.
+Only a dedicated exchange reserves that audience during deliberation.
+Actual broadcasts still reserve overlapping actors during submission.
+A local counter invalidates a potential speaker's view if another
 hosted line landed during observation. It carries no content. Only a new
 observation can establish what that player heard. Once the escort ends,
 a change of volunteer coverage alone cannot invalidate a closing remark.

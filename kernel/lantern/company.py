@@ -11,7 +11,7 @@ from contextlib import ExitStack, contextmanager
 from copy import deepcopy
 from dataclasses import dataclass
 
-from cognition.expedition import after_rejection, continuing, travel_context
+from cognition.expedition import after_rejection, continuing, travel_choices, travel_context
 from domains.tabletop.shipment import Job
 from kernel.lantern.coordination import (
     company_in_reach,
@@ -204,10 +204,52 @@ def speech_change(old: Data, now: Data) -> str | None:
     return None
 
 
-def reaffirm(old: Data, now: Data, choice: str) -> str | None:
-    """Never reuse old turn tokens. Rebind only unchanged, still legal intentions."""
+def step_evidence(view: Data, origin: Data, choice: str) -> Data:
+    """Preserve local contact and the step corridor in an escort's private scene."""
+    dx, dy = {
+        "MOVE north": (0, -1),
+        "MOVE south": (0, 1),
+        "MOVE east": (1, 0),
+        "MOVE west": (-1, 0),
+    }[choice]
+    scene = view["scene"]
+    # These rolling histories include every observed footstep. The escort
+    # planner uses the private job, visible bodies, threats and heard speech
+    # instead. No history is removed from the actual view or model memory.
+    evidence = {
+        k: v
+        for k, v in scene.items()
+        if k not in ("experiences", "memories", "beliefs", "surroundings")
+    }
+    bodies = []
+    for row in scene["surroundings"]:
+        pos = row.get("position") or {}
+        if (
+            row["reference"] != "self"
+            and row.get("name") in CAST
+            and pos.get("area") == origin.get("area")
+            and pos.get("z", 0) == origin.get("z", 0)
+            and "x" in pos
+            and "y" in pos
+        ):
+            x, y = pos["x"] - origin["x"], pos["y"] - origin["y"]
+            if abs(x) + abs(y) > 1 and abs(x - dx) + abs(y - dy) > 1:
+                # Distant companions may walk without changing this step.
+                # Keep every other observed attribute and the hearing boundary.
+                row = {
+                    **row,
+                    "position": {k: v for k, v in pos.items() if k not in ("x", "y")},
+                    "audible": x * x + y * y <= 64,
+                }
+        bodies.append(row)
+    evidence["surroundings"] = sorted(bodies, key=lambda row: row["reference"])
+    return evidence
+
+
+def review_choice(old: Data, now: Data, choice: str) -> tuple[str | None, str]:
+    """Classify the first changed dependency. Never reuse an old turn token."""
     if old["turn"] == now["turn"]:
-        return choice
+        return choice, "current"
     job = old["scene"].get("escort") or {}
     if (
         "join" in job.get("own", ())
@@ -218,19 +260,29 @@ def reaffirm(old: Data, now: Data, choice: str) -> str | None:
             travel_context(now), traveller
         ):
             # A potential handoff changed while this player was deliberating.
-            return None
+            return None, "coverage"
     if choice == "say":
-        return None if speech_change(old, now) else choice
+        if reason := speech_change(old, now):
+            return None, reason
+        return choice, "rebound"
     a, b = travel_context(old), travel_context(now)
     if (
         a["position"] != b["position"]
-        or b["danger"]
-        or a["heard"] != b["heard"]
+        or a["health"] != b["health"]
         or old["scene"]["identity"] != now["scene"]["identity"]
-        or old["scene"].get("shipment") != now["scene"].get("shipment")
-        or old["scene"].get("escort") != now["scene"].get("escort")
     ):
-        return None
+        return None, "actor"
+    if (
+        a["danger"]
+        or b["danger"]
+        or a["witnessed_attacks_on_companions"] != b["witnessed_attacks_on_companions"]
+    ):
+        return None, "danger"
+    if a["heard"] != b["heard"]:
+        return None, "conversation"
+    for job_type in ("shipment", "escort"):
+        if old["scene"].get(job_type) != now["scene"].get(job_type):
+            return None, job_type
     if choice.startswith("GO "):
         route = next((p for p in a["places"] if p["action"] == choice), None)
         if route:
@@ -240,21 +292,50 @@ def reaffirm(old: Data, now: Data, choice: str) -> str | None:
                 if all(p[k] == route[k] for k in ("name", "x", "y"))
             ]
             if len(matches) == 1:
-                return matches[0]
-    if choice.startswith("MOVE ") and a == b and old["actions"] == now["actions"]:
-        # A different global turn alone does not invalidate an identical
-        # private step. Never choose a new direction on the player's behalf.
-        step = "Try to take one step " + choice.removeprefix("MOVE ")
-        if step in now["actions"] and old["scene"] == now["scene"]:
-            return choice
+                if travel_choices(old)[choice] != travel_choices(now)[matches[0]]:
+                    return None, "step_changed"
+                return matches[0], "rebound"
+        return None, "route"
+    if choice.startswith("MOVE "):
+        if choice not in travel_choices(old) or choice not in travel_choices(now):
+            return None, "unavailable"
+        if old["actions"] == now["actions"] and old["scene"] == now["scene"]:
+            return choice, "rebound"
+        if (
+            job.get("stage") in ("outbound", "crossing", "returning", "safe", "withdrawn")
+            and choice in ("MOVE north", "MOVE south", "MOVE east", "MOVE west")
+            and not any(
+                k.startswith(("Try a basic melee", "Try an arcane bolt", "Take a defensive"))
+                for k in (*old["actions"], *now["actions"])
+            )
+            and step_evidence(old, a["position"], choice)
+            == step_evidence(now, b["position"], choice)
+        ):
+            return choice, "independent"
+        return None, "local_scene"
     if (
         choice.startswith(("Shipment · ", "Escort · "))
         and not choice.startswith("Escort · Strike")
         and choice in now["actions"]
         and choice in old["actions"]
     ):
-        return choice
-    return None
+        return choice, "rebound"
+    return None, "unavailable"
+
+
+def reaffirm(old: Data, now: Data, choice: str) -> str | None:
+    return review_choice(old, now, choice)[0]
+
+
+def record_stale(oil: Data, kind: str, reason: str) -> None:
+    """Count a discarded decision once, without logging any player content."""
+    oil["stale"] = oil.get("stale", 0) + 1
+    if kind == "speech":
+        oil["speech_stale"] = oil.get("speech_stale", 0) + 1
+        key = "stale_" + reason
+    else:
+        key = "discard_" + kind + "_" + reason
+    oil[key] = oil.get(key, 0) + 1
 
 
 def check_witness(api: Table, seat: Data, s: Data) -> None:
@@ -355,6 +436,13 @@ def execute(
     return True
 
 
+def count_attempt(oil: Data, action: str) -> str:
+    kind = {"say": "speech", "MOVE": "step", "GO": "route"}.get(action.split(" ", 1)[0], "work")
+    count_key = "dispatch_" + kind
+    oil[count_key] = oil.get(count_key, 0) + 1
+    return kind
+
+
 def dispatch(
     s: Data,
     api: Table,
@@ -364,10 +452,11 @@ def dispatch(
     words: str,
     unchanged: bool,
     stop: threading.Event,
+    refreshed: Data | None = None,
 ) -> bool:
     """Recheck once on a definite pre-proposal refusal. Never replay uncertain delivery."""
     oil = s["oil"]
-    refreshed = None
+    kind = count_attempt(oil, action)
     for attempt in range(2):
         if stop.is_set():
             return False
@@ -380,15 +469,13 @@ def dispatch(
                 oil["saved_observations"] = oil.get("saved_observations", 0) + 1
             else:
                 fresh = observe(s, api, name)
-            confirmed = reaffirm(prior, fresh, action)
+            confirmed, reason = review_choice(prior, fresh, action)
             if not confirmed:
-                oil["stale"] = oil.get("stale", 0) + 1
-                if action == "say":
-                    oil["speech_stale"] = oil.get("speech_stale", 0) + 1
-                    reason = "stale_" + str(speech_change(prior, fresh) or "coverage")
-                    oil[reason] = oil.get(reason, 0) + 1
+                record_stale(oil, kind, reason)
                 return False
             accepted = execute(s, api, name, fresh, (confirmed, words), stop)
+            if accepted and reason == "independent":
+                oil["independent_steps"] = oil.get("independent_steps", 0) + 1
             if accepted and action == "say" and fresh["turn"] != prior["turn"]:
                 oil["speech_rebound"] = oil.get("speech_rebound", 0) + 1
             return accepted
@@ -397,18 +484,64 @@ def dispatch(
             if change.view.get("scene", {}).get("identity", {}).get("name") != name:
                 raise
             if attempt:
-                oil["stale"] = oil.get("stale", 0) + 1
-                if action == "say":
-                    oil["speech_stale"] = oil.get("speech_stale", 0) + 1
-                    oil["stale_churn"] = oil.get("stale_churn", 0) + 1
+                record_stale(oil, kind, "churn")
                 return False
             refreshed = change.view
         except ObservationPending:
             if attempt:
                 raise
+            refreshed = None
+            unchanged = False
             oil["projection_rechecks"] = oil.get("projection_rechecks", 0) + 1
             stop.wait(0.15)
     return False
+
+
+def submit_choice(
+    s: Data,
+    api: Table,
+    name: str,
+    view: Data,
+    action: str,
+    words: str,
+    stop: threading.Event,
+    interactions: Interactions,
+    since: int,
+    decided_at: float | None,
+) -> bool:
+    """Discard known stale choices without blocking their audience or dirtying its turn."""
+    keys = resources(name, view, action)
+    refreshed = None
+    if s.get("phase") == "Escort" and interactions.changed_since(keys, since):
+        # A normal-voice draft can reserve every listener. Do the private
+        # read first, in parallel with other seats. Never enqueue a known
+        # refusal. Only a successful act through the peer can commit.
+        start = time.monotonic()
+        refreshed = observe(s, api, name)
+        measure(s, "preflight", time.monotonic() - start)
+        if stop.is_set():
+            return False
+        confirmed, reason = review_choice(view, refreshed, action)
+        if not confirmed:
+            oil = s["oil"]
+            oil["preflight_stale"] = oil.get("preflight_stale", 0) + 1
+            record_stale(oil, count_attempt(oil, action), reason)
+            measure(s, "interaction_wait", 0)
+            if decided_at is not None:
+                measure(s, "dispatch", time.monotonic() - decided_at)
+            return False
+    started = time.monotonic()
+    with interactions.reserve(keys, since) as changed:
+        measure(s, "interaction_wait", time.monotonic() - started)
+        if decided_at is not None:
+            measure(s, "dispatch", time.monotonic() - decided_at)
+        if stop.is_set():
+            return False
+        # The peer validates the turn again even if something changed while
+        # this seat was waiting. A definite refusal returns its newest view.
+        if refreshed is not None:
+            return dispatch(s, api, name, view, action, words, False, stop, refreshed)
+        return dispatch(s, api, name, view, action, words, not changed, stop)
 
 
 def announce(s: Data, api: Table, stop: threading.Event, name: str, beat: str, words: str) -> bool:
@@ -854,8 +987,8 @@ def company_turn(
         and ("responsibility" not in ctx or ctx.get("escort_distance", 3) < 2)
         and "prior_promise" not in ctx
     )
-    # Coordinate ALL menus offering speech, including unsolicited remarks.
-    # A reply or closing exchange can wait for a fresh conversational turn.
+    # Only a dedicated exchange needs the floor before choosing. An ordinary
+    # menu can offer speech while a neighbour is also considering a move.
     audience: set[str] = set()
     if not (follow or walking) and "say" in opts and s["models"][name] != "rules":
         if ctx.get("discussion") and seat.pop("defer_discussion", False) and not closing:
@@ -872,7 +1005,11 @@ def company_turn(
         option not in ("say", "WAIT") for option in opts
     )
     with ExitStack() as voice:
-        floor = voice.enter_context(interactions.discussion(audience, stop, optional=optional))
+        floor = voice.enter_context(
+            interactions.discussion(
+                audience, stop, optional=optional, mixed=not ctx.get("discussion")
+            )
+        )
         if floor == "occupied":
             oil["parallel_actions"] = 1
             ctx.pop("discussion", None)
@@ -905,6 +1042,8 @@ def company_turn(
                 if ctx.get("discussion"):
                     oil["speech_offered"] = 1
                     opts = ["say", "PASS"]
+                elif "say" in opts:
+                    oil["speech_mixed_offered"] = 1
                 query = focus(ctx, seat)
                 if welcome and (
                     ctx.get("asked_by") or ctx.get("journey_memory", {}).get("stage") == "search"
@@ -919,6 +1058,8 @@ def company_turn(
             if not intent.choice or (stop.is_set() and intent.choice[0] != "say"):
                 return Result(s, 1.0)
             action, words = intent.choice
+            if action == "say" and not ctx.get("discussion"):
+                oil["speech_mixed_chosen"] = 1
             decided_at = intent.done
         if action != "say":
             # The player won't be speaking. Let someone else start a draft
@@ -931,6 +1072,9 @@ def company_turn(
             return Result(s, 0.05, reflected=closing)
         if action == "WAIT":
             remember_intention(seat, ctx)
+            # A deliberate wait satisfies the quiet turn after speaking.
+            # Otherwise a waiting player could never answer a new question.
+            seat.pop("act_next", None)
             resolve_promise(seat, oil, s["turn"], "chose_wait")
             return Result(s, 5, resting=True, reflected=closing)
         if not walking and s["models"][name] != "rules" and reconsider_return(seat, ctx, action):
@@ -939,14 +1083,9 @@ def company_turn(
         with selected_action(oil, action, stop):
             if stop.is_set():
                 return Result(s, 0)
-            started = time.monotonic()
-            with interactions.reserve(resources(name, view, action), since) as changed:
-                measure(s, "interaction_wait", time.monotonic() - started)
-                if decided_at is not None:
-                    measure(s, "dispatch", time.monotonic() - decided_at)
-                if stop.is_set():
-                    return Result(s, 0)
-                accepted = dispatch(s, api, name, view, action, words, not changed, stop)
+            accepted = submit_choice(
+                s, api, name, view, action, words, stop, interactions, since, decided_at
+            )
         if not accepted:
             if "reviewing" in seat:
                 seat["reviewing"].setdefault("reason", "changed_before_submit")
@@ -1135,6 +1274,7 @@ def schedule(
                     paid = False
                     direct(s, scene, api, read, models, save, stop)
                     s["status"] = "Exploring the harbor together."
+                next_wake = None
                 for name in sorted((n for n in CAST if n not in pending), key=due.__getitem__):
                     if name in getattr(scene, "recovering", ()) or (
                         name in getattr(scene, "players", {}) and not scene.players[name].ready
@@ -1155,7 +1295,10 @@ def schedule(
                         if due[name] and now >= due[name]:
                             measure(s, "recovery_wait", now - due[name])
                             due[name] = now
-                    if stop.is_set() or due[name] > now or len(pending) >= width:
+                    if stop.is_set() or len(pending) >= width:
+                        break
+                    if due[name] > now:
+                        next_wake = due[name]
                         break
                     if due[name]:
                         measure(s, "scheduler_wait", now - due[name])
@@ -1173,10 +1316,15 @@ def schedule(
                     )
                     stats["parallel"] = max(stats.get("parallel", 0), len(pending))
                 save()
+                # Wake at the earliest eligible deadline, even when another
+                # seat is still thinking. Retain the normal idle poll bound.
+                timeout = (
+                    0.25 if next_wake is None else min(0.25, max(0.0, next_wake - time.monotonic()))
+                )
                 if pending:
-                    wait(pending.values(), timeout=0.25, return_when=FIRST_COMPLETED)
+                    wait(pending.values(), timeout=timeout, return_when=FIRST_COMPLETED)
                 else:
-                    stop.wait(0.25)
+                    stop.wait(timeout)
         finally:
             # Fence any further submissions before waiting for already-started calls.
             stop.set()

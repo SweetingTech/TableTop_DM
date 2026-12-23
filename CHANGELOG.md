@@ -1,5 +1,18 @@
 # Changelog
 
+- Players can consider talking while a companion decides whether to move.
+  A dedicated exchange keeps the floor and overlapping lines still require
+  a fresh observation before delivery. Waiting after a remark leaves room
+  for a later reply.
+- The escort host can retain an independent step after distant movement.
+  Private diagnostics now separate dropped steps, routes, work and speech,
+  with a reason for each refusal. No changes to the database or grants.
+- The director wakes for a ready player's deadline, distinguishes the
+  traveller's arrival from the player's location and keeps the stand-down
+  control label out of generated dialogue.
+- The escort host can recheck an outdated draft without reserving its
+  listeners. A rejected draft leaves their turn unchanged.
+
 - The escort and shipment now keep a private record of what happened to
   each recent commitment. A player can choose the same action again after
   an interruption, change plans or wait. Only a matching receipt counts.
