@@ -43,6 +43,7 @@ from kernel.lantern.intent import (
     track_promise,
 )
 from kernel.lantern.memory import accepted_trip, bind, observe_memory, reconsider_detour
+from kernel.lantern.navigation import recheck_heading
 from kernel.lantern.recall import departure, focus, reconsider_return, remember_reply
 from kernel.lantern.records import Scene
 from kernel.lantern.replay import Ledger
@@ -394,13 +395,17 @@ def execute(
     s: Data, api: Table, name: str, view: Data, choice: tuple[str, str], stop: threading.Event
 ) -> bool:
     seat = s["seats"][name]
+    if choice[0] == "say" and recheck_heading(view, seat, choice[1]):
+        s["oil"]["speech_heading"] = s["oil"].get("speech_heading", 0) + 1
+        seat["defer_discussion"] = True
+        return False
     if choice[0] == "say" and obsolete_draft(view, choice[1]):
         # Discard only the draft. No new action, provider retry or receipt.
         s["oil"]["speech_obsolete"] = s["oil"].get("speech_obsolete", 0) + 1
         seat["recheck_company"] = True
         seat["defer_discussion"] = True
         return False
-    op = player_operation(view, seat, *choice, exploring=True)
+    op = player_operation(view, seat, *choice, exploring=choice[0] != "say")
     if not op:
         if choice[0] == "say":
             s["oil"]["speech_repeat"] = s["oil"].get("speech_repeat", 0) + 1
@@ -929,6 +934,7 @@ SPEECH_OUTCOMES = (
     "stale",
     "repeat",
     "obsolete",
+    "heading",
     "invalid",
     "projection",
     "rejected",
@@ -1169,6 +1175,7 @@ def company_turn(
         # reconsider once at the boundary. The same route remains available.
         and ("responsibility" not in ctx or ctx.get("escort_distance", 3) < 2)
         and "prior_promise" not in ctx
+        and "unconfirmed_trip" not in ctx
     )
     road = interactions if escort and isinstance(interactions, WalkingTable) else None
     remark = (
@@ -1293,6 +1300,8 @@ def company_turn(
             finish_exchange(seat, ctx)
             return Result(s, 0.05, reflected=closing)
         if action == "END TRIP":
+            seat["working"].pop("heading_check", None)
+            seat["working"].pop("unconfirmed_trip", None)
             seat["working"].pop("trip", None)
             seat["working"].pop("diversion", None)
             seat.pop("travelling", None)
@@ -1302,6 +1311,8 @@ def company_turn(
             return Result(s, 1)
         if action == "WAIT":
             remember_intention(seat, ctx)
+            seat.get("working", {}).pop("heading_check", None)
+            seat.get("working", {}).pop("unconfirmed_trip", None)
             # A deliberate wait satisfies the quiet turn after speaking.
             # Otherwise a waiting player could never answer a new question.
             seat.pop("act_next", None)
@@ -1389,6 +1400,8 @@ def company_turn(
             finish_exchange(seat, ctx)
             if not closing:
                 retain_follow_up(seat, view, ctx, words)
+                if "unconfirmed_trip" in seat.get("working", {}):
+                    oil["trip_confirmation_needed"] = 1
             if "follow_up" in seat:
                 track_promise(seat, oil, s["turn"])
         elif walking:

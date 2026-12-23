@@ -1,5 +1,11 @@
 # Changelog
 
+- Fixed a hosted player promising to meet at one place and automatically
+  starting a trip somewhere else. Route choices now show names. Players
+  can reconsider uncertain commitments and use their own sighting of the
+  traveller to find company when an escort stop is unfamiliar. A reversed
+  compass heading to a visible place gets a private second look.
+
 - Last Lantern remembers a hosted character's personal route across
   conversations and restarts. Observed landmarks and outcomes have a
   longer lifetime than active trips. Optional speech can be drafted in

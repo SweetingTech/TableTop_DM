@@ -18,11 +18,11 @@ from tests.unit.kernel.test_lantern_coordination import briefing
 pytestmark = pytest.mark.unit
 
 
-def promise(view, action):
+def promise(view, action, words="I can help."):
     seat = {"key": "opaque", "act_next": True}
     ctx = {"name": "Lark", "selected_next": action}
     offer_follow_up(ctx, ["say", action])
-    retain_follow_up(seat, view, ctx, "I can help.")
+    retain_follow_up(seat, view, ctx, words)
     state = dict(
         phase="Escort",
         oil={"paid": False},
@@ -135,7 +135,7 @@ def test_route_rebind_requires_same_landmark_and_location():
     view["actions"].append(move)
     route = dict(key="first", steps=[move], continuing=False, here=False, name="Quay", x=4, y=0)
     view["scene"]["destinations"] = [route]
-    state = promise(view, "GO first")
+    state = promise(view, "GO first", "I'll go to the Quay.")
     seat = state["seats"]["Lark"]
     route.update(key="other")
     assert reconsider(seat, view, {}, ["GO other"], outing=state) == "GO other"

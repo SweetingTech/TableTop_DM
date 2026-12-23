@@ -75,6 +75,11 @@ outcomes. Talking can overlap a chosen journey. See the
 [memory and chat map rehearsal](docs/verification/last-lantern/2026-12-23-memory.md)
 for an example where five reached the gathering and one remained apart.
 
+Hosted players see named travel choices. During a hosted outing, an
+automatic trip after speaking needs both a selected route and a clear
+personal statement naming the same place. Ambiguous remarks leave the
+next decision with the player. See the [navigation rehearsal](docs/verification/last-lantern/2026-12-23-directions.md).
+
 The director uses your [OpenRouter settings](docs/OPERATIONS.md#openrouter-defaults-and-artwork)
 automatically. Choose **Use six different models** for a mixed party or
 **Rules for everyone** to play without API charges.

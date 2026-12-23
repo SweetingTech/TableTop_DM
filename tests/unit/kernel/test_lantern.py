@@ -216,7 +216,7 @@ def explore(table):
     return view, api
 
 
-@pytest.mark.parametrize("action", ["say", "GO route-1"])
+@pytest.mark.parametrize("action", ["say", "GO East Causeway"])
 def test_spoken_trip_uses_fresh_key_after_restart(table, action):
     view, api = explore(table)
     client = Mock(timeout=1, model_version="test", runtime_kind="HOSTED_LLM")

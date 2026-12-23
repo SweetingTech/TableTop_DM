@@ -79,6 +79,15 @@ def _distance(pos: Data, goal: Data) -> int:
     return abs(goal["x"] - pos["x"]) + abs(goal["y"] - pos["y"])
 
 
+def _closer(pos: Data, goal: Data, options: list[str]) -> list[str]:
+    return [
+        label
+        for label, (dx, dy) in STEPS.items()
+        if label in options
+        and _distance(dict(x=pos["x"] + dx, y=pos["y"] + dy), goal) < _distance(pos, goal)
+    ]
+
+
 def observe_memory(seat: Data, view: Data, ctx: Data, options: list[str], *, closing: bool) -> None:
     """Only an identified private landmark can teach a coordinate, including a visit."""
     if "position" not in ctx:
@@ -89,6 +98,17 @@ def observe_memory(seat: Data, view: Data, ctx: Data, options: list[str], *, clo
     working = seat.setdefault("working", {})
     local = [p for p in known if p["area"] == pos.get("area") and p["z"] == pos.get("z", 0)]
     rows = view["scene"].get("destinations", [])
+    if check := working.get("heading_check"):
+        matches_heading = [r for r in rows if r["name"] == check["place"]]
+        if (
+            not closing
+            and pos == check["origin"]
+            and len(matches_heading) == 1
+            and [matches_heading[0]["x"], matches_heading[0]["y"]] == check["target"]
+        ):
+            ctx["heading_check"] = check
+        else:
+            working.pop("heading_check")
     names = Counter(r["name"] for r in rows)
     for r in rows:
         fact = _place(pos, r)
@@ -97,6 +117,10 @@ def observe_memory(seat: Data, view: Data, ctx: Data, options: list[str], *, clo
             local.append(fact)
     job = ctx.get("job", {})
     stage = job.get("stage")
+    if traveller := job.get("traveller_here"):
+        working["contact_position"] = _place(pos, dict(traveller, name=job["traveller"]))
+    if "unconfirmed_trip" in working and not closing:
+        ctx["unconfirmed_trip"] = working["unconfirmed_trip"]
     if stage in ENDED and job.get("traveller"):
         outcome = dict(traveller=job["traveller"], outcome=stage)
         if outcome not in long.setdefault("outcomes", []):
@@ -129,34 +153,38 @@ def observe_memory(seat: Data, view: Data, ctx: Data, options: list[str], *, clo
     if ctx.get("danger") or stage in {"standoff", "lost", "declined", "surrendered"}:
         return
     target = plan["name"] if plan else ctx.get("destination")
-    if not target or (
-        not plan
-        and (
-            job.get("at_gathering")
-            or stage == "separated"
-            or "responsibility" in ctx
-            and not ctx.get("suggested_route")
-        )
-    ):
+    if not target or (not plan and job.get("at_gathering")):
         return
     matches = [p for p in local if p["name"] == target]
+    if not matches and job.get("traveller") and not plan:
+        # Knowing the itinerary is different from knowing where each stop is.
+        # A witness can approach the traveller even before volunteering.
+        ctx["unknown_destination"] = target
+        contact = working.get("contact_position")
+        if (
+            contact
+            and contact["name"] == job["traveller"]
+            and contact["area"] == pos.get("area")
+            and contact["z"] == pos.get("z", 0)
+        ):
+            ctx["contact_bearing"] = dict(
+                person=job["traveller"],
+                visible=bool(traveller),
+                steps_toward_last_sighting=_closer(pos, contact, options),
+            )
+        return
     if len(matches) != 1 or names[target] > 1 or plan and matches[0] != plan:
         return
     goal = matches[0]
     distance = _distance(pos, goal)
     if distance == 0 and names[target]:
         return
-    steps = [
-        label
-        for label, (dx, dy) in STEPS.items()
-        if label in options and _distance(dict(x=pos["x"] + dx, y=pos["y"] + dy), goal) < distance
-    ]
     ctx["wayfinding"] = dict(
         place=target,
         last_seen=[goal["x"], goal["y"]],
         in_sight=bool(names[target]),
         steps_away=distance,
-        closer_steps=steps,
+        closer_steps=_closer(pos, goal, options),
     )
     if working.get("diversion"):
         ctx["wayfinding"]["considered_detour"] = working["diversion"]["step"]
