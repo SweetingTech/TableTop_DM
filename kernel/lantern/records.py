@@ -191,6 +191,16 @@ def read_scene(s: Data, dsn: str, *, incremental: bool = False) -> Scene:
         projecting = frozenset(
             names[key] for key in pending_observers(cur, world, branch, list(members.values()))
         )
+        # The branch's action clock and the controller's wall clock are
+        # independent. Query both in this snapshot, never as a per-seat RPC.
+        cur.execute(
+            """SELECT entity_id::text FROM cognition.controller_assignments
+            WHERE world_id=%s AND branch_id=%s AND run_id=%s
+              AND entity_id=ANY(%s::uuid[]) AND payload->>'mode'='AUTONOMOUS'
+              AND (payload->>'next_due')::timestamptz > statement_timestamp()""",
+            (world, branch, run, list(members.values())),
+        )
+        cooling = frozenset(names[key] for (key,) in cur.fetchall())
     bodies = raw["tabletop.entities"]
     players = {}
     for name, key in ids.items():
@@ -304,5 +314,5 @@ def read_scene(s: Data, dsn: str, *, incremental: bool = False) -> Scene:
         shipment_steps,
         projecting,
         Convoy.model_validate(raw[STORE][run]) if run in raw.get(STORE, {}) else None,
-        frozenset(name for name, p in players.items() if wait_seconds(state, p.entity)),
+        cooling | frozenset(name for name, p in players.items() if wait_seconds(state, p.entity)),
     )

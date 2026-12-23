@@ -127,36 +127,63 @@ def retain_follow_up(seat: Data, view: Data, context: Data, words: str) -> None:
     )
 
 
-def reconsider(seat: Data, view: Data, context: Data, choices: list[str]) -> str | None:
-    """One shot, on a new private menu. An old route token is never reused."""
+def track_promise(seat: Data, oil: Data, turn: int) -> None:
+    """Number only promises backed by a confirmed speech receipt."""
+    plan = seat["follow_up"]
+    seat["promise_serial"] = seat.get("promise_serial", 0) + 1
+    plan.update(serial=seat["promise_serial"], offered=turn)
+    oil["promised"] = oil.get("promised", 0) + 1
+
+
+def resolve_promise(seat: Data, oil: Data, turn: int, outcome: str) -> None:
+    """Keep a bounded private record. Never retain RPC tokens or dialogue in the audit."""
+    plan = seat.pop("reviewing", None)
+    if not plan:
+        return
+    goal = plan.get("goal")
+    record = dict(
+        serial=plan.get("serial"),
+        offered=plan.get("offered"),
+        resolved=turn,
+        action="GO " + goal["name"] if goal else plan.get("choice", "unknown"),
+        reason=plan.get("reason"),
+        outcome=outcome,
+    )
+    seat["promise_history"] = [*seat.get("promise_history", ()), record][-64:]
+    key = "promise_" + outcome
+    oil[key] = oil.get(key, 0) + 1
+    if outcome in ("direct", "reselected"):
+        oil["fulfilled"] = oil.get("fulfilled", 0) + 1
+
+
+def reconsider(
+    seat: Data, view: Data, context: Data, choices: list[str], *, outing: Data | None = None
+) -> str | None:
+    """Automatic authority lasts one observation. A reminder can survive a failed turn."""
     plan = seat.pop("follow_up", None)
+    first = bool(plan)
+    if outing is not None:
+        if plan:
+            seat["reviewing"] = plan
+        else:
+            plan = seat.get("reviewing")
     if not plan:
         return None
+
+    def retire(reason: str) -> None:
+        if outing is not None:
+            resolve_promise(seat, outing["oil"], outing["turn"], reason)
+
     ctx = travel_context(view)
     if view["scene"]["identity"]["name"] != plan["name"]:
+        retire("identity_changed")
         return None
-    if escort := view["scene"].get("escort"):
-        if (plan.get("escort_stage"), plan.get("mustering")) != (
-            escort.get("stage"),
-            escort.get("mustering"),
-        ):
-            # A promise belongs to the situation in which the player made it.
-            return None
-    context["prior_promise"] = plan["words"]
-    context["reconsider"] = "The situation changed. Reconsider your promise or change course."
-    if (
-        ctx["danger"]
-        or ctx["position"] != plan["position"]
-        or ctx["health"] != plan["health"]
-        or any(
-            k.startswith(("Try a basic melee", "Try an arcane bolt", "Take a defensive"))
-            for k in view["actions"]
-        )
+    escort = view["scene"].get("escort") or {}
+    if (plan.get("escort_stage"), plan.get("mustering")) != (
+        escort.get("stage"),
+        escort.get("mustering"),
     ):
-        return None
-    # Our own receipt may have displaced older speech from the bounded window.
-    others = [line for line in ctx["heard"] if line.get("speaker") != plan["name"]]
-    if others and others != plan["heard"][-len(others) :]:
+        retire("leg_changed")
         return None
     choice = plan["choice"]
     if choice.startswith("GO "):
@@ -167,8 +194,34 @@ def reconsider(seat: Data, view: Data, context: Data, choices: list[str]) -> str
             if goal and all(place[k] == goal[k] for k in ("name", "x", "y"))
         ]
         if len(matches) != 1:
+            retire("route_changed")
             return None
         choice = matches[0]
     if choice not in choices or choice not in travel_choices(view):
+        retire("unavailable")
         return None
-    return choice
+    context["prior_promise"] = plan["words"]
+    context["available_promise"] = choice
+    context["reconsider"] = "Check your earlier plan against the situation now. You can change it."
+    # Our own receipt may have displaced older speech from the bounded window.
+    others = [line for line in ctx["heard"] if line.get("speaker") != plan["name"]]
+    if not first:
+        plan.setdefault("reason", "interrupted")
+    elif ctx["danger"] or any(
+        k.startswith(("Try a basic melee", "Try an arcane bolt", "Take a defensive"))
+        for k in view["actions"]
+    ):
+        plan["reason"] = "danger"
+    elif ctx["position"] != plan["position"] or ctx["health"] != plan["health"]:
+        plan["reason"] = "condition"
+    elif others and others != plan["heard"][-len(others) :]:
+        plan["reason"] = "conversation"
+    elif (
+        choice.startswith("GO ")
+        and "responsibility" in context
+        and context.get("escort_distance", 3) >= 2
+    ):
+        plan["reason"] = "spacing"
+    else:
+        return choice
+    return None

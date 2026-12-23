@@ -62,13 +62,27 @@ class Interactions:
         self.waiting: list[tuple[object, set[str]]] = []
         self.version = 0
         self.last: dict[str, int] = {}
+        self.spoken: dict[str, int] = {}
 
     def snapshot(self) -> int:
         with self.changed:
             return self.version
 
+    def spoke(self, audience: set[str]) -> None:
+        """Invalidate overlapping drafts without distributing words or granting hearing."""
+        with self.changed:
+            self.version += 1
+            for name in audience:
+                self.spoken[name] = self.version
+
+    def speech_since(self, name: str, since: int) -> bool:
+        with self.changed:
+            return self.spoken.get(name, 0) > since
+
     @contextmanager
-    def discussion(self, audience: set[str], stop: threading.Event) -> Iterator[str]:
+    def discussion(
+        self, audience: set[str], stop: threading.Event, *, optional: bool = False
+    ) -> Iterator[str]:
         """Only overlapping optional discussions take turns before drafting.
 
         Movement and other actions never acquire this reservation. A waiter
@@ -78,6 +92,10 @@ class Interactions:
             if self.talking.isdisjoint(audience):
                 self.talking.update(audience)
                 state = "ready"
+            elif optional:
+                # A player with ordinary actions can keep thinking and acting
+                # while someone nearby drafts speech. No discussion is consumed.
+                state = "occupied"
             else:
                 released = self.changed.wait_for(
                     lambda: stop.is_set() or self.talking.isdisjoint(audience), timeout=4

@@ -142,6 +142,18 @@ def obsolete_draft(view: Data, words: str) -> bool:
     if not job:
         return False
     line = words.strip().casefold().replace("’", "'")
+    if (
+        job.get("stage") == "crossing"
+        and job.get("mustering") is False
+        and re.search(
+            r"\b(?:before we (?:start the crossing|set out)|"
+            r"princess\b[^?!.]*\bwhenever you're ready to walk)\b"
+            r"(?:[.!?,—]|$)",
+            line,
+        )
+        and not re.search(r"\b(?:said|asked|was|were|had|remember)\b", line)
+    ):
+        return True
     if job.get("stage") in ("crossing", "safe") and re.match(
         r"^(?:captain[,!]?\s+)?(?:name your (?:toll|price|terms)\b|"
         r"what (?:is|are) your (?:toll|terms)\?|"
@@ -278,7 +290,12 @@ def escort_plan(
             f"Regroup at {checkpoint}. A volunteer within two steps can Rally. "
             "Once rallied, WAIT beside the traveller for the others or choose to go ahead."
             if muster
-            else f"The final meeting point is {destination}. Allow others to catch up."
+            else (
+                f"The traveller has left {checkpoint}. The last leg is underway. "
+                if job.get("mustering") is False
+                else ""
+            )
+            + f"The final meeting point is {destination}. Allow others to catch up."
         ),
         "safe": f"The traveller has arrived safely. The final gathering is at {destination}. "
         "If you are already there, you may WAIT for companions or speak to those present.",
