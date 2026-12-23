@@ -478,6 +478,8 @@ def execute(
     if op["action"].startswith("Try to take one step "):
         pos = travel_context(view)["position"]
         seat["footprints"] = [*seat.get("footprints", []), [pos["x"], pos["y"]]][-32:]
+        if view["scene"].get("escort") and seat.get("working", {}).get("trip"):
+            seat["working"]["last_step_from"] = dict(pos)
     return True
 
 

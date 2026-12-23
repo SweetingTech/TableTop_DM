@@ -144,9 +144,27 @@ def observe_memory(seat: Data, view: Data, ctx: Data, options: list[str], *, clo
             and _distance(pos, plan) <= 1
         )
     ):
+        previous = working.pop("last_step_from", None)
+        if (
+            previous
+            and job.get("traveller")
+            and _distance(pos, plan) == 0
+            and previous.get("area") == pos.get("area")
+            and previous.get("z", 0) == pos.get("z", 0)
+        ):
+            delta = (pos["x"] - previous["x"], pos["y"] - previous["y"])
+            step = next((k for k, offset in STEPS.items() if offset == delta), None)
+            if step:
+                working["arrival"] = dict(place=plan, step=step)
         working.pop("trip")
         working.pop("diversion", None)
         plan = None
+    arrival = working.get("arrival")
+    if arrival:
+        if plan or not any(r["here"] and _place(pos, r) == arrival["place"] for r in rows):
+            working.pop("arrival")
+        else:
+            ctx["just_reached"] = arrival
     # Talking, waiting and an NPC completing their leg cannot silently abandon our trip.
     if plan:
         ctx["personal_destination"] = plan["name"]
@@ -195,6 +213,20 @@ def reconsider_detour(seat: Data, ctx: Data, action: str) -> bool:
     working = seat.get("working", {})
     prior = working.pop("diversion", None)
     guide = ctx.get("wayfinding")
+    arrival = ctx.get("just_reached")
+    if (
+        arrival
+        and action == arrival["step"]
+        and not ctx.get("danger")
+        and ctx["job"].get("stage") not in {"standoff", "lost", "declined", "surrendered"}
+        and not ctx["job"].get("at_gathering")
+        and action not in ctx.get("steps_toward_traveller", ())
+        and action not in (guide or {}).get("closer_steps", ())
+    ):
+        if arrival.get("rechecked"):
+            return False
+        working["arrival"] = dict(arrival, rechecked=True)
+        return True
     if (
         not guide
         or not working.get("trip")

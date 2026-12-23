@@ -101,6 +101,11 @@ def propose(
             " You chose personal_destination. Speaking or waiting can leave that goal active. "
             "Other people's arrivals are not yours. You may continue, change course or stop."
         )
+    if "just_reached" in context:
+        guide += (
+            " You reached the stop in just_reached. Its step is the one you already took. "
+            "Repeating it goes past your stop. Decide whether to stay, go on or change course."
+        )
     if "END TRIP" in choices:
         guide += " END TRIP abandons your present journey and stays here."
     if context.get("available_promise"):
@@ -358,7 +363,9 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-30"
+        prompt="lantern-31"
+        if context.get("just_reached")
+        else "lantern-30"
         if context.get("discussion") == "walking" or context.get("job", {}).get("traveller")
         else "lantern-29"
         if context.get("places") or context.get("unknown_destination")
@@ -371,7 +378,7 @@ def choose(
         else "lantern-25"
         if context.get("possible_next_actions")
         else "lantern-26",
-        policy="escort-12"
+        policy="escort-13"
         if context.get("discussion") == "walking" or context.get("job", {}).get("traveller")
         else "shipment-11"
         if "journey_memory" in context
