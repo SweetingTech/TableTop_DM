@@ -104,6 +104,11 @@ This starts the new session. Use the Last Lantern panel to run its dedicated dir
    who hear her can respond to the call.
 5. At the quay or after retreat, the director gives volunteers up to 90
    active seconds to gather within one step before closing remarks.
+   Staying within one step counts as gathering. A player can wait,
+   talk when speech is available or head elsewhere. A proposed new
+   departure gets a fresh decision before the host starts that trip.
+   A player who has witnessed the ending remembers it after losing sight
+   of Elara. No one learns her position through another player's view.
    Check **Replay** for where each person actually ended. The director pauses
    after the ending or at 30 minutes of active play. An unresolved crossing
    stays unresolved. A mid-journey pause keeps **Escort** and **Resume game**
@@ -263,6 +268,17 @@ counts speech choices from those menus. `parallel_actions` counts a
 deferred speaking opportunity where other choices remained available.
 See the [comparison](verification/last-lantern/2026-12-23-freshness.md)
 for denominators and limits of the older saves.
+
+For the [gathering comparison](verification/last-lantern/2026-12-23-gathering.md),
+`expired_history_<kind>` counts accepted choices that survived old lines
+expiring. `speech_reoffered` counts fresh opportunities after an interrupted
+draft. A player can speak again (`speech_reconsidered_delivered`) or
+choose something else (`speech_reconsidered_silent`). Another interruption
+or a provider failure can leave the opportunity unresolved.
+`trip_rechecks` counts reconsideration of automatic travel after speech
+changes, missing prior evidence or session closing. `departure_checks`
+and `departures_confirmed` distinguish a proposed departure from its
+first accepted move. These counters do not measure a player's motives.
 
 For new escort and shipment sessions, reconcile `speech_chosen` with the sum of
 `speech_committed`, `speech_stale`, `speech_repeat`, `speech_invalid`,

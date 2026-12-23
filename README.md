@@ -63,6 +63,11 @@ lines still take turns when listeners overlap. A distant companion walking
 can leave an escort's own single step valid. See the
 [six-player comparison](docs/verification/last-lantern/2026-12-23-freshness.md).
 
+Once an escort reaches the final gathering, waiting is a valid choice.
+The player can also choose to leave. A new warning interrupts automatic
+travel, even if it repeats earlier words. See the [escort replay analysis](docs/verification/last-lantern/2026-12-23-gathering.md)
+for the difference between a spoken plan and a recorded trip.
+
 The director uses your [OpenRouter settings](docs/OPERATIONS.md#openrouter-defaults-and-artwork)
 automatically. Choose **Use six different models** for a mixed party or
 **Rules for everyone** to play without API charges.
