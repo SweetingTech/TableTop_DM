@@ -1,5 +1,12 @@
 # Changelog
 
+- [Two six-player escort runs](docs/verification/last-lantern/2026-12-22-escort.md)
+  reached the quay. After the second run, hosted volunteers gained a fresh
+  choice at the edge of escort range. The director can reject a mistaken
+  report about companions on the same tile, retire completed routes and
+  offer a stranded traveller one call for help. The follow-up also trims
+  authorization reads. Its gameplay impact still needs a live comparison.
+
 - Escort volunteers can regroup at the crossing and after arrival. The
   director retires superseded requests and processes NPC speech while other
   seats act. Player observations skip unrelated maps and can proceed once

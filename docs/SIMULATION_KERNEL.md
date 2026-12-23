@@ -97,6 +97,13 @@ checkpoint with passage secured. The host can delay departure for volunteers
 and the closing scene for late arrivals. Neither timer satisfies a required
 rally, moves a player or supplies evidence that anyone arrived.
 
+Keep three facts separate when interpreting a convoy replay. A join records
+a volunteer. A rally records a deed beside the traveller at the crossing.
+Continued proximity comes from the current positions of capable volunteers
+and the traveller. A past rally cannot prove current proximity. The host can
+suggest a return step or let the traveller call out, but only a committed
+movement changes distance. See the [host workflow](API_AND_WORKFLOWS.md#last-lantern).
+
 An exploration clue is optional. The host submits a configured quest and NPC
 speech through separate authorized commands. Only the observing player can
 choose an offered acceptance or claim on their fresh menu. The quest handler

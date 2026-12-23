@@ -73,6 +73,17 @@ discards a late announcement when its speaker or milestone is no longer
 eligible. Attendance affects how long the traveller waits. Each player's
 prompt still uses their own sight, speech and remembered itinerary.
 
+For example, a volunteer arriving at the quay sees their own arrival.
+If Elara is visible, `kernel/lantern/coordination.py` also supplies the grid
+distance and legal steps toward her. The host asks for a new decision at
+the edge of escort range. It checks a small set of obsolete speech patterns
+against the speaker's current view. This check applies to hosted drafts
+only. Original speech stays in the ledger. A traveller's call for help
+uses normal speech delivery, so a distant volunteer may miss it.
+
+The [escort review](verification/last-lantern/2026-12-22-escort.md)
+distinguishes player decisions, committed movement and director timing.
+
 One synchronous A2A request or projector batch may reuse up to eight idle
 PostgreSQL connections, partitioned by DSN and actor. A nested transaction
 cannot borrow an active connection. Each ordinary transaction still commits

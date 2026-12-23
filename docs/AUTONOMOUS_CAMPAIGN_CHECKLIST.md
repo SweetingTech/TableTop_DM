@@ -4,6 +4,11 @@ The original review started at commit `9d5a26a` on November 10, 2026. This check
 implementation and verification for the full campaign scope. The README describes the shipped
 features and links to the operator guides.
 
+For current six-character play, see the [Last Lantern guide](LAST_LANTERN.md)
+and [escort results](verification/last-lantern/2026-12-22-escort.md). Those
+runs exercised a specific convoy contract. Running an arbitrary adventure
+from its DM brief alone remains a separate capability to verify.
+
 Implementation tracking: [Orderly campaign board](http://jarvis:8080/b/tabletop-dm-autonomous-campaign).
 Checked items record locally verified implementation. Orderly tracks independent acceptance,
 and [operations](OPERATIONS.md) describes how to verify the deployed version.

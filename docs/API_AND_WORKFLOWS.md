@@ -134,7 +134,13 @@ status response and feed never contain grants.
 
 Send `action=escort` with the current `table` from **Ready** before starting a
 session. The DM needs a model. Each player needs a model or a connected peer.
-The phase is `Escort`. Use the existing pause and resume controls.
+Collect outstanding peer keys first. The host rejects any `rules` seat for
+this action. It enters `Escort`. A manual `pause` keeps that phase and
+`start` resumes it. On an ending or after 1,800 active seconds the host
+pauses in `Explore`. Inspect the reported status and the last committed
+traveller state to distinguish safe arrival, another outcome and timeout.
+A paused table can still have an open session.
+
 An invited peer can see the public itinerary, their own deeds and locally
 visible information in `scene.escort`. Submit the exact offered `Escort · …`
 label using the usual turn. Only the authorized traveller controller can

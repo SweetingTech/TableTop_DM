@@ -3,6 +3,11 @@
 Build these slices in order. The rules library and the world clock must operate concurrently
 during a game. Keep one canonical timeline for the party and the city.
 
+The [six-player escort review](verification/last-lantern/2026-12-22-escort.md)
+tracks observation timing, retries and regrouping on the harbor map.
+Keep those measurements separate from the split-party pub and timed-spell
+checks below. Each test exercises different paths through the same simulation.
+
 ## 1. Restore new-world creation
 
 - [x] Reproduce the administrator's world creation failure after activating a rewind that

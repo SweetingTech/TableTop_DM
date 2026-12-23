@@ -28,24 +28,24 @@ provider use and manual recovery.
 The Campaign console's **Library** accepts private PDFs for the active world. Search the
 DM Books or Lore section and open the cited page. The local index works with the language
 model offline. See [Library uploads and lookup](docs/API_AND_WORKFLOWS.md#private-campaign-library).
-For a shorter [princess escort](docs/LAST_LANTERN.md#the-princess-escort),
-prepare six model-controlled players, then select **Play the princess escort**
-while the table is **Ready**. Expand the map to watch the traveller and the
-company. Watch for a gathering at East Causeway and another at the quay.
-Volunteers choose whether to catch up or go their own way. Hosted models
-can spend credits for up to 30 minutes of play.
 
-To play [The Missing Shipment](docs/LAST_LANTERN.md#the-missing-shipment),
-pause **Explore** in Last Lantern and start a new session with the same six.
-They can investigate, recover cargo together and bring it back for a reward.
-Hosted companions can answer each other, pass on a lead they heard or stay
-quiet. The six can investigate different locations in parallel. A player
-can pair a promise with an optional next action. Look for its separate
-result on the expanded map and in the session feed.
+## Watch six characters play
 
-For a fresh [six-player Last Lantern game](docs/LAST_LANTERN.md), start Docker and run
+For a fresh [Last Lantern game](docs/LAST_LANTERN.md), start Docker and run
 `python scripts/manage.py start --lantern`. Open **Admin Dashboard → Last Lantern**,
-choose controllers, then select **Prepare six players** and **Start game**.
+choose controllers, then select **Prepare six players**. Wait for **Ready**.
+Choose the outing before pressing **Start game**.
+
+| Outing | How to start | What to watch |
+| --- | --- | --- |
+| Guided outing | Choose **Rules for everyone** before preparation, leave exploration off, then press **Start game**. | Try the map and return to the hearth without API charges. |
+| [Princess escort](docs/LAST_LANTERN.md#the-princess-escort) | Give the DM a model and each player a model or independent agent. From **Ready**, press **Play the princess escort** directly. | Can the volunteers rally, negotiate or fight, and stay with Elara? The director pauses at the ending or after 30 active minutes. |
+| [The Missing Shipment](docs/LAST_LANTERN.md#the-missing-shipment) | Enable exploration before preparation. Press **Start game**, wait for **Explore**, pause, then select **Play The Missing Shipment**. | The six start another session together. They can split up, share clues and recover cargo over up to three active hours. |
+
+See the [GUI walkthrough](docs/GUI_PLAYTEST_GUIDE.md#play-the-last-lantern-demo)
+and [what happened in two escort runs](docs/verification/last-lantern/2026-12-22-escort.md).
+Hosted decisions can spend API credits.
+
 The director uses your [OpenRouter settings](docs/OPERATIONS.md#openrouter-defaults-and-artwork)
 automatically. Choose **Use six different models** for a mixed party or
 **Rules for everyone** to play without API charges.
@@ -62,8 +62,10 @@ Use **Expand map** to follow the party live. **Context** keeps current play besi
 summaries, **Ledger** searches the recorded transcript, and **Replay** moves through
 past positions without affecting the game. See [watching an outing](docs/LAST_LANTERN.md#watch-and-review).
 
-After the party returns, select **Continue adventure** to play another session
-with the same characters and history. **Prepare six players** starts a different world.
+After the guided outing shows **Completed**, select **Continue adventure** to
+play another session with the same characters and history. The escort and
+shipment instead return to paused **Explore** at their ending or time limit.
+**Prepare six players** starts a different world.
 See [continuing a campaign](docs/LAST_LANTERN.md#continue-a-finished-adventure).
 
 ## What works today

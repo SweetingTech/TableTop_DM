@@ -3,7 +3,14 @@
 For a walkthrough using the desktop launcher and browser screens, open the
 [GUI playtest guide](GUI_PLAYTEST_GUIDE.md).
 
-This test uses a separate Docker Compose project and a short Salt Road adventure. You can repeat it with the same setup and compare the results. Use the results sheet to record what passed, failed, or needs more evidence.
+To watch six players in the harbor, use the [Last Lantern setup](LAST_LANTERN.md#on-the-other-computer)
+and the [escort walkthrough](LAST_LANTERN.md#the-princess-escort). The director
+runs inside the regular app. Use the [observations from two runs](verification/last-lantern/2026-12-22-escort.md)
+as a comparison, allowing players to choose different actions.
+
+The test below uses a separate Docker Compose project and a short Salt Road adventure.
+You can repeat it with the same setup and compare the results. Use the results sheet
+to record what passed, failed, or needs more evidence.
 
 ## 1. Start a clean test project
 

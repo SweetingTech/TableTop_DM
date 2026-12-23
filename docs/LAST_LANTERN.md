@@ -1,9 +1,9 @@
 # Run the six-player Last Lantern game
 
-This creates a fresh harbor with the six original roles, the failed summoning, Mira,
-the missing sluice crew, thirteen landmarks and Rusk at East Causeway. Each seat gets
-a new character, dice and history. Events can differ on each run. The private playtest
-save, transcripts, account credentials and models stay on the original machine.
+Each fresh harbor has six familiar roles. Nera, Torren, Lark, Serev, Cinder and
+Vesper get new sheets, dice and histories. A fresh table can take a different
+path. Use a saved table to keep the actual people, memories and inventory.
+Private saves, transcripts, credentials and installed models stay on the host.
 
 ## On the other computer
 
@@ -20,7 +20,11 @@ save, transcripts, account credentials and models stay on the original machine.
 3. Open [Admin Dashboard](http://127.0.0.1:8000/v2/admin). On a **new** install use
    the [initial administrator](../README.md#quick-start) and change the password.
    On an existing install use its administrator. Reopen **Admin Dashboard** after login.
-4. Select **Last Lantern**. For a free guided test, click **Rules for everyone** and
+4. Select **Last Lantern**. The rest of this section walks through the guided outing.
+   For an [escort](#the-princess-escort), branch here before selecting controllers.
+   For [The Missing Shipment](#the-missing-shipment), check **Explore until I call the meeting**
+   before preparing, start the game and pause in **Explore**.
+   For a free guided test, click **Rules for everyone** and
    leave **Explore until I call the meeting** unchecked. For a live game, [choose your
    models](#play-with-live-models) first. Hosted decisions can spend API credits.
 5. Click **Prepare six players** once. When the table says **Ready**, click **Start game**.
@@ -65,7 +69,8 @@ This starts the new session. Use the Last Lantern panel to run its dedicated dir
 1. Start with a fresh table in **Admin Dashboard → Last Lantern**. Select
    the DM and six player models, then **Prepare six players**. Collect any
    independent agents' keys. The provider-free rules fixture cannot run this outing.
-2. While the table is **Ready**, select **Play the princess escort**. Wait
+2. While the table is **Ready**, select **Play the princess escort** directly.
+   **Start game** takes the table down the normal outing path. Wait
    for **Escort**, then select **Expand map**. The six player characters,
    Princess Elara and the road captain share the board. Spectator visibility
    is wider than any one player's view.
@@ -101,8 +106,18 @@ This starts the new session. Use the Last Lantern panel to run its dedicated dir
    active seconds to gather within one step before closing remarks.
    Check **Replay** for where each person actually ended. The director pauses
    after the ending or at 30 minutes of active play. An unresolved crossing
-   stays unresolved. **Pause game** and **Resume game** also work mid-escort.
+   stays unresolved. A mid-journey pause keeps **Escort** and **Resume game**
+   continues it. At an ending or timeout the host returns to paused **Explore**.
+   Resuming from there lets the company explore. Use **Replay** to review the
+   escort before deciding what to do next.
    Hosting can spend model credits. Closing a browser tab does not pause play.
+
+For a debrief, open **Ledger**, find Elara's arrival, then use **Replay**
+to compare the roster at the crossing, her arrival and the last frame.
+Check three different things. Who volunteered? Who rallied beside her?
+Who actually stayed nearby? The six can reach the quay ahead of her.
+The [December escort review](verification/last-lantern/2026-12-22-escort.md)
+shows how those answers differed in play.
 
 In both outings, heard player remarks stay attributed to their speakers
 in a bounded personal memory. Only the listener gets a report. It cannot
@@ -157,9 +172,9 @@ Use **Expand map** to follow the group. Compare the session feed with the
 tokens and cargo count. A promise to help is dialogue. Look for a subsequent
 receipt to see whether the player followed through.
 
-Explore and The Missing Shipment let separate groups act at the same time.
+Explore, the escort and The Missing Shipment let separate groups act at the same time.
 A slow reply across town need not delay a walk or a conversation elsewhere.
-Shared listeners, the same crate and intersecting steps may still require a
+Shared listeners, convoy actions, the same crate and intersecting steps may require a
 fresh decision. Combat follows the game's existing initiative rules.
 
 During **The Missing Shipment**, a nearby companion can address a player by
@@ -247,7 +262,7 @@ in **AI providers**, then go back to Last Lantern and select that profile.
 
 | Role | Character | Mixed preset |
 | --- | --- | --- |
-| DM | Mira and Rusk | Current DM selection |
+| DM | NPCs for the active outing, including Elara and the road captain on the escort | Current DM selection |
 | Nera | Human cleric, former assassin | `deepseek/deepseek-v4-flash` |
 | Torren | Gnome cleric looking for a smith | `z-ai/glm-5.3-flash` |
 | Lark | Dwarf fighter and performer | `qwen/qwen3-30b-a3b-instruct-2507` |

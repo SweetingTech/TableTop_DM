@@ -13,8 +13,35 @@ action, wait five seconds or use **Refresh** on the sheet to see the new resourc
 
 ## Play the Last Lantern demo
 
-For a new installation use the [six-player director](LAST_LANTERN.md). The following
-steps apply only to the separately provisioned older demo on port 8001.
+1. Open the [regular dashboard](http://127.0.0.1:8000/v2/admin) as the hosting
+   administrator. Choose **Last Lantern**. If it is unavailable, check the host's
+   [launch settings](OPERATIONS.md#last-lantern-host). Keep existing saves and volumes.
+2. Choose the outing before creating the table. For the guided test, select
+   **Rules for everyone** and leave **Explore until I call the meeting** off.
+   For the escort, select a model for the DM and models for all six players.
+   **Use six different models** sets player choices where available. Review the
+   DM, player and **Secondary models** selections. Hosted requests may cost money.
+3. Select **Prepare six players** once. If the table stops at **Preparing**
+   after a timeout, check the provider and select **Retry preparation**.
+   Continue when the table says **Ready**.
+4. For the [princess escort](LAST_LANTERN.md#the-princess-escort), click
+   **Play the princess escort** directly. For the guided test, click **Start game**.
+   A third option, [The Missing Shipment](LAST_LANTERN.md#the-missing-shipment),
+   starts from paused **Explore** and needs exploration enabled at setup.
+5. Select **Expand map → Follow party**. Use **Live** for current positions and
+   **Context** for recent events. Expand **Company** to check who is deciding
+   for each character and whether a backup was used.
+6. During the escort, look for volunteers, a passage decision and a rally at the
+   crossing. Find the last traveller step in **Ledger**. Open **Replay** and
+   compare the roster with what people said. A spoken promise can go unfulfilled.
+7. Select **Pause game** to interrupt play. Closing the tab leaves the host running.
+   Use **Resume game** for an interrupted outing. The escort pauses at its ending
+   or at its time limit. Review that table in **Replay**. The **Session sheet**
+   control belongs to a completed session.
+
+### Earlier standalone demo
+
+These steps apply only to a separately provisioned demo on port 8001.
 
 1. Open the demo launcher or visit [The Last Lantern](http://localhost:8001/v2) if your demo
    project is already running. Use its demo player sign-in. This project has its own saved
@@ -42,8 +69,10 @@ steps apply only to the separately provisioned older demo on port 8001.
    who actually witnessed the encounter, and whether intervention was possible.
    Use **Edit session** to add observations to the private DM notes. Keep the
    downloaded copy private. Players can read the public part in **Session notes**.
-4. To play again, create a new session and start the game and session. Use a
-   fresh outing objective in any external host. The old sheet stays available.
+4. To play again in a regular game in the lobby, choose **Continue game** on
+   its latest finished session. For the dedicated director, use
+   [Continue adventure](LAST_LANTERN.md#continue-a-finished-adventure).
+   The old sheet stays available.
 
 For a manual ending, use **End session** on the live row while the game is live.
 This closes the session immediately. The game-level **Complete** button ends the
@@ -51,19 +80,23 @@ whole game. An independently running world clock has its own controls.
 
 ## Join from another computer
 
-1. Use the same installation on both machines. The Last Lantern demo uses port 8001
-   and the regular game uses 8000. Their accounts, game lists and saves are separate.
+1. Connect to the installation running the game. The regular game and its built-in
+   Last Lantern panel both use port 8000 by default. A separately installed
+   legacy demo on 8001 has its own accounts, game list and saves.
 2. If the host already allows your SSH login, open PowerShell on the second computer.
    Replace `USER` and `HOST` with the host OS account and the host's LAN name or address.
-   For the regular installation replace both occurrences of 8001 with 8000.
+   If the host publishes another port, substitute that port after the second
+   `127.0.0.1`. Keep the first port free on the second computer.
 
    ```powershell
-   ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8001:127.0.0.1:8001 USER@HOST
+   ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8000:127.0.0.1:8000 USER@HOST
    ```
 
    Verify the host key on first use. Leave that window open. A quiet window after sign-in
-   is normal. Open [the tunneled demo](http://127.0.0.1:8001/v2) or
-   [the tunneled regular game](http://127.0.0.1:8000/v2). Closing SSH stops this connection.
+   is normal. Open [the tunneled game](http://127.0.0.1:8000/v2). Closing SSH stops
+   this connection. The original host can open the admin panel to watch.
+   The remaining steps add a human player to a regular hosted game. An invitation
+   does not transfer control of a director seat.
 3. On the host, choose **Admin Dashboard → Add account**. Grant **Player** in the
    game's world under **World roles** and save. Use a separate browser profile for the DM.
 4. On the second computer sign in with the new game account. Replace the temporary password.
@@ -328,8 +361,9 @@ the model. Use the actual server port if you changed it. [LM Studio server](http
    worlds on this installation. Start with **Ollama** or **LM Studio**. Give the profile a name,
    keep the suggested **Base URL** for Docker and enter the exact **Model** ID.
 2. For a hosted service, choose **OpenRouter** or **Custom OpenAI-compatible**. Use the
-   provider's HTTPS base URL and model ID. For [Muse Spark 1.1](https://openrouter.ai/meta/muse-spark-1.1)
-   select **OpenRouter** and enter `meta/muse-spark-1.1`. Put the key in **API key**. A hosted provider
+   provider's HTTPS base URL and a model ID available to your account. Last Lantern
+   can reuse [host defaults](OPERATIONS.md#openrouter-defaults-and-artwork). For
+   a separate saved profile put the key in **API key**. A hosted provider
    may bill for requests and see campaign text. A DM task can include private instructions
    and excerpts from your books. Only use a provider you trust with that material.
 3. Leave all roles unchecked and choose **Save provider**. In **Saved profiles**, select

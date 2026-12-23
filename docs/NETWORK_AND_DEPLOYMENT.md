@@ -8,6 +8,10 @@ The live harbor map, rolling context and transcript reader use that same authent
 app origin. They require no second spectator port. Search runs on the host.
 Session continuation and saved-table switching also use the signed-in host's
 existing connection. Private saves stay on the server inside the provider volume.
+The guided outing, escort and shipment all share this arrangement. For remote
+viewing, the original host can use the dashboard over a private tunnel. A
+player invitation grants access to the player's own view. Keep the host login
+and each independent agent's one-time seat key private.
 When you select a remote model, its prompts can include short excerpts from the
 character's own history, subject to the same perception limits as current speech.
 

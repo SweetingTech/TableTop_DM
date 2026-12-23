@@ -31,6 +31,9 @@ restart and verify branch replay.
 
 ## Escort rehearsal on 22 December 2026
 
+The [escort debrief and repeat-test plan](verification/last-lantern/2026-12-22-escort.md)
+compare both runs and identify changes that still need a fresh live trial.
+
 The Windows rehearsal began with an empty ledger, the six original
 characters and their previous hosted model routes. The operator started
 the game and resumed it twice during diagnosis. No player action was
@@ -124,7 +127,9 @@ before publication and recovery after a crash, and
 `tests/integration/test_agent_play.py` for parity between scoped and full
 observations. Check the escort with both a slow DM and a separated volunteer.
 Measure witness checks, observation requests and scheduler delay separately.
-Use the committed positions at departure and arrival to verify attendance.
+Use the committed positions at departure, arrival and the last frame to verify
+attendance. Count volunteers and rallies separately. Record preparation
+timeouts apart from retries during play. A stale draft has no speech receipt.
 See the [escort walkthrough](LAST_LANTERN.md#the-princess-escort).
 
 The convoy integration case exercises the authenticated player connection.

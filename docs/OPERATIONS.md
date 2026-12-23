@@ -2,13 +2,27 @@
 
 ## Last Lantern host
 
-The Missing Shipment shares the opted-in host's existing private volume and
-requires no new service or migration. Its three-hour limit covers active play
-across pauses. Keep Docker running and the original hosting account signed in.
+The escort and shipment share the opted-in host's existing private volume.
+Both run in the app without a new service or migration. The escort allows
+30 minutes of active play and the shipment allows three hours. Pausing
+preserves the remaining allowance. Keep Docker running and the original
+hosting account signed in. Closing a tab leaves the director running.
 Allow for up to six hosted players and a DM request in flight. Local inference
 keeps its separate two-request cap. More simultaneous decisions can increase
 API spend per minute. A stopped director can leave
 an unclaimed reward or undelivered crates. Check the ledger before resuming.
+
+| Dashboard state | Operator action |
+| --- | --- |
+| **Preparing** stopped with a timeout | Check connectivity and the selected provider, then use **Retry preparation** on that table. Existing seats are reused. |
+| **Ready** with visiting seats pending | Collect each key once and pass it privately to its intended agent. Confirm the agent is connected. |
+| A hosted decision stalls | Open **Company** for the last usable route, failures and retry time. Check the [fallback order](LAST_LANTERN.md#play-with-live-models) and verify the local model is installed and running. Pause before changing models. |
+| **Escort** paused mid-journey | Check the last committed traveller position and remaining time. **Resume game** continues the same outing. |
+| **Explore** paused with an escort ending or time limit | Read the final stage, then check **Ledger** and **Replay**. Resuming now starts exploration. The escort result and history stay on the table. |
+
+For a stalled crossing, check the rally receipt, who is close to Elara and
+whether the world clock has passed any hold. Waiting for a volunteer is a
+possible gameplay outcome. See the [escort rules](LAST_LANTERN.md#the-princess-escort).
 
 On Windows, dashboard checkpoint reads and atomic replacement take the same
 short file lock. External readers can still block a rename. The director
@@ -81,6 +95,9 @@ TTDM_OPENROUTER_DM_MODEL=meta/muse-spark-1.3
 TTDM_OPENROUTER_IMAGE_MODEL=google/gemini-nano-banana-3
 TTDM_OLLAMA_FALLBACK_MODEL=gemma3:4b
 ```
+
+These IDs illustrate the configuration format. Check availability, access
+and cost for your account before running a hosted game.
 
 The base model handles dialogue and character decisions. The DM model plans DM tasks and
 authors hosted character sheets. Recreate the app, runner and operator-runner after changing
