@@ -14,6 +14,13 @@ requires a fresh check of the speaker, route, safety, contact and listeners.
 The host draws listener links from direct words granted when the speech
 committed. A later change of position never changes that audience.
 
+A travelling remark can preserve an already chosen trip. Its next step
+still requires the same continuing route in a fresh observation. An
+intervening warning interrupts it. The host can ignore changes to a visible
+traveller's coordinates for this personal exchange if audibility, identity,
+contact and the rest of the objective still match. Ordinary proposals,
+including guard handoffs, retain the checks on who can reach the traveller.
+
 Hosted company speech carries no travel operation. A matching speech
 receipt can retain an explicit route proposal only when a clear personal
 declaration names that same unique place. The next observation rebinds

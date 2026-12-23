@@ -2,6 +2,13 @@
 
 ## Personal memory and chat map
 
+For the [escort retest](verification/last-lantern/2026-12-23-speech.md), run
+`uv run python -m pytest tests/unit/kernel -k "lantern or shipment or convoy"`.
+Check the six-model preset with `npm --prefix frontend run test -- LanternRouting`.
+Compare optional travelling remarks, their interruptions, confirmed speech
+and actual stops in a fresh table. A provider reply alone cannot count as
+speech or movement. Preserve the previous session for comparison.
+
 For [spoken trip regressions](verification/last-lantern/2026-12-23-directions.md),
 run `uv run pytest tests/unit/kernel/test_lantern_navigation.py tests/unit/kernel/test_lantern_commitments.py tests/unit/kernel/test_lantern_decisions.py`.
 Check the model's displayed names and the submitted peer keys separately.
