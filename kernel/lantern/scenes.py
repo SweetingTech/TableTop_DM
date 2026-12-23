@@ -70,6 +70,11 @@ class Interactions:
         with self.changed:
             return self.version
 
+    def changed_since(self, keys: set[str], since: int) -> bool:
+        """A hint for speculative reads only. Never authorizes an action."""
+        with self.changed:
+            return any(self.last.get(k, 0) > since for k in keys)
+
     @property
     def talking(self) -> set[str]:
         """All current audiences, including seats still choosing an action."""

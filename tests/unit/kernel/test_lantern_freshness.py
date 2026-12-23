@@ -10,7 +10,7 @@ import pytest
 from kernel.lantern import company
 from kernel.lantern.coordination import escort_plan
 from kernel.lantern.scenes import Interactions
-from kernel.lantern.transport import ChangedView, Pending
+from kernel.lantern.transport import ChangedView, ObservationPending, Pending
 from tests.unit.kernel.test_lantern_coordination import briefing
 
 pytestmark = pytest.mark.unit
@@ -247,6 +247,7 @@ def test_gathering_distance_comes_from_the_traveller_in_the_private_view():
     job.update(stage="safe", traveller_here=dict(x=5, y=4))
     ctx, opts, _ = escort_plan(view, {}, "Lark", False)
     assert ctx["job"]["gathering"] == {"place": "Quay", "your_distance": 5}
+    assert ctx["job"]["visible_steps_to_gathering"] == {"Torren": 9}
     assert "5 steps" in ctx["goal"] and "MOVE north" in opts and "WAIT" in opts
     assert "gathering" not in job
     view["scene"]["surroundings"][0]["position"]["y"] = 4
@@ -255,6 +256,92 @@ def test_gathering_distance_comes_from_the_traveller_in_the_private_view():
     del job["traveller_here"]
     ctx, _, _ = escort_plan(view, {}, "Lark", False)
     assert "gathering" not in ctx["job"]
+    assert "visible_steps_to_gathering" not in ctx["job"]
+
+
+def test_slow_stale_speech_read_does_not_reserve_listeners_or_mark_them_dirty(monkeypatch):
+    original, fresh = walk()
+    fresh["scene"]["heard_speech"].append(dict(speaker="Torren", text="Wait."))
+    gate, entered, release = Interactions(), Event(), Event()
+    with gate.reserve({"actor:Torren"}, 0):
+        pass
+    stamp = gate.snapshot()
+    state = dict(phase="Escort", oil={})
+
+    def read(*args):
+        entered.set()
+        assert release.wait(4)
+        return fresh
+
+    def listener():
+        with gate.reserve({"actor:Torren"}, stamp) as changed:
+            return changed
+
+    monkeypatch.setattr(company, "observe", read)
+    execute = Mock(side_effect=AssertionError)
+    monkeypatch.setattr(company, "execute", execute)
+    with ThreadPoolExecutor(2) as pool:
+        result = pool.submit(
+            company.submit_choice,
+            state,
+            Mock(),
+            "Lark",
+            original,
+            "say",
+            "Yes.",
+            Event(),
+            gate,
+            0,
+            None,
+        )
+        try:
+            assert entered.wait(2)
+            assert pool.submit(listener).result(2) is False
+        finally:
+            release.set()
+        assert result.result(2) is False
+    execute.assert_not_called()
+    assert gate.snapshot() == stamp + 1
+    assert not gate.changed_since({"actor:Lark"}, stamp)
+    assert state["oil"]["preflight_stale"] == state["oil"]["speech_stale"] == 1
+    assert state["oil"]["dispatch_speech"] == state["oil"]["stale_conversation"] == 1
+
+
+def test_new_warning_during_preflight_still_reaches_final_turn_check(monkeypatch):
+    original, fresh = walk()
+    newer = deepcopy(fresh)
+    newer["turn"] = "newest"
+    newer["scene"]["heard_speech"].append(dict(speaker="Torren", text="Look out!"))
+    gate = Interactions()
+    with gate.reserve({"actor:Lark"}, 0):
+        pass
+    state = dict(phase="Escort", oil={})
+    observe = Mock(return_value=fresh)
+    execute = Mock(side_effect=ChangedView(newer))
+    monkeypatch.setattr(company, "observe", observe)
+    monkeypatch.setattr(company, "execute", execute)
+    assert not company.submit_choice(
+        state, Mock(), "Lark", original, "MOVE north", "", Event(), gate, 0, None
+    )
+    assert observe.call_count == execute.call_count == 1
+    assert execute.call_args.args[3] == fresh
+    assert state["oil"]["discard_step_conversation"] == state["oil"]["stale"] == 1
+
+
+def test_pending_witness_after_preflight_forces_another_private_read(monkeypatch):
+    original, fresh = walk()
+    newer = deepcopy(fresh)
+    newer["turn"] = "newest"
+    newer["scene"]["travel_interrupted"] = True
+    execute = Mock(side_effect=ObservationPending)
+    monkeypatch.setattr(company, "execute", execute)
+    monkeypatch.setattr(company, "observe", Mock(return_value=newer))
+    state = dict(oil={})
+    assert not company.dispatch(
+        state, Mock(), "Lark", original, "MOVE north", "", False, Event(), fresh
+    )
+    assert execute.call_count == 1
+    assert state["oil"]["discard_step_danger"] == 1
 
 
 def test_early_reply_deadline_wakes_idle_host_before_default_poll(monkeypatch):

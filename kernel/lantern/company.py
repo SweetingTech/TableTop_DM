@@ -436,6 +436,13 @@ def execute(
     return True
 
 
+def count_attempt(oil: Data, action: str) -> str:
+    kind = {"say": "speech", "MOVE": "step", "GO": "route"}.get(action.split(" ", 1)[0], "work")
+    count_key = "dispatch_" + kind
+    oil[count_key] = oil.get(count_key, 0) + 1
+    return kind
+
+
 def dispatch(
     s: Data,
     api: Table,
@@ -445,13 +452,11 @@ def dispatch(
     words: str,
     unchanged: bool,
     stop: threading.Event,
+    refreshed: Data | None = None,
 ) -> bool:
     """Recheck once on a definite pre-proposal refusal. Never replay uncertain delivery."""
     oil = s["oil"]
-    kind = {"say": "speech", "MOVE": "step", "GO": "route"}.get(action.split(" ", 1)[0], "work")
-    count_key = "dispatch_" + kind
-    oil[count_key] = oil.get(count_key, 0) + 1
-    refreshed = None
+    kind = count_attempt(oil, action)
     for attempt in range(2):
         if stop.is_set():
             return False
@@ -485,9 +490,58 @@ def dispatch(
         except ObservationPending:
             if attempt:
                 raise
+            refreshed = None
+            unchanged = False
             oil["projection_rechecks"] = oil.get("projection_rechecks", 0) + 1
             stop.wait(0.15)
     return False
+
+
+def submit_choice(
+    s: Data,
+    api: Table,
+    name: str,
+    view: Data,
+    action: str,
+    words: str,
+    stop: threading.Event,
+    interactions: Interactions,
+    since: int,
+    decided_at: float | None,
+) -> bool:
+    """Discard known stale choices without blocking their audience or dirtying its turn."""
+    keys = resources(name, view, action)
+    refreshed = None
+    if s.get("phase") == "Escort" and interactions.changed_since(keys, since):
+        # A normal-voice draft can reserve every listener. Do the private
+        # read first, in parallel with other seats. Never enqueue a known
+        # refusal. Only a successful act through the peer can commit.
+        start = time.monotonic()
+        refreshed = observe(s, api, name)
+        measure(s, "preflight", time.monotonic() - start)
+        if stop.is_set():
+            return False
+        confirmed, reason = review_choice(view, refreshed, action)
+        if not confirmed:
+            oil = s["oil"]
+            oil["preflight_stale"] = oil.get("preflight_stale", 0) + 1
+            record_stale(oil, count_attempt(oil, action), reason)
+            measure(s, "interaction_wait", 0)
+            if decided_at is not None:
+                measure(s, "dispatch", time.monotonic() - decided_at)
+            return False
+    started = time.monotonic()
+    with interactions.reserve(keys, since) as changed:
+        measure(s, "interaction_wait", time.monotonic() - started)
+        if decided_at is not None:
+            measure(s, "dispatch", time.monotonic() - decided_at)
+        if stop.is_set():
+            return False
+        # The peer validates the turn again even if something changed while
+        # this seat was waiting. A definite refusal returns its newest view.
+        if refreshed is not None:
+            return dispatch(s, api, name, view, action, words, False, stop, refreshed)
+        return dispatch(s, api, name, view, action, words, not changed, stop)
 
 
 def announce(s: Data, api: Table, stop: threading.Event, name: str, beat: str, words: str) -> bool:
@@ -1029,14 +1083,9 @@ def company_turn(
         with selected_action(oil, action, stop):
             if stop.is_set():
                 return Result(s, 0)
-            started = time.monotonic()
-            with interactions.reserve(resources(name, view, action), since) as changed:
-                measure(s, "interaction_wait", time.monotonic() - started)
-                if decided_at is not None:
-                    measure(s, "dispatch", time.monotonic() - decided_at)
-                if stop.is_set():
-                    return Result(s, 0)
-                accepted = dispatch(s, api, name, view, action, words, not changed, stop)
+            accepted = submit_choice(
+                s, api, name, view, action, words, stop, interactions, since, decided_at
+            )
         if not accepted:
             if "reviewing" in seat:
                 seat["reviewing"].setdefault("reason", "changed_before_submit")

@@ -319,6 +319,14 @@ def escort_plan(
         if traveller := job.get("traveller_here"):
             distance = sum(abs(traveller[k] - ctx["position"][k]) for k in ("x", "y"))
             job["gathering"] = {"place": target, "your_distance": distance}
+            # Hearing a companion is not evidence of their arrival. Include
+            # only party members the player can currently see on this level.
+            job["visible_steps_to_gathering"] = {
+                row["name"]: sum(abs(row["position"][k] - traveller[k]) for k in ("x", "y"))
+                for row in ctx["nearby"]
+                if row["name"] in CAST
+                and row["position"].get("z", 0) == ctx["position"].get("z", 0)
+            }
             if distance:
                 goal += (
                     f" You are still {distance} steps from {target}. You can join the others "
