@@ -139,8 +139,8 @@ class Providers:
             return None
         client = _client(row, OpenAICompatibleChat, 480)
         if row.kind == "OPENROUTER":
-            # Lightning exhausted even the larger turn budget on hidden reasoning.
-            if row.model == "nvidia/nemotron-3.5-lightning":
+            # Both exhausted even the larger turn budget on hidden reasoning.
+            if row.model in {"nvidia/nemotron-3.5-lightning", "deepseek/deepseek-v4-flash"}:
                 return replace(client, reasoning_effort="none", max_tokens=960)
             # Leave room for the response after the reasoning tokens.
             if row.model in {
@@ -148,7 +148,6 @@ class Providers:
                 "openai/gpt-oss-20b",
                 "qwen/qwen3.7-flash",
                 "z-ai/glm-5.3-flash",
-                "deepseek/deepseek-v4-flash",
             }:
                 return replace(client, reasoning_effort="low", max_tokens=960)
         return client
