@@ -31,6 +31,28 @@ def walk():
     return view, fresh
 
 
+@pytest.mark.parametrize("change", ["name", "x", "area", "level"])
+def test_continuation_cannot_redirect_an_accepted_journey(monkeypatch, change):
+    from tests.unit.kernel.test_lantern_memory import road, seat, think
+
+    player = seat(travelling=True, trip_revision=None)
+    company.accepted_trip(player, road(-1), "GO quay")
+    view = road(0, key="new")
+    scene = view["scene"]
+    if change == "name":
+        scene["destinations"][0]["name"] = "Docks"
+    elif change == "x":
+        scene["destinations"][0]["x"] += 1
+    elif change == "area":
+        scene["surroundings"][0]["position"]["area"] = "another town"
+    else:
+        scene["surroundings"][0]["position"]["z"] = 1
+    choose = Mock(return_value=("WAIT", ""))
+    counts, acts = think(monkeypatch, player, view, choose)
+    assert choose.called and not acts and not counts.get("continued")
+    assert player["working"]["trip"]["name"] == "Quay"
+
+
 def test_fresh_authorized_step_after_a_distant_move(monkeypatch):
     original, fresh = walk()
     saved = deepcopy((original, fresh))

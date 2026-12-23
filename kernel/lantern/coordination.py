@@ -7,7 +7,7 @@ import re
 from cognition.expedition import travel_choices, travel_context
 from domains.tabletop.convoy import PREFIX
 from kernel.lantern.game import CAST
-from kernel.lantern.recall import addressed, orient
+from kernel.lantern.recall import addressed, orient, remember_crossings
 from kernel.lantern.shipment import conversation
 from kernel.lantern.transport import Data
 
@@ -393,6 +393,8 @@ def escort_plan(
     orient(ctx, seat, closing, options)
     if not closing:
         escort_spacing(ctx, options)
+        if not ctx["danger"] and stage not in ("standoff", "lost", "declined", "surrendered"):
+            remember_crossings(ctx, seat)
         # Backtracking toward a separated traveller can be intentional even
         # when the volunteer is standing on the final destination.
         trail = ctx["journey_memory"]

@@ -121,7 +121,7 @@ def cue(s: Data, scene: Scene) -> tuple[str, Data] | None:
     )
 
 
-def assembled(scene: Scene, radius: int) -> bool:
+def assembled(scene: Scene, radius: int, *, arriving: set[str] | None = None) -> bool:
     """Physical attendance is a host pacing signal. Never send the roster to a seat."""
     assert scene.convoy
     pos = scene.players[ROYAL].position
@@ -131,8 +131,30 @@ def assembled(scene: Scene, radius: int) -> bool:
         and p.position.z == pos.z
         and abs(p.position.x - pos.x) + abs(p.position.y - pos.y) <= radius
         for p in scene.players.values()
-        if p.entity in escorts and p.ready
+        if p.ready and (p.entity in escorts or (arriving and p.name in arriving))
     )
+
+
+def gathering(s: Data, scene: Scene, destination: str) -> bool:
+    """Give independent travellers with a matching accepted journey time to arrive."""
+    pos = scene.players[ROYAL].position
+    arriving = set()
+    for name in CAST:
+        player = scene.players.get(name)
+        seat = s.get("seats", {}).get(name, {})
+        trip = seat.get("working", {}).get("trip")
+        if (
+            player
+            and player.position.zone == pos.zone
+            and player.position.z == pos.z
+            and str(player.entity) == seat.get("entity")
+            and s.get("models", {}).get(name) != "peer"
+            and trip
+            and trip.get("name") == destination
+            and (trip.get("x"), trip.get("y"), trip.get("z")) == (pos.x, pos.y, pos.z)
+        ):
+            arriving.add(name)
+    return assembled(scene, 1, arriving=arriving)
 
 
 def direction(
@@ -156,10 +178,11 @@ def direction(
     if stage in ENDED:
         finish = stats.setdefault("arrived", elapsed)
         if stage in ("safe", "withdrawn") and "closing" not in stats:
-            if not assembled(scene, 1) and elapsed - finish < 90:
+            together = gathering(s, scene, QUAY if stage == "safe" else INN)
+            if not together and elapsed - finish < 90:
                 s["status"] += " · Gathering the escort"
                 return False
-            stats["assembled_at_end"] = assembled(scene, 1)
+            stats["assembled_at_end"] = together
         closing = stats.setdefault("closing", elapsed)
         if len(stats.get("reflected", [])) == len(CAST) or elapsed - closing > 75:
             stats["finished"] = True

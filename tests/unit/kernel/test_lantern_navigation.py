@@ -9,8 +9,9 @@ import pytest
 from kernel.lantern.coordination import escort_plan
 from kernel.lantern.director import propose
 from kernel.lantern.intent import offer_follow_up, player_operation, reconsider, retain_follow_up
-from kernel.lantern.memory import observe_memory
+from kernel.lantern.memory import accepted_trip, observe_memory, reconsider_detour
 from kernel.lantern.navigation import bearing, named_menu, recheck_heading
+from kernel.lantern.recall import reconsider_return
 from tests.unit.kernel.test_lantern_decisions import quay, seat, think
 
 pytestmark = pytest.mark.unit
@@ -28,6 +29,37 @@ def crossing():
     scene["destinations"][1]["name"] = "Harbor Forge"
     scene["heard_speech"] = []
     return v
+
+
+def test_repeated_crossing_survives_separation_and_rekey_but_stays_optional():
+    player = {}
+    view = crossing()
+    scene = view["scene"]
+    here, forge = scene["destinations"]
+    here.update(name="East Causeway", y=0, here=True)
+    escort_plan(view, player, "Lark", False)
+    scene["escort"].pop("stage")
+    scene["escort"].pop("traveller_here")
+    scene["surroundings"][0]["position"].update(x=forge["x"], y=forge["y"])
+    forge.update(here=True, steps=[])
+    here.update(here=False, steps=["Try to take one step north"])
+    escort_plan(view, player, "Lark", False)
+    back = crossing()
+    back["scene"]["destinations"][0].update(name="East Causeway", y=0, here=True)
+    back["scene"]["destinations"][1]["key"] = "new"
+    back["scene"]["escort"]["stage"] = "crossing"
+    ctx, opts, _ = escort_plan(back, player, "Lark", False)
+    assert ctx["journey_memory"]["recent_stops"] == [
+        "East Causeway",
+        "Harbor Forge",
+        "East Causeway",
+    ]
+    assert "GO new" in opts and reconsider_return(player, ctx, "GO new")
+    ctx, opts, _ = escort_plan(back, player, "Lark", False)
+    assert "GO new" in opts and not reconsider_return(player, ctx, "GO new")
+    back["scene"]["escort"]["route"][-1] = "Harbor Forge"
+    ctx, _, _ = escort_plan(back, player, "Lark", False)
+    assert "recent_stops" not in ctx["journey_memory"]
 
 
 def client_reply(**reply):
@@ -211,6 +243,51 @@ def test_recorded_wrong_bearing_gives_speaker_a_fresh_choice(monkeypatch):
 )
 def test_map_axes_are_relative_to_the_speaker(dx, dy, axes):
     assert bearing(dict(x=9, y=2), dict(x=9 + dx, y=2 + dy)) == axes
+
+
+def test_personal_arrival_gets_one_check_before_passing_the_stop():
+    v = crossing()
+    scene, player = v["scene"], {}
+    origin = scene["surroundings"][0]["position"]
+    origin.update(x=4, y=-1)
+    scene["escort"].update(stage="safe", traveller_here=dict(x=5, y=4))
+    scene["destinations"][0].update(name="South Port", x=5, y=4)
+    goal = scene["destinations"][1]
+    goal.update(name="East Causeway", x=5, y=-1)
+    accepted_trip(player, v, "GO route-7")
+    player["working"]["last_step_from"] = dict(origin)
+    origin["x"] = 5
+    goal.update(here=True, continuing=False, steps=[])
+
+    def read():
+        ctx, opts, _ = escort_plan(v, player, "Lark", False)
+        observe_memory(player, v, ctx, opts + ["MOVE south", "MOVE east"], closing=False)
+        return ctx
+
+    ctx = read()
+    assert ctx["just_reached"]["step"] == "MOVE east"
+    assert "personal_destination" not in ctx
+    assert not reconsider_detour(player, ctx, "MOVE south")
+    assert not reconsider_detour(player, dict(ctx, danger=True), "MOVE east")
+    assert reconsider_detour(player, ctx, "MOVE east")
+    assert not reconsider_detour(player, read(), "MOVE east")
+    origin["x"] = 6
+    goal.update(here=False, steps=["Try to take one step west"])
+    assert "just_reached" not in read()
+
+
+def test_recheck_short_name_past_an_observed_stop_without_selecting_a_trip():
+    view, player = crossing(), {}
+    scene = view["scene"]
+    scene["surroundings"][0]["position"].update(x=6, y=-1)
+    scene["destinations"][1].update(name="East Causeway", x=5, y=-1)
+    words = "The Quay's quiet now—good work, everyone. I’ll keep moving east to the Causeway."
+    assert recheck_heading(view, player, words)
+    assert player["working"]["heading_check"]["actual"] == ["west"]
+    assert "trip" not in player["working"] and not recheck_heading(view, player, words)
+    assert not recheck_heading(view, {}, "If you agree. I’ll keep moving east to the Causeway.")
+    scene["destinations"].append(dict(scene["destinations"][1], name="West Causeway", x=3))
+    assert not recheck_heading(view, {}, words)
 
 
 def test_heading_check_is_scoped_and_a_speaker_can_choose_a_detour_or_bluff():

@@ -80,6 +80,11 @@ automatic trip after speaking needs both a selected route and a clear
 personal statement naming the same place. Ambiguous remarks leave the
 next decision with the player. See the [navigation rehearsal](docs/verification/last-lantern/2026-12-23-directions.md).
 
+On an escort, players can keep a chosen trip while chatting. If they start
+repeating the same trip between landmarks, they get a reminder of the
+stops they actually reached and can still turn back. See the
+[six-player retest](docs/verification/last-lantern/2026-12-23-speech.md).
+
 The director uses your [OpenRouter settings](docs/OPERATIONS.md#openrouter-defaults-and-artwork)
 automatically. Choose **Use six different models** for a mixed party or
 **Rules for everyone** to play without API charges.

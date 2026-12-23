@@ -329,6 +329,44 @@ def test_slow_dm_never_blocks_seats_and_cannot_revive_an_old_scene(monkeypatch):
     api.command.assert_not_called()
 
 
+@pytest.mark.parametrize("stage", ["safe", "withdrawn"])
+@pytest.mark.parametrize("ending", ["arrival", "timeout", "change", "words", "body", "elsewhere"])
+def test_independent_arrival_is_bounded_and_requires_an_accepted_trip(stage, ending):
+    from cognition.outing import Site, Traveller
+    from kernel.lantern import travel
+    from kernel.lantern.game import INN, QUAY, ROYAL, SITES
+
+    target = QUAY if stage == "safe" else INN
+    x, y = SITES[target]
+    here = Site("road", x, y)
+    other = Traveller(uuid4(), "Lark", Site("road", x, y - 4), 10)
+    scene = SimpleNamespace(
+        convoy=SimpleNamespace(stage=stage, members=lambda deed: []),
+        players={ROYAL: Traveller(uuid4(), ROYAL, here, 10), "Lark": other},
+    )
+    seat = dict(entity=str(other.entity), recent_lines=[f"I'll join you at {target}."])
+    save = dict(oil={}, seats={"Lark": seat})
+    if ending != "words":
+        seat["working"] = dict(trip=dict(name=target, x=x, y=y, z=0))
+    if ending == "body":
+        seat["entity"] = str(uuid4())
+    elif ending == "elsewhere":
+        seat["working"]["trip"]["y"] += 1
+    args = Mock(), Mock(), threading.Event(), Mock()
+    assert not travel.direction(save, scene, 100, *args)
+    if ending in ("words", "body", "elsewhere"):
+        assert save["oil"]["closing"] == 100
+        return
+    assert "closing" not in save["oil"]
+    if ending == "arrival":
+        scene.players["Lark"] = Traveller(other.entity, "Lark", Site("road", x, y - 1), 10)
+    elif ending == "change":
+        seat["working"].pop("trip")
+    assert not travel.direction(save, scene, 190 if ending == "timeout" else 105, *args)
+    assert save["oil"]["assembled_at_end"] is (ending != "timeout")
+    args[1].command.assert_not_called()
+
+
 @pytest.mark.parametrize("wait_out", [False, True])
 def test_only_volunteers_matter_and_no_straggler_can_trap_the_group(wait_out):
     from cognition.outing import Site, Traveller

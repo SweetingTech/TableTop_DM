@@ -101,6 +101,11 @@ def propose(
             " You chose personal_destination. Speaking or waiting can leave that goal active. "
             "Other people's arrivals are not yours. You may continue, change course or stop."
         )
+    if "just_reached" in context:
+        guide += (
+            " You reached the stop in just_reached. Its step is the one you already took. "
+            "Repeating it goes past your stop. Decide whether to stay, go on or change course."
+        )
     if "END TRIP" in choices:
         guide += " END TRIP abandons your present journey and stays here."
     if context.get("available_promise"):
@@ -141,7 +146,12 @@ def propose(
             "Distinguish firsthand evidence from a report. Avoid repeating completed work. "
             "To stay silent choose action PASS with empty text. Never speak the action label."
         )
-        if context.get("job", {}).get("stage") not in ("safe", "withdrawn"):
+        if context["discussion"] == "walking":
+            guide += (
+                " Keep this a personal exchange. Don't report positions, arrival or coverage, "
+                "assign duties, make a new commitment or change your trip while chatting."
+            )
+        elif context.get("job", {}).get("stage") not in ("safe", "withdrawn"):
             guide += " Share a discovery, propose a meeting point or ask whether a role is covered."
         if context.get("question_for_you"):
             guide += (
@@ -353,7 +363,11 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-29"
+        prompt="lantern-31"
+        if context.get("just_reached")
+        else "lantern-30"
+        if context.get("discussion") == "walking" or context.get("job", {}).get("traveller")
+        else "lantern-29"
         if context.get("places") or context.get("unknown_destination")
         else "lantern-27"
         if context.get("job", {}).get("traveller")
@@ -364,8 +378,8 @@ def choose(
         else "lantern-25"
         if context.get("possible_next_actions")
         else "lantern-26",
-        policy="escort-11"
-        if context.get("job", {}).get("traveller")
+        policy="escort-13"
+        if context.get("discussion") == "walking" or context.get("job", {}).get("traveller")
         else "shipment-11"
         if "journey_memory" in context
         else "outing-6",

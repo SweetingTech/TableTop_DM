@@ -163,6 +163,61 @@ def test_walking_does_not_wait_for_a_slow_line_and_delivery_uses_a_fresh_turn(mo
         assert len(acts) == 1 and acts[0]["turn"] == "at 0" and acts[0]["action"].startswith("Say")
         assert player["working"]["trip"]["name"] == "Quay"
         assert "destination" not in acts[0]
+        assert player["travelling"]
+        counts, acts = think(
+            monkeypatch, player, road(1), Mock(side_effect=AssertionError), gate=gate
+        )
+        assert counts["continued"] == 1 and acts[0]["action"] == SOUTH
+
+
+def marching(y):
+    view = road(y)
+    scene = view["scene"]
+    scene["escort"].update(stage="crossing", traveller_here=dict(x=5, y=y), near=True)
+    scene["surroundings"].append(
+        dict(reference="guest", name="Elara", position=dict(x=5, y=y, area="road"))
+    )
+    return view
+
+
+def test_personal_exchange_tracks_a_moving_company_without_exposing_positions(monkeypatch):
+    player = seat(travelling=True, trip_revision=None)
+    player.update(escort_stage="crossing", exchanges=["crossing"])
+    pick = Mock(return_value=("say", "Torren, how did you learn your trade?"))
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        gate = company.WalkingTable(pool)
+        before, after = marching(-1), marching(0)
+        before["scene"]["surroundings"][1]["position"].update(x=7)
+        _, steps = think(monkeypatch, player, before, pick, gate=gate)
+        assert steps[0]["action"] == SOUTH
+        gate.drafts["Lark"].future.result(timeout=2)
+        prompt = pick.call_args.args[2]
+        assert prompt["companions_in_earshot"] == ["Torren"]
+        assert not {"nearby", "job", "position", "responsibility", "places"} & prompt.keys()
+        assert company.reaffirm(before, after, "say") is None
+        counts, acts = think(monkeypatch, player, after, pick, gate=gate)
+        assert counts["walking_spoken"] == 1 and len(acts) == 1
+        assert acts[0]["turn"] == after["turn"] and "destination" not in acts[0]
+
+
+@pytest.mark.parametrize("change", ["stage", "contact", "absence", "identity", "voice", "work"])
+def test_moving_traveller_does_not_excuse_other_changes(change):
+    before, after = marching(-1), marching(0)
+    assert company.speech_change(before, after, after_step=True) is None
+    scene = after["scene"]
+    if change == "stage":
+        scene["escort"]["stage"] = "standoff"
+    elif change == "contact":
+        scene["escort"]["near"] = False
+    elif change == "absence":
+        scene["escort"].pop("traveller_here")
+    elif change == "identity":
+        scene["surroundings"][-1]["reference"] = "stranger"
+    elif change == "voice":
+        after["speech_actions"] = []
+    elif change == "work":
+        scene["escort"]["witnessed_work"] = [dict(worker="Torren", completed="Joined.")]
+    assert company.speech_change(before, after, after_step=True)
 
 
 @pytest.mark.parametrize(

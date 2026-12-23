@@ -1,5 +1,14 @@
 # Changelog
 
+- Last Lantern keeps an accepted journey through casual conversation and
+  checks for repeated journeys even after a player loses sight of the
+  traveller. The mixed preset now offers Nemotron 3.5 Lightning for Serev.
+  Existing saved model selections remain unchanged. The closing window
+  now counts independent players who have started the same journey.
+  Short Lightning and DeepSeek V4 Flash decisions request no hidden reasoning.
+  Players can reconsider a step past a chosen stop or a conflicting
+  direction to a uniquely identifiable landmark.
+
 - Fixed a hosted player promising to meet at one place and automatically
   starting a trip somewhere else. Route choices now show names. Players
   can reconsider uncertain commitments and use their own sighting of the

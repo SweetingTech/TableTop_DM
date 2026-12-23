@@ -108,6 +108,25 @@ the wording, destination and choice of detour up to them. The check
 covers direct personal statements, so questions and reports remain
 ordinary conversation. See the [navigation rehearsal](verification/last-lantern/2026-12-23-directions.md).
 
+On reaching a chosen stop, the character can reconsider a step that would
+carry them straight past it. They can still take that step. A unique short
+name such as “the Causeway” can prompt a private bearing check, but it
+cannot select a destination. A direction in a later sentence can also
+trigger this check.
+
+On the road the speaker can ask a personal question or pass while a step
+is in flight. The game checks the next view against the expected step, the
+same trip and listeners, health, danger, heard words and escort progress.
+A passing landmark or the traveller walking with the party can leave the
+remark valid. A new warning, a different audience or a lost route requires
+another choice. The speaker retains a valid journey through a casual remark.
+An escort handoff still needs the full current picture.
+
+Each seat keeps up to eight stops in working memory for this outing.
+Returning to the same spot after a detour can prompt one more look before
+repeating the trip, even across a break in contact. The player can confirm
+the detour. See the [escort retest](verification/last-lantern/2026-12-23-speech.md).
+
 1. Start with a fresh table in **Admin Dashboard → Last Lantern**. Select
    the DM and six player models, then **Prepare six players**. Collect any
    independent agents' keys. The provider-free rules fixture cannot run this outing.
@@ -144,8 +163,12 @@ ordinary conversation. See the [navigation rehearsal](verification/last-lantern/
    chooses again before continuing automatically. If the last leg stalls
    without an escort nearby, Elara can call for help once. Only characters
    who hear her can respond to the call.
-5. At the quay or after retreat, the director gives volunteers up to 90
-   active seconds to gather within one step before closing remarks.
+5. At the quay or after retreat, the director gives volunteers and independent
+   players already travelling to that destination up to 90 active seconds
+   to gather within one step before closing remarks. The clock starts when
+   Elara arrives. For an independent player, a matching accepted journey
+   counts until they arrive or abandon it. A remark alone cannot hold the
+   group, and the game does not sign the player up for escort duty.
    Staying within one step counts as gathering. A player can wait,
    talk when speech is available or head elsewhere. A proposed new
    departure gets a fresh decision before the host starts that trip.
@@ -396,9 +419,14 @@ in **AI providers**, then go back to Last Lantern and select that profile.
 | Nera | Human cleric, former assassin | `deepseek/deepseek-v4-flash` |
 | Torren | Gnome cleric looking for a smith | `z-ai/glm-5.3-flash` |
 | Lark | Dwarf fighter and performer | `qwen/qwen3-30b-a3b-instruct-2507` |
-| Serev | Human wizard with a paladin's vow | `nvidia/nemotron-3-nano-30b-a3b` |
+| Serev | Human wizard with a paladin's vow | `nvidia/nemotron-3.5-lightning` |
 | Cinder | Tiefling rogue, survivor of a burned bridge | `openai/gpt-oss-20b` |
 | Vesper | Elf ranger mapping the harbor | `meta/muse-ember-1.1` (paid route) |
+
+The mixed preset applies when you select it. To update an existing table,
+pause it and use **Change models** to select the new primary for Serev.
+Lightning and DeepSeek V4 Flash use a 960-token limit with hidden reasoning
+disabled for these short decisions. The director keeps saved custom routes intact.
 
 **Secondary models** lets you pick a different hosted model for each hosted
 player and the DM. The mixed preset selects Qwen as backup and GLM for seats

@@ -423,6 +423,18 @@ def routes(tmp_path, monkeypatch):
     return Providers(tmp_path / "out", tmp_path / "static")
 
 
+@pytest.mark.parametrize("model", ["nvidia/nemotron-3.5-lightning", "deepseek/deepseek-v4-flash"])
+def test_leave_room_for_a_move_without_rewriting_saved_routes(routes, model):
+    client = routes.lantern("openrouter:" + model)
+    payload = json.loads(client._payload("guide", "scene", 1))
+    assert payload["reasoning"] == {"effort": "none", "exclude": True}
+    assert payload["max_tokens"] == 960
+    previous = routes.lantern("openrouter:nvidia/nemotron-3-nano-30b-a3b")
+    assert previous.model_version == "nvidia/nemotron-3-nano-30b-a3b"
+    assert previous.reasoning_effort == "low"
+    assert routes.lantern("env:ollama").reasoning_effort is None
+
+
 def test_defaults_and_six_model_overrides_do_not_copy_the_key(routes, monkeypatch, table):
     refs = {n: "openrouter:vendor/" + n.lower() for n in CAST}
     config = routes.lantern_options()

@@ -25,20 +25,26 @@ def recheck_heading(view: Data, seat: Data, words: str) -> bool:
     Never infer a target for movement. Reports, questions, indirect travel
     and unknown or ambiguous names have no reliable contradiction to check.
     """
-    match = re.fullmatch(
-        r"(?:i(?:'ll| will) (?:head|go|walk|run|travel|ride)"
+    line = words.strip().casefold().replace("’", "'")
+    if "?" in line or re.search(r"\b(?:said|asked|told|if|unless|via)\b", line):
+        return False
+    match = re.search(
+        r"(?:^|[.!]\s+)(?:i(?:'ll| will) (?:head|go|walk|run|travel|ride|keep moving)"
         r"|i(?:'m| am) (?:heading|going|walking|running|travelling|traveling|riding))"
-        r" (north|south|east|west)(?:wards?)? (?:to|towards?|for) ([^.!?;,]+)[.!]?",
-        words.strip().casefold().replace("’", "'"),
+        r" (north|south|east|west)(?:wards?)? (?:to|towards?|for) ([^.!?;,—]+)[.!]?$",
+        line,
     )
     if not match:
         return False
     direction, name = match.groups()
-    rows = [
-        p
-        for p in view["scene"].get("destinations", [])
-        if p["name"].casefold().replace("’", "'").removeprefix("the ") == name.removeprefix("the ")
-    ]
+    rows = []
+    for place in view["scene"].get("destinations", []):
+        label = place["name"].casefold().replace("’", "'").removeprefix("the ")
+        # A definite short name can omit a cardinal prefix. Use it only
+        # for a private check, never for binding a route or a promise.
+        short = re.sub(r"^(?:north|south|east|west) ", "", label)
+        if label == name.removeprefix("the ") or name == "the " + short:
+            rows.append(place)
     if len(rows) != 1:
         return False
     origin = next(p["position"] for p in view["scene"]["surroundings"] if p["reference"] == "self")

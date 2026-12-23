@@ -29,6 +29,28 @@ current legal action menu. A conflicting personal heading for a unique
 visible place prompts a second look. The reminder expires on departure,
 loss of visibility, a changed target or a new decision.
 
+The escort seat keeps a bounded list of observed stops in working memory.
+The place name, area, level and coordinates identify a stop across menu
+changes. A return to a previous stop can survive changes of objective or
+line of sight. The player can confirm a repeated crossing. No path is
+selected from this history.
+
+The final step into a personally selected stop comes from an accepted
+movement and the next observation of that stop. Repeating it can prompt
+one check before a player moves past the landmark. Leaving the stop or
+choosing a new trip clears this arrival reminder. A shortened landmark
+name can inform a compass check only when the visible match is unique.
+
+Walking dialogue uses personal context and audible companion names.
+Position, coverage and proposed next actions stay in the ordinary action
+menu. A completed draft can request an earlier observation after a step.
+The worker never waits for inference to let a step proceed.
+
+The final gathering timer also checks accepted personal journeys to the
+gathering site. It reads the matching body and destination for pacing
+only. No seat receives another player's intentions or a new escort role.
+The timer still expires 90 active seconds after the traveller arrives.
+
 ## General checks
 
 The live campaign operator visits pending opt-in attempts on the canonical
