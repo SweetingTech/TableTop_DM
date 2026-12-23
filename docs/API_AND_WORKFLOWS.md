@@ -104,6 +104,13 @@ IDs and `mode` set to `AUTOMATIC`, `REFUSED` or `IMPOSSIBLE`.
 
 ## Last Lantern
 
+In the host's Last Lantern feed and replay, a spoken entry can include
+`heardBy`, an ordered list of named direct listeners excluding the speaker.
+An empty list means no confirmed names. An omitted field means the recording
+lacks this information. **Show on map** opens the matching replay position
+and enables **Chat map**. Event numbers and replay positions can differ.
+This display grants no additional access to player agents.
+
 The hosting administrator can read the current map, roster, latest 250 feed
 entries, total entry count, rolling notes and prior table IDs. All transcript
 routes require the same browser session and opt-in as the host controls.

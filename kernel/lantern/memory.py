@@ -1,0 +1,200 @@
+"""Private, checkpointed knowledge. A recollection is never a command or a sighting."""
+
+from __future__ import annotations
+
+from collections import Counter
+
+from cognition.expedition import travel_context
+from kernel.lantern.transport import Data
+
+STEPS = {"MOVE north": (0, -1), "MOVE south": (0, 1), "MOVE east": (1, 0), "MOVE west": (-1, 0)}
+ENDED = {"safe", "withdrawn", "lost", "declined", "surrendered"}
+
+
+def retire(seat: Data) -> None:
+    """Retain the biography, private credentials and counters, not an earlier conversation."""
+    for key in (
+        "working",
+        "travelling",
+        "trip_revision",
+        "departure",
+        "confirmed_exit",
+        "walking_topic",
+        "escort_stage",
+        "escort_window",
+        "expired_prefix",
+        "escort_intention",
+        "seen_volunteers",
+        "last_sighting",
+        "contact",
+        "reviewing",
+        "follow_up",
+        "blocked",
+        "act_next",
+        "footprints",
+        "recent_lines",
+        "recent_work",
+        "exchanges",
+        "discussion_attempts",
+        "last_question",
+        "pending_replies",
+        "seen_questions",
+        "answered",
+        "leg",
+        "arrivals",
+        "route_check",
+        "saw_empty_shelter",
+        "reports",
+        "revisit_exchange",
+        "recheck_company",
+        "defer_discussion",
+        "exchange_start",
+        "line_start",
+    ):
+        seat.pop(key, None)
+
+
+def bind(s: Data, name: str) -> None:
+    """A saved identity is local to its table, body and lineage, independent of model."""
+    seat = s["seats"][name]
+    scope = s.get("scope", {})
+    owner = [
+        s.get("id"),
+        name,
+        seat.get("entity"),
+        *(scope.get(k) for k in ("world_id", "branch_id", "run_id")),
+    ]
+    if "mind_owner" in seat and seat["mind_owner"] != owner:
+        retire(seat)
+        for key in ("long_term", "promise_history", "promise_serial", "visited", "at"):
+            seat.pop(key, None)
+    seat["mind_owner"] = owner
+
+
+def _place(pos: Data, row: Data) -> Data:
+    return dict(area=pos.get("area"), z=pos.get("z", 0), name=row["name"], x=row["x"], y=row["y"])
+
+
+def _distance(pos: Data, goal: Data) -> int:
+    return abs(goal["x"] - pos["x"]) + abs(goal["y"] - pos["y"])
+
+
+def observe_memory(seat: Data, view: Data, ctx: Data, options: list[str], *, closing: bool) -> None:
+    """Only an identified private landmark can teach a coordinate, including a visit."""
+    if "position" not in ctx:
+        return
+    pos = ctx["position"]
+    long = seat.setdefault("long_term", {})
+    known = long.setdefault("places", [])
+    working = seat.setdefault("working", {})
+    local = [p for p in known if p["area"] == pos.get("area") and p["z"] == pos.get("z", 0)]
+    rows = view["scene"].get("destinations", [])
+    names = Counter(r["name"] for r in rows)
+    for r in rows:
+        fact = _place(pos, r)
+        if fact not in known:
+            known.append(fact)
+            local.append(fact)
+    job = ctx.get("job", {})
+    stage = job.get("stage")
+    if stage in ENDED and job.get("traveller"):
+        outcome = dict(traveller=job["traveller"], outcome=stage)
+        if outcome not in long.setdefault("outcomes", []):
+            long["outcomes"].append(outcome)
+        working.pop("assignment", None)
+    elif job.get("traveller") and "join" in job.get("own", []) and stage != "separated":
+        working["assignment"] = dict(traveller=job["traveller"], stage=stage)
+    if long.get("outcomes"):
+        ctx["past_outcomes"] = long["outcomes"][-3:]
+    if "assignment" in working:
+        ctx["last_known_assignment"] = dict(working["assignment"])
+    if closing:
+        return
+    plan = working.get("trip")
+    if plan and (
+        any(r["here"] and _place(pos, r) == plan for r in rows)
+        or (
+            job.get("at_gathering")
+            and ctx.get("destination") == plan["name"]
+            and plan in local
+            and _distance(pos, plan) <= 1
+        )
+    ):
+        working.pop("trip")
+        working.pop("diversion", None)
+        plan = None
+    # Talking, waiting and an NPC completing their leg cannot silently abandon our trip.
+    if plan:
+        ctx["personal_destination"] = plan["name"]
+    if ctx.get("danger") or stage in {"standoff", "lost", "declined", "surrendered"}:
+        return
+    target = plan["name"] if plan else ctx.get("destination")
+    if not target or (
+        not plan
+        and (
+            job.get("at_gathering")
+            or stage == "separated"
+            or "responsibility" in ctx
+            and not ctx.get("suggested_route")
+        )
+    ):
+        return
+    matches = [p for p in local if p["name"] == target]
+    if len(matches) != 1 or names[target] > 1 or plan and matches[0] != plan:
+        return
+    goal = matches[0]
+    distance = _distance(pos, goal)
+    if distance == 0 and names[target]:
+        return
+    steps = [
+        label
+        for label, (dx, dy) in STEPS.items()
+        if label in options and _distance(dict(x=pos["x"] + dx, y=pos["y"] + dy), goal) < distance
+    ]
+    ctx["wayfinding"] = dict(
+        place=target,
+        last_seen=[goal["x"], goal["y"]],
+        in_sight=bool(names[target]),
+        steps_away=distance,
+        closer_steps=steps,
+    )
+    if working.get("diversion"):
+        ctx["wayfinding"]["considered_detour"] = working["diversion"]["step"]
+
+
+def reconsider_detour(seat: Data, ctx: Data, action: str) -> bool:
+    """Ask once about an unexplained reversal. A second choice is entirely the player's."""
+    working = seat.get("working", {})
+    prior = working.pop("diversion", None)
+    guide = ctx.get("wayfinding")
+    if (
+        not guide
+        or not working.get("trip")
+        or action not in STEPS
+        or action in ctx.get("steps_toward_traveller", ())
+        or ctx.get("danger")
+        or ctx.get("job", {}).get("at_gathering")
+        or not guide["closer_steps"]
+        or action in guide["closer_steps"]
+    ):
+        return False
+    mark = dict(step=action, from_tile=ctx["position"], destination=working["trip"])
+    if mark == prior:
+        # The same voluntary reversal has already had its second look.
+        seat["route_check"] = {
+            "origin": [ctx["position"]["x"], ctx["position"]["y"]],
+            "place": action,
+        }
+        return False
+    working["diversion"] = mark
+    return True
+
+
+def accepted_trip(seat: Data, view: Data, action: str) -> None:
+    """Record the destination bound to an accepted move, never its transient route key."""
+    if not action.startswith("GO "):
+        return
+    ctx = travel_context(view)
+    row = next((r for r in ctx["places"] if r["action"] == action), None)
+    if row:
+        seat.setdefault("working", {})["trip"] = _place(ctx["position"], row)

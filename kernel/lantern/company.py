@@ -42,6 +42,7 @@ from kernel.lantern.intent import (
     retain_follow_up,
     track_promise,
 )
+from kernel.lantern.memory import accepted_trip, bind, observe_memory, reconsider_detour
 from kernel.lantern.recall import departure, focus, reconsider_return, remember_reply
 from kernel.lantern.records import Scene
 from kernel.lantern.replay import Ledger
@@ -173,7 +174,7 @@ def same_conversation(old: Data, now: Data) -> bool:
     return bool(revision and current and current == previous[-len(current) :])
 
 
-def speech_change(old: Data, now: Data) -> str | None:
+def speech_change(old: Data, now: Data, *, after_step: bool = False) -> str | None:
     """Classify the first safety check that requires a new decision."""
     a, b = travel_context(old), travel_context(now)
     if (
@@ -184,7 +185,7 @@ def speech_change(old: Data, now: Data) -> str | None:
         return "danger"
     if (
         old["scene"]["identity"] != now["scene"]["identity"]
-        or a["position"] != b["position"]
+        or (not after_step and a["position"] != b["position"])
         or a["health"] != b["health"]
     ):
         return "speaker"
@@ -209,9 +210,14 @@ def speech_change(old: Data, now: Data) -> str | None:
             return "shipment"
     if not old.get("speech_actions") or old["speech_actions"] != now.get("speech_actions"):
         return "voice"
+    fields = (
+        ("parties", "invitations", "here")
+        if after_step
+        else ("parties", "invitations", "places", "here")
+    )
     if [k for k in old["actions"] if k.startswith("Shipment · ")] != [
         k for k in now["actions"] if k.startswith("Shipment · ")
-    ] or any(a[k] != b[k] for k in ("parties", "invitations", "places", "here")):
+    ] or any(a[k] != b[k] for k in fields):
         return "options"
     return None
 
@@ -436,6 +442,8 @@ def execute(
             s["oil"]["speech_mismatch"] = s["oil"].get("speech_mismatch", 0) + 1
         raise Pending()
     remember(seat, op)
+    if not op.get("text"):
+        accepted_trip(seat, view, choice[0])
     if op["action"].startswith(("Shipment · ", "Escort · ")):
         seat["recent_work"] = [*seat.get("recent_work", []), op["action"]][-12:]
         seat.pop("leg", None)
@@ -962,6 +970,129 @@ def selected_action(oil: Data, action: str, stop: threading.Event) -> Iterator[N
             oil[key] = oil.get(key, 0) + 1
 
 
+@dataclass
+class WalkingDraft:
+    future: Future[Intent]
+    started: threading.Event
+    initial: Data
+    expected: Data
+    target: Data
+    moved: bool = False
+
+
+class WalkingTable(Interactions):
+    """Only the seat worker may commit. Background calls can only offer a remark."""
+
+    def __init__(self, pool: ThreadPoolExecutor) -> None:
+        super().__init__()
+        self.pool = pool
+        self.slots = threading.BoundedSemaphore(2)
+        self.drafts: dict[str, WalkingDraft] = {}
+
+    def start_line(
+        self, s: Data, name: str, view: Data, ctx: Data, action: str, models: Models
+    ) -> WalkingDraft | None:
+        seat = s["seats"][name]
+        target = next((p for p in ctx["places"] if p["action"] == action), None)
+        step = travel_choices(view).get(action, "")
+        if not target or not step.startswith("Try to take one step "):
+            return None
+        from kernel.lantern.memory import STEPS
+
+        dx, dy = STEPS["MOVE " + step.split()[-1]]
+        pos = ctx["position"]
+        after = dict(pos, x=pos["x"] + dx, y=pos["y"] + dy)
+        if name in self.drafts:
+            pending = self.drafts[name]
+            pending.expected = after
+            pending.moved = False
+            return pending
+        if (
+            (after["x"], after["y"]) == (target["x"], target["y"])
+            or not view.get("speech_actions")
+            or ctx["danger"]
+            or ctx.get("discussion")
+            or ctx.get("question_for_you")
+            or ctx["job"].get("at_gathering")
+            or seat.get("walking_topic") == [target["name"], view.get("speech_revision")]
+            or not any(v[1] == "in earshot" for v in listeners(view).values())
+            or not self.slots.acquire(blocking=False)
+        ):
+            return None
+        context = deepcopy(ctx)
+        context.pop("possible_next_actions", None)
+        context.pop("responsibility", None)
+        context.update(
+            discussion="walking",
+            goal=(
+                "You are walking toward " + target["name"] + ". You can talk while travelling. "
+                "Respond to a nearby companion in your own voice if you have something to add, "
+                "or PASS. Avoid location or arrival claims as you are moving."
+            ),
+        )
+        local = private_state(s)
+        started = threading.Event()
+
+        def compose() -> Intent:
+            started.set()
+            return decide(local, name, view, context, ["say", "PASS"], ("PASS", ""), models)
+
+        future = self.pool.submit(compose)
+        future.add_done_callback(lambda _: self.slots.release())
+        seat["walking_topic"] = [target["name"], view.get("speech_revision")]
+        s["oil"]["walking_offers"] = 1
+        draft = WalkingDraft(
+            future, started, view, after, {k: target[k] for k in ("name", "x", "y")}
+        )
+        self.drafts[name] = draft
+        return draft
+
+    def take_line(self, s: Data, name: str, view: Data, walking: bool) -> Intent | None:
+        draft = self.drafts.get(name)
+        if not draft:
+            return None
+        oil = s["oil"]
+        old = draft.initial
+        a, b = travel_context(old), travel_context(view)
+        traveller = old["scene"].get("escort", {}).get("traveller_here")
+        changed = (
+            not walking
+            or not draft.moved
+            or b["position"] != draft.expected
+            or not any(
+                p["action"] == continuing(view) and all(p[k] == v for k, v in draft.target.items())
+                for p in b["places"]
+            )
+            or (traveller and company_in_reach(a, traveller) != company_in_reach(b, traveller))
+            or speech_change(old, view, after_step=True)
+        )
+        if not draft.future.done() and not changed:
+            return None
+        del self.drafts[name]
+        if not draft.future.done():
+            draft.future.cancel()
+            oil["walking_interrupted"] = 1
+            return None
+        result = draft.future.result()
+        receive(s, name, result)
+        if not result.choice or result.choice[0] != "say":
+            oil["walking_passed" if result.choice else "walking_unavailable"] = 1
+            return None
+        if changed:
+            self.discard_line(s, name)
+            return None
+        return result
+
+    @staticmethod
+    def discard_line(s: Data, name: str) -> None:
+        oil = s["oil"]
+        oil["walking_changed"] = 1
+        oil["speech_chosen"] = oil.get("speech_chosen", 0) + 1
+        record_stale(oil, count_attempt(oil, "say"), "walking")
+        measure(s, "interaction_wait", 0)
+        s["seats"][name]["revisit_exchange"] = True
+
+
 def company_turn(
     s: Data,
     name: str,
@@ -978,6 +1109,7 @@ def company_turn(
     view = observe(s, api, name)
     if stop.is_set():
         return Result(s, 0)
+    bind(s, name)
     blocked = seat.pop("blocked", None)
     if blocked and travel_context(view)["position"] == blocked["origin"]:
         view = after_rejection(view, {blocked["step"]})
@@ -1001,6 +1133,9 @@ def company_turn(
         oil["trip_rechecks"] = 1
     planner = escort_plan if escort else plan
     ctx, opts, default = planner(view, seat, name, oil["paid"])
+    observe_memory(seat, view, ctx, opts, closing=oil["paid"])
+    if escort and "personal_destination" in ctx and not ctx["danger"] and not oil["paid"]:
+        opts.append("END TRIP")
     previous_exit = seat.get("departure") if escort else None
     if previous_exit and ctx["job"].get("at_gathering"):
         ctx["goal"] += (
@@ -1035,10 +1170,21 @@ def company_turn(
         and ("responsibility" not in ctx or ctx.get("escort_distance", 3) < 2)
         and "prior_promise" not in ctx
     )
+    road = interactions if escort and isinstance(interactions, WalkingTable) else None
+    remark = (
+        road.take_line(
+            s,
+            name,
+            view,
+            bool(walking and "say" in opts and not closing and not ctx["job"].get("at_gathering")),
+        )
+        if road
+        else None
+    )
     # Only a dedicated exchange needs the floor before choosing. An ordinary
     # menu can offer speech while a neighbour is also considering a move.
     audience: set[str] = set()
-    if not (follow or walking) and "say" in opts and s["models"][name] != "rules":
+    if (remark or not (follow or walking)) and "say" in opts and s["models"][name] != "rules":
         if ctx.get("discussion") and seat.pop("defer_discussion", False) and not closing:
             # A slow speaker cannot monopolize another player's actions.
             # Keep pending questions, but offer ordinary actions on this turn.
@@ -1060,6 +1206,10 @@ def company_turn(
         )
         if floor == "occupied":
             oil["parallel_actions"] = 1
+            if remark:
+                oil["walking_deferred"] = 1
+                WalkingTable.discard_line(s, name)
+                remark = None
             ctx.pop("discussion", None)
             opts.remove("say")
         elif floor != "ready":
@@ -1068,11 +1218,17 @@ def company_turn(
                 seat["defer_discussion"] = True
             return Result(s, 0.05)
         elif audience and interactions.speech_since(name, since):
+            if remark:
+                WalkingTable.discard_line(s, name)
             # Another line landed during observation. Refresh before spending
             # an inference on an exchange that already moved on.
             oil["speech_refreshes"] = 1
             return Result(s, 0.05)
-        if follow:
+        if remark and remark.choice:
+            action, words = remark.choice
+            walking = False
+            decided_at = time.monotonic()
+        elif follow:
             action, words = follow, ""
         elif walking and trip:
             action, words = trip, ""
@@ -1102,6 +1258,9 @@ def company_turn(
                     )
                     oil["speech_reoffered"] = 1
                 query = focus(ctx, seat)
+                if escort and ctx.get("question_for_you") and isinstance(ledger, Ledger):
+                    # Only older, personally heard lines. Historical text is never a new order.
+                    ctx["recalled_history"] = ledger.memories(name, query, since=0)
                 if welcome and (
                     ctx.get("asked_by") or ctx.get("journey_memory", {}).get("stage") == "search"
                 ):
@@ -1133,6 +1292,14 @@ def company_turn(
             oil["speech_passed"] = oil.get("speech_passed", 0) + 1
             finish_exchange(seat, ctx)
             return Result(s, 0.05, reflected=closing)
+        if action == "END TRIP":
+            seat["working"].pop("trip", None)
+            seat["working"].pop("diversion", None)
+            seat.pop("travelling", None)
+            seat.pop("act_next", None)
+            resolve_promise(seat, oil, s["turn"], "changed_plan")
+            oil["trips_abandoned"] = 1
+            return Result(s, 1)
         if action == "WAIT":
             remember_intention(seat, ctx)
             # A deliberate wait satisfies the quiet turn after speaking.
@@ -1147,15 +1314,37 @@ def company_turn(
                 oil["departure_checks"] = 1
                 return Result(s, 0.05)
             seat.pop("route_check", None)
+        elif (
+            escort
+            and not walking
+            and s["models"][name] != "rules"
+            and reconsider_detour(seat, ctx, action)
+        ):
+            oil["detours_considered"] = 1
+            return Result(s, 0.05)
         elif not walking and s["models"][name] != "rules" and reconsider_return(seat, ctx, action):
             oil["route_checks"] = 1
             return Result(s, 0.05)
+        draft = None
+        if (
+            road
+            and walking
+            and "say" in opts
+            and not closing
+            and s["models"][name] not in ("rules", "peer")
+            and not stop.is_set()
+        ):
+            draft = road.start_line(s, name, view, ctx, action, models)
         with selected_action(oil, action, stop):
             if stop.is_set():
                 return Result(s, 0)
             accepted = submit_choice(
                 s, api, name, view, action, words, stop, interactions, since, decided_at
             )
+        if draft:
+            draft.moved = accepted
+            if accepted and draft.started.is_set() and not draft.future.done():
+                oil["moving_during_thought"] = 1
         if not accepted:
             if escort and action == "say" and oil.get("speech_stale"):
                 seat["revisit_exchange"] = True
@@ -1191,6 +1380,8 @@ def company_turn(
             )
             resolve_promise(seat, oil, s["turn"], outcome)
         if action == "say":
+            if remark:
+                oil["walking_spoken"] = 1
             if oil.get("speech_reoffered"):
                 oil["speech_reconsidered_delivered"] = 1
             interactions.spoke(audience)
@@ -1296,7 +1487,6 @@ def schedule(
     due = dict.fromkeys(CAST, 0.0)
     recovering: set[str] = set()
     resting: set[str] = set()
-    interactions = Interactions()
     refs = [s["models"][n] for n in CAST]
     # Preserve deterministic order for the provider-free regression fixture.
     width = (
@@ -1305,7 +1495,11 @@ def schedule(
         else (len(CAST) if any(r.startswith("openrouter:") for r in refs) else 2)
     )
     api.refresh_on_change = shipment
-    with ThreadPoolExecutor(max_workers=width + 1, thread_name_prefix="lantern-seat") as pool:
+    with (
+        ThreadPoolExecutor(max_workers=width + 1, thread_name_prefix="lantern-seat") as pool,
+        ThreadPoolExecutor(max_workers=2, thread_name_prefix="lantern-speech") as speech,
+    ):
+        interactions = WalkingTable(speech)
         cues_worker = CueWorker(pool)
         try:
             while not stop.is_set():
@@ -1411,6 +1605,9 @@ def schedule(
             for name, future in pending.items():
                 if not future.cancel():
                     collect(s, name, future.result())
+            for draft in interactions.drafts.values():
+                draft.future.cancel()
+                stats["walking_stopped"] = stats.get("walking_stopped", 0) + 1
             save()
 
 

@@ -1,5 +1,20 @@
 # Architecture and invariants
 
+## Personal memory in Last Lantern
+
+The hosted seat checkpoint binds memory to the table, world, branch, run
+and body. Working memory holds the current trip and last observed assignment.
+Long-term memory holds landmarks learned from that seat's scene and observed
+escort outcomes. The character's authored persona remains unchanged. A new
+chapter retires active work. Changing the bound identity also clears learned
+places and outcomes. Older conversation remains searchable in the ledger
+under the existing visibility rules.
+
+A separate, bounded pool can draft speech while an accepted journey
+advances. The seat worker checks the fresh observation before submitting
+speech. Drafts stay in process and expire when their circumstances change.
+The host chat map reads event-time listeners independently of this memory.
+
 ## General checks
 
 The live campaign operator visits pending opt-in attempts on the canonical

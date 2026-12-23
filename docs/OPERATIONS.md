@@ -2,6 +2,28 @@
 
 ## Last Lantern host
 
+The private table checkpoint now includes personal landmarks, known escort
+outcomes and active journeys. Protect it with the rest of the provider
+directory. Speech in progress is transient. Existing saves populate memory
+as characters observe the world. No SQL migration is required.
+
+When running isolated playtests, record each test's Compose project or
+loopback ports and data directory. Pausing a game leaves its workers online.
+After exporting the replay, check `docker compose ls`, `docker stats --no-stream`
+and container restart counts. Stop only the verified idle test project with
+`docker compose -f infra/docker-compose.yml -p <test-project> stop`.
+Keep its volumes and the regular installation intact. For a native run,
+stop the test host before shutting down its dedicated database. Check for
+other users of a shared cluster first.
+
+For a retired test project, confirm the project label, stopped state and
+data mounts with `docker inspect`. Use `docker update --restart=no <test-container>`
+on each retired container that still has a restart policy. Check that
+each reports `exited` and `no`, the expected volumes remain attached, and
+the regular application still reports healthy. Compose recreation can
+restore the policy from the Compose file. Repeat this check after future
+test runs. Close the test viewer and verify that its loopback ports are free.
+
 The escort and shipment share the opted-in host's existing private volume.
 Both run in the app without a new service or migration. The escort allows
 30 minutes of active play and the shipment allows three hours. Pausing

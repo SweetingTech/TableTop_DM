@@ -12,6 +12,25 @@ const table:LanternState={id:"demo",phase:"Explore",enabled:true,running:true,pe
     notes:[{first:1,last:12,phase:"Explore",counts:"5 steps",highlights:["#4 Nera arrived"]}]}};
 
 describe("Last Lantern board",()=>{
+  it("uses just the original direct audience in live and replay chat",async()=>{
+    const user=userEvent.setup();
+    const spoken={...line,heardBy:["Nera"]};
+    vi.mocked(replayLantern).mockResolvedValue({id:"demo",total:25,opening,sites:{Inn:[0,0]},
+      events:[{...spoken,n:25,phase:"Hearth",roster:opening}]});
+    const view=render(<LanternBoard table={{...table,feed:[spoken]}} offline=""/>);
+    const bubble=()=>screen.getByLabelText("Map dialogue");
+    expect(bubble()).toHaveTextContent("Heard by Nera");
+    await user.click(screen.getByRole("button",{name:"Chat map"}));
+    expect(screen.queryByLabelText("Map dialogue")).toBeNull();
+    await user.click(screen.getByRole("button",{name:"Replay remark 55"}));
+    expect(await screen.findByLabelText("Map dialogue")).toHaveTextContent("Heard by Nera");
+    view.rerender(<LanternBoard table={{...table,feed:[{...spoken,heardBy:[]}]}} offline=""/>);
+    expect(bubble()).toHaveTextContent("Heard by Nera");
+    await user.click(screen.getByRole("button",{name:"Live"}));
+    expect(bubble()).toHaveTextContent("No confirmed direct listeners");
+    view.rerender(<LanternBoard table={table} offline=""/>);
+    expect(bubble()).toHaveTextContent("Listener data unavailable");
+  });
   it("preserves replay position when live data advances and returns to the actual roster",async()=>{
     const user=userEvent.setup();
     vi.mocked(replayLantern).mockResolvedValue({id:"demo",total:25,opening,sites:{Inn:[0,0]},

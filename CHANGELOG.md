@@ -1,5 +1,12 @@
 # Changelog
 
+- Last Lantern remembers a hosted character's personal route across
+  conversations and restarts. Observed landmarks and outcomes have a
+  longer lifetime than active trips. Optional speech can be drafted in
+  motion, with fresh checks before delivery.
+- Added a live and replay **Chat map** with speaker bubbles, recorded
+  direct listeners, and **Show on map** links in the host's session feed.
+
 - The escort host lets characters stay at a completed gathering or choose
   to leave on a fresh observation. Quiet turns retain the current goal.
   Losing sight of the traveller preserves a previously witnessed ending.

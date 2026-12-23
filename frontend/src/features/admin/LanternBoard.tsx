@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, Expand, Minimize2, Play, Pause, Radio, History, ScrollText } from "lucide-react";
+import { BookOpen, Expand, Minimize2, Play, Pause, Radio, History, ScrollText, MessagesSquare } from "lucide-react";
 import { replayLantern, searchLantern, type LanternState, type LedgerPage, type Receipt,
   type Replay, type Traveller } from "./api";
 import { colors, drawHarbor } from "./harbor";
 
 type Mode = "Live" | "Context" | "Ledger" | "Replay";
 
-function Chart({sites, roster, focus, lines}: {
-  sites: Record<string, number[]>; roster:Traveller[]; focus:string; lines:Receipt[];
+const speech = "tabletop.dialogue.speak";
+
+function Chart({sites, roster, focus, lines, voice}: {
+  sites: Record<string, number[]>; roster:Traveller[]; focus:string; lines:Receipt[]; voice?:Receipt;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const bubble = useRef<HTMLDivElement>(null);
   const previous = useRef<Traveller[]>([]);
   useEffect(() => {
     const el = canvas.current;
@@ -35,25 +38,37 @@ function Chart({sites, roster, focus, lines}: {
         const t=ratio*ratio*(3-2*ratio);
         return {...hero,x:origin.x+dx*t,y:origin.y+dy*t};
       });
-      drawHarbor(el!,sites,actors,trails,focus);
+      drawHarbor(el!,sites,actors,trails,focus,voice,bubble.current);
       previous.current = actors;
       if (moving) frame = requestAnimationFrame(paint);
     }
     paint(start);
-    const observer = new ResizeObserver(()=>drawHarbor(el,sites,previous.current,trails,focus));
+    const observer = new ResizeObserver(()=>drawHarbor(el,sites,previous.current,trails,focus,voice,bubble.current));
     observer.observe(el);
     return ()=>{ observer.disconnect(); cancelAnimationFrame(frame); };
-  }, [focus,lines,roster,sites]);
-  return <canvas ref={canvas} aria-label="Harbor map" role="img">The company’s positions are listed below the chart.</canvas>;
+  }, [focus,lines,roster,sites,voice]);
+  return <>
+    <canvas ref={canvas} aria-label="Harbor map" role="img">The company’s positions are listed below the chart.</canvas>
+    {voice && <div ref={bubble} className="harbor-bubble" role="status" aria-label="Map dialogue" tabIndex={0}
+      style={{borderColor:colors[voice.name]}}>
+      <header><b style={{color:colors[voice.name]}}>{voice.name}</b>
+        <small>#{voice.id} · {new Date(voice.at).toLocaleTimeString()}</small></header>
+      <div>{voice.text}</div>
+      <small>{!voice.heardBy ? "Listener data unavailable" : voice.heardBy.length
+        ? "Heard by " + voice.heardBy.join(", ") : "No confirmed direct listeners"}</small>
+    </div>}
+  </>;
 }
 
-function Entry({line}: {line:Receipt}) {
+function Entry({line, locate}: {line:Receipt; locate?:()=>void}) {
   return <li>
     <header><b style={{color:colors[line.name]}}>{line.name}</b>
       <time dateTime={line.at}>{new Date(line.at).toLocaleTimeString()}</time>
       <small>#{line.id}</small>
     </header>
     <div>{line.text}</div>
+    {locate && line.kind===speech && <button className="harbor-locate" onClick={locate}
+      aria-label={"Replay remark "+line.id}>Show on map</button>}
   </li>;
 }
 
@@ -116,6 +131,7 @@ function Context({table}:{table:LanternState}) {
 export function LanternBoard({table,offline}:{table:LanternState;offline:string}) {
   const [expanded,setExpanded]=useState(false);
   const [focus,setFocus]=useState("party");
+  const [chat,setChat]=useState(true);
   const [mode,setMode]=useState<Mode>("Live");
   const [source,setSource]=useState(table.id!);
   const [page,setPage]=useState<Replay>();
@@ -158,6 +174,7 @@ export function LanternBoard({table,offline}:{table:LanternState;offline:string}
   const history=mode==="Replay";
   const roster=history ? frame?.roster ?? (position===0 ? current?.opening : undefined) : table.roster;
   const lines=history ? current?.events.filter(e=>e.n<=position) ?? [] : table.feed ?? [];
+  const voice=chat && (mode==="Live" || history) ? lines.slice(-4).reverse().find(e=>e.kind===speech) : undefined;
   const phase=history ? frame?.phase ?? "Opening" : table.phase;
   const archives=table.archives??[];
   const board=<div className="harbor-board">
@@ -179,12 +196,15 @@ export function LanternBoard({table,offline}:{table:LanternState;offline:string}
     <div className="harbor-layout">
       <div className="harbor-left">
         <div className="harbor-chart">
-          {roster?.length ? <Chart sites={current?.sites ?? table.sites!} roster={roster} lines={lines} focus={focus}/> :
+          {roster?.length ? <Chart sites={current?.sites ?? table.sites!} roster={roster} lines={lines} focus={focus} voice={voice}/> :
             <p role="status">{fault || (history?"Loading replay…":"Waiting for the six travellers…")}</p>}
         </div>
         <div className="harbor-tools">
           <button aria-pressed={focus==="party"} onClick={()=>setFocus("party")}>Follow party</button>
           <button aria-pressed={focus==="district"} onClick={()=>setFocus("district")}>Whole district</button>
+          {(mode==="Live" || history) && <button aria-pressed={chat} onClick={()=>setChat(!chat)}
+            title="Lines connect the speaker to confirmed direct listeners when the words were spoken.">
+            <MessagesSquare size={15} aria-hidden/>Chat map</button>}
           <span>{history ? frame ? "#"+frame.id+" · "+frame.name : "Opening positions" : table.status}</span>
         </div>
         {history && <div className="harbor-scrub">
@@ -210,7 +230,10 @@ export function LanternBoard({table,offline}:{table:LanternState;offline:string}
           <div className="harbor-cap">{history?"Recorded actions":"Session feed"} <small>{history?position:table.entries??lines.length} entries</small></div>
           {history && <small>Playback only · live play is unaffected</small>}
           {lines.length ? <ol className="harbor-log" aria-label="Session feed" tabIndex={0}>
-            {lines.slice(-60).reverse().map(r=><Entry key={r.id} line={r}/>)}
+            {lines.slice(-60).reverse().map((r,i)=><Entry key={r.id} line={r} locate={()=>{
+              setChat(true);setFocus("party");
+              switchMode("Replay",(history ? position : table.entries??lines.length)-i);
+            }}/>)}
           </ol> : <p>{history ? "Play or drag the timeline to see a recorded move." : "Waiting for the first committed action."}</p>}
         </>}
       </aside>

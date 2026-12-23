@@ -128,6 +128,8 @@ class Ledger:
                 if line is fresh[-1]:
                     roster = scene.roster()
                 event = {**line, "n": n, "phase": s["phase"], "roster": roster}
+                if line["kind"] == SPEECH:
+                    event["heardBy"] = sorted(scene.witnesses.get(seq, set()) - {line["name"]})
                 db.execute("INSERT INTO history VALUES (?,?,?)", (n, seq, json.dumps(event)))
                 db.execute(
                     "INSERT INTO words(rowid,name,text) VALUES(?,?,?)",
