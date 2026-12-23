@@ -64,7 +64,27 @@ For a regular hosted game, open **Dungeon Master → Sessions** and select
 **Continue game** beside the latest finished session while the game is in the lobby.
 This starts the new session. Use the Last Lantern panel to run its dedicated director.
 
+## Follow a conversation
+
+In **Live** or **Replay**, **Chat map** starts on. The bubble shows the
+latest remark among the last four entries. Its event number and time
+identify the line even if another character repeats it. Scroll the bubble
+for the full words and listener list. Dashed lines connect the speaker to
+confirmed listeners on the board. A listener outside the roster can still
+appear in the list. A missing listener record is labelled as unavailable.
+
+Select **Show on map** beside a spoken line to see the positions for that
+moment. Replay can be paused and scrubbed without pausing the party. Return
+to **Live** to follow current play. Hearing a statement leaves its truth
+and its importance for the listener to judge.
+
 ## The princess escort
+
+Each hosted traveller can remember a landmark after losing sight of it.
+A chosen trip can survive a conversation. A traveller can also wait, stop
+the trip or change plans. A spoken meeting place alone supplies no coordinates.
+In the [watched rehearsal](verification/last-lantern/2026-12-23-memory.md),
+Serev mentioned East Causeway but never learned its location.
 
 1. Start with a fresh table in **Admin Dashboard → Last Lantern**. Select
    the DM and six player models, then **Prepare six players**. Collect any

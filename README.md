@@ -68,6 +68,13 @@ The player can also choose to leave. A new warning interrupts automatic
 travel, even if it repeats earlier words. See the [escort replay analysis](docs/verification/last-lantern/2026-12-23-gathering.md)
 for the difference between a spoken plan and a recorded trip.
 
+On the Last Lantern board, leave **Chat map** on to see the latest speech
+and who heard it. Select **Show on map** beside a remark to replay the
+moment. Each hosted traveller keeps their own observed landmarks and
+outcomes. Talking can overlap a chosen journey. See the
+[memory and chat map rehearsal](docs/verification/last-lantern/2026-12-23-memory.md)
+for an example where five reached the gathering and one remained apart.
+
 The director uses your [OpenRouter settings](docs/OPERATIONS.md#openrouter-defaults-and-artwork)
 automatically. Choose **Use six different models** for a mixed party or
 **Rules for everyone** to play without API charges.

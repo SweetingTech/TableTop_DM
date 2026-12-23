@@ -1,5 +1,19 @@
 # Simulation-kernel contract
 
+## Last Lantern travel and speech
+
+Only a chosen journey can set a personal destination. An unambiguous
+remembered landmark on the same level can suggest an available step that
+reduces distance. The seat still needs a current legal action. A suggestion
+cannot establish arrival, move a body, disclose hidden terrain or change a
+quest. Waiting, changing plans and ending the trip remain valid choices.
+
+Movement and speech have independent proposal lifetimes. The speaker's
+position may advance along the expected trip while drafting. Delivery
+requires a fresh check of the speaker, route, safety, contact and listeners.
+The host draws listener links from direct words granted when the speech
+committed. A later change of position never changes that audience.
+
 ## Check resolution
 
 An attempt with `ask_dm` opted in may be resolved by the enabled campaign

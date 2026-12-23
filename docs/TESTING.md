@@ -1,5 +1,19 @@
 # Testing
 
+## Personal memory and chat map
+
+Run `uv run pytest tests/unit/kernel/test_lantern_memory.py tests/unit/kernel/test_lantern_ledger.py`
+and the frontend tests. The concurrency test holds a provider response open
+across two moves, then checks submission against the new position. Changed
+listeners, warnings and danger must prevent unsafe delivery.
+
+For the [watched escort](verification/last-lantern/2026-12-23-memory.md),
+check **Chat map** in **Live**, select **Show on map** on a spoken entry,
+and compare the replay slider, words and names against the saved event.
+Toggle speech off and back on by keyboard. Check the expanded board on
+desktop and at 390 CSS pixels. Compare each recorded audience to event-time
+grants, including a case where another player later moves out of range.
+
 ## General checks
 
 Run `uv run python -m pytest tests/unit/kernel/test_live_adjudication.py`
