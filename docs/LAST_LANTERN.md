@@ -134,6 +134,10 @@ leaves the same legal moves available, including leaving the group.
 If Elara drops out of sight, the character has a last sighting and reports.
 They learn about success through their own observations.
 
+In the [next watched game](verification/last-lantern/2026-12-23-escort.md),
+five formally joined and all six regrouped. Check the last traveller
+step as well as the ending to see whether someone stayed close throughout.
+
 In both outings, heard player remarks stay attributed to their speakers
 in a bounded personal memory. Only the listener gets a report. It cannot
 complete work, move another character or count as firsthand evidence.

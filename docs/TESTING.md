@@ -119,6 +119,10 @@ witness gate and the rest of the observation pipeline.
 
 ## Portable Last Lantern
 
+The [fresh escort run with private intentions](verification/last-lantern/2026-12-23-escort.md)
+includes the observed timing, fallback behavior, brief losses of contact
+and a breakdown of uncommitted speech.
+
 Exercise the escort and turn recovery with
 `uv run pytest tests/unit/kernel/test_convoy.py tests/unit/kernel/test_lantern_coordination.py`.
 Include `tests/integration/test_lantern_convoy.py` in the PostgreSQL lane.
