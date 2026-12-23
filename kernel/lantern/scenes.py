@@ -68,7 +68,9 @@ class Interactions:
             return self.version
 
     @contextmanager
-    def discussion(self, audience: set[str], stop: threading.Event) -> Iterator[str]:
+    def discussion(
+        self, audience: set[str], stop: threading.Event, *, optional: bool = False
+    ) -> Iterator[str]:
         """Only overlapping optional discussions take turns before drafting.
 
         Movement and other actions never acquire this reservation. A waiter
@@ -78,6 +80,10 @@ class Interactions:
             if self.talking.isdisjoint(audience):
                 self.talking.update(audience)
                 state = "ready"
+            elif optional:
+                # A player with ordinary actions can keep thinking and acting
+                # while someone nearby drafts speech. No discussion is consumed.
+                state = "occupied"
             else:
                 released = self.changed.wait_for(
                     lambda: stop.is_set() or self.talking.isdisjoint(audience), timeout=4
