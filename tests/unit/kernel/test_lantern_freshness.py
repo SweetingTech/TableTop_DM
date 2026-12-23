@@ -221,3 +221,61 @@ def test_deliberately_waiting_after_speech_allows_a_fresh_question(monkeypatch):
     company.company_turn(state, "Lark", api, Mock(), Event(), Mock(), Interactions())
     assert pick.call_args.args[2]["asked_by"] == "Torren"
     assert pick.call_args.args[3] == ["say", "PASS"] and not seat["pending_replies"]
+
+
+def test_escort_prompt_does_not_teach_dm_only_verbs_or_speak_a_control_label():
+    from kernel.lantern.director import propose
+
+    client = Mock(timeout=1)
+    client._payload.return_value = b"{}"
+    ctx = {"job": {"traveller": "Elara"}}
+    client._chat.return_value = '{"action":"say","text":"Captain, STAND_DOWN."}', None
+    with pytest.raises(ValueError, match="invalid spoken line"):
+        propose(client, "Lark", ctx, ["say", "WAIT"], 3)
+    guide = client._payload.call_args.args[0]
+    assert "STAND_DOWN" not in guide and "CONTEST" not in guide
+    client._chat.return_value = '{"action":"say","text":"Please stand down."}', None
+    assert propose(client, "Lark", ctx, ["say", "WAIT"], 4) == ("say", "Please stand down.")
+    client._chat.return_value = '{"action":"CONTEST","text":""}', None
+    assert propose(client, "Captain", {}, ["STAND_DOWN", "CONTEST"], 5) == ("CONTEST", "")
+    assert "STAND_DOWN" in client._payload.call_args.args[0]
+
+
+def test_gathering_distance_comes_from_the_traveller_in_the_private_view():
+    view, _ = walk()
+    job = view["scene"]["escort"]
+    job.update(stage="safe", traveller_here=dict(x=5, y=4))
+    ctx, opts, _ = escort_plan(view, {}, "Lark", False)
+    assert ctx["job"]["gathering"] == {"place": "Quay", "your_distance": 5}
+    assert "5 steps" in ctx["goal"] and "MOVE north" in opts and "WAIT" in opts
+    assert "gathering" not in job
+    view["scene"]["surroundings"][0]["position"]["y"] = 4
+    ctx, _, _ = escort_plan(view, {}, "Lark", False)
+    assert ctx["job"]["gathering"]["your_distance"] == 0
+    del job["traveller_here"]
+    ctx, _, _ = escort_plan(view, {}, "Lark", False)
+    assert "gathering" not in ctx["job"]
+
+
+def test_early_reply_deadline_wakes_idle_host_before_default_poll(monkeypatch):
+    from types import SimpleNamespace
+
+    from kernel.lantern.game import CAST
+
+    stop = Event()
+    scene = SimpleNamespace(
+        shipment=SimpleNamespace(delivered=0, paid=False),
+        witnesses={},
+        recovering=set(CAST) - {"Lark"},
+    )
+    for fn in ("validate", "refresh", "check_host"):
+        monkeypatch.setattr(company, fn, Mock())
+    monkeypatch.setattr(company, "direction", lambda *args: False)
+    monkeypatch.setattr(company, "work", lambda local, *args: company.Result(local, 0.05))
+    monkeypatch.setattr(company, "time", SimpleNamespace(monotonic=lambda: 10.0))
+    sleep = Mock(side_effect=lambda timeout: stop.set())
+    monkeypatch.setattr(stop, "wait", sleep)
+    state = dict(oil={}, turn=0, seats={n: {} for n in CAST}, models=dict.fromkeys(CAST, "hosted"))
+    company.play(state, Mock(), lambda: scene, Mock(), Mock(), stop, Mock())
+    sleep.assert_called_once_with(pytest.approx(0.05))
+    assert state["turn"] == 1

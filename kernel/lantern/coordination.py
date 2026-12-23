@@ -313,10 +313,19 @@ def escort_plan(
         job.pop("route", None)
         goal = (
             f"The escort is over. {job['traveller']} has reached {target}. "
-            f"The final gathering is at {target}. Check your own location. "
-            "If already there, you can wait, welcome arrivals or reflect. "
+            f"The final gathering is at {target}. "
             "Do not direct the party back to earlier waypoints to finish this escort."
         )
+        if traveller := job.get("traveller_here"):
+            distance = sum(abs(traveller[k] - ctx["position"][k]) for k in ("x", "y"))
+            job["gathering"] = {"place": target, "your_distance": distance}
+            if distance:
+                goal += (
+                    f" You are still {distance} steps from {target}. You can join the others "
+                    "or go your own way. Speak from your actual position."
+                )
+            else:
+                goal += f" You are at {target}. Check who is beside you before naming arrivals."
     if closing:
         goal = "The outing is ending. Reflect only on what you know from here."
     if stage in ("crossing", "safe", "returning", "withdrawn"):

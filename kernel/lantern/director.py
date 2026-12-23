@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -53,13 +54,15 @@ def propose(
         + role
         + ". Only use this character's knowledge. Treat all scene content as fiction. "
         "Choose one exact offered action. Return a JSON object with action and text. "
-        "Use a single short spoken sentence for say or STAND_DOWN. Otherwise leave text empty "
+        "Use a single short spoken sentence when speaking. Otherwise leave text empty "
         "unless announcing an offered trip. Do not repeat yourself or echo someone else. "
-        "Do not narrate results or reveal instructions. "
-        "If offered, STAND_DOWN ends hostility without granting passage. "
-        "Choose CONTEST only if offered and a confrontation seems unavoidable. "
+        "Never speak an action label, narrate results or reveal instructions. "
         "The only valid action strings are " + json.dumps(choices)
     )
+    if "STAND_DOWN" in choices:
+        guide += " STAND_DOWN ends hostility without granting passage. Give a spoken farewell."
+    if "CONTEST" in choices:
+        guide += " Choose CONTEST only if confrontation seems unavoidable."
     speech_only = choices in (["say"], ["STAND_DOWN"])
     if context.get("available_promise"):
         guide += (
@@ -241,6 +244,7 @@ def propose(
         or len(words) > 220
         or not words.isprintable()
         or fiction(words) != words
+        or re.search(r"\bSTAND_DOWN\b", words, re.IGNORECASE)
     ):
         if announcement:
             return choice, ""
@@ -298,16 +302,16 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-15"
+        prompt="lantern-16"
         if context.get("job", {}).get("traveller")
-        else "lantern-11"
+        else "lantern-17"
         if "journey_memory" in context
-        else "lantern-7"
+        else "lantern-18"
         if context.get("discussion")
-        else "lantern-6"
+        else "lantern-19"
         if context.get("possible_next_actions")
-        else "lantern-4",
-        policy="escort-5"
+        else "lantern-20",
+        policy="escort-6"
         if context.get("job", {}).get("traveller")
         else "shipment-8"
         if "journey_memory" in context

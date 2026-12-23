@@ -1225,6 +1225,7 @@ def schedule(
                     paid = False
                     direct(s, scene, api, read, models, save, stop)
                     s["status"] = "Exploring the harbor together."
+                next_wake = None
                 for name in sorted((n for n in CAST if n not in pending), key=due.__getitem__):
                     if name in getattr(scene, "recovering", ()) or (
                         name in getattr(scene, "players", {}) and not scene.players[name].ready
@@ -1245,7 +1246,10 @@ def schedule(
                         if due[name] and now >= due[name]:
                             measure(s, "recovery_wait", now - due[name])
                             due[name] = now
-                    if stop.is_set() or due[name] > now or len(pending) >= width:
+                    if stop.is_set() or len(pending) >= width:
+                        break
+                    if due[name] > now:
+                        next_wake = due[name]
                         break
                     if due[name]:
                         measure(s, "scheduler_wait", now - due[name])
@@ -1263,10 +1267,15 @@ def schedule(
                     )
                     stats["parallel"] = max(stats.get("parallel", 0), len(pending))
                 save()
+                # Wake at the earliest eligible deadline, even when another
+                # seat is still thinking. Retain the normal idle poll bound.
+                timeout = (
+                    0.25 if next_wake is None else min(0.25, max(0.0, next_wake - time.monotonic()))
+                )
                 if pending:
-                    wait(pending.values(), timeout=0.25, return_when=FIRST_COMPLETED)
+                    wait(pending.values(), timeout=timeout, return_when=FIRST_COMPLETED)
                 else:
-                    stop.wait(0.25)
+                    stop.wait(timeout)
         finally:
             # Fence any further submissions before waiting for already-started calls.
             stop.set()
