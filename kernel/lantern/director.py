@@ -26,6 +26,7 @@ from kernel.lantern.intent import (
     repeated,
     retain_follow_up,
 )
+from kernel.lantern.memory import accepted_trip, bind, observe_memory
 from kernel.lantern.recall import for_model
 from kernel.lantern.records import Scene
 from kernel.lantern.replay import Ledger
@@ -64,6 +65,19 @@ def propose(
     if "CONTEST" in choices:
         guide += " Choose CONTEST only if confrontation seems unavoidable."
     speech_only = choices in (["say"], ["STAND_DOWN"])
+    if "wayfinding" in context:
+        guide += (
+            " Wayfinding comes from places you personally saw. Check closer_steps. "
+            "North decreases y. South increases y. Last seen coordinates are uncertain "
+            "when out of sight. Confirm arrival with your senses. A detour is your choice."
+        )
+    if "personal_destination" in context:
+        guide += (
+            " You chose personal_destination. Speaking or waiting can leave that goal active. "
+            "Other people's arrivals are not yours. You may continue, change course or stop."
+        )
+    if "END TRIP" in choices:
+        guide += " END TRIP abandons your present journey and stays here."
     if context.get("available_promise"):
         guide += (
             " Your earlier proposal is still possible. Compare available_promise with what "
@@ -309,7 +323,7 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-22"
+        prompt="lantern-27"
         if context.get("job", {}).get("traveller")
         else "lantern-23"
         if "journey_memory" in context
@@ -318,7 +332,7 @@ def choose(
         else "lantern-25"
         if context.get("possible_next_actions")
         else "lantern-26",
-        policy="escort-8"
+        policy="escort-9"
         if context.get("job", {}).get("traveller")
         else "shipment-9"
         if "journey_memory" in context
@@ -640,6 +654,7 @@ def turn(
     card = view["scene"]["identity"]
     if card["name"] != name:
         raise HostError("The bound character changed.")
+    bind(s, name)
     # An unconfirmed move may already have landed. Never replay it. Give the
     # next observation at that same origin one chance to try another step.
     blocked = seat.pop("blocked", None)
@@ -653,6 +668,7 @@ def turn(
         return False
     context = travel_context(view)
     if exploring:
+        observe_memory(seat, view, context, options, closing=False)
         goal = assignment(context) + " " + goal
     if context["here"] and context["here"] != seat.get("at"):
         seat["visited"] = [*seat.get("visited", []), *context["here"]][-6:]
@@ -676,6 +692,8 @@ def turn(
         },
     )
     trip = continuing(view)
+    if exploring and seat.pop("new_chapter", False):
+        trip = None
     if exploring and (
         any(o.startswith("Claim quest ") for o in options)
         or (context["nearby_offers"] and not context["your_tasks"])
@@ -735,6 +753,8 @@ def turn(
     ):
         raise Pending()
     remember(seat, payload)
+    if exploring and not payload.get("text"):
+        accepted_trip(seat, view, action)
     if action == "say" and exploring:
         retain_follow_up(seat, view, context, words)
     return True

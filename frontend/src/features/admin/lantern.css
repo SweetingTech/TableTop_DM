@@ -35,6 +35,10 @@
 .harbor-left, .harbor-side { display:flex; flex-direction:column; gap:10px; min-width:0; min-height:0; }
 .harbor-chart { position:relative; background:#0a181c; border:1px solid #3e544d; border-radius:10px; overflow:hidden; min-height:380px; flex:1; }
 .harbor-chart canvas { position:absolute; inset:0; width:100%; height:100%; }
+.harbor-bubble { position:absolute; box-sizing:border-box; max-width:calc(100% - 18px); width:350px; max-height:42%; overflow:auto; padding:10px 14px; border:1px solid #efd5a2; border-radius:14px; background:#0a191bf5; color:#fff5de; box-shadow:0 6px 24px #01090980; font:16px/1.32 Georgia,serif; overflow-wrap:anywhere; }
+.harbor-bubble header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; margin-bottom:4px; }
+.harbor-bubble small { display:block; margin-top:3px; }
+.harbor-board .harbor-locate { margin-top:6px; font-size:12px; padding:3px 7px; color:#a9dace; }
 .harbor-chart p { padding:16px; }
 .harbor-tools span { flex:1; min-width:130px; color:#c1cfca; font-size:13px; text-align:right; }
 .harbor-roster { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }

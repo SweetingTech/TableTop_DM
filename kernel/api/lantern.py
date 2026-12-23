@@ -23,6 +23,7 @@ from kernel.database import IdleConnections, scoped_connections
 from kernel.lantern.company import play
 from kernel.lantern.director import alternate, check_host, refresh, run
 from kernel.lantern.game import CAST, SITES, begin, fresh, path, provision
+from kernel.lantern.memory import retire
 from kernel.lantern.records import await_projection, read_scene
 from kernel.lantern.replay import Ledger
 from kernel.lantern.shipment import DEADLINE
@@ -346,17 +347,7 @@ class Host:
             failure_counts={},
         )
         for seat in s["seats"].values():
-            for key in ("travelling", "blocked", "act_next", "footprints"):
-                seat.pop(key, None)
-            seat.pop("follow_up", None)
-            seat.pop("recent_work", None)
-            seat.pop("discussion_attempts", None)
-            seat.pop("exchanges", None)
-            seat.pop("last_question", None)
-            seat.pop("pending_replies", None)
-            seat.pop("seen_questions", None)
-            for key in ("answered", "leg", "arrivals", "route_check", "saw_empty_shelter"):
-                seat.pop(key, None)
+            retire(seat)
         del s["opening_session"]
         save()
 
@@ -441,6 +432,9 @@ class Host:
         )
         for k in ("resolved", "outcome"):
             s.pop(k, None)
+        for seat in s["seats"].values():
+            retire(seat)
+            seat["new_chapter"] = True
         write_private(self.file, s)
 
     def handle(self, user: AuthenticatedUser, op: Control | None, cookie: str) -> Data:

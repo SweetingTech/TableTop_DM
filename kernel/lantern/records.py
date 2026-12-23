@@ -262,6 +262,9 @@ def read_scene(s: Data, dsn: str, *, incremental: bool = False) -> Scene:
             label = ("Accepted · " if kind.endswith(".accept") else "Claimed reward · ") + detail
         records.append(Record(seq, UUID(actor), kind, place, attack))
         lines.append(dict(id=seq, at=when.isoformat(), name=names[actor], text=label, kind=kind))
+        if kind == "tabletop.dialogue.speak":
+            # Host-only event-time direct text grants, independent of later positions.
+            lines[-1]["heardBy"] = sorted(witnesses.get(seq, set()) - {names[actor]})
         if place and place.zone == s["zone"] and place.z == 0:
             lines[-1]["position"] = dict(x=place.x, y=place.y)
         if attack:

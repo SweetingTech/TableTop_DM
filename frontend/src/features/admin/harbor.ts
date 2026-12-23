@@ -136,6 +136,8 @@ export function drawHarbor(
   roster: (Point & { name: string; hp: number })[],
   trails: Record<string, Point[]>,
   focus: string,
+  voice?: { name: string; heardBy?: string[] },
+  bubble?: HTMLDivElement | null,
 ) {
   const width = canvas.clientWidth, height = canvas.clientHeight;
   if (!width || !height) return;
@@ -266,6 +268,46 @@ export function drawHarbor(
     g.fill();
     g.fillStyle = hue;
     g.fillText(label, tx, ty + 1);
+  }
+  // Audience is frozen at the speech event. Never infer hearing from distance.
+  const speaker = tokens.find(t=>t.name===voice?.name);
+  if (voice && bubble) {
+    const x0 = speaker?.u ?? width/2, y0 = speaker?.v ?? height;
+    const w = bubble.offsetWidth, h = bubble.offsetHeight;
+    const left = Math.min(width-w-9,Math.max(9,x0-w/2));
+    const above = y0 > height/2;
+    const top = above ? 9 : height-h-9;
+    bubble.style.left = left+"px";
+    bubble.style.top = top+"px";
+    g.save();
+    g.lineCap="round";
+    const u=speaker?.u ?? left+w/2, v=speaker?.v ?? top+h;
+    const accent=speaker?.color ?? "#ffe4a4";
+    if(speaker) {
+      g.beginPath();
+      g.moveTo(Math.max(left+12,Math.min(left+w-12,u)),above?top+h:top);
+      g.lineTo(u,v);
+      g.strokeStyle=accent;
+      g.lineWidth=1.5;
+      g.stroke();
+    }
+    for (const other of tokens) {
+      if (other.name===voice.name || !voice.heardBy?.includes(other.name)) continue;
+      g.beginPath();
+      g.moveTo(u,v);
+      g.lineTo(other.u,other.v);
+      g.lineWidth=5;
+      g.strokeStyle="#071614cc";
+      g.stroke();
+      g.setLineDash([5,5]);
+      g.lineWidth=2.5;
+      g.strokeStyle=accent;
+      g.stroke();
+      g.setLineDash([]);
+      disk(g,other.u,other.v,other.r+4,"#0c191d",accent,1.5);
+    }
+    if(speaker) disk(g,u,v,speaker.r+6,accent+"45",accent,3);
+    g.restore();
   }
   for (const { name, u, v, r, color } of tokens) {
     if (name === focus) disk(g, u, v, r + 6, color + "33", color + "cc", 2);

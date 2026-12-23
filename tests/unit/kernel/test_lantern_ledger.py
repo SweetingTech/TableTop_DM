@@ -52,6 +52,17 @@ def scene(lines, previous=0):
     )
 
 
+def test_chat_map_preserves_direct_grants_at_speech_time(table):
+    state, _, ledger = table
+    first = scene([speech(11, "Nera", "North?"), speech(19, "Nera", "Wait.")])
+    first.witnesses = {11: {"Nera", "Lark", "Cinder"}, 19: {"Nera"}}
+    refresh(state, first, ledger)
+    first.witnesses[11] = {"Serev"}
+    refresh(state, first, ledger)
+    assert [e["heardBy"] for e in ledger.page(1)["events"]] == [["Cinder", "Lark"], []]
+    assert not ledger.recall("Serev", "North")
+
+
 def test_search_and_scoped_recall_survive_feed_rollover(table):
     state, _, ledger = table
     lines = [speech(7, "Mira", "A sapphire at the quay.")]

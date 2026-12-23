@@ -34,7 +34,7 @@ def company_in_reach(ctx: Data, traveller: Data) -> list[str]:
 def responsibility(ctx: Data, seat: Data, closing: bool) -> None:
     """Reconstruct a volunteer's duty from their own deeds and witnessed work."""
     job = ctx["job"]
-    stage = job.get("stage", "separated")
+    stage = job.setdefault("stage", "separated")
     if stage in {"safe", "withdrawn", "lost", "declined", "surrendered"}:
         for key in ("escort_intention", "seen_volunteers", "contact"):
             seat.pop(key, None)
