@@ -182,7 +182,7 @@ class OpenAICompatibleChat:
     json_mode: bool = True
     send_seed: bool = False
     runtime_kind: Literal["LOCAL_LLM", "HOSTED_LLM"] = "HOSTED_LLM"
-    reasoning_effort: Literal["low"] | None = None
+    reasoning_effort: Literal["low", "none"] | None = None
     supports_unique_items: bool = True
     on_unavailable: Callable[[], None] | None = field(default=None, repr=False, compare=False)
 

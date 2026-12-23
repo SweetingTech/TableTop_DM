@@ -140,9 +140,11 @@ def merge_role(s: Data, local: Data, name: str) -> None:
             s.get(k, {}).pop(name, None)
 
 
-def listeners(view: Data) -> dict[str, tuple]:
+def listeners(view: Data, *, travelling: bool = False) -> dict[str, tuple]:
     """Preserve presence, identity, status and audibility, not every footstep."""
     origin = travel_context(view)["position"]
+    job = view["scene"].get("escort") or {}
+    traveller = job.get("traveller_here") if travelling else None
     result = {}
     for row in view["scene"]["surroundings"]:
         if row["reference"] == "self":
@@ -150,8 +152,15 @@ def listeners(view: Data) -> dict[str, tuple]:
         pos = row.get("position")
         location = pos
         if (
-            row.get("name") in CAST
-            and pos
+            pos
+            and (
+                row.get("name") in CAST
+                or (
+                    traveller
+                    and row.get("name") == job.get("traveller")
+                    and all(pos.get(k) == traveller[k] for k in ("x", "y"))
+                )
+            )
             and pos.get("area") == origin.get("area")
             and pos.get("z", 0) == origin.get("z", 0)
             and "x" in pos
@@ -192,10 +201,17 @@ def speech_change(old: Data, now: Data, *, after_step: bool = False) -> str | No
         return "speaker"
     if not same_conversation(old, now):
         return "conversation"
-    audience = listeners(old)
-    if audience != listeners(now):
+    audience = listeners(old, travelling=after_step)
+    if audience != listeners(now, travelling=after_step):
         return "audience"
-    if old["scene"].get("escort") != now["scene"].get("escort"):
+    before = dict(old["scene"].get("escort") or {})
+    after = dict(now["scene"].get("escort") or {})
+    if after_step and before.get("traveller_here") and after.get("traveller_here"):
+        # The social prompt contains no coordinates, assignments or handoffs.
+        # The traveller must still be observed and the job itself unchanged.
+        before.pop("traveller_here")
+        after.pop("traveller_here")
+    if before != after:
         return "escort"
     if old["scene"].get("shipment") != now["scene"].get("shipment"):
         # This contact list uses trade distance. Ignore a change only for
@@ -212,9 +228,7 @@ def speech_change(old: Data, now: Data, *, after_step: bool = False) -> str | No
     if not old.get("speech_actions") or old["speech_actions"] != now.get("speech_actions"):
         return "voice"
     fields = (
-        ("parties", "invitations", "here")
-        if after_step
-        else ("parties", "invitations", "places", "here")
+        ("parties", "invitations") if after_step else ("parties", "invitations", "places", "here")
     )
     if [k for k in old["actions"] if k.startswith("Shipment · ")] != [
         k for k in now["actions"] if k.startswith("Shipment · ")
@@ -1025,10 +1039,17 @@ class WalkingTable(Interactions):
             or not self.slots.acquire(blocking=False)
         ):
             return None
-        context = deepcopy(ctx)
-        context.pop("possible_next_actions", None)
-        context.pop("responsibility", None)
+        # Deliberate from stable personal evidence. Keep precise positions,
+        # gate assignments and route choices in the ordinary action channel.
+        context: Data = {
+            k: deepcopy(ctx[k])
+            for k in ("card", "name", "heard", "your_last_lines", "said_to_you")
+            if k in ctx
+        }
         context.update(
+            companions_in_earshot=sorted(
+                who for who, distance, _ in listeners(view).values() if distance == "in earshot"
+            ),
             discussion="walking",
             goal=(
                 "You are walking toward " + target["name"] + ". You can talk while travelling. "
@@ -1059,19 +1080,17 @@ class WalkingTable(Interactions):
             return None
         oil = s["oil"]
         old = draft.initial
-        a, b = travel_context(old), travel_context(view)
-        traveller = old["scene"].get("escort", {}).get("traveller_here")
-        changed = (
-            not walking
-            or not draft.moved
-            or b["position"] != draft.expected
-            or not any(
-                p["action"] == continuing(view) and all(p[k] == v for k, v in draft.target.items())
-                for p in b["places"]
-            )
-            or (traveller and company_in_reach(a, traveller) != company_in_reach(b, traveller))
-            or speech_change(old, view, after_step=True)
-        )
+        b = travel_context(view)
+        changed = speech_change(old, view, after_step=True)
+        if not draft.moved or b["position"] != draft.expected:
+            changed = "step"
+        elif not changed and not any(
+            p["action"] == continuing(view) and all(p[k] == v for k, v in draft.target.items())
+            for p in b["places"]
+        ):
+            changed = "route"
+        elif not changed and not walking:
+            changed = "pause"
         if not draft.future.done() and not changed:
             return None
         del self.drafts[name]
@@ -1085,6 +1104,7 @@ class WalkingTable(Interactions):
             oil["walking_passed" if result.choice else "walking_unavailable"] = 1
             return None
         if changed:
+            oil["walking_stale_" + changed] = 1
             self.discard_line(s, name)
             return None
         return result
@@ -1159,6 +1179,18 @@ def company_turn(
         # An outstanding commitment always gets a full decision menu.
         ctx.pop("discussion", None)
     trip = continuing(view)
+    if escort and trip and (goal := seat.get("working", {}).get("trip")):
+        # A continuing flag is not consent to another place. Keys may rotate
+        # freely, but a different landmark needs a new decision.
+        if (
+            goal["area"] != ctx["position"].get("area")
+            or goal["z"] != ctx["position"].get("z", 0)
+            or not any(
+                p["action"] == trip and all(p[k] == goal[k] for k in ("name", "x", "y"))
+                for p in ctx["places"]
+            )
+        ):
+            trip = None
     outward = departure(ctx, trip) if escort and trip else None
     confirmed_exit = seat.pop("confirmed_exit", None)
     if outward:
@@ -1404,8 +1436,17 @@ def company_turn(
                     oil["trip_confirmation_needed"] = 1
             if "follow_up" in seat:
                 track_promise(seat, oil, s["turn"])
+            elif remark and "unconfirmed_trip" not in seat.get("working", {}):
+                # Preserve permission to continue an existing trip only. The
+                # next private read must still confirm it and check interruptions.
+                seat["travelling"] = True
+                seat["trip_revision"] = view.get("speech_revision")
         elif walking:
             oil["continued"] = 1
+            if draft and draft.future.done():
+                # A completed thought should not spend another second in the
+                # queue. Never wait for a slow model or poll a pending draft.
+                return Result(s, 0.05)
         return Result(s, 1.0, reflected=closing and action == "say")
 
 

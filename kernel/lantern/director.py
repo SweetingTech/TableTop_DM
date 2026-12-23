@@ -141,7 +141,12 @@ def propose(
             "Distinguish firsthand evidence from a report. Avoid repeating completed work. "
             "To stay silent choose action PASS with empty text. Never speak the action label."
         )
-        if context.get("job", {}).get("stage") not in ("safe", "withdrawn"):
+        if context["discussion"] == "walking":
+            guide += (
+                " Keep this a personal exchange. Don't report positions, arrival or coverage, "
+                "assign duties, make a new commitment or change your trip while chatting."
+            )
+        elif context.get("job", {}).get("stage") not in ("safe", "withdrawn"):
             guide += " Share a discovery, propose a meeting point or ask whether a role is covered."
         if context.get("question_for_you"):
             guide += (
@@ -353,7 +358,9 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-29"
+        prompt="lantern-30"
+        if context.get("discussion") == "walking" or context.get("job", {}).get("traveller")
+        else "lantern-29"
         if context.get("places") or context.get("unknown_destination")
         else "lantern-27"
         if context.get("job", {}).get("traveller")
@@ -364,8 +371,8 @@ def choose(
         else "lantern-25"
         if context.get("possible_next_actions")
         else "lantern-26",
-        policy="escort-11"
-        if context.get("job", {}).get("traveller")
+        policy="escort-12"
+        if context.get("discussion") == "walking" or context.get("job", {}).get("traveller")
         else "shipment-11"
         if "journey_memory" in context
         else "outing-6",

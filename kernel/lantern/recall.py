@@ -105,6 +105,33 @@ def for_model(ctx: Data) -> Data:
     return scene
 
 
+def remember_crossings(ctx: Data, seat: Data) -> None:
+    """Keep actual stops across loss of sight, new work and changes of leg."""
+    pos = ctx["position"]
+    trail = seat.setdefault("working", {}).setdefault("stops", [])
+    level = [pos.get("area"), pos.get("z", 0)]
+    if trail and trail[-1][:2] != level:
+        trail.clear()
+    if len(ctx["here"]) == 1:
+        stop = [*level, pos["x"], pos["y"], ctx["here"][0]]
+        if not trail or trail[-1] != stop:
+            trail.append(stop)
+            del trail[:-8]
+    if len(trail) < 3 or trail[-3] != trail[-1]:
+        return
+    for p in ctx["places"]:
+        if [*level, p["x"], p["y"], p["name"]] != trail[-2]:
+            continue
+        if p["action"] == ctx["suggested_route"] or p.get("toward_waypoint"):
+            continue
+        p["repeat_crossing"] = True
+        ctx["journey_memory"]["recent_stops"] = [s[-1] for s in trail]
+        ctx["goal"] += (
+            f" You already went from {trail[-1][-1]} to {p['name']} and back. "
+            "Check what changed and where you want to go before repeating that trip."
+        )
+
+
 def orient(ctx: Data, seat: Data, closing: bool, options: list[str]) -> None:
     """Compare reached places with the current leg. Route keys change between observations."""
     job = ctx["job"]
@@ -177,7 +204,7 @@ def reconsider_return(seat: Data, ctx: Data, action: str) -> bool:
     if seat.pop("route_check", None):
         return False
     place = next((p for p in ctx["places"] if p["action"] == action), None)
-    if place and place.get("retrace"):
+    if place and (place.get("retrace") or place.get("repeat_crossing")):
         back = place["name"]
     elif action in ctx["journey_memory"].get("away_over_old_ground", []):
         back = action

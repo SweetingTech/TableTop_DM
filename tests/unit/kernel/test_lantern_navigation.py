@@ -11,6 +11,7 @@ from kernel.lantern.director import propose
 from kernel.lantern.intent import offer_follow_up, player_operation, reconsider, retain_follow_up
 from kernel.lantern.memory import observe_memory
 from kernel.lantern.navigation import bearing, named_menu, recheck_heading
+from kernel.lantern.recall import reconsider_return
 from tests.unit.kernel.test_lantern_decisions import quay, seat, think
 
 pytestmark = pytest.mark.unit
@@ -28,6 +29,37 @@ def crossing():
     scene["destinations"][1]["name"] = "Harbor Forge"
     scene["heard_speech"] = []
     return v
+
+
+def test_repeated_crossing_survives_separation_and_rekey_but_stays_optional():
+    player = {}
+    view = crossing()
+    scene = view["scene"]
+    here, forge = scene["destinations"]
+    here.update(name="East Causeway", y=0, here=True)
+    escort_plan(view, player, "Lark", False)
+    scene["escort"].pop("stage")
+    scene["escort"].pop("traveller_here")
+    scene["surroundings"][0]["position"].update(x=forge["x"], y=forge["y"])
+    forge.update(here=True, steps=[])
+    here.update(here=False, steps=["Try to take one step north"])
+    escort_plan(view, player, "Lark", False)
+    back = crossing()
+    back["scene"]["destinations"][0].update(name="East Causeway", y=0, here=True)
+    back["scene"]["destinations"][1]["key"] = "new"
+    back["scene"]["escort"]["stage"] = "crossing"
+    ctx, opts, _ = escort_plan(back, player, "Lark", False)
+    assert ctx["journey_memory"]["recent_stops"] == [
+        "East Causeway",
+        "Harbor Forge",
+        "East Causeway",
+    ]
+    assert "GO new" in opts and reconsider_return(player, ctx, "GO new")
+    ctx, opts, _ = escort_plan(back, player, "Lark", False)
+    assert "GO new" in opts and not reconsider_return(player, ctx, "GO new")
+    back["scene"]["escort"]["route"][-1] = "Harbor Forge"
+    ctx, _, _ = escort_plan(back, player, "Lark", False)
+    assert "recent_stops" not in ctx["journey_memory"]
 
 
 def client_reply(**reply):
