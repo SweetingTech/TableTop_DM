@@ -68,6 +68,19 @@ queue delay, inference, observation, dispatch and submission. The host also coun
 optional exchanges, speech choices, discarded drafts, committed lines and
 avoided observation requests.
 
+In the two hosted missions, the scene reader checks controller due times
+for all seats in the same run-scoped snapshot as body readiness. A short
+world recovery no longer erases the worker's scheduling delay. Witness
+projection, authorization and action eligibility still gate the actual turn.
+The host releases a voice reservation as soon as a player chooses a silent
+action. A local counter invalidates a potential speaker's view if another
+hosted line landed during observation. It carries no content. Only a new
+observation can establish what that player heard. Once the escort ends,
+a change of volunteer coverage alone cannot invalidate a closing remark.
+The private seat checkpoint holds one outstanding plan and the latest 64
+resolved plans. Only aggregate counters enter the director's timing review.
+No player's plan is supplied to another player's model.
+
 The escort DM uses the extra worker while the seats continue. The director
 discards a late announcement when its speaker or milestone is no longer
 eligible. Attendance affects how long the traveller waits. Each player's

@@ -84,6 +84,18 @@ remembers it only after a matching speech receipt and checks it again against
 a fresh private view. An interruption, missing choice, changed health, new
 conversation or ambiguous route returns the decision to that actor.
 
+In hosted escort and shipment turns, the automatic attempt is single use.
+A failed observation or deliberation can preserve a reminder. If the actor
+selects the same action again, the host counts it only after an exact
+receipt. A route must still match a unique landmark and coordinates.
+A changed leg or missing action retires the old plan. Uncertain dispatch
+ends the attempt without a replay. The host's outcome log is diagnostic
+and confers no permission to change the simulation.
+
+For an individual movement step, a change of turn alone permits revalidation
+only if the complete private scene, action list and available direction
+still match. The kernel checks the new turn before accepting the step.
+
 The escort uses a run-scoped private projection. `tabletop.convoy.open`
 binds a traveller, challenger, route and invited company. A controlled
 participant uses `tabletop.convoy.act` for a personal choice. Guard and scout

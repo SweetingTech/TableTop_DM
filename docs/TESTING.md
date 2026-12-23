@@ -123,8 +123,13 @@ The [fresh escort run with private intentions](verification/last-lantern/2026-12
 includes the observed timing, fallback behavior, brief losses of contact
 and a breakdown of uncommitted speech.
 
-Exercise the escort and turn recovery with
-`uv run pytest tests/unit/kernel/test_convoy.py tests/unit/kernel/test_lantern_coordination.py`.
+Exercise the escort and turn recovery from the repository root with
+`uv run python -m pytest tests/unit/kernel/test_convoy.py tests/unit/kernel/test_lantern_coordination.py tests/unit/kernel/test_lantern_commitments.py`.
+The commitment cases interrupt a speaker, fail a provider, reload a seat
+and check fresh choices, uncertain delivery, route rebinding, nearby speech
+and independent readiness. In a [watched run](verification/last-lantern/2026-12-23-commitments.md),
+include open plans when reconciling offers, compare stale drafts per speech
+choice, and report scheduler delay separately from session length.
 Include `tests/integration/test_lantern_convoy.py` in the PostgreSQL lane.
 Also run `tests/integration/test_four_witnesses.py` for independent delivery
 before publication and recovery after a crash, and

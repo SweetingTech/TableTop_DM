@@ -52,6 +52,12 @@ and visible work. Watch for someone staying with Elara, checking for
 relief or choosing to leave. A volunteer reaching the quay alone cannot
 finish her journey.
 
+On the escort and The Missing Shipment, a hosted player can pair a remark
+with one available next action. If another player speaks first, the original
+speaker can reconsider on a fresh view. Watch the separate action in the
+feed to see what happened. The [follow-up review](docs/verification/last-lantern/2026-12-23-commitments.md)
+explains what the host can verify.
+
 The director uses your [OpenRouter settings](docs/OPERATIONS.md#openrouter-defaults-and-artwork)
 automatically. Choose **Use six different models** for a mixed party or
 **Rules for everyone** to play without API charges.

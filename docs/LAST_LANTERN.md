@@ -207,9 +207,10 @@ the director can drop the request. A changed scene can invalidate a draft
 without closing the question. Witness replies still use the adventure's
 available facts and lines.
 
-When two optional exchanges would involve the same companions, the second
-speaker listens first and observes again. After four seconds of waiting, a
-character can take an ordinary action on a fresh view. Disjoint groups can
+When a nearby player is drafting a line, a companion with other actions
+can still act or wait. That turn leaves the conversation open. A direct
+reply or closing remark can wait up to four seconds for the speaker,
+then request a fresh observation. Disjoint groups can
 talk at the same time. Walking within normal earshot can preserve a draft
 when the audience, speech, danger and relevant facts stay the same. A new
 voice or a departing listener can require another decision. Every submission
@@ -219,16 +220,24 @@ own reach and eligibility checks. At supper each character can respond or
 decline, then rest while the others finish. A closing remark cannot schedule
 a second action after that character's final turn.
 
+Choosing a silent action frees the conversation before that action waits
+for a shared tile or another player. Two rejected unsolicited drafts give
+the player an ordinary turn before another exchange. The topic remains
+open as long as it is relevant. After the escort ends, companions no
+longer need to arrange a handoff. Audience and speech checks still apply.
+Private timings separate `recovery_wait` for seat readiness from
+`scheduler_wait` for work that can run.
+
 For diagnostics, the private session save counts stale drafts
 (`speech_stale`, `dm_stale`), failed routes during conversation
 (`speech_provider_failures`, `dm_provider_failures`) and deliberate silence
 (`speech_passed`, `dm_wait`) separately. These count attempts and decisions.
 Several drafts can belong to one question.
 
-For new shipment sessions, reconcile `speech_chosen` with the sum of
+For new escort and shipment sessions, reconcile `speech_chosen` with the sum of
 `speech_committed`, `speech_stale`, `speech_repeat`, `speech_invalid`,
 `speech_projection`, `speech_rejected`, `speech_mismatch`,
-`speech_uncertain` and `speech_cancelled`. A projection wait means the
+`speech_obsolete`, `speech_uncertain` and `speech_cancelled`. A projection wait means the
 observation never caught up. An unexpected receipt or transport failure
 doesn't authorize replay. A missing acknowledgement alone cannot establish
 whether the game applied an action. The private counters record no drafts.
@@ -246,6 +255,20 @@ interrupt a commitment. Check the ledger for the separate action before
 counting a result. For example, helpers need to deal with the scavengers
 before they can steady the cart and refit its wheel. These shipment steps
 use prerequisites. The scenario does not call for a die roll at each step.
+
+In the private save, `promised` counts accepted lines with a legal follow-up.
+`fulfilled` adds `promise_direct` and `promise_reselected`. A route counts at
+the first accepted step toward the selected landmark. A negotiation counts
+at the accepted attempt, even when the roll fails. Check the ledger for
+arrival or success. The older counter counted only immediate execution.
+
+Each player's `promise_history` retains up to 64 resolutions. A seat-local
+serial and host turn numbers link an offer to its outcome. The host can
+record a different choice, waiting, lost eligibility, changed circumstances
+or an unconfirmed submission. A still-open plan remains under `follow_up`
+or `reviewing`. Keep these files private. The
+[watched comparison](verification/last-lantern/2026-12-23-commitments.md)
+shows how to interpret the older totals.
 
 ## Unattended exploration
 

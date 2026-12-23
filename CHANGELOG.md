@@ -1,5 +1,12 @@
 # Changelog
 
+- The escort and shipment now keep a private record of what happened to
+  each recent commitment. A player can choose the same action again after
+  an interruption, change plans or wait. Only a matching receipt counts.
+- Nearby players can take other actions while someone drafts speech. The
+  host checks controller cooldowns alongside world readiness before polling
+  players. This uses the existing database and private save format.
+
 - Hosted escort volunteers remember their own plans through pauses and
   changes of scene. They can reconsider a handoff if companions move,
   compare spoken offers with witnessed work and choose to go their own way.
