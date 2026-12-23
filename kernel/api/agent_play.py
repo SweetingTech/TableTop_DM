@@ -310,13 +310,27 @@ class AgentPlay:
             }
             # Use only the observer's validated, masked speech. An unidentified
             # voice cannot be resolved by looking up a canonical entity.
-            scene["heard_speech"] = [
-                {"speaker": names.get(str(payload["speaker_entity_id"]), "Unknown"), "text": text}
+            heard = [
+                (
+                    item.observation_id,
+                    {
+                        "speaker": names.get(str(payload["speaker_entity_id"]), "Unknown"),
+                        "text": text,
+                    },
+                )
                 for item in context.observations
                 if (payload := item.perceived_payload).get("speaker_entity_id")
                 and isinstance(text := payload.get("text"), str)
                 and fiction(text)
             ][-16:]
+            scene["heard_speech"] = [line for _, line in heard]
+            # Bind an occurrence to this observer. Two identical warnings are
+            # different events. Do not send observation IDs to peers or models.
+            speech_revision = (
+                {"speech_revision": stable_hash([str(scope.entity_id), str(heard[-1][0])])}
+                if heard
+                else {}
+            )
             if scene.get("identity"):
                 scene["identity"].pop("secrets", None)
             card = self.decisions.cards.get_character(resolved.binding.character_id)
@@ -357,6 +371,7 @@ class AgentPlay:
                     "scope": scope.model_dump(mode="json"),
                     "controller": state.decision_key,
                     "binding": str(resolved.binding.binding_id),
+                    **speech_revision,
                     "scene": scene,
                     "actions": [a.model_dump(mode="json") for a in context.actions],
                 }
@@ -365,6 +380,7 @@ class AgentPlay:
                 resolved,
                 {
                     "turn": turn,
+                    **speech_revision,
                     "scene": scene,
                     "actions": [a.action for a in context.actions],
                     "speech_actions": [

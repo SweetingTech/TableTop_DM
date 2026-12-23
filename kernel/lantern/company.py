@@ -42,7 +42,7 @@ from kernel.lantern.intent import (
     retain_follow_up,
     track_promise,
 )
-from kernel.lantern.recall import focus, reconsider_return, remember_reply
+from kernel.lantern.recall import departure, focus, reconsider_return, remember_reply
 from kernel.lantern.records import Scene
 from kernel.lantern.replay import Ledger
 from kernel.lantern.scenes import Interactions, resources
@@ -161,6 +161,18 @@ def listeners(view: Data) -> dict[str, tuple]:
     return result
 
 
+def same_conversation(old: Data, now: Data) -> bool:
+    """Only a proven expiry of the oldest lines can be ignored."""
+    previous = old["scene"].get("heard_speech", [])
+    current = now["scene"].get("heard_speech", [])
+    revision = old.get("speech_revision")
+    if revision != now.get("speech_revision"):
+        return False
+    if current == previous:
+        return True
+    return bool(revision and current and current == previous[-len(current) :])
+
+
 def speech_change(old: Data, now: Data) -> str | None:
     """Classify the first safety check that requires a new decision."""
     a, b = travel_context(old), travel_context(now)
@@ -176,7 +188,7 @@ def speech_change(old: Data, now: Data) -> str | None:
         or a["health"] != b["health"]
     ):
         return "speaker"
-    if old["scene"].get("heard_speech") != now["scene"].get("heard_speech"):
+    if not same_conversation(old, now):
         return "conversation"
     audience = listeners(old)
     if audience != listeners(now):
@@ -219,7 +231,7 @@ def step_evidence(view: Data, origin: Data, choice: str) -> Data:
     evidence = {
         k: v
         for k, v in scene.items()
-        if k not in ("experiences", "memories", "beliefs", "surroundings")
+        if k not in ("experiences", "memories", "beliefs", "surroundings", "heard_speech")
     }
     bodies = []
     for row in scene["surroundings"]:
@@ -278,7 +290,7 @@ def review_choice(old: Data, now: Data, choice: str) -> tuple[str | None, str]:
         or a["witnessed_attacks_on_companions"] != b["witnessed_attacks_on_companions"]
     ):
         return None, "danger"
-    if a["heard"] != b["heard"]:
+    if not same_conversation(old, now):
         return None, "conversation"
     for job_type in ("shipment", "escort"):
         if old["scene"].get(job_type) != now["scene"].get(job_type):
@@ -429,7 +441,13 @@ def execute(
         seat.pop("leg", None)
     if choice[0] == "say":
         s["oil"]["speech_committed"] = s["oil"].get("speech_committed", 0) + 1
-    seat["travelling"] = bool(op.get("destination"))
+    seat["travelling"] = bool(op.get("destination")) and not (
+        choice[0] == "say" and view["scene"].get("escort")
+    )
+    if seat["travelling"] and view["scene"].get("escort"):
+        seat["trip_revision"] = view.get("speech_revision")
+    else:
+        seat.pop("trip_revision", None)
     if op["action"].startswith("Try to take one step "):
         pos = travel_context(view)["position"]
         seat["footprints"] = [*seat.get("footprints", []), [pos["x"], pos["y"]]][-32:]
@@ -474,6 +492,11 @@ def dispatch(
                 record_stale(oil, kind, reason)
                 return False
             accepted = execute(s, api, name, fresh, (confirmed, words), stop)
+            if accepted and prior["scene"].get("heard_speech") != fresh["scene"].get(
+                "heard_speech"
+            ):
+                key = "expired_history_" + kind
+                oil[key] = oil.get(key, 0) + 1
             if accepted and reason == "independent":
                 oil["independent_steps"] = oil.get("independent_steps", 0) + 1
             if accepted and action == "say" and fresh["turn"] != prior["turn"]:
@@ -962,8 +985,28 @@ def company_turn(
     if welcome and not oil["paid"]:
         view["overheard_lead"] = ledger.heard_lead(name, welcome[0], CULVERT)
     escort = s.get("phase") == "Escort"
+    if (
+        escort
+        and seat.get("travelling")
+        and (
+            oil["paid"]
+            or "trip_revision" not in seat
+            or seat["trip_revision"] != view.get("speech_revision")
+        )
+    ):
+        # New speech, including a repeated warning, interrupts automatic
+        # travel. A renewed GO remains a decision for this player.
+        seat.pop("travelling", None)
+        seat.pop("act_next", None)
+        oil["trip_rechecks"] = 1
     planner = escort_plan if escort else plan
     ctx, opts, default = planner(view, seat, name, oil["paid"])
+    previous_exit = seat.get("departure") if escort else None
+    if previous_exit and ctx["job"].get("at_gathering"):
+        ctx["goal"] += (
+            f" You considered leaving for {previous_exit['target']}. Check the current "
+            "situation. Choose the same trip to leave, stay, or change your plan."
+        )
     if escort and seat.pop("recheck_company", False):
         ctx["goal"] += " Check who is beside you and what is already settled before speaking."
     if "heard" in ctx:
@@ -975,10 +1018,15 @@ def company_turn(
         # An outstanding commitment always gets a full decision menu.
         ctx.pop("discussion", None)
     trip = continuing(view)
+    outward = departure(ctx, trip) if escort and trip else None
+    confirmed_exit = seat.pop("confirmed_exit", None)
+    if outward:
+        outward.pop("origin")
     walking = (
         trip
         and trip in opts
         and seat.get("travelling")
+        and (not outward or outward == confirmed_exit)
         and not blocked
         and not ctx.get("question_for_you")
         and not (escort and (ctx.get("discussion") or ctx["job"].get("stage") == "standoff"))
@@ -1029,6 +1077,7 @@ def company_turn(
         elif walking and trip:
             action, words = trip, ""
         elif opts == ["WAIT"]:
+            seat.pop("departure", None)
             return Result(s, 4, resting=True)
         else:
             seat.pop("travelling", None)
@@ -1044,6 +1093,14 @@ def company_turn(
                     opts = ["say", "PASS"]
                 elif "say" in opts:
                     oil["speech_mixed_offered"] = 1
+                if escort and seat.get("revisit_exchange") and "say" in opts:
+                    # Keep the opportunity, never the uncommitted words.
+                    ctx["goal"] += (
+                        " The situation changed before you spoke. Check who is here and "
+                        "what you heard most recently. Decide whether you still have "
+                        "something to say."
+                    )
+                    oil["speech_reoffered"] = 1
                 query = focus(ctx, seat)
                 if welcome and (
                     ctx.get("asked_by") or ctx.get("journey_memory", {}).get("stage") == "search"
@@ -1058,6 +1115,12 @@ def company_turn(
             if not intent.choice or (stop.is_set() and intent.choice[0] != "say"):
                 return Result(s, 1.0)
             action, words = intent.choice
+            if escort:
+                seat.pop("departure", None)
+                if oil.get("speech_reoffered"):
+                    seat.pop("revisit_exchange", None)
+                    if action != "say":
+                        oil["speech_reconsidered_silent"] = 1
             if action == "say" and not ctx.get("discussion"):
                 oil["speech_mixed_chosen"] = 1
             decided_at = intent.done
@@ -1077,7 +1140,14 @@ def company_turn(
             seat.pop("act_next", None)
             resolve_promise(seat, oil, s["turn"], "chose_wait")
             return Result(s, 5, resting=True, reflected=closing)
-        if not walking and s["models"][name] != "rules" and reconsider_return(seat, ctx, action):
+        leaving = departure(ctx, action) if escort and not walking else None
+        if leaving and s["models"][name] != "rules":
+            if leaving != previous_exit:
+                seat["departure"] = leaving
+                oil["departure_checks"] = 1
+                return Result(s, 0.05)
+            seat.pop("route_check", None)
+        elif not walking and s["models"][name] != "rules" and reconsider_return(seat, ctx, action):
             oil["route_checks"] = 1
             return Result(s, 0.05)
         with selected_action(oil, action, stop):
@@ -1087,6 +1157,8 @@ def company_turn(
                 s, api, name, view, action, words, stop, interactions, since, decided_at
             )
         if not accepted:
+            if escort and action == "say" and oil.get("speech_stale"):
+                seat["revisit_exchange"] = True
             if "reviewing" in seat:
                 seat["reviewing"].setdefault("reason", "changed_before_submit")
             # Yield one turn after two unsuccessful unsolicited drafts. A
@@ -1103,8 +1175,14 @@ def company_turn(
                 if attempts[topic] >= 2:
                     seat["defer_discussion"] = True
                     attempts.pop(topic)
-            return Result(s, 0.25)
+            return Result(s, 0.05 if escort and action == "say" else 0.25)
         remember_intention(seat, ctx)
+        if leaving:
+            oil["departures_confirmed"] = 1
+            if action.startswith("GO "):
+                seat["confirmed_exit"] = {k: v for k, v in leaving.items() if k != "origin"}
+        elif walking and outward:
+            seat["confirmed_exit"] = outward
         if "reviewing" in seat:
             outcome = (
                 "direct"
@@ -1113,6 +1191,8 @@ def company_turn(
             )
             resolve_promise(seat, oil, s["turn"], outcome)
         if action == "say":
+            if oil.get("speech_reoffered"):
+                oil["speech_reconsidered_delivered"] = 1
             interactions.spoke(audience)
             remember_reply(seat, ctx, words)
             finish_exchange(seat, ctx)

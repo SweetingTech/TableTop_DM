@@ -230,6 +230,7 @@ def advance_topic(ctx: Data, seat: Data, stage: str) -> None:
             seat["exchange_start"] = list(seat.get("answered", []))
             seat["line_start"] = list(seat.get("recent_lines", []))
             seat.pop("travelling", None)
+            ctx["current_trip"] = None
         seat["escort_stage"] = stage
     seat.update(escort_window=window, expired_prefix=expired)
     ctx["heard"] = ctx["heard"][expired:]
@@ -245,6 +246,15 @@ def escort_plan(
     for field in ("your_tasks", "opportunities", "nearby_offers"):
         ctx.pop(field, None)
     stage = job.get("stage", "separated")
+    # Losing sight cannot undo a resolution this player already observed.
+    # Do not reconstruct the traveller's current position or other witnesses.
+    if stage == "separated" and seat.get("escort_stage") in ("safe", "withdrawn"):
+        stage = job["stage"] = seat["escort_stage"]
+    if stage != "separated" and seat.get("escort_stage") != (
+        "muster" if job.get("mustering") else stage
+    ):
+        seat.pop("revisit_exchange", None)
+        seat.pop("departure", None)
     advance_topic(ctx, seat, "muster" if job.get("mustering") else stage)
     if job.get("traveller_here"):
         seat["last_sighting"] = dict(position=job["traveller_here"], stage=stage)
@@ -297,9 +307,6 @@ def escort_plan(
             )
             + f"The final meeting point is {destination}. Allow others to catch up."
         ),
-        "safe": f"The traveller has arrived safely. The final gathering is at {destination}. "
-        "If you are already there, you may WAIT for companions or speak to those present.",
-        "withdrawn": f"The retreat is over. The meeting point is {start}.",
         "lost": "The escort has failed.",
         "surrendered": "The company surrendered.",
         "declined": "The invitation has closed.",
@@ -327,15 +334,30 @@ def escort_plan(
                 if row["name"] in CAST
                 and row["position"].get("z", 0) == ctx["position"].get("z", 0)
             }
-            if distance:
+            if distance > 1:
                 goal += (
                     f" You are still {distance} steps from {target}. You can join the others "
                     "or go your own way. Speak from your actual position."
                 )
             else:
-                goal += f" You are at {target}. Check who is beside you before naming arrivals."
+                where = "one step from" if distance else "at"
+                goal += (
+                    f" You are {where} {target}. Check who is beside you before naming arrivals."
+                )
     if closing:
         goal = "The outing is ending. Reflect only on what you know from here."
+    if stage in ("safe", "withdrawn") and (
+        job.get("gathering", {}).get("your_distance", 2) <= 1 or target in ctx["here"]
+    ):
+        job["at_gathering"] = True
+        goal += (
+            " You are within the gathering area. WAIT lets you stay with the others. "
+            "Travel is optional and may take you away from them."
+        )
+        # No outstanding direction is implied by reaching a destination.
+        route = None
+        options.remove("WAIT")
+        options.insert(0, "WAIT")
     if stage in ("crossing", "safe", "returning", "withdrawn"):
         job["settled"] = (
             "The company chose retreat."

@@ -186,3 +186,29 @@ def reconsider_return(seat: Data, ctx: Data, action: str) -> bool:
     pos = ctx["position"]
     seat["route_check"] = dict(origin=[pos["x"], pos["y"]], place=back)
     return True
+
+
+def departure(ctx: Data, action: str) -> Data | None:
+    """Identify an outward choice at a completed gathering, independent of route keys."""
+    if not ctx.get("job", {}).get("at_gathering") or ctx.get("danger"):
+        return None
+    origin = ctx["position"]
+    meeting = ctx["job"].get("traveller_here") or origin
+    if action.startswith("GO "):
+        place = next((p for p in ctx["places"] if p["action"] == action), None)
+        if not place:
+            return None
+        name, x, y = place["name"], place["x"], place["y"]
+    elif action.startswith("MOVE "):
+        dx, dy = {
+            "MOVE north": (0, -1),
+            "MOVE south": (0, 1),
+            "MOVE west": (-1, 0),
+            "MOVE east": (1, 0),
+        }[action]
+        name, x, y = action, origin["x"] + dx, origin["y"] + dy
+    else:
+        return None
+    if abs(x - meeting["x"]) + abs(y - meeting["y"]) <= 1:
+        return None
+    return dict(origin=origin, target=name, x=x, y=y, stage=ctx["journey_memory"]["stage"])

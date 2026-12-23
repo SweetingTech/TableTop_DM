@@ -255,6 +255,7 @@ def test_peer_conversation_survives_restart_and_retry(
     first_menu = call(client, opener, observe)
     before = call(client, listener, observe)
     assert first_menu["scene"]["heard_speech"] == []
+    assert "speech_revision" not in before
     question = normal_speech(first_menu, "Have you seen Mira tonight?")
     receipt = call(client, opener, question)
     assert receipt["accepted"]
@@ -284,6 +285,11 @@ def test_peer_conversation_survives_restart_and_retry(
     restarted = create_app(artifact_root=tmp_path).test_client()
     assert call(restarted, opener, question) == receipt
     other_menu = call(restarted, listener, observe)
+    revision = other_menu["speech_revision"]
+    assert len(revision) == 64 and "speech_revision" not in other_menu["scene"]
+    assert call(client, listener, observe)["speech_revision"] == revision
+    witness_revision = call(restarted, witness, observe)["speech_revision"]
+    assert witness_revision != revision
     heard = other_menu["scene"]["heard_speech"]
     assert [(row["speaker"], row["text"]) for row in heard] == [(card["name"], question["text"])]
     reply = normal_speech(other_menu, "She is over by the hearth.")
@@ -293,7 +299,9 @@ def test_peer_conversation_survives_restart_and_retry(
     answered = call(restarted, opener, observe)["scene"]["heard_speech"]
     assert answered[-1]["text"] == reply["text"]
     assert answered[-1]["speaker"] == second[2]["name"]
-    overheard = call(restarted, witness, observe)["scene"]["heard_speech"]
+    later = call(restarted, witness, observe)
+    assert later["speech_revision"] != witness_revision
+    overheard = later["scene"]["heard_speech"]
     assert [row["text"] for row in overheard] == [question["text"], reply["text"]]
 
 
