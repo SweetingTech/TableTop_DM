@@ -138,6 +138,12 @@ that read must still stop the original action. In a live game,
 compare both [refusal rates and delivered dialogue](verification/last-lantern/2026-12-23-freshness.md).
 Include the ordinary menus in which speech remained available, then
 compare the roster and dialogue with the committed ledger.
+Run `uv run python -m pytest tests/unit/kernel/test_lantern_decisions.py`
+to exercise old speech leaving the history, repeated warnings, optional
+replies, gathering, deliberate departures and interrupted trips. In
+`tests/integration/test_agent_play.py`, check the same observer before
+and after restarting the application, different observers of one line
+and the same observer after another utterance.
 Include `tests/integration/test_lantern_convoy.py` in the PostgreSQL lane.
 Also run `tests/integration/test_four_witnesses.py` for independent delivery
 before publication and recovery after a crash, and

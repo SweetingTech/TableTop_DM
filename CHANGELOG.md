@@ -1,5 +1,13 @@
 # Changelog
 
+- The escort host lets characters stay at a completed gathering or choose
+  to leave on a fresh observation. Quiet turns retain the current goal.
+  Losing sight of the traveller preserves a previously witnessed ending.
+- An optional observer-specific speech revision distinguishes a repeated
+  warning from old dialogue leaving the observation window. A changed
+  conversation can interrupt a trip and prompt a fresh decision. No
+  migration or new capability is required.
+
 - Players can consider talking while a companion decides whether to move.
   A dedicated exchange keeps the floor and overlapping lines still require
   a fresh observation before delivery. Waiting after a remark leaves room

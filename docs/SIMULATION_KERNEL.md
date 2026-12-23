@@ -84,6 +84,14 @@ remembers it only after a matching speech receipt and checks it again against
 a fresh private view. An interruption, missing choice, changed health, new
 conversation or ambiguous route returns the decision to that actor.
 
+For a changed turn, the host tolerates the disappearance of older speech
+only if the remaining nonempty sequence is an unchanged suffix and the
+peer still identifies the same latest occurrence. Changed attribution,
+a new occurrence, danger, a changed audience or a possible handoff can
+invalidate the decision. Menus without a revision use exact comparison.
+The peer still authenticates the controller and rebuilds the current turn.
+These checks never extend a hearing grant.
+
 In hosted escort and shipment turns, the automatic attempt is single use.
 A failed observation or deliberation can preserve a reminder. If the actor
 selects the same action again, the host counts it only after an exact

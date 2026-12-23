@@ -122,6 +122,7 @@ def retain_follow_up(seat: Data, view: Data, context: Data, words: str) -> None:
         name=view["scene"]["identity"]["name"],
         position=current["position"],
         health=current["health"],
+        speech_revision=view.get("speech_revision"),
         words=words,
         heard=[line for line in current["heard"] if line.get("speaker") != context["name"]],
     )
@@ -216,6 +217,21 @@ def reconsider(
         plan["reason"] = "condition"
     elif others and others != plan["heard"][-len(others) :]:
         plan["reason"] = "conversation"
+    elif (
+        ctx["heard"]
+        and ctx["heard"][-1].get("speaker") != plan["name"]
+        and view.get("speech_revision") != plan.get("speech_revision")
+    ):
+        # The speaker's own announcement is expected. Another occurrence
+        # of the very same warning from a companion is new information.
+        plan["reason"] = "conversation"
+    elif choice.startswith("GO ") and (
+        context.get("job", {}).get("at_gathering")
+        or context.get("journey_memory", {}).get("stage") == "closed"
+    ):
+        # An earlier promise is still visible. The player must decide whether
+        # to begin a new trip after reaching the meeting or entering closing.
+        plan["reason"] = "arrival"
     elif (
         choice.startswith("GO ")
         and "responsibility" in context

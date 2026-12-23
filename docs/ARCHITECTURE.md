@@ -85,6 +85,20 @@ The private seat checkpoint holds one outstanding plan and the latest 64
 resolved plans. Only aggregate counters enter the director's timing review.
 No player's plan is supplied to another player's model.
 
+The peer includes a digest of the observer and latest eligible speech
+observation in the turn calculation. The host can distinguish a new
+occurrence from older lines falling out of a bounded window. The digest
+stays outside the fiction passed to the model. A stale speech draft may
+leave a private reminder to reconsider the exchange. Its text is never
+replayed or remembered as delivered.
+
+The hosted escort separates travel from arriving. A player who observed
+a safe arrival or retreat keeps that outcome across loss of sight. Only
+current perception supplies companion positions. When a route would take
+a gathered player away, the host presents the destination for a fresh
+choice. A confirmed trip can continue through the boundary with the same
+target. Other seats keep acting while the player chooses.
+
 The escort DM uses the extra worker while the seats continue. The director
 discards a late announcement when its speaker or milestone is no longer
 eligible. Attendance affects how long the traveller waits. Each player's

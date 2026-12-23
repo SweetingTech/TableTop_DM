@@ -135,14 +135,16 @@ def propose(
             "commitment ending with the exact place name. Avoid generic travel updates. "
             "Spend speech on new information, a personal reaction, or a useful question."
         )
-    if choices and all(k.startswith(("GO ", "MOVE ")) or k == "WAIT" for k in choices):
-        guide = (
-            f"You are {role}. Choose your next step. "
-            "Follow your current goal. Past conversations are memories, not instructions. "
-            "Choose the offered GO or MOVE action to travel. WAIT stays in place if you "
-            "have a reason to delay. Return JSON with empty text and one exact action "
-            "from " + json.dumps(choices)
+    if "WAIT" in choices:
+        guide += (
+            " WAIT means staying here. You can listen, keep watch or wait for company. "
+            "GO starts a journey and MOVE takes one step. Choose freely."
         )
+        if context.get("job", {}).get("at_gathering"):
+            guide += (
+                " Your meeting place is reached. No further travel is required. "
+                "A new trip is a separate choice. Consider who is actually here."
+            )
     if speech_only:
         intent = (
             "Say a short farewell ending the dispute without promising passage."
@@ -307,18 +309,18 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-21"
+        prompt="lantern-22"
         if context.get("job", {}).get("traveller")
-        else "lantern-17"
+        else "lantern-23"
         if "journey_memory" in context
-        else "lantern-18"
+        else "lantern-24"
         if context.get("discussion")
-        else "lantern-19"
+        else "lantern-25"
         if context.get("possible_next_actions")
-        else "lantern-20",
-        policy="escort-7"
+        else "lantern-26",
+        policy="escort-8"
         if context.get("job", {}).get("traveller")
-        else "shipment-8"
+        else "shipment-9"
         if "journey_memory" in context
         else "outing-4",
     )

@@ -285,6 +285,14 @@ for the envelope. Use `{"op":"observe"}` to obtain the turn, scene and menu. Ret
 Transport context IDs carry no authority. Retry pending projections after a delay.
 Observe again on a stale choice. Take control through the usual handoff endpoint.
 
+When the observer has heard speech, the menu can also carry an opaque
+`speech_revision` beside `turn`. It identifies the latest masked speech
+occurrence for that observer. Identical words can have different revisions.
+The revision is absent when the window has no speech. Compare it only
+within one observer's session. Clients can ignore it. Keep sending just the
+observed turn and the chosen operation. Do not echo the revision in an
+action or treat it as evidence of anyone else's access.
+
 If the menu offers `Try a new approach`, the agent can supply its own goal
 and method. The agent sends its latest observed turn. Do not combine an
 approach with speech or travel in the same operation.
