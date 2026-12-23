@@ -98,6 +98,17 @@ def observe_memory(seat: Data, view: Data, ctx: Data, options: list[str], *, clo
     working = seat.setdefault("working", {})
     local = [p for p in known if p["area"] == pos.get("area") and p["z"] == pos.get("z", 0)]
     rows = view["scene"].get("destinations", [])
+    if check := working.get("heading_check"):
+        matches_heading = [r for r in rows if r["name"] == check["place"]]
+        if (
+            not closing
+            and pos == check["origin"]
+            and len(matches_heading) == 1
+            and [matches_heading[0]["x"], matches_heading[0]["y"]] == check["target"]
+        ):
+            ctx["heading_check"] = check
+        else:
+            working.pop("heading_check")
     names = Counter(r["name"] for r in rows)
     for r in rows:
         fact = _place(pos, r)

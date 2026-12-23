@@ -10,7 +10,7 @@ from kernel.lantern.coordination import escort_plan
 from kernel.lantern.director import propose
 from kernel.lantern.intent import offer_follow_up, player_operation, reconsider, retain_follow_up
 from kernel.lantern.memory import observe_memory
-from kernel.lantern.navigation import named_menu
+from kernel.lantern.navigation import bearing, named_menu, recheck_heading
 from tests.unit.kernel.test_lantern_decisions import quay, seat, think
 
 pytestmark = pytest.mark.unit
@@ -179,3 +179,56 @@ def test_unfamiliar_stop_can_use_contact_but_not_invent_coordinates():
     view["scene"]["surroundings"][0]["position"]["area"] = "other city"
     assert "contact_bearing" not in observe()
     assert "East Causeway" not in {p["name"] for p in player["long_term"]["places"]}
+
+
+def test_recorded_wrong_bearing_gives_speaker_a_fresh_choice(monkeypatch):
+    view = quay(y=0)
+    scene = view["scene"]
+    scene["destinations"][0]["name"] = "Wardens' Quay"
+    scene["destinations"][0]["steps"] = ["Try to take one step south"]
+    scene["escort"]["route"][-1] = "Wardens' Quay"
+    view["actions"].append("Try to take one step south")
+    player = seat()
+    line = "I’ll head north to Wardens’ Quay."
+    oil, acts = think(monkeypatch, player, view, Mock(return_value=("say", line)))
+    assert not acts and oil["speech_heading"] == 1
+    assert "recent_lines" not in player and "follow_up" not in player
+    assert "trip" not in player["working"]
+    player = json.loads(json.dumps(player))
+    pick = Mock(return_value=("GO home", ""))
+    oil, acts = think(monkeypatch, player, view, pick)
+    ctx = pick.call_args.args[2]
+    assert ctx["heading_check"]["actual"] == ["south"]
+    display, _, _ = named_menu(ctx, pick.call_args.args[3])
+    assert display["places"][0]["bearing"] == ["south"]
+    assert acts[0]["action"].endswith("south") and acts[0]["destination"] == "home"
+    assert "heading_check" not in player["working"]
+
+
+@pytest.mark.parametrize(
+    ("dx", "dy", "axes"),
+    [(0, -1, ["north"]), (2, 0, ["east"]), (-2, 1, ["south", "west"]), (0, 0, [])],
+)
+def test_map_axes_are_relative_to_the_speaker(dx, dy, axes):
+    assert bearing(dict(x=9, y=2), dict(x=9 + dx, y=2 + dy)) == axes
+
+
+def test_heading_check_is_scoped_and_a_speaker_can_choose_a_detour_or_bluff():
+    view = crossing()
+    view["scene"]["destinations"][1].update(x=2, y=0)
+    player = {}
+    for line in (
+        "I'll head west to Harbor Forge.",
+        "I'll head east to the forge via Market Arch.",
+        "I'll head east to a hidden location.",
+        "Serev said he'll head east to Harbor Forge.",
+        "Should I head east to Harbor Forge?",
+    ):
+        assert not recheck_heading(view, player, line)
+    line = "I'll go east to Harbor Forge."
+    assert recheck_heading(view, player, line)
+    assert not recheck_heading(view, player, line)
+    view["scene"]["destinations"].clear()
+    ctx, choices, _ = escort_plan(view, player, "Lark", False)
+    observe_memory(player, view, ctx, choices, closing=False)
+    assert "heading_check" not in ctx and "heading_check" not in player["working"]

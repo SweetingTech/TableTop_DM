@@ -92,6 +92,7 @@ def player_operation(
 def remember(seat: Data, payload: Data) -> None:
     """Update only after this seat's matching turn was accepted."""
     seat.get("working", {}).pop("unconfirmed_trip", None)
+    seat.get("working", {}).pop("heading_check", None)
     if words := payload.get("text"):
         seat["recent_lines"] = [*seat.get("recent_lines", []), words][-5:]
         seat["act_next"] = True

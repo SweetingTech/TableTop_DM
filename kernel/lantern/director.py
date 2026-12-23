@@ -27,7 +27,7 @@ from kernel.lantern.intent import (
     retain_follow_up,
 )
 from kernel.lantern.memory import accepted_trip, bind, observe_memory
-from kernel.lantern.navigation import named_menu
+from kernel.lantern.navigation import named_menu, recheck_heading
 from kernel.lantern.recall import for_model
 from kernel.lantern.records import Scene
 from kernel.lantern.replay import Ledger
@@ -70,7 +70,14 @@ def propose(
     if route_keys:
         guide += (
             " GO travels to the named place. Check its name against your own plan. "
+            "Bearing lists the directions from here, not a guaranteed path. "
+            "North decreases y, south increases y, east increases x and west decreases x. "
             "If you cannot see a route, do not substitute another place for it."
+        )
+    if "heading_check" in scene:
+        guide += (
+            " Your unspoken draft used a different compass direction from the observed "
+            "bearing. Check heading_check.actual. Choose what you intend to say or do."
         )
     if "unconfirmed_trip" in scene:
         guide += (
@@ -346,7 +353,7 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-28"
+        prompt="lantern-29"
         if context.get("places") or context.get("unknown_destination")
         else "lantern-27"
         if context.get("job", {}).get("traveller")
@@ -357,11 +364,11 @@ def choose(
         else "lantern-25"
         if context.get("possible_next_actions")
         else "lantern-26",
-        policy="escort-10"
+        policy="escort-11"
         if context.get("job", {}).get("traveller")
-        else "shipment-10"
+        else "shipment-11"
         if "journey_memory" in context
-        else "outing-5",
+        else "outing-6",
     )
     return decision
 
@@ -750,6 +757,8 @@ def turn(
                 ),
             )
         action, words = choose(s, name, context, options, default, models)
+    if exploring and action == "say" and recheck_heading(view, seat, words):
+        return False
     payload = player_operation(
         view,
         seat,
