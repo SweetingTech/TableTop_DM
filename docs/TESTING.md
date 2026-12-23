@@ -130,6 +130,14 @@ and check fresh choices, uncertain delivery, route rebinding, nearby speech
 and independent readiness. In a [watched run](verification/last-lantern/2026-12-23-commitments.md),
 include open plans when reconciling offers, compare stale drafts per speech
 choice, and report scheduler delay separately from session length.
+Run `uv run python -m pytest tests/unit/kernel/test_lantern_freshness.py`
+for concurrent mixed menus, a protected reply, a distant companion's
+movement, changes of coverage and a newly occupied tile. A blocked
+speech read must leave the listener free to act. A newer warning during
+that read must still stop the original action. In a live game,
+compare both [refusal rates and delivered dialogue](verification/last-lantern/2026-12-23-freshness.md).
+Include the ordinary menus in which speech remained available, then
+compare the roster and dialogue with the committed ledger.
 Include `tests/integration/test_lantern_convoy.py` in the PostgreSQL lane.
 Also run `tests/integration/test_four_witnesses.py` for independent delivery
 before publication and recovery after a crash, and

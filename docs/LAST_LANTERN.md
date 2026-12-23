@@ -207,7 +207,7 @@ the director can drop the request. A changed scene can invalidate a draft
 without closing the question. Witness replies still use the adventure's
 available facts and lines.
 
-When a nearby player is drafting a line, a companion with other actions
+When someone has a dedicated exchange, a companion with other actions
 can still act or wait. That turn leaves the conversation open. A direct
 reply or closing remark can wait up to four seconds for the speaker,
 then request a fresh observation. Disjoint groups can
@@ -220,8 +220,10 @@ own reach and eligibility checks. At supper each character can respond or
 decline, then rest while the others finish. A closing remark cannot schedule
 a second action after that character's final turn.
 
-Choosing a silent action frees the conversation before that action waits
-for a shared tile or another player. Two rejected unsolicited drafts give
+Ordinary menus let several players consider speaking at once. The host
+orders their actual lines and rechecks for new speech or a changed audience.
+A player who deliberately waits after speaking can answer a new question.
+Two rejected unsolicited drafts give
 the player an ordinary turn before another exchange. The topic remains
 open as long as it is relevant. After the escort ends, companions no
 longer need to arrange a handoff. Audience and speech checks still apply.
@@ -233,6 +235,34 @@ For diagnostics, the private session save counts stale drafts
 (`speech_provider_failures`, `dm_provider_failures`) and deliberate silence
 (`speech_passed`, `dm_wait`) separately. These count attempts and decisions.
 Several drafts can belong to one question.
+
+At the final gathering an AI player who sees the traveller receives
+their own distance and those of visible companions on the same level.
+Each player decides whether to join or leave. The host rejects a generated
+line that repeats the literal DM control `STAND_DOWN`. A player may still
+ask someone to stand down.
+
+For a new table, compare `dispatch_step`, `dispatch_route`, `dispatch_work`
+and `dispatch_speech` with their respective refusals. The sum of
+`discard_<kind>_<reason>` for physical actions plus `speech_stale` equals
+`stale`. Each reason identifies the first failed check. A single new
+turn can invalidate several proposals. `independent_steps` counts accepted
+steps that survived a changed view using the escort checks.
+
+The escort host checks a known change to a shared resource before
+reserving it. A stale draft can then retire without blocking listeners.
+`preflight_stale` is a subset of the refusals above. The private
+`preflight` timing is also part of observation time. `interaction_wait`
+includes zero waits for early refusals. Compare end-to-end `dispatch`
+for choices with model decisions, including that advance check. The
+peer still rebuilds the current scene and authorizes each submission.
+
+`speech_offered` counts dedicated windows. `speech_mixed_offered` counts
+ordinary decisions where the player could also speak. `speech_mixed_chosen`
+counts speech choices from those menus. `parallel_actions` counts a
+deferred speaking opportunity where other choices remained available.
+See the [comparison](verification/last-lantern/2026-12-23-freshness.md)
+for denominators and limits of the older saves.
 
 For new escort and shipment sessions, reconcile `speech_chosen` with the sum of
 `speech_committed`, `speech_stale`, `speech_repeat`, `speech_invalid`,

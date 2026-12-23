@@ -58,6 +58,11 @@ speaker can reconsider on a fresh view. Watch the separate action in the
 feed to see what happened. The [follow-up review](docs/verification/last-lantern/2026-12-23-commitments.md)
 explains what the host can verify.
 
+Nearby players can weigh speech and movement at the same time. Actual
+lines still take turns when listeners overlap. A distant companion walking
+can leave an escort's own single step valid. See the
+[six-player comparison](docs/verification/last-lantern/2026-12-23-freshness.md).
+
 The director uses your [OpenRouter settings](docs/OPERATIONS.md#openrouter-defaults-and-artwork)
 automatically. Choose **Use six different models** for a mixed party or
 **Rules for everyone** to play without API charges.

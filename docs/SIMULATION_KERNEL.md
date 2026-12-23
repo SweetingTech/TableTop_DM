@@ -92,9 +92,15 @@ A changed leg or missing action retires the old plan. Uncertain dispatch
 ends the attempt without a replay. The host's outcome log is diagnostic
 and confers no permission to change the simulation.
 
-For an individual movement step, a change of turn alone permits revalidation
-only if the complete private scene, action list and available direction
-still match. The kernel checks the new turn before accepting the step.
+An individual step can survive a changed turn when its private scene and
+menu match. On a noncombat escort leg, a distant companion can also move
+without cancelling that step. The host compares the observed bodies and
+their status, origin, intended tile and adjacent squares, audibility,
+escort state, coverage, threats and dialogue. The same direction must
+remain available. Rolling experiences, memories and beliefs are outside
+that step comparison. They remain in the underlying observation. A route
+must still lead to the same visible goal via the same reserved first step.
+The kernel checks the fresh authorized turn before accepting the step.
 
 The escort uses a run-scoped private projection. `tabletop.convoy.open`
 binds a traveller, challenger, route and invited company. A controlled
