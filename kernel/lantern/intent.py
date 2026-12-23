@@ -47,7 +47,13 @@ def commitment(view: Data, words: str) -> str | None:
 
 
 def player_operation(
-    view: Data, seat: Data, action: str, words: str, *, exploring: bool
+    view: Data,
+    seat: Data,
+    action: str,
+    words: str,
+    *,
+    exploring: bool,
+    selected_next: str | None = None,
 ) -> dict[str, str] | None:
     """An explicit GO is sufficient to walk, but only matching words can announce it."""
     if action == "WAIT":
@@ -63,10 +69,13 @@ def player_operation(
         if repeated(words, recent):
             seat["act_next"] = True
             return None
-        if exploring and (route := commitment(view, words)):
-            # A deliberate speech turn must not turn into movement even on a
-            # previously interrupted trip. Bind only this observation's key.
-            return {**operation(view, "say", words), "destination": route.removeprefix("GO ")}
+        # The generic operation may attach a route to declarative speech.
+        # Hosted outings schedule their own follow-up after the receipt.
+        payload = operation(view, "say", words)
+        payload.pop("destination", None)
+        if exploring and (route := commitment(view, words)) and selected_next in (None, route):
+            payload["destination"] = route.removeprefix("GO ")
+        return payload
     elif action.startswith("GO "):
         if not (
             exploring
@@ -82,6 +91,7 @@ def player_operation(
 
 def remember(seat: Data, payload: Data) -> None:
     """Update only after this seat's matching turn was accepted."""
+    seat.get("working", {}).pop("unconfirmed_trip", None)
     if words := payload.get("text"):
         seat["recent_lines"] = [*seat.get("recent_lines", []), words][-5:]
         seat["act_next"] = True
@@ -102,6 +112,13 @@ def offer_follow_up(context: Data, choices: list[str]) -> None:
         ]
 
 
+def _recheck_trip(seat: Data, words: str) -> None:
+    """Keep the speaker's own words for reflection. Never carry the suspect action."""
+    seat.setdefault("working", {})["unconfirmed_trip"] = words
+    seat.pop("travelling", None)
+    seat.pop("act_next", None)
+
+
 def retain_follow_up(seat: Data, view: Data, context: Data, words: str) -> None:
     """Called only after an exact speech receipt. Never interpret third-party prose."""
     choice = context.get("selected_next")
@@ -111,6 +128,11 @@ def retain_follow_up(seat: Data, view: Data, context: Data, words: str) -> None:
     if choice not in travel_choices(view) or current["danger"]:
         return
     declared = commitment(view, words)
+    # An unrecognized line (including a group suggestion or an unseen place)
+    # gives no evidence that the player intended this particular journey.
+    if choice.startswith("GO ") and declared != choice:
+        _recheck_trip(seat, words)
+        return
     if declared and declared != choice:
         return
     goal = next((r for r in current["places"] if r["action"] == choice), None)
@@ -198,6 +220,13 @@ def reconsider(
             retire("route_changed")
             return None
         choice = matches[0]
+        # Recheck older checkpoints too. A route number can now mean another
+        # landmark, so compare against the rebound choice on this observation.
+        if commitment(view, plan.get("words", "")) != choice:
+            _recheck_trip(seat, plan.get("words", ""))
+            context["unconfirmed_trip"] = plan.get("words", "")
+            retire("unconfirmed_destination")
+            return None
     if choice not in choices or choice not in travel_choices(view):
         retire("unavailable")
         return None

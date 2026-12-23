@@ -400,7 +400,7 @@ def execute(
         seat["recheck_company"] = True
         seat["defer_discussion"] = True
         return False
-    op = player_operation(view, seat, *choice, exploring=True)
+    op = player_operation(view, seat, *choice, exploring=choice[0] != "say")
     if not op:
         if choice[0] == "say":
             s["oil"]["speech_repeat"] = s["oil"].get("speech_repeat", 0) + 1
@@ -1169,6 +1169,7 @@ def company_turn(
         # reconsider once at the boundary. The same route remains available.
         and ("responsibility" not in ctx or ctx.get("escort_distance", 3) < 2)
         and "prior_promise" not in ctx
+        and "unconfirmed_trip" not in ctx
     )
     road = interactions if escort and isinstance(interactions, WalkingTable) else None
     remark = (
@@ -1293,6 +1294,7 @@ def company_turn(
             finish_exchange(seat, ctx)
             return Result(s, 0.05, reflected=closing)
         if action == "END TRIP":
+            seat["working"].pop("unconfirmed_trip", None)
             seat["working"].pop("trip", None)
             seat["working"].pop("diversion", None)
             seat.pop("travelling", None)
@@ -1302,6 +1304,7 @@ def company_turn(
             return Result(s, 1)
         if action == "WAIT":
             remember_intention(seat, ctx)
+            seat.get("working", {}).pop("unconfirmed_trip", None)
             # A deliberate wait satisfies the quiet turn after speaking.
             # Otherwise a waiting player could never answer a new question.
             seat.pop("act_next", None)
@@ -1389,6 +1392,8 @@ def company_turn(
             finish_exchange(seat, ctx)
             if not closing:
                 retain_follow_up(seat, view, ctx, words)
+                if "unconfirmed_trip" in seat.get("working", {}):
+                    oil["trip_confirmation_needed"] = 1
             if "follow_up" in seat:
                 track_promise(seat, oil, s["turn"])
         elif walking:
