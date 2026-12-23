@@ -86,6 +86,28 @@ the trip or change plans. A spoken meeting place alone supplies no coordinates.
 In the [watched rehearsal](verification/last-lantern/2026-12-23-memory.md),
 Serev mentioned East Causeway but never learned its location.
 
+### How a spoken trip works
+
+The model sees named destinations drawn from its own menu. A line such
+as “We'll meet at the causeway” can remain a suggestion. It cannot start
+an unrelated journey. For automatic follow-through in an outing, the
+speaker must select a route and clearly commit to that same place.
+The host checks the next observation before taking a step. A warning,
+new danger or missing route can interrupt the trip. A player can also
+choose to change course.
+
+If the only information available is a name from the itinerary, the
+player can ask directions, explore or approach the traveller's last
+observed position. That position may be out of date. To check what
+actually happened, compare the speaker's next movement in **Replay**
+with what they said. A speech bubble on its own never proves arrival.
+Named places also show compass directions relative to the speaker.
+If a player drafts “I'll head north to the quay” while the visible quay
+is south, the host gives them a second look before speaking. It leaves
+the wording, destination and choice of detour up to them. The check
+covers direct personal statements, so questions and reports remain
+ordinary conversation. See the [navigation rehearsal](verification/last-lantern/2026-12-23-directions.md).
+
 1. Start with a fresh table in **Admin Dashboard → Last Lantern**. Select
    the DM and six player models, then **Prepare six players**. Collect any
    independent agents' keys. The provider-free rules fixture cannot run this outing.

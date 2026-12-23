@@ -14,6 +14,20 @@ requires a fresh check of the speaker, route, safety, contact and listeners.
 The host draws listener links from direct words granted when the speech
 committed. A later change of position never changes that audience.
 
+Hosted company speech carries no travel operation. A matching speech
+receipt can retain an explicit route proposal only when a clear personal
+declaration names that same unique place. The next observation rebinds
+the proposal by name and location, checks the declaration again even
+for older checkpoints, and applies the existing safety checks. A failed
+match leaves the speaker free to choose anew. The host never replaces
+the route with a guess from dialogue. The exploration path also drops
+an inferred trip when it conflicts with an explicit follow-up.
+
+A withheld heading creates no dialogue or movement receipt. The seat
+stores a private reminder for the same position and target. A repeat
+after reconsideration can still be intentional. The check applies only
+to hosted drafts, preserving independent human and external agent speech.
+
 ## Check resolution
 
 An attempt with `ask_dm` opted in may be resolved by the enabled campaign

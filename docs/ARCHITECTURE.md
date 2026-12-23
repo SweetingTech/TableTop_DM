@@ -15,6 +15,20 @@ advances. The seat worker checks the fresh observation before submitting
 speech. Drafts stay in process and expire when their circumstances change.
 The host chat map reads event-time listeners independently of this memory.
 
+The hosted model sees route names through a reversible menu built for
+one observation. The adapter translates only structured choices and
+retains the peer's original keys for validation. Names shared by multiple
+places receive coordinates and a disambiguator if needed. Text from
+other speakers is never translated into an action. When an itinerary
+names an unseen stop, the traveller's last personal sighting can suggest
+contact steps on the same level. It supplies no coordinates for the stop.
+
+The host computes compass components from the character's coordinates.
+These describe relative location. Reachability still comes from the
+current legal action menu. A conflicting personal heading for a unique
+visible place prompts a second look. The reminder expires on departure,
+loss of visibility, a changed target or a new decision.
+
 ## General checks
 
 The live campaign operator visits pending opt-in attempts on the canonical

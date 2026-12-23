@@ -2,6 +2,17 @@
 
 ## Personal memory and chat map
 
+For [spoken trip regressions](verification/last-lantern/2026-12-23-directions.md),
+run `uv run pytest tests/unit/kernel/test_lantern_navigation.py tests/unit/kernel/test_lantern_commitments.py tests/unit/kernel/test_lantern_decisions.py`.
+Check the model's displayed names and the submitted peer keys separately.
+For CPU comparisons, finish the test suite first, verify retired stacks
+are stopped and sample only the active escort window. Keep system-wide
+CPU and the game process measurement separate.
+Include the case where a speaker at (5, 0) says north to a quay at
+(5, 4). The first draft must yield a private check for south. Verify
+that the player still has to choose a legal step, and that losing sight
+of the landmark clears the reminder.
+
 Run `uv run pytest tests/unit/kernel/test_lantern_memory.py tests/unit/kernel/test_lantern_ledger.py`
 and the frontend tests. The concurrency test holds a provider response open
 across two moves, then checks submission against the new position. Changed
