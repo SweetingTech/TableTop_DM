@@ -259,6 +259,9 @@ def test_peer_control_and_retry(tmp_path, monkeypatch):
     peer = app.test_client()
     card = peer.get(CARD, headers={"Host": "other.example"}).get_json()
     assert card["supportedInterfaces"][0]["url"] == ORIGIN + "/a2a"
+    assert card["securitySchemes"] == {"bearer": {"httpAuthSecurityScheme": {"scheme": "Bearer"}}}
+    assert card["securityRequirements"] == [{"schemes": {"bearer": {"list": []}}}]
+    assert "security" not in card
     admin, player, character, path, run, target, base = setup_scene(app)
     game = player.get("/api/v2/games?view=player").get_json()["items"][0]
     seat = admin, player, character, game, path, run, None
