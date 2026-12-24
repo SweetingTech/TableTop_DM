@@ -2,6 +2,7 @@
 
 import json
 import os
+from datetime import UTC, datetime
 from threading import Event
 from unittest.mock import Mock
 from urllib.error import HTTPError
@@ -338,10 +339,20 @@ def home_scene():
     return Scene(players, moves, [], {}, 20, None, "LIVE", "LIVE", False)
 
 
-def test_continue_never_overwrites_or_forks_a_finished_session(monkeypatch, tmp_path):
+@pytest.mark.parametrize("freeze", [False, True])
+def test_continue_never_overwrites_or_forks_a_finished_session(monkeypatch, tmp_path, freeze):
     app, admin, world = configure_table(monkeypatch, tmp_path)
     _, dm = account(app, admin, world, ["DM"])
     _, stranger = account(app, admin, world, ["DM"])
+    if freeze:
+        instant = datetime.now(UTC)
+
+        class StillClock(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return instant.astimezone(tz)
+
+        monkeypatch.setattr("domains.tabletop.portal.datetime", StillClock)
     game = dm.post(
         "/api/v2/dm/games", json={"world_id": world, "name": "Test", "status": "LIVE"}
     ).get_json()
@@ -362,7 +373,21 @@ def test_continue_never_overwrites_or_forks_a_finished_session(monkeypatch, tmp_
     other = root + "/" + second["session_id"]
     assert dm.post(other + "/finish", json={}).status_code == 200
     assert dm.post(path + "/continue", json={}).status_code >= 400
-    assert dm.post(other + "/continue", json={}).get_json()["status"] == "LIVE"
+    third = dm.post(other + "/continue", json={}).get_json()
+    assert third["status"] == "LIVE"
+    if freeze:
+        assert first["started_at"] == second["started_at"] == third["started_at"]
+        latest = root + "/" + third["session_id"]
+        assert dm.post(latest + "/finish", json={}).status_code == 200
+        fourth = dm.post(latest + "/continue", json={}).get_json()
+        assert fourth["status"] == "LIVE"
+        latest = root + "/" + fourth["session_id"]
+        assert dm.post(latest + "/finish", json={}).status_code == 200
+        unrelated = dm.post(root, json={"title": "Other", "status": "LIVE"}).get_json()
+        assert unrelated["started_at"] == fourth["started_at"]
+        other = root + "/" + unrelated["session_id"]
+        assert dm.patch(other, json={"status": "COMPLETED"}).status_code == 200
+        assert dm.post(latest + "/continue", json={}).status_code >= 400
 
 
 def test_all_six_fresh_moves_required_before_finish(table):

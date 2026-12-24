@@ -1230,9 +1230,26 @@ class TabletopPortalService:
                 ):
                     return current
                 raise ValueError("that continuation is no longer live")
+            # A coarse system clock can give a continuation and its parent
+            # the same start time. Only a proven chain of finished parents
+            # resolves a tie. Unrelated ties and later starts still block.
+            parents = {
+                uuid.uuid5(s.session_id, "ttdm:continuation"): s.session_id
+                for s in sessions.values()
+                if s.status == "COMPLETED" and s.ended_at and s.started_at == prior.started_at
+            }
+            lineage = {session_id}
+            child = session_id
+            while child in parents and parents[child] not in lineage:
+                child = parents[child]
+                lineage.add(child)
             if game.status != "LOBBY" or any(
-                s.session_id != session_id
-                and (s.status == "LIVE" or (s.started_at and s.started_at >= prior.started_at))
+                s.status == "LIVE"
+                or (
+                    s.started_at
+                    and s.started_at >= prior.started_at
+                    and s.session_id not in lineage
+                )
                 for s in sessions.values()
             ):
                 raise ValueError("continue only the latest finished session in a waiting game")
