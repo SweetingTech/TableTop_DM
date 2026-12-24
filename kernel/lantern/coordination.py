@@ -151,7 +151,7 @@ def obsolete_draft(view: Data, words: str) -> bool:
         and (guest := job.get("traveller_here"))
         and re.match(
             r"^(?:we're all|we are all|everyone is|everyone's) "
-            r"(?:here|gathered|together)(?: now)?[.!—]",
+            r"(?:here|gathered|together)(?: now)?(?: at [^.!?—,]+)?[.!—]",
             line,
         )
     ):

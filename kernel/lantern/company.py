@@ -1336,17 +1336,19 @@ def company_turn(
         option not in ("say", "WAIT") for option in opts
     )
     with ExitStack() as voice:
-        floor = voice.enter_context(
-            interactions.discussion(
-                audience, stop, optional=optional, mixed=not ctx.get("discussion")
+        # The discussion floor schedules *deliberation*. A walking speaker
+        # has already chosen their words. Someone else composing a line
+        # cannot consume that choice. Actual broadcasts still reserve the
+        # audience, check speech_since and validate against a fresh turn.
+        floor = "ready"
+        if not remark:
+            floor = voice.enter_context(
+                interactions.discussion(
+                    audience, stop, optional=optional, mixed=not ctx.get("discussion")
+                )
             )
-        )
         if floor == "occupied":
             oil["parallel_actions"] = 1
-            if remark:
-                oil["walking_deferred"] = 1
-                WalkingTable.discard_line(s, name)
-                remark = None
             ctx.pop("discussion", None)
             opts.remove("say")
         elif floor != "ready":

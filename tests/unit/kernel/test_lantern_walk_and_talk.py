@@ -89,6 +89,22 @@ def test_selected_step_and_speech_require_two_receipts(monkeypatch, action):
         assert "Lark" not in road_table.remarks
 
 
+def test_a_companion_thinking_does_not_consume_a_ready_remark(monkeypatch):
+    player = seat()
+    with ThreadPoolExecutor(1) as pool:
+        gate = company.WalkingTable(pool)
+        think(monkeypatch, player, road(-1), moving_choice(), gate=gate)
+        with gate.discussion({"Lark", "Torren"}, Event()) as floor:
+            assert floor == "ready"
+            counts, acts = think(
+                monkeypatch, player, road(0), Mock(side_effect=AssertionError), gate=gate
+            )
+            assert gate.talking == {"Lark", "Torren"}
+            assert counts["step_speech_committed"] == 1
+            assert len(acts) == 1 and acts[0]["text"] == WORDS
+            assert gate.speech_since("Torren", 0)
+
+
 @pytest.mark.parametrize("flag,words", [(False, WORDS), ("true", WORDS), (True, "x" * 221)])
 def test_extra_text_never_implies_permission(monkeypatch, flag, words):
     with ThreadPoolExecutor(1) as pool:
@@ -167,6 +183,8 @@ def test_a_visible_straggler_prevents_an_unqualified_all_here_claim():
     v = road(4)
     assert obsolete_draft(v, "We're all here now. No need to travel further.")
     assert obsolete_draft(v, "We're all gathered now—she made it.")
+    assert obsolete_draft(v, "We're all here at the Quay—safe and sound.")
+    assert not obsolete_draft(v, "We're all here at the Quay?")
     assert not obsolete_draft(v, "Are we all here?")
     v["scene"]["surroundings"][1]["position"].update(y=4)
     assert not obsolete_draft(v, "We're all here.")
