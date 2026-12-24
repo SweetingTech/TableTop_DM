@@ -1456,7 +1456,11 @@ def create_app(
             return browser_write_boundary()
         configured = os.environ.get("TTDM_OPERATOR_TOKEN", "")
         supplied = request.headers.get("X-TTDM-Operator-Token", "")
-        if configured and supplied and hmac.compare_digest(configured, supplied):
+        if (
+            configured
+            and supplied
+            and hmac.compare_digest(configured.encode("utf-8"), supplied.encode("utf-8"))
+        ):
             g.current_user = identity.bootstrap_admin.model_copy(
                 update={"password_change_required": False}
             )

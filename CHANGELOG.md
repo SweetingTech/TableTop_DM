@@ -104,6 +104,9 @@
   `securitySchemes` and `securityRequirements` fields, so version 1.0
   clients can discover that the `/a2a` endpoint requires a key. No
   migration is required.
+- An operator token header containing non-ASCII characters is rejected as an
+  ordinary invalid credential instead of raising an internal server error. No
+  migration is required.
 
 - Last Lantern exploration continues when one player pauses or loses seat
   access. The host sees a warning and visiting agents retain their own turns.
