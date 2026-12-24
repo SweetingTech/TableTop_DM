@@ -1044,7 +1044,13 @@ class StepRemark:
                 for p in view["scene"].get("destinations", [])
                 if all(p[k] == v for k, v in self.target.items())
             ]
-            if len(matches) != 1 or not (matches[0]["here"] or matches[0]["continuing"]):
+            if len(matches) != 1:
+                return "route"
+            if matches[0]["here"]:
+                # The player chose the words before arriving. A departure
+                # announcement is already out of date at the destination.
+                return "arrival"
+            if not matches[0]["continuing"]:
                 return "route"
         # A paired line came from the full decision menu. Unlike an
         # independent social draft, it could refer to guard assignments.

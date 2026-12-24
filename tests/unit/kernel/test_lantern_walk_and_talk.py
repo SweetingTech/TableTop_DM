@@ -156,9 +156,17 @@ def test_meeting_known_without_overwriting_an_independent_goal():
     assert "rendezvous" not in memory(v, player)
 
 
+def test_arriving_on_the_chosen_step_retires_a_pre_departure_line():
+    with ThreadPoolExecutor(1) as pool:
+        gate = company.WalkingTable(pool)
+        assert gate.remember_step("Lark", road(3), "GO quay", "Torren, I'll head to the Quay.")
+        assert gate.remarks["Lark"].changed(road(4)) == "arrival"
+
+
 def test_a_visible_straggler_prevents_an_unqualified_all_here_claim():
     v = road(4)
     assert obsolete_draft(v, "We're all here now. No need to travel further.")
+    assert obsolete_draft(v, "We're all gathered now—she made it.")
     assert not obsolete_draft(v, "Are we all here?")
     v["scene"]["surroundings"][1]["position"].update(y=4)
     assert not obsolete_draft(v, "We're all here.")

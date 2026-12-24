@@ -149,7 +149,11 @@ def obsolete_draft(view: Data, words: str) -> bool:
     if (
         job.get("stage") in ("safe", "withdrawn")
         and (guest := job.get("traveller_here"))
-        and re.match(r"^(?:we're all|we are all|everyone is|everyone's) here(?: now)?[.!]", line)
+        and re.match(
+            r"^(?:we're all|we are all|everyone is|everyone's) "
+            r"(?:here|gathered|together)(?: now)?[.!—]",
+            line,
+        )
     ):
         evidence = travel_context(view)
         visible = [evidence["position"]] + [
