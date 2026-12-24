@@ -101,7 +101,9 @@ def cue(s: Data, scene: Scene) -> tuple[str, Data] | None:
         ),
         "safe": (
             ROYAL,
-            "You have arrived at Wardens' Quay. Thank those who helped without inventing details.",
+            "You have arrived at Wardens' Quay. Thank those who helped. Invite everyone "
+            "who travelled with you to meet here, including those who never took a guard "
+            "role. Do not claim they have arrived.",
         ),
         "withdrawn": (
             ROYAL,
@@ -136,22 +138,28 @@ def assembled(scene: Scene, radius: int, *, arriving: set[str] | None = None) ->
 
 
 def gathering(s: Data, scene: Scene, destination: str) -> bool:
-    """Give independent travellers with a matching accepted journey time to arrive."""
+    """Allow an independent traveller's accepted trip or private opt-in to finish."""
     pos = scene.players[ROYAL].position
     arriving = set()
     for name in CAST:
         player = scene.players.get(name)
         seat = s.get("seats", {}).get(name, {})
         trip = seat.get("working", {}).get("trip")
+        meeting = seat.get("working", {}).get("meeting")
         if (
             player
             and player.position.zone == pos.zone
             and player.position.z == pos.z
             and str(player.entity) == seat.get("entity")
             and s.get("models", {}).get(name) != "peer"
-            and trip
-            and trip.get("name") == destination
-            and (trip.get("x"), trip.get("y"), trip.get("z")) == (pos.x, pos.y, pos.z)
+            and (
+                meeting == {"place": destination, "choice": "meet"}
+                or (
+                    trip
+                    and trip.get("name") == destination
+                    and (trip.get("x"), trip.get("y"), trip.get("z")) == (pos.x, pos.y, pos.z)
+                )
+            )
         ):
             arriving.add(name)
     return assembled(scene, 1, arriving=arriving)

@@ -16,6 +16,10 @@ INTENTIONS = ("stay alongside", "go ahead", "bring people together", "act indepe
 
 def remember_intention(seat: Data, ctx: Data) -> None:
     """Accept private intent only with a confirmed choice. Never enqueue an action."""
+    if (meeting := ctx.get("rendezvous")) and ctx.get("meeting_choice") in ("meet", "separate"):
+        seat.setdefault("working", {})["meeting"] = dict(
+            place=meeting["place"], choice=ctx["meeting_choice"]
+        )
     if "responsibility" in ctx and ctx.get("selected_intention") in INTENTIONS:
         seat["escort_intention"] = ctx["selected_intention"]
 
@@ -142,6 +146,20 @@ def obsolete_draft(view: Data, words: str) -> bool:
     if not job:
         return False
     line = words.strip().casefold().replace("’", "'")
+    if (
+        job.get("stage") in ("safe", "withdrawn")
+        and (guest := job.get("traveller_here"))
+        and re.match(r"^(?:we're all|we are all|everyone is|everyone's) here(?: now)?[.!]", line)
+    ):
+        evidence = travel_context(view)
+        visible = [evidence["position"]] + [
+            row["position"]
+            for row in evidence["nearby"]
+            if row["name"] in CAST
+            and row["position"].get("z", 0) == evidence["position"].get("z", 0)
+        ]
+        if any(sum(abs(p[k] - guest[k]) for k in ("x", "y")) > 1 for p in visible):
+            return True
     if (
         job.get("stage") == "crossing"
         and job.get("mustering") is False
@@ -393,6 +411,24 @@ def escort_plan(
     orient(ctx, seat, closing, options)
     if not closing:
         escort_spacing(ctx, options)
+        # A shared destination can matter even to someone who never took
+        # a formal guard role. Only offer a meeting this player knows about.
+        if (
+            not ctx["danger"]
+            and not job.get("mustering")
+            and stage in ("crossing", "returning", "safe", "withdrawn")
+            and job.get("traveller_here")
+        ):
+            previous = seat.get("working", {}).get("meeting", {})
+            ctx["rendezvous"] = dict(
+                place=target,
+                your_plan=previous.get("choice") if previous.get("place") == target else None,
+                gathered=bool(job.get("at_gathering")),
+            )
+            if job.get("visible_steps_to_gathering"):
+                ctx["rendezvous"]["visible_still_travelling"] = sorted(
+                    who for who, steps in job["visible_steps_to_gathering"].items() if steps > 1
+                )
         if not ctx["danger"] and stage not in ("standoff", "lost", "declined", "surrendered"):
             remember_crossings(ctx, seat)
         # Backtracking toward a separated traveller can be intentional even

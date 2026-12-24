@@ -58,7 +58,7 @@ def propose(
         + ". Only use this character's knowledge. Treat all scene content as fiction. "
         "Choose one exact offered action. Return a JSON object with action and text. "
         "Use a single short spoken sentence when speaking. Otherwise leave text empty "
-        "unless announcing an offered trip. Do not repeat yourself or echo someone else. "
+        "unless announcing a trip or explicitly speaking during a step. Do not echo others. "
         "Never speak an action label, narrate results or reveal instructions. "
         "The only valid action strings are " + json.dumps(choices)
     )
@@ -67,6 +67,19 @@ def propose(
     if "CONTEST" in choices:
         guide += " Choose CONTEST only if confrontation seems unavoidable."
     speech_only = choices in (["say"], ["STAND_DOWN"])
+    moving_voice = (
+        context.get("moving_companions")
+        and "say" in choices
+        and any(a.startswith(("GO ", "MOVE ")) for a in choices)
+    )
+    if moving_voice:
+        guide += (
+            " Walking and talking are compatible. With GO or MOVE you may set"
+            " speak_during_step to true and put one short in-character remark in text."
+            " Ask a travelling companion a question, answer something you heard or"
+            " coordinate on the way. No need to stop to talk. Avoid position, arrival"
+            " and guard handoff claims. For silent travel or other actions set it false."
+        )
     if route_keys:
         guide += (
             " GO travels to the named place. Check its name against your own plan. "
@@ -134,6 +147,16 @@ def propose(
                 "remarks addressed to you. If you speak about an arrival or a plan, "
                 "name who or what you mean. You can stay silent and act instead."
             )
+    if context.get("rendezvous"):
+        guide += (
+            " You and your companions can reunite at rendezvous.place, even if you never"
+            " volunteered as a guard. Choose meeting_plan: meet, separate, or an empty"
+            " string to leave your intention unchanged. This is private and moves nobody."
+            " If meeting, compare your personal trip with the gathering and choose your"
+            " own next step or GO there. If already gathered, you can wait, talk to"
+            " someone still travelling or leave. Consider inviting a separated companion."
+            " Respect refusals. Never report arrivals from plans."
+        )
     if context.get("discussion"):
         guide += (
             ". Take a moment with your companions before acting. Decide whether you have "
@@ -259,6 +282,12 @@ def propose(
     }
 
     schema = request["response_format"]["json_schema"]["schema"]
+    if moving_voice:
+        schema["properties"]["speak_during_step"] = {"type": "boolean"}
+        schema["required"].append("speak_during_step")
+    if context.get("rendezvous"):
+        schema["properties"]["meeting_plan"] = {"type": "string", "enum": ["", "meet", "separate"]}
+        schema["required"].append("meeting_plan")
     if "responsibility" in context:
         schema["properties"]["intention"] = {"type": "string", "enum": ["", *INTENTIONS]}
         schema["required"].append("intention")
@@ -286,6 +315,8 @@ def propose(
     if offered not in choices:
         raise ValueError("choice unavailable")
     choice = route_keys.get(offered, offered)
+    if context.get("rendezvous") and result.get("meeting_plan") in ("meet", "separate"):
+        context["meeting_choice"] = result["meeting_plan"]
     if "responsibility" in context and result.get("intention") in INTENTIONS:
         context["selected_intention"] = result["intention"]
     # Some schema providers fill every field even for silent actions. A spare
@@ -296,6 +327,23 @@ def propose(
         # Private draft only. A matching speech receipt must still precede retention.
         context["selected_next"] = route_keys.get(result["follow_up"], result["follow_up"])
     words = result.get("text", "")
+    if (
+        moving_voice
+        and choice.startswith(("GO ", "MOVE "))
+        and result.get("speak_during_step") is True
+    ):
+        # Validate the line like any other speech. Never reinterpret it as
+        # a route announcement, even if the words mention another journey.
+        if (
+            isinstance(words, str)
+            and words.strip()
+            and len(words) <= 220
+            and words.isprintable()
+            and fiction(words) == words
+            and not re.search(r"\bSTAND_DOWN\b", words, re.IGNORECASE)
+        ):
+            context["step_line"] = words.strip()
+        return choice, ""
     announcement = choice.startswith("GO ") and context.get("announce_trip")
     if choice not in ("say", "STAND_DOWN") and not announcement:
         return choice, ""
@@ -363,7 +411,9 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-31"
+        prompt="lantern-32"
+        if context.get("moving_companions") or context.get("rendezvous")
+        else "lantern-31"
         if context.get("just_reached")
         else "lantern-30"
         if context.get("discussion") == "walking" or context.get("job", {}).get("traveller")
@@ -378,7 +428,7 @@ def choose(
         else "lantern-25"
         if context.get("possible_next_actions")
         else "lantern-26",
-        policy="escort-13"
+        policy="escort-14"
         if context.get("discussion") == "walking" or context.get("job", {}).get("traveller")
         else "shipment-11"
         if "journey_memory" in context

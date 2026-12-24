@@ -170,6 +170,15 @@ def observe_memory(seat: Data, view: Data, ctx: Data, options: list[str], *, clo
         ctx["personal_destination"] = plan["name"]
     if ctx.get("danger") or stage in {"standoff", "lost", "declined", "surrendered"}:
         return
+    if (meeting := ctx.get("rendezvous")) and not meeting["gathered"]:
+        # An old personal trip must not be the only set of directions in
+        # the menu. A known meeting point is an option, never a command.
+        spots = [p for p in local if p["name"] == meeting["place"]]
+        if len(spots) == 1 and names[meeting["place"]] <= 1:
+            meeting["steps_away"] = _distance(pos, spots[0])
+            meeting["closer_steps"] = _closer(pos, spots[0], options)
+        if plan and plan["name"] != meeting["place"]:
+            meeting["different_personal_trip"] = plan["name"]
     target = plan["name"] if plan else ctx.get("destination")
     if not target or (not plan and job.get("at_gathering")):
         return
