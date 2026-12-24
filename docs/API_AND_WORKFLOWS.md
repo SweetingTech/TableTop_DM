@@ -215,6 +215,9 @@ Pause active play first. A successful load leaves the director stopped.
 management access to that game. It appends one live session to a waiting game
 after the most recent played session has finished. A retry returns the existing
 live successor. It cannot reopen an older ending or replace another live session.
+If the system clock gives successive sessions identical start times,
+the host follows their recorded continuation IDs. An unrelated tied
+session still prevents automatic continuation.
 The predecessor's dates and notes remain unchanged.
 
 ## AI providers
@@ -928,6 +931,20 @@ Local automation may send `X-TTDM-Operator-Token` with the value configured in
 `TTDM_OPERATOR_TOKEN`. The operator token is a machine-level compatibility boundary, not a user
 account and not a substitute for player/DM role assignment. Requests without a cookie or token
 are accepted only under the fail-closed loopback Host/Origin policy.
+
+In reference mode without an operator token, a request carrying a
+`ttdm_session` cookie uses normal session validation and the signed-in
+account's permissions. Invalid operator headers, including non-ASCII
+values, do not grant privileged access. The A2A agent card advertises
+Bearer authentication using `httpAuthSecurityScheme` and `securityRequirements`.
+
+In a peer observation, a row in `scene.surroundings` can include
+`landmark: true` when that observer can classify the object as a landmark.
+An absent flag does not establish what an unidentified presence is.
+The top-level `speech_references` map lets a director compare identified
+people when scene ordinals change. Its opaque values are specific to
+the observer, binding, run and perceived name. They do not identify
+anonymous figures or serve as action targets.
 
 ## Roles and authorization
 

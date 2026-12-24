@@ -1,5 +1,15 @@
 # Changelog
 
+- Continuing a finished game works when the system clock gave its parent
+  the same start time. An unrelated session with that timestamp still
+  blocks continuation.
+
+- Hosted players on an escort can choose a remark alongside a move.
+  The game checks the listeners again after the step and records speech
+  separately. Players can remember a plan to reunite or stay apart.
+  The gathering window includes independent players who chose to meet.
+  No migration is required.
+
 - Last Lantern keeps an accepted journey through casual conversation and
   checks for repeated journeys even after a player loses sight of the
   traveller. The mixed preset now offers Nemotron 3.5 Lightning for Serev.

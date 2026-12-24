@@ -662,6 +662,14 @@ automation and test clients.
 
 ## Health and readiness
 
+A stalled Qdrant readiness request reports the dependency as unavailable
+in the readiness response. Check its service before restarting the table.
+For local playtest cleanup, identify the retired Compose projects by
+project label and check their container states, image names and mounts.
+Remove only confirmed retired containers, unused test networks and old
+application image tags. Keep the regular install, saved volumes, book
+libraries and private replay folders.
+
 `GET /healthz` checks only that the HTTP process can respond. `GET /readyz` verifies configured
 dependencies and returns `503` if any required check fails.
 

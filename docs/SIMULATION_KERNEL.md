@@ -145,6 +145,13 @@ that step comparison. They remain in the underlying observation. A route
 must still lead to the same visible goal via the same reserved first step.
 The kernel checks the fresh authorized turn before accepting the step.
 
+The hosted escort's optional `speak_during_step` field only supplies a
+draft. A step and a remark require separate authorized submissions and
+receipts. A rejected step cannot release the line. A rejected remark
+leaves the step intact. The optional `meeting_plan` belongs to personal
+working memory. Neither a meeting choice nor an invitation moves a body,
+adds a guard or proves arrival.
+
 The escort uses a run-scoped private projection. `tabletop.convoy.open`
 binds a traveller, challenger, route and invited company. A controlled
 participant uses `tabletop.convoy.act` for a personal choice. Guard and scout

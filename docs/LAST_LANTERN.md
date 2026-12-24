@@ -122,6 +122,20 @@ remark valid. A new warning, a different audience or a lost route requires
 another choice. The speaker retains a valid journey through a casual remark.
 An escort handoff still needs the full current picture.
 
+When choosing a move, hosted players can also volunteer a short line
+with that choice. The step goes first. A fresh view must confirm the
+step, listeners and situation within eight seconds for the line to be
+eligible. Arriving on that first step retires a route's draft so the
+speaker can reconsider it. Only accepted speech appears in the transcript. A player can
+walk silently or decide to speak later.
+
+During a quiet crossing or after arrival, a player who sees the traveller
+can choose to meet up or stay apart. The meeting point and a personal
+destination can differ. A player can see nearby companions still on the
+way and can invite them. Each player chooses their own route. The closing
+window can allow up to 90 active seconds for arrivals. A successful escort
+can still end with a scattered party.
+
 Each seat keeps up to eight stops in working memory for this outing.
 Returning to the same spot after a detour can prompt one more look before
 repeating the trip, even across a break in contact. The player can confirm

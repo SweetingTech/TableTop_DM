@@ -85,6 +85,12 @@ repeating the same trip between landmarks, they get a reminder of the
 stops they actually reached and can still turn back. See the
 [six-player retest](docs/verification/last-lantern/2026-12-23-speech.md).
 
+With companions in earshot, a player can choose a remark with a step.
+The chat map shows the words only when the game accepts the speech.
+Anyone who sees the traveller can consider meeting up, including people
+who never volunteered to guard. Check where each person actually stood
+in the [walk and talk replay audit](docs/verification/last-lantern/2026-12-24-walk-and-talk.md).
+
 The director uses your [OpenRouter settings](docs/OPERATIONS.md#openrouter-defaults-and-artwork)
 automatically. Choose **Use six different models** for a mixed party or
 **Rules for everyone** to play without API charges.

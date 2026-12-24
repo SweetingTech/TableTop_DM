@@ -2,6 +2,12 @@
 
 ## Personal memory and chat map
 
+Run `uv run pytest tests/unit/kernel/test_lantern_walk_and_talk.py` for
+paired choices, listener changes, expiration, silence and independent
+meetings. For a [live comparison](verification/last-lantern/2026-12-24-walk-and-talk.md),
+count accepted walking remarks separately from proposed lines. Check all
+six final positions against the traveller, including independent players.
+
 For the [escort retest](verification/last-lantern/2026-12-23-speech.md), run
 `uv run python -m pytest tests/unit/kernel -k "lantern or shipment or convoy"`.
 Check the six-model preset with `npm --prefix frontend run test -- LanternRouting`.

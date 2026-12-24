@@ -15,6 +15,26 @@ advances. The seat worker checks the fresh observation before submitting
 speech. Drafts stay in process and expire when their circumstances change.
 The host chat map reads event-time listeners independently of this memory.
 
+A hosted player can also opt into a short remark in the movement decision
+itself. The seat holds at most one such remark in memory after an accepted
+step. It expires after eight seconds and is consumed on the next view.
+The original and current observations must agree on the relevant listeners
+and circumstances. New direct questions take priority. Restarting the
+director discards unsent remarks. Only committed speech can inform listeners.
+
+The audience check excludes perceived landmarks. For a walking remark,
+it also excludes distant bodies beyond normal speech range on the same
+level. An identified companion can cross the inspection threshold without
+changing from a listener to a stranger. Visible incapacitation, changed
+identity and entering or leaving earshot still invalidate the draft.
+Only the kernel's event-time grants establish who actually heard it.
+Changing scene ordinals alone cannot substitute a different listener.
+The peer adapter provides scoped comparison keys for visible named
+people outside the model-facing scene. The keys do not confer control.
+Once a remark is ready, another player's deliberation cannot consume
+it. Overlapping speech submissions still reserve the audience and
+check for intervening speech before committing.
+
 The hosted model sees route names through a reversible menu built for
 one observation. The adapter translates only structured choices and
 retains the peer's original keys for validation. Names shared by multiple
@@ -46,8 +66,8 @@ Position, coverage and proposed next actions stay in the ordinary action
 menu. A completed draft can request an earlier observation after a step.
 The worker never waits for inference to let a step proceed.
 
-The final gathering timer also checks accepted personal journeys to the
-gathering site. It reads the matching body and destination for pacing
+The final gathering timer also checks accepted personal journeys and
+explicit plans to reunite. It reads the matching body and destination for pacing
 only. No seat receives another player's intentions or a new escort role.
 The timer still expires 90 active seconds after the traveller arrives.
 
