@@ -18,6 +18,7 @@ def retire(seat: Data) -> None:
         "travelling",
         "trip_revision",
         "departure",
+        "rally_check",
         "confirmed_exit",
         "walking_topic",
         "escort_stage",
@@ -215,6 +216,42 @@ def observe_memory(seat: Data, view: Data, ctx: Data, options: list[str], *, clo
     )
     if working.get("diversion"):
         ctx["wayfinding"]["considered_detour"] = working["diversion"]["step"]
+
+
+def reconsider_rally(seat: Data, ctx: Data, action: str) -> bool:
+    """Give a volunteer one chance to notice a side trip, even over new ground."""
+    previous = seat.pop("rally_check", None)
+    if not (rally := ctx.get("rally")) or ctx.get("danger"):
+        return False
+    if ctx.get("selected_intention", seat.get("escort_intention")) == "act independently":
+        return False
+    pos = ctx["position"]
+    guest = ctx["job"]["traveller_here"]
+    if action.startswith("GO "):
+        place = next((p for p in ctx["places"] if p["action"] == action), None)
+        if not place or place["name"] in (rally["meeting"], rally["onward"]):
+            return False
+        target = _place(pos, place)
+    elif action in STEPS:
+        dx, dy = STEPS[action]
+        target = dict(pos, name=action, x=pos["x"] + dx, y=pos["y"] + dy)
+        onward = [p for p in ctx["places"] if p["name"] == rally["onward"]]
+        if len(onward) == 1 and _distance(target, onward[0]) < _distance(pos, onward[0]):
+            return False
+    else:
+        return False
+    if _distance(target, guest) <= _distance(pos, guest):
+        return False
+    mark = dict(
+        origin=pos,
+        target=target,
+        rally={k: v for k, v in rally.items() if k != "considering_departure"},
+    )
+    if previous == mark:
+        seat.pop("route_check", None)
+        return False
+    seat["rally_check"] = mark
+    return True
 
 
 def reconsider_detour(seat: Data, ctx: Data, action: str) -> bool:

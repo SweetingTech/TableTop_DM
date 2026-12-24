@@ -415,6 +415,36 @@ def escort_plan(
     orient(ctx, seat, closing, options)
     if not closing:
         escort_spacing(ctx, options)
+        if (
+            stage == "crossing"
+            and job.get("mustering")
+            and job.get("traveller_here")
+            and "join" in job["own"]
+            and not ctx["danger"]
+        ):
+            ctx["rally"] = dict(
+                meeting=checkpoint,
+                already_here=checkpoint in ctx["here"],
+                already_rallied="rally" in job["own"],
+                onward=destination,
+            )
+            if "rally" in job["own"]:
+                ctx["goal"] += (
+                    " You already rallied. The traveller is still at the checkpoint."
+                    " WAIT keeps your position. The onward leg leads to " + destination + "."
+                    " Other destinations are separate trips."
+                )
+            check = seat.get("rally_check")
+            if check and check["origin"] == ctx["position"] and check["rally"] == ctx["rally"]:
+                ctx["rally"]["considering_departure"] = check["target"]
+                ctx["goal"] += (
+                    " Your proposed departure takes you away from the rally."
+                    " Choose it again if intended or choose freely."
+                )
+            else:
+                seat.pop("rally_check", None)
+        else:
+            seat.pop("rally_check", None)
         # A shared destination can matter even to someone who never took
         # a formal guard role. Only offer a meeting this player knows about.
         if (

@@ -72,6 +72,21 @@ def propose(
         and "say" in choices
         and any(a.startswith(("GO ", "MOVE ")) for a in choices)
     )
+    volumes = context.get("voice_options", []) if "say" in choices else []
+    if "likely_clear_at" in context and "say" in choices:
+        scene = dict(scene)
+        scene.pop("companions_in_earshot", None)
+        guide += (
+            " likely_clear_at estimates the quietest voice for clear words. Noise, walls"
+            " or movement may interfere. Absent names have no confirmed position."
+            " Do not assume someone heard, agreed or will follow. You can get closer,"
+            " ask a companion to relay, seek an answer, or let it go."
+        )
+        if len(volumes) > 1:
+            guide += (
+                " Set voice to one of " + json.dumps(volumes) + ". Default normal."
+                " Louder speech can alert others. Choose for the person you address."
+            )
     if moving_voice:
         guide += (
             " Walking and talking are compatible. With GO or MOVE you may set"
@@ -282,6 +297,9 @@ def propose(
     }
 
     schema = request["response_format"]["json_schema"]["schema"]
+    if len(volumes) > 1:
+        schema["properties"]["voice"] = {"type": "string", "enum": volumes}
+        schema["required"].append("voice")
     if moving_voice:
         schema["properties"]["speak_during_step"] = {"type": "boolean"}
         schema["required"].append("speak_during_step")
@@ -315,6 +333,20 @@ def propose(
     if offered not in choices:
         raise ValueError("choice unavailable")
     choice = route_keys.get(offered, offered)
+    if len(volumes) > 1 and (
+        choice == "say"
+        or (
+            moving_voice
+            and choice.startswith(("GO ", "MOVE "))
+            and result.get("speak_during_step") is True
+        )
+    ):
+        voice = result.get("voice", "normal")
+        if voice not in volumes and choice == "say":
+            raise ValueError("voice unavailable")
+        if voice not in volumes:
+            return choice, ""
+        context["selected_voice"] = voice
     if context.get("rendezvous") and result.get("meeting_plan") in ("meet", "separate"):
         context["meeting_choice"] = result["meeting_plan"]
     if "responsibility" in context and result.get("intention") in INTENTIONS:
@@ -411,7 +443,9 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-32"
+        prompt="lantern-33"
+        if "likely_clear_at" in context
+        else "lantern-32"
         if context.get("moving_companions") or context.get("rendezvous")
         else "lantern-31"
         if context.get("just_reached")
@@ -428,7 +462,9 @@ def choose(
         else "lantern-25"
         if context.get("possible_next_actions")
         else "lantern-26",
-        policy="escort-14"
+        policy="escort-15"
+        if "likely_clear_at" in context
+        else "escort-14"
         if context.get("discussion") == "walking" or context.get("job", {}).get("traveller")
         else "shipment-11"
         if "journey_memory" in context

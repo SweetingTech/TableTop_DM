@@ -141,6 +141,11 @@ _SPEECH_RANGE = {"WHISPER": 1.5, "NORMAL": 8.0, "LOUD": 16.0, "SHOUT": 32.0}
 _SPEECH_INTENSITY = {"WHISPER": 0.8, "NORMAL": 1.0, "LOUD": 1.35, "SHOUT": 2.0}
 
 
+def unobstructed_range(volume: str) -> float:
+    """Sound horizon before spatial attenuation or individual acuity."""
+    return _SPEECH_RANGE[volume] * _SPEECH_INTENSITY[volume]
+
+
 def speech_emission(
     proposal: CommandProposal,
     result: CommandResult,
