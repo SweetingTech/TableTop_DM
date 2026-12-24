@@ -142,8 +142,13 @@ def test_live_mixed_draft_protects_only_the_overlapping_conversation(monkeypatch
 
         def decide(state, name, ctx, opts, default, models):
             assert "say" in opts and "MOVE south" in opts
-            with gate.discussion({"Lark", "Nera"}, Event(), optional=True) as neighbour:
-                assert neighbour == "occupied"
+            mixed = dict(optional=True, mixed=True, limit=2)
+            with gate.discussion({"Lark", "Nera"}, Event(), **mixed) as neighbour:
+                assert neighbour == "ready"
+                with gate.discussion({"Lark", "Cinder"}, Event(), **mixed) as crowded:
+                    assert crowded == "occupied"
+                with gate.discussion({"Lark"}, Event(), optional=True, limit=2) as reply:
+                    assert reply == "ready"
             with gate.discussion({"Serev", "Cinder"}, Event(), optional=True) as other:
                 assert other == "ready"
             with gate.reserve({"actor:Torren"}, gate.snapshot()) as changed:
@@ -197,3 +202,36 @@ def test_waiting_or_onward_travel_is_not_a_rally_detour(monkeypatch, choice):
     view, player = rally()
     oil, acts = think(monkeypatch, player, view, Mock(return_value=(choice, "")))
     assert "rally_checks" not in oil and bool(acts) == (choice != "WAIT")
+
+
+@pytest.mark.parametrize("choice", ["GO side", "GO quay", "MOVE north"])
+def test_early_arrival_notices_departure_without_promoting_a_promise(monkeypatch, choice):
+    view, player = rally()
+    view["scene"]["escort"].update(stage="outbound", mustering=False, own=[])
+    view["actions"].append("Escort · Join the escort")
+    player.update(
+        escort_stage="outbound",
+        exchanges=["outbound"],
+        recent_lines=["I will join your escort."],
+    )
+    pick = Mock(return_value=(choice, ""))
+    oil, acts = think(monkeypatch, player, view, pick)
+    ctx = pick.call_args.args[2]
+    assert not acts and oil["rally_checks"] == 1
+    assert ctx["rally"]["before_crossing"] and "responsibility" not in ctx
+    assert "You have not joined" in ctx["goal"]
+    pick.return_value = ("WAIT", "")
+    _, acts = think(monkeypatch, player, view, pick)
+    assert not acts and "rally_check" not in player
+    assert not view["scene"]["escort"]["own"]
+
+
+def test_same_identified_listener_can_cross_inspection_distance_but_not_be_replaced():
+    old, new = companion(2), companion(3)
+    old["speech_references"] = new["speech_references"] = {"friend": "known"}
+    old["scene"]["surroundings"][1]["status"] = "ACTIVE"
+    new["turn"] = "later"
+    assert review_choice(old, new, "say", ASK, "loud") == ("say", "rebound")
+    assert review_choice(old, new, "say", ASK) == (None, "range")
+    new["speech_references"] = {"friend": "other"}
+    assert review_choice(old, new, "say", ASK, "loud") == (None, "audience")

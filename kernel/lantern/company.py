@@ -181,10 +181,14 @@ def listeners(view: Data, *, travelling: bool = False, voice: str = "normal") ->
             # This is the potential broadcast audience, not proof of hearing.
             if sum((pos[k] - origin[k]) ** 2 for k in ("x", "y")) > radius**2:
                 continue
-            # ACTIVE is only supplied at inspection distance. Walking over
-            # that detail boundary is not a new injury or incapacitation.
-            if row.get("name") and status == "ACTIVE":
-                status = None
+        # A stable identity crossing the inspection boundary can lose the
+        # ACTIVE label. Actual injury or incapacitation remains significant.
+        if (
+            status == "ACTIVE"
+            and row.get("name")
+            and (travelling or row["reference"] in view.get("speech_references", {}))
+        ):
+            status = None
         if (
             pos
             and (
@@ -1364,8 +1368,8 @@ def company_turn(
         # This is the old step's remark. It cannot answer or consume a
         # discussion newly offered by the planner at this destination.
         ctx.pop("discussion", None)
-    # The live table protects one overlapping draft. A neighbour can still
-    # consider a physical action, and a different group can speak freely.
+    # Bound speculative speech, not movement. Dedicated exchanges and
+    # reoffers have priority. Distant groups do not compete for a slot.
     audience: set[str] = set()
     if (remark or not (follow or walking)) and "say" in opts and s["models"][name] != "rules":
         if ctx.get("discussion") and seat.pop("defer_discussion", False) and not closing:
@@ -1393,7 +1397,8 @@ def company_turn(
                     audience,
                     stop,
                     optional=optional,
-                    mixed=not (road or ctx.get("discussion")),
+                    mixed=not (ctx.get("discussion") or (road and seat.get("revisit_exchange"))),
+                    limit=2 if road else None,
                 )
             )
         if floor == "occupied":

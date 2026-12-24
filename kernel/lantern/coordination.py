@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 
 from cognition.expedition import travel_choices, travel_context
-from domains.tabletop.convoy import PREFIX
+from domains.tabletop.convoy import ACTIONS, PREFIX
 from kernel.lantern.game import CAST
 from kernel.lantern.recall import addressed, orient, remember_crossings
 from kernel.lantern.shipment import conversation
@@ -308,6 +308,12 @@ def escort_plan(
         goal += "You declined. You are free to go your own way. "
     elif "join" in job["own"]:
         goal += "You volunteered. You may stay with the traveller or act independently. "
+    elif (join := PREFIX + ACTIONS["join"]) in options:
+        goal += (
+            "You have not joined. Saying you will help does not join the escort. "
+            f"Compare your own words with your actions. You can choose {join}, "
+            "decline or remain independent. "
+        )
     else:
         goal += "Participation is voluntary. "
     if stage not in ("safe", "withdrawn", "lost", "declined", "surrendered"):
@@ -415,20 +421,28 @@ def escort_plan(
     orient(ctx, seat, closing, options)
     if not closing:
         escort_spacing(ctx, options)
+        early = stage == "outbound" and checkpoint in ctx["here"]
+        mustering = stage == "crossing" and job.get("mustering")
         if (
-            stage == "crossing"
-            and job.get("mustering")
+            (early or mustering)
             and job.get("traveller_here")
-            and "join" in job["own"]
+            and "decline" not in job["own"]
             and not ctx["danger"]
         ):
             ctx["rally"] = dict(
+                before_crossing=early,
                 meeting=checkpoint,
                 already_here=checkpoint in ctx["here"],
                 already_rallied="rally" in job["own"],
                 onward=destination,
             )
-            if "rally" in job["own"]:
+            if early:
+                ctx["goal"] += (
+                    " You are already at the first meeting point. The traveller is still"
+                    " on the way. The final destination comes after the crossing."
+                    " You can wait, talk, go ahead or leave on your own."
+                )
+            elif "rally" in job["own"]:
                 ctx["goal"] += (
                     " You already rallied. The traveller is still at the checkpoint."
                     " WAIT keeps your position. The onward leg leads to " + destination + "."
@@ -438,7 +452,7 @@ def escort_plan(
             if check and check["origin"] == ctx["position"] and check["rally"] == ctx["rally"]:
                 ctx["rally"]["considering_departure"] = check["target"]
                 ctx["goal"] += (
-                    " Your proposed departure takes you away from the rally."
+                    " Your proposed departure takes you away from the meeting point."
                     " Choose it again if intended or choose freely."
                 )
             else:

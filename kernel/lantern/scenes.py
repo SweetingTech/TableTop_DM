@@ -103,14 +103,23 @@ class Interactions:
         *,
         optional: bool = False,
         mixed: bool = False,
+        limit: int | None = None,
     ) -> Iterator[str]:
         """Only a dedicated conversation holds the floor during deliberation.
 
         Several players can weigh speech alongside actions. Their chosen
         broadcasts still serialize at reserve() and require a current view.
         """
+
+        def available() -> bool:
+            return self.exchanges.isdisjoint(audience) and (
+                not mixed
+                or limit is None
+                or all(self.considering[name] < limit for name in audience)
+            )
+
         with self.changed:
-            if self.exchanges.isdisjoint(audience):
+            if available():
                 if mixed:
                     self.considering.update(audience)
                 else:
@@ -121,9 +130,7 @@ class Interactions:
                 # while someone nearby drafts speech. No discussion is consumed.
                 state = "occupied"
             else:
-                released = self.changed.wait_for(
-                    lambda: stop.is_set() or self.exchanges.isdisjoint(audience), timeout=4
-                )
+                released = self.changed.wait_for(lambda: stop.is_set() or available(), timeout=4)
                 state = "refresh" if released else "busy"
         try:
             yield state
@@ -137,7 +144,7 @@ class Interactions:
                                 del self.considering[name]
                     else:
                         self.exchanges.difference_update(audience)
-                        self.changed.notify_all()
+                    self.changed.notify_all()
 
     @contextmanager
     def reserve(self, keys: set[str], since: int) -> Iterator[bool]:
