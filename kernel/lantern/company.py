@@ -186,7 +186,9 @@ def listeners(view: Data, *, travelling: bool = False) -> dict[str, tuple]:
         ):
             distance = sum((pos[k] - origin[k]) ** 2 for k in ("x", "y"))
             location = "in earshot" if distance <= 64 else "distant"
-        result[row["reference"]] = (row.get("name"), location, status)
+        ref = row["reference"]
+        key = view.get("speech_references", {}).get(ref, ref) if row.get("name") else ref
+        result[key] = (row.get("name"), location, status)
     return result
 
 

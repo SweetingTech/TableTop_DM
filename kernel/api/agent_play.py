@@ -277,11 +277,29 @@ class AgentPlay:
             scene = context.situation()
             # Mark only scenery this observer can classify. A distant,
             # unidentified presence must not disclose its canonical type.
+            speech_references = {}
             for row, perceived in zip(
                 scene["surroundings"], context.scene.perceived_entities, strict=True
             ):
                 if perceived.apparent_type == "LANDMARK":
                     row["landmark"] = True
+                elif (
+                    row["reference"] != "self"
+                    and perceived.knowledge_state == "VISIBLE"
+                    and perceived.name
+                ):
+                    # Scene ordinals change when even one distant object
+                    # drops out of sight. Scope continuity to this observer
+                    # and visible identity. Never link an anonymous presence.
+                    speech_references[row["reference"]] = stable_hash(
+                        [
+                            str(scope.run_id),
+                            str(scope.entity_id),
+                            str(resolved.binding.binding_id),
+                            str(perceived.entity_id),
+                            perceived.name,
+                        ]
+                    )
             if recent is not None:
                 scene["recent_attempt"] = recent
             for job, label, kind in (
@@ -378,6 +396,7 @@ class AgentPlay:
                     "scope": scope.model_dump(mode="json"),
                     "controller": state.decision_key,
                     "binding": str(resolved.binding.binding_id),
+                    "speech_references": speech_references,
                     **speech_revision,
                     "scene": scene,
                     "actions": [a.model_dump(mode="json") for a in context.actions],
@@ -387,6 +406,7 @@ class AgentPlay:
                 resolved,
                 {
                     "turn": turn,
+                    "speech_references": speech_references,
                     **speech_revision,
                     "scene": scene,
                     "actions": [a.action for a in context.actions],

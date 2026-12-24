@@ -21,6 +21,20 @@ pytestmark = pytest.mark.unit
 WORDS = "Torren, what did you learn from the smith?"
 
 
+def test_scene_renumbering_preserves_only_the_identified_listener():
+    old, new = road(-1), road(0)
+    for view, ref in ((old, "subject-8"), (new, "subject-7")):
+        view["scene"]["surroundings"][1]["reference"] = ref
+        view["speech_references"] = {ref: "same-person"}
+    assert company.speech_change(old, new, after_step=True) is None
+    new["speech_references"]["subject-7"] = "different-person-with-same-name"
+    assert company.speech_change(old, new, after_step=True) == "audience"
+    new["speech_references"]["subject-7"] = "same-person"
+    for view in (old, new):
+        view["scene"]["surroundings"][1].pop("name")
+    assert company.speech_change(old, new, after_step=True) == "audience"
+
+
 def test_moving_speaker_distinguishes_scenery_from_listeners():
     old, new = road(-1), road(0)
     before = old["scene"]["surroundings"]

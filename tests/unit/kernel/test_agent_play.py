@@ -223,6 +223,19 @@ def test_peer_can_start_and_continue_a_conversation_with_a_quiet_npc(tmp_path, m
     observe = {"op": "observe"}
     first = call(client, token, observe)
     assert first["scene"]["heard_speech"] == []
+
+    def speaker_key(view):
+        rows = view["scene"]["surroundings"]
+        refs = view["speech_references"]
+        assert "self" not in refs
+        assert all(
+            r["reference"] not in refs for r in rows if not r.get("name") or r.get("landmark")
+        )
+        speaker = next(r for r in rows if r.get("name") == "Nearby speaker")
+        return refs[speaker["reference"]]
+
+    key = speaker_key(first)
+    assert len(key) == 64 and str(target) not in key
     assert any(
         body.get("name") == "Nearby speaker" and body["health"] > 0
         for body in first["scene"]["surroundings"]
@@ -231,6 +244,7 @@ def test_peer_can_start_and_continue_a_conversation_with_a_quiet_npc(tmp_path, m
     assert call(client, token, greeting)["accepted"]
     advance_peer_clock(monkeypatch)
     own_last = call(client, token, observe)
+    assert speaker_key(own_last) == key
     assert greeting["action"] in own_last["speech_actions"]
     prompt(admin, base, target, "npc-reply")
     reply = call(client, token, observe)
