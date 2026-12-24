@@ -73,6 +73,7 @@ dev = [
 [tool.pytest.ini_options]
 addopts = "-q --strict-markers --disable-warnings"
 testpaths = ["tests"]
+pythonpath = ["."]
 markers = [
   "unit: fast deterministic unit tests",
   "contracts: schema/contract tests (jsonschema/pydantic consistency)",

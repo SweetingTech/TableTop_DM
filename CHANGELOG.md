@@ -115,6 +115,9 @@
   administrator, so role restrictions and the forced password change still
   apply. Cookie-less loopback requests keep the documented reference behavior.
   No migration is required.
+- Pytest config adds the repository root to `pythonpath`, so the CI commands and
+  contract tests can import `scripts` and `tests` under pytest 9's default
+  import mode. No migration is required.
 
 - Last Lantern exploration continues when one player pauses or loses seat
   access. The host sees a warning and visiting agents retain their own turns.
