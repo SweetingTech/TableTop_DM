@@ -21,6 +21,26 @@ pytestmark = pytest.mark.unit
 WORDS = "Torren, what did you learn from the smith?"
 
 
+def test_moving_speaker_distinguishes_scenery_from_listeners():
+    old, new = road(-1), road(0)
+    before = old["scene"]["surroundings"]
+    after = new["scene"]["surroundings"]
+    before[1]["status"] = "ACTIVE"
+    after[1].pop("status", None)
+    position = dict(before[0]["position"], x=2)
+    before.append(dict(reference="arch", landmark=True, name="Arch", position=position))
+    after.append(dict(reference="hill", position=dict(position, x=14)))
+    assert company.speech_change(old, new, after_step=True) is None
+    after[1]["status"] = "DEFEATED"
+    assert company.speech_change(old, new, after_step=True) == "audience"
+    after[1].pop("status")
+    after[-1]["position"]["x"] = 2
+    assert company.speech_change(old, new, after_step=True) == "audience"
+    after.pop()
+    before[-1].pop("landmark")
+    assert company.speech_change(old, new, after_step=True) == "audience"
+
+
 def moving_choice(action="GO Quay", words=WORDS, flag=True):
     def pick(state, name, ctx, opts, default, models):
         assert ctx["moving_companions"] == ["Torren"]

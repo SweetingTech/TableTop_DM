@@ -147,10 +147,28 @@ def listeners(view: Data, *, travelling: bool = False) -> dict[str, tuple]:
     traveller = job.get("traveller_here") if travelling else None
     result = {}
     for row in view["scene"]["surroundings"]:
-        if row["reference"] == "self":
+        if row["reference"] == "self" or row.get("landmark") is True:
             continue
         pos = row.get("position")
         location = pos
+        status = row.get("status")
+        if (
+            travelling
+            and pos
+            and pos.get("area") == origin.get("area")
+            and pos.get("z", 0) == origin.get("z", 0)
+            and "x" in pos
+            and "y" in pos
+        ):
+            # A normal line carries at most eight tiles. A visible presence
+            # outside that radius cannot hear this remark. Crossing into or
+            # out of the radius still changes the set on the other side.
+            if sum((pos[k] - origin[k]) ** 2 for k in ("x", "y")) > 64:
+                continue
+            # ACTIVE is only supplied at inspection distance. Walking over
+            # that detail boundary is not a new injury or incapacitation.
+            if row.get("name") and status == "ACTIVE":
+                status = None
         if (
             pos
             and (
@@ -168,7 +186,7 @@ def listeners(view: Data, *, travelling: bool = False) -> dict[str, tuple]:
         ):
             distance = sum((pos[k] - origin[k]) ** 2 for k in ("x", "y"))
             location = "in earshot" if distance <= 64 else "distant"
-        result[row["reference"]] = (row.get("name"), location, row.get("status"))
+        result[row["reference"]] = (row.get("name"), location, status)
     return result
 
 

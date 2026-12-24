@@ -275,6 +275,13 @@ class AgentPlay:
             resolved = replace(resolved, context=context)
             assert resolved.binding
             scene = context.situation()
+            # Mark only scenery this observer can classify. A distant,
+            # unidentified presence must not disclose its canonical type.
+            for row, perceived in zip(
+                scene["surroundings"], context.scene.perceived_entities, strict=True
+            ):
+                if perceived.apparent_type == "LANDMARK":
+                    row["landmark"] = True
             if recent is not None:
                 scene["recent_attempt"] = recent
             for job, label, kind in (

@@ -177,6 +177,9 @@ def test_travel_requires_visible_destination_and_real_steps(tmp_path, monkeypatc
     observe = {"op": "observe"}
     menu = call(client, token, observe)
     assert [r["name"] for r in menu["scene"]["destinations"]] == ["Dock"]
+    bodies = menu["scene"]["surroundings"]
+    assert next(r for r in bodies if r.get("name") == "Dock")["landmark"] is True
+    assert all("landmark" not in r for r in bodies if r["reference"] == "self")
     first = travel_choice(menu, "Dock")
     for invalid in (
         {"destination": "route-100"},
