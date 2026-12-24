@@ -417,6 +417,23 @@ def escort_plan(
         destination=target,
         announce_trip=False,
     )
+    # A chosen onward journey and the traveller's own muster can coexist.
+    # Present the latter as group context, never as a route back.
+    trip = seat.get("working", {}).get("trip")
+    if (
+        muster
+        and trip
+        and trip["name"] == destination
+        and trip["area"] == ctx["position"].get("area")
+        and trip["z"] == ctx["position"].get("z", 0)
+    ):
+        ctx["suggested_route"] = None
+        ctx["destination"] = destination
+        ctx["goal"] = (
+            f"The traveller is waiting at {checkpoint}. You already set out toward "
+            f"{destination}. Returning to {checkpoint} reverses your trip. Decide whether "
+            "to keep going, wait here, or change plans."
+        )
     responsibility(ctx, seat, closing)
     orient(ctx, seat, closing, options)
     if not closing:
@@ -429,6 +446,19 @@ def escort_plan(
             and "decline" not in job["own"]
             and not ctx["danger"]
         ):
+            if checkpoint in ctx["here"]:
+                options.remove("WAIT")
+                options.insert(0, "WAIT")
+                ctx["suggested_route"] = None
+                ctx["goal"] += (
+                    " You are on the meeting tile. WAIT holds this position."
+                    " MOVE leaves it. You do not need to patrol to stay here."
+                )
+                if seat.get("escort_intention") == "go ahead":
+                    ctx["goal"] += (
+                        " You chose to go ahead. Moving back toward the traveller now"
+                        " would change that plan. You may change it deliberately."
+                    )
             ctx["rally"] = dict(
                 before_crossing=early,
                 meeting=checkpoint,

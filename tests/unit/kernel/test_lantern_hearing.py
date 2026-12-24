@@ -235,3 +235,48 @@ def test_same_identified_listener_can_cross_inspection_distance_but_not_be_repla
     assert review_choice(old, new, "say", ASK) == (None, "range")
     new["speech_references"] = {"friend": "other"}
     assert review_choice(old, new, "say", ASK, "loud") == (None, "audience")
+
+
+def test_group_question_cannot_count_a_bystander_as_a_companion(monkeypatch):
+    view, player = companion(4), seat()
+    view["scene"]["surroundings"].append(
+        dict(reference="innkeeper", name="Mira", position=dict(x=5, y=0, area="road"))
+    )
+    line = "I'm on my way, anyone with me?"
+    pick = Mock(return_value=("say", line))
+    oil, _ = think(monkeypatch, player, view, pick)
+    assert "group_call" in pick.call_args.args[2]
+    assert missed_address(view, line, "loud") is None
+    assert oil["speech_maybe_missed"] == 1
+    assert player["working"]["uncertain_call"]["to"] == "companions"
+    view["scene"]["escort"]["traveller"] = "Princess Elara"
+    assert missed_address(view, "Princess Elara, wait!", "loud") == "Princess Elara"
+
+
+def test_confirmed_onward_trip_does_not_suggest_return_to_the_muster(monkeypatch):
+    view, player = rally()
+    view["scene"]["surroundings"][0]["position"]["y"] = 1
+    crossing = view["scene"]["destinations"][1]
+    crossing.update(here=False, steps=["Try to take one step north"])
+    player["working"] = dict(trip=dict(name="Quay", area="road", z=0, x=5, y=4))
+    pick = Mock(return_value=("WAIT", ""))
+    _, acts = think(monkeypatch, player, view, pick)
+    ctx = pick.call_args.args[2]
+    assert not acts and ctx["destination"] == ctx["personal_destination"] == "Quay"
+    assert ctx["suggested_route"] is None and ctx["rally"]["meeting"] == "Crossing"
+    assert "GO here" in pick.call_args.args[3]
+
+
+def test_return_over_a_tile_is_visible_despite_a_change_of_leg(monkeypatch):
+    view, player = rally()
+    pick = Mock(return_value=("WAIT", ""))
+    for y in (0, -1, 0):
+        view["scene"]["surroundings"][0]["position"]["y"] = y
+        player.pop("leg", None)
+        think(monkeypatch, player, view, pick)
+    ctx, opts = pick.call_args.args[2:4]
+    assert "MOVE north" in opts and "WAIT" in opts
+    assert ctx["recent_return"]["would_repeat"] == ["MOVE north"]
+    assert ctx["recent_return"]["visits"] == 2
+    retire(player)
+    assert "working" not in player

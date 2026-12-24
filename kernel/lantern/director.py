@@ -129,6 +129,12 @@ def propose(
             " You chose personal_destination. Speaking or waiting can leave that goal active. "
             "Other people's arrivals are not yours. You may continue, change course or stop."
         )
+    if "recent_return" in context:
+        guide += (
+            " You just stepped away and came right back. recent_return.would_repeat "
+            "takes you back over the same tile. WAIT keeps watch without moving."
+            " Repeat the step only if you have a reason."
+        )
     if "just_reached" in context:
         guide += (
             " You reached the stop in just_reached. Its step is the one you already took. "
@@ -443,7 +449,7 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-33"
+        prompt="lantern-34"
         if "likely_clear_at" in context
         else "lantern-32"
         if context.get("moving_companions") or context.get("rendezvous")
@@ -462,7 +468,7 @@ def choose(
         else "lantern-25"
         if context.get("possible_next_actions")
         else "lantern-26",
-        policy="escort-15"
+        policy="escort-16"
         if "likely_clear_at" in context
         else "escort-14"
         if context.get("discussion") == "walking" or context.get("job", {}).get("traveller")

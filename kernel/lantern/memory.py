@@ -118,6 +118,26 @@ def observe_memory(seat: Data, view: Data, ctx: Data, options: list[str], *, clo
             local.append(fact)
     job = ctx.get("job", {})
     stage = job.get("stage")
+    if job.get("traveller") and not closing:
+        trail = working.setdefault("visited_tiles", [])
+        if trail and (
+            trail[-1].get("area") != pos.get("area") or trail[-1].get("z", 0) != pos.get("z", 0)
+        ):
+            trail.clear()
+        if not trail or trail[-1] != pos:
+            trail.append(dict(pos))
+            del trail[:-12]
+        if len(trail) >= 3 and trail[-3] == pos and not ctx.get("danger"):
+            ctx["recent_return"] = {
+                "visits": trail.count(pos),
+                "came_back_from": [trail[-2]["x"], trail[-2]["y"]],
+                "would_repeat": [
+                    k
+                    for k, (dx, dy) in STEPS.items()
+                    if k in options
+                    and (pos["x"] + dx, pos["y"] + dy) == (trail[-2]["x"], trail[-2]["y"])
+                ],
+            }
     if traveller := job.get("traveller_here"):
         working["contact_position"] = _place(pos, dict(traveller, name=job["traveller"]))
     if "unconfirmed_trip" in working and not closing:

@@ -57,6 +57,12 @@ def reach(view: Data) -> dict[str, str]:
 def add_hearing(view: Data, seat: Data, ctx: Data) -> None:
     estimates = reach(view)
     ctx["likely_clear_at"] = estimates
+    companions = {n: v for n, v in estimates.items() if n in CAST}
+    if "normal" not in companions.values():
+        ctx["group_call"] = (
+            "No visible companion is likely to catch ordinary words here."
+            " Check volume before calling to the group or get closer."
+        )
     if any(value != "normal" for value in estimates.values()):
         ctx["voice_options"] = voices(view)
     working = seat.get("working", {})
@@ -69,7 +75,7 @@ def add_hearing(view: Data, seat: Data, ctx: Data) -> None:
 
 def addressee(view: Data, words: str) -> str | None:
     """Only recognize an explicit opening address, never an incidental mention."""
-    first = re.match(r"\s*(\w+)\s*[,!:—]", words)
+    first = re.match(r"\s*([^,!:—]{1,64}?)\s*[,!:—]", words)
     if first and view["scene"].get("escort"):
         people = [*CAST, view["scene"]["escort"].get("traveller", "")]
         target = next((n for n in people if n and first[1].casefold() == n.casefold()), None)
@@ -83,6 +89,14 @@ def missed_address(view: Data, words: str, voice: str) -> str | None:
         needed = reach(view).get(target)
         if needed not in VOICES or VOICES.index(needed) > VOICES.index(voice):
             return target
+    elif view["scene"].get("escort") and re.search(
+        r"\b(?:anyone|anybody|everyone|everybody|friends|companions|all of you)\b",
+        words,
+        re.I,
+    ):
+        clear = VOICES[: VOICES.index(voice) + 1]
+        if not any(n in CAST and v in clear for n, v in reach(view).items()):
+            return "companions"
     return None
 
 
