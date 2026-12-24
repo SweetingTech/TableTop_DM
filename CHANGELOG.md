@@ -110,6 +110,11 @@
 - The readiness endpoint reports a stalled Qdrant connection as a structured
   `503` with the dependency listed as unavailable instead of returning an
   internal server error. No migration is required.
+- In local reference mode without an operator token, a request with a session
+  cookie is authenticated by that session instead of being granted the loopback
+  administrator, so role restrictions and the forced password change still
+  apply. Cookie-less loopback requests keep the documented reference behavior.
+  No migration is required.
 
 - Last Lantern exploration continues when one player pauses or loses seat
   access. The host sees a warning and visiting agents retain their own turns.

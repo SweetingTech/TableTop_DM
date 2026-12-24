@@ -400,3 +400,44 @@ def test_readiness_reports_stalled_qdrant_as_unavailable(monkeypatch, tmp_path):
     assert response.status_code == 503
     body = response.get_json()
     assert body["checks"]["qdrant"] == {"ok": False, "error": "TimeoutError"}
+
+
+def test_reference_mode_honors_a_signed_in_session_cookie(monkeypatch, tmp_path):
+    monkeypatch.delenv("TTDM_OPERATOR_TOKEN", raising=False)
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    local_app = create_app(artifact_root=tmp_path)
+    admin = local_app.test_client()
+    created = admin.post(
+        "/api/v2/admin/users",
+        json={
+            "username": "localplayer",
+            "temporary_password": "Temporary-Local-Pw-1",
+            "profile": {"display_name": "Local Player"},
+        },
+    )
+    assert created.status_code == 201, created.get_json()
+    player = local_app.test_client()
+    assert (
+        player.post(
+            "/api/v2/auth/login",
+            json={"username": "localplayer", "password": "Temporary-Local-Pw-1"},
+        ).status_code
+        == 200
+    )
+    pending = player.get("/api/v2/admin/users")
+    assert pending.status_code == 403
+    assert pending.get_json()["error"] == "password_change_required"
+    assert (
+        player.post(
+            "/api/v2/auth/change-password",
+            json={
+                "current_password": "Temporary-Local-Pw-1",
+                "new_password": "Local-Player-Pw-1",
+            },
+        ).status_code
+        == 200
+    )
+    denied = player.get("/api/v2/admin/users")
+    assert denied.status_code == 403
+    assert denied.get_json()["error"] == "permission_denied"
+    assert admin.get("/api/v2/admin/users").status_code == 200
