@@ -2,6 +2,13 @@
 
 ## Personal memory and chat map
 
+Run `uv run pytest tests/unit/kernel/test_lantern_attendance.py` to
+check sight against hearing, late arrivals, expiring waits, saved
+progress, voluntary silence during a busy conversation and fresh
+decisions after an interruption. In a watched escort compare the
+final locations of all six with the host's eligible group. See the
+[attendance and dialogue retest](verification/last-lantern/2026-12-25-gathering.md).
+
 Run `uv run pytest tests/unit/kernel/test_lantern_walk_and_talk.py` for
 paired choices, listener changes, expiration, silence and independent
 meetings. For a [live comparison](verification/last-lantern/2026-12-24-walk-and-talk.md),

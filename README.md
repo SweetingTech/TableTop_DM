@@ -96,6 +96,12 @@ They can raise their voice, move closer, seek an answer or let the matter drop.
 The [hearing and route check](docs/verification/last-lantern/2026-12-24-hearing.md)
 compares those choices with who actually received clear words on the chat map.
 
+Players can talk on a step while someone else considers a reply. At a
+meeting they can see who is nearby and who is still approaching within
+sight. The escort allows extra time for someone making progress, even
+after the initial 90 seconds. The [gathering report](docs/verification/last-lantern/2026-12-25-gathering.md)
+checks the six players' actual positions and speech.
+
 The director uses your [OpenRouter settings](docs/OPERATIONS.md#openrouter-defaults-and-artwork)
 automatically. Choose **Use six different models** for a mixed party or
 **Rules for everyone** to play without API charges.

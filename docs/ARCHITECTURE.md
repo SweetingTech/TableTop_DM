@@ -73,10 +73,19 @@ Position, coverage and proposed next actions stay in the ordinary action
 menu. A completed draft can request an earlier observation after a step.
 The worker never waits for inference to let a step proceed.
 
-The final gathering timer also checks accepted personal journeys and
-explicit plans to reunite. It reads the matching body and destination for pacing
-only. No seat receives another player's intentions or a new escort role.
-The timer still expires 90 active seconds after the traveller arrives.
+The host tracks gathering progress separately at the crossing and the
+destination. Capable volunteers count, as do independent players with a
+matching accepted trip or explicit plan to meet. The private save records
+the best grid distance and last progress time per body. A new best distance
+or the first matching plan allows 90 more active seconds. Only players
+still outside the radius can extend the wait. A player can leave a plan,
+and the session deadline still applies.
+
+The model gets a separate attendance summary from its own current sight.
+It identifies the centre of the group and distinguishes visible companions
+outside the radius from an unknown count. Neither claims of arrival nor
+hearing a voice confirm attendance. No seat receives the host's distances,
+another player's intentions or a new escort role.
 
 ## General checks
 

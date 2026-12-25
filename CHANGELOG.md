@@ -1,5 +1,10 @@
 # Changelog
 
+- Hosted escorts now check arrivals against each player's sight and allow
+  more time for companions making progress. A busy conversation can still
+  leave room for a voluntary remark while moving. An interrupted speaker
+  can reconsider on a fresh menu. No migration is required.
+
 - Hosted escort players can choose a normal voice, a loud call or a shout
   when distance matters. A changed conversation can interrupt a draft
   without losing who the player wanted to address. Players can reconsider

@@ -132,9 +132,11 @@ walk silently or decide to speak later.
 During a quiet crossing or after arrival, a player who sees the traveller
 can choose to meet up or stay apart. The meeting point and a personal
 destination can differ. A player can see nearby companions still on the
-way and can invite them. Each player chooses their own route. The closing
-window can allow up to 90 active seconds for arrivals. A successful escort
-can still end with a scattered party.
+way and can invite them. Each player chooses their own route. A player
+can include a remark with a step even while someone else is thinking
+about what to say. Changed circumstances can cancel the remark and give
+the speaker a fresh choice. A successful escort can still end with a
+scattered party.
 
 Each seat keeps up to eight stops in working memory for this outing.
 Returning to the same spot after a detour can prompt one more look before
@@ -162,8 +164,8 @@ the detour. See the [escort retest](verification/last-lantern/2026-12-23-speech.
    Three failed checks can cost the party the traveller. A guard in position
    allows one more attempt. Safe passage still requires someone to rally with
    Elara before the party can leave the crossing. After passage is secured,
-   Elara allows up to 90 active seconds for capable volunteers to gather
-   within two steps. A volunteer can rally, wait, leave or go ahead. A
+   Elara waits for capable volunteers and others coming to meet her to
+   gather within two steps. A volunteer can rally, wait, leave or go ahead. A
    straggler cannot waive the need for a nearby escort who rallied.
    The DM can deliberate while the players act. Once a player sees the
    change, earlier questions and promises leave their active agenda. The
@@ -177,11 +179,13 @@ the detour. See the [escort retest](verification/last-lantern/2026-12-23-speech.
    chooses again before continuing automatically. If the last leg stalls
    without an escort nearby, Elara can call for help once. Only characters
    who hear her can respond to the call.
-5. At the quay or after retreat, the director gives volunteers and independent
-   players already travelling to that destination up to 90 active seconds
-   to gather within one step before closing remarks. The clock starts when
-   Elara arrives. For an independent player, a matching accepted journey
-   counts until they arrive or abandon it. A remark alone cannot hold the
+5. At the quay or after retreat, the group gathers within one step.
+   At both meetings the initial wait is 90 active seconds. Each person
+   still outside gets another 90 seconds from their last new best distance
+   or their first matching plan. Circling or repeating a plan earns no
+   extra time. The wait can end early once everyone expected is present.
+   An independent player can opt in by choosing to meet or actually starting
+   the matching trip. Abandoning both ends that wait. A remark alone cannot hold the
    group, and the game does not sign the player up for escort duty.
    Staying within one step counts as gathering. A player can wait,
    talk when speech is available or head elsewhere. A proposed new
