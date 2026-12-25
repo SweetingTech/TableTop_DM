@@ -59,6 +59,8 @@ def test_count_only_current_sight_not_voices_or_old_positions():
         "At last! We're all here",
         "Nera is here.",
         "Torren's with us!",
+        "We are all together here now—shall I announce the route?",
+        "Everyone's here, should we head out?",
     ],
 )
 def test_claim_needs_visible_support(line):
@@ -72,6 +74,8 @@ def test_claim_needs_visible_support(line):
         "If we're all here, let's go.",
         "I hope everyone is here.",
         "Everyone's here?",
+        "We're all here, right?",
+        "If we're all here, shall we head out?",
         "Torren was here last night.",
         "Once we are all together we can rest.",
     ],
@@ -144,3 +148,24 @@ def test_stale_remark_gets_a_fresh_choice_without_replaying_it(monkeypatch):
         assert ctx["wanted_to_address"] == "Torren"
         assert WORDS not in json.dumps(ctx)
         assert not acts and not gate.remarks
+
+
+def test_interrupted_address_can_be_reconsidered_on_a_busy_step(monkeypatch):
+    player = seat(revisit_exchange="Torren")
+
+    def pick(state, name, ctx, opts, default, models):
+        assert "say" not in opts and ctx["wanted_to_address"] == "Torren"
+        return moving_choice()(state, name, ctx, opts, default, models)
+
+    with ThreadPoolExecutor(1) as pool:
+        gate = company.WalkingTable(pool)
+        with gate.discussion({"Lark", "Torren"}, Event()):
+            counts, acts = think(monkeypatch, player, road(-1), pick, gate=gate)
+        assert counts["step_speech_reconsidered"] == 1
+        assert "speech_reconsidered_silent" not in counts
+        assert len(acts) == 1 and "text" not in acts[0]
+        assert "revisit_exchange" not in player
+        counts, acts = think(
+            monkeypatch, player, road(0), Mock(side_effect=AssertionError), gate=gate
+        )
+        assert counts["step_speech_committed"] == 1 and acts[0]["text"] == WORDS

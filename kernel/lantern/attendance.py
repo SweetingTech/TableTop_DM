@@ -54,6 +54,9 @@ _GROUP = re.compile(
     r"(?:made it|arrived|reached the quay))\b"
 )
 _PERSON = re.compile(r"^(\w+)(?:'s| is) (?:here|with us|at the quay)\b")
+_NEXT_QUESTION = re.compile(
+    r"(?:[,;:—–]|\s-\s)\s*(?=(?:shall|should|can|could|will|would|what|where|how|why)\b)"
+)
 
 
 def unsupported_arrival(view: Data, line: str) -> bool:
@@ -62,6 +65,10 @@ def unsupported_arrival(view: Data, line: str) -> bool:
     if job.get("stage") not in ("safe", "withdrawn") and not job.get("mustering"):
         return False
     for sentence in re.findall(r"[^.?!]+[.?!]*", line):
+        # A factual preface can be followed by an independent question.
+        # Keep direct and tag questions about attendance intact.
+        if "?" in sentence:
+            sentence = _NEXT_QUESTION.split(sentence, maxsplit=1)[0]
         if "?" in sentence or re.search(
             r'\b(?:if|when|once|unless|until|said|asked|heard|hope|remember|thought|before)\b|["“]',
             sentence,

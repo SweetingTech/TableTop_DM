@@ -1464,7 +1464,11 @@ def company_turn(
                     if floor == "occupied":
                         ctx["step_only_voice"] = True
                         oil["parallel_step_offers"] = 1
-                if escort and seat.get("revisit_exchange") and "say" in opts:
+                if (
+                    escort
+                    and seat.get("revisit_exchange")
+                    and ("say" in opts or ctx.get("step_only_voice"))
+                ):
                     # Keep the opportunity, never the uncommitted words.
                     if isinstance(seat["revisit_exchange"], str):
                         ctx["wanted_to_address"] = seat["revisit_exchange"]
@@ -1473,7 +1477,8 @@ def company_turn(
                         "what you heard most recently. Decide whether you still have "
                         "something to say."
                     )
-                    oil["speech_reoffered"] = 1
+                    if "say" in opts:
+                        oil["speech_reoffered"] = 1
                 query = focus(ctx, seat)
                 if escort and ctx.get("question_for_you") and isinstance(ledger, Ledger):
                     # Only older, personally heard lines. Historical text is never a new order.
@@ -1498,7 +1503,7 @@ def company_turn(
                     seat["working"]["uncertain_call"]["remaining"] -= 1
                     oil["speech_distance_reminders"] = 1
                 seat.pop("departure", None)
-                if oil.get("speech_reoffered"):
+                if oil.get("speech_reoffered") and not ctx.get("step_line"):
                     seat.pop("revisit_exchange", None)
                     if action != "say":
                         oil["speech_reconsidered_silent"] = 1
@@ -1576,6 +1581,8 @@ def company_turn(
             if accepted and draft.started.is_set() and not draft.future.done():
                 oil["moving_during_thought"] = 1
         if not accepted:
+            if paired:
+                oil["step_speech_refused"] = 1
             if escort and action == "say" and oil.get("speech_stale"):
                 seat["revisit_exchange"] = addressee(view, words) or True
             if "reviewing" in seat:
@@ -1606,6 +1613,10 @@ def company_turn(
         )
         if paired_step:
             oil["step_speech_queued"] = 1
+            # Only a confirmed step can carry the new attempt. Choosing a
+            # line with movement is not a decision to remain silent.
+            if seat.pop("revisit_exchange", None):
+                oil["step_speech_reconsidered"] = 1
         if leaving:
             oil["departures_confirmed"] = 1
             if action.startswith("GO "):
