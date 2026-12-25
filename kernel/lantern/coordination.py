@@ -6,6 +6,7 @@ import re
 
 from cognition.expedition import travel_choices, travel_context
 from domains.tabletop.convoy import ACTIONS, PREFIX
+from kernel.lantern.attendance import attendance, unsupported_arrival
 from kernel.lantern.game import CAST
 from kernel.lantern.recall import addressed, orient, remember_crossings
 from kernel.lantern.shipment import conversation
@@ -146,24 +147,8 @@ def obsolete_draft(view: Data, words: str) -> bool:
     if not job:
         return False
     line = words.strip().casefold().replace("’", "'")
-    if (
-        job.get("stage") in ("safe", "withdrawn")
-        and (guest := job.get("traveller_here"))
-        and re.match(
-            r"^(?:we're all|we are all|everyone is|everyone's) "
-            r"(?:here|gathered|together)(?: now)?(?: at [^.!?—,]+)?[.!—]",
-            line,
-        )
-    ):
-        evidence = travel_context(view)
-        visible = [evidence["position"]] + [
-            row["position"]
-            for row in evidence["nearby"]
-            if row["name"] in CAST
-            and row["position"].get("z", 0) == evidence["position"].get("z", 0)
-        ]
-        if any(sum(abs(p[k] - guest[k]) for k in ("x", "y")) > 1 for p in visible):
-            return True
+    if unsupported_arrival(view, line):
+        return True
     if (
         job.get("stage") == "crossing"
         and job.get("mustering") is False
@@ -404,6 +389,7 @@ def escort_plan(
     )
     ctx.update(
         name=name,
+        attendance=attendance(view),
         beside_you_now=alongside(ctx),
         job=job,
         card=view["scene"]["identity"],

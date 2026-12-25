@@ -69,11 +69,19 @@ def propose(
     speech_only = choices in (["say"], ["STAND_DOWN"])
     moving_voice = (
         context.get("moving_companions")
-        and "say" in choices
+        and ("say" in choices or context.get("step_only_voice"))
         and any(a.startswith(("GO ", "MOVE ")) for a in choices)
     )
-    volumes = context.get("voice_options", []) if "say" in choices else []
-    if "likely_clear_at" in context and "say" in choices:
+    can_speak = "say" in choices or moving_voice
+    volumes = context.get("voice_options", []) if can_speak else []
+    if "attendance" in context:
+        guide += (
+            " Check attendance now. Only within_group is confirmed near the indicated"
+            " person. Hearing someone or securing passage does not prove arrival."
+            " At a meeting you can wait, check on companions or leave. Never claim"
+            " the whole group arrived unless all_six_confirmed."
+        )
+    if "likely_clear_at" in context and can_speak:
         scene = dict(scene)
         scene.pop("companions_in_earshot", None)
         guide += (
@@ -91,8 +99,8 @@ def propose(
         guide += (
             " Walking and talking are compatible. With GO or MOVE you may set"
             " speak_during_step to true and put one short in-character remark in text."
-            " Ask a travelling companion a question, answer something you heard or"
-            " coordinate on the way. No need to stop to talk. Avoid position, arrival"
+            " Talk directly to a moving companion, respond to what you heard or share"
+            " a thought while continuing your journey. Avoid position, arrival"
             " and guard handoff claims. For silent travel or other actions set it false."
         )
     if route_keys:
@@ -449,7 +457,7 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-34"
+        prompt="lantern-35"
         if "likely_clear_at" in context
         else "lantern-32"
         if context.get("moving_companions") or context.get("rendezvous")
@@ -468,7 +476,7 @@ def choose(
         else "lantern-25"
         if context.get("possible_next_actions")
         else "lantern-26",
-        policy="escort-16"
+        policy="escort-17"
         if "likely_clear_at" in context
         else "escort-14"
         if context.get("discussion") == "walking" or context.get("job", {}).get("traveller")

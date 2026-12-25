@@ -137,8 +137,8 @@ def assembled(scene: Scene, radius: int, *, arriving: set[str] | None = None) ->
     )
 
 
-def gathering(s: Data, scene: Scene, destination: str) -> bool:
-    """Allow an independent traveller's accepted trip or private opt-in to finish."""
+def approaching(s: Data, scene: Scene, destination: str) -> set[str]:
+    """Match independent plans to the current seat and meeting, never to dialogue."""
     pos = scene.players[ROYAL].position
     arriving = set()
     for name in CAST:
@@ -162,7 +162,40 @@ def gathering(s: Data, scene: Scene, destination: str) -> bool:
             )
         ):
             arriving.add(name)
-    return assembled(scene, 1, arriving=arriving)
+    return arriving
+
+
+def wait_for_company(
+    s: Data, scene: Scene, destination: str, radius: int, elapsed: float, began: float
+) -> tuple[bool, bool]:
+    """Return (together, still waiting). A new best distance buys time, a loop does not."""
+    assert scene.convoy
+    arriving = approaching(s, scene, destination)
+    if assembled(scene, radius, arriving=arriving):
+        return True, False
+    stage = scene.convoy.stage
+    log = s["oil"].setdefault("gathering_progress", {}).setdefault(stage, {})
+    members = scene.convoy.members("join")
+    pos = scene.players[ROYAL].position
+    until = began + 90
+    for name in CAST:
+        p = scene.players.get(name)
+        if not p or not p.ready or (p.entity not in members and name not in arriving):
+            continue
+        if p.position.zone != pos.zone or p.position.z != pos.z:
+            continue
+        distance = abs(p.position.x - pos.x) + abs(p.position.y - pos.y)
+        key = str(p.entity)
+        progress = log.setdefault(key, dict(best=distance, last=began, bound=False))
+        # A late, matching choice of destination gets one window. Repeated
+        # announcements, toggling a choice and pacing cannot renew it.
+        started = name in arriving and not progress["bound"]
+        if distance < progress["best"] or started:
+            progress.update(best=min(progress["best"], distance), last=elapsed)
+            progress["bound"] |= started
+        if distance > radius:
+            until = max(until, progress["last"] + 90)
+    return False, elapsed < until
 
 
 def direction(
@@ -186,8 +219,10 @@ def direction(
     if stage in ENDED:
         finish = stats.setdefault("arrived", elapsed)
         if stage in ("safe", "withdrawn") and "closing" not in stats:
-            together = gathering(s, scene, QUAY if stage == "safe" else INN)
-            if not together and elapsed - finish < 90:
+            together, waiting = wait_for_company(
+                s, scene, QUAY if stage == "safe" else INN, 1, elapsed, finish
+            )
+            if waiting:
                 s["status"] += " · Gathering the escort"
                 return False
             stats["assembled_at_end"] = together
@@ -211,7 +246,8 @@ def direction(
             deed = "rally" if stage == "crossing" and (pos.x, pos.y) == SITES[EAST] else "join"
             if deed == "rally":
                 began = stats.setdefault("muster", elapsed)
-                if not assembled(scene, 2) and elapsed - began < 90:
+                _, waiting = wait_for_company(s, scene, EAST, 2, elapsed, began)
+                if waiting:
                     s["status"] += " · Regrouping at " + EAST
                     return False
             if not near_traveller(scene, deed):
@@ -240,6 +276,8 @@ def direction(
     else:
         if stage == "crossing" and "departed" not in stats:
             stats["departed"] = elapsed
-            stats["assembled_at_crossing"] = assembled(scene, 2)
+            stats["assembled_at_crossing"] = assembled(
+                scene, 2, arriving=approaching(s, scene, EAST)
+            )
     stats["step_due"] = elapsed + 5
     return True

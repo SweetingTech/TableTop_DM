@@ -1363,6 +1363,10 @@ def company_turn(
         else None
     )
     remark = ("say", paired.words) if paired else thought.choice if thought else None
+    if oil.get("walking_changed"):
+        # Return to the full menu with the same private destination and
+        # intended listener. Never reuse words that failed the fresh check.
+        walking = False
     if remark:
         s["_voice"] = paired.voice if paired else thought.voice if thought else "normal"
         # This is the old step's remark. It cannot answer or consume a
@@ -1442,17 +1446,24 @@ def company_turn(
                     opts = ["say", "PASS"]
                 elif "say" in opts:
                     oil["speech_mixed_offered"] = 1
-                    if (
-                        road
-                        and not closing
-                        and not ctx["danger"]
-                        and ctx["job"].get("stage") != "standoff"
-                        and not ctx.get("question_for_you")
-                        and audience - {name}
-                        and any(a.startswith(("MOVE ", "GO ")) for a in opts)
-                    ):
-                        ctx["moving_companions"] = sorted(audience - {name})
-                        oil["step_speech_offered"] = 1
+                # An occupied floor defers a standalone exchange. It needn't
+                # silence an optional line on an independently chosen step.
+                companions = (audience - {name}).intersection(CAST)
+                if (
+                    road
+                    and ("say" in opts or floor == "occupied")
+                    and not closing
+                    and not ctx["danger"]
+                    and ctx["job"].get("stage") != "standoff"
+                    and not ctx.get("question_for_you")
+                    and companions
+                    and any(a.startswith(("MOVE ", "GO ")) for a in opts)
+                ):
+                    ctx["moving_companions"] = sorted(companions)
+                    oil["step_speech_offered"] = 1
+                    if floor == "occupied":
+                        ctx["step_only_voice"] = True
+                        oil["parallel_step_offers"] = 1
                 if escort and seat.get("revisit_exchange") and "say" in opts:
                     # Keep the opportunity, never the uncommitted words.
                     if isinstance(seat["revisit_exchange"], str):
