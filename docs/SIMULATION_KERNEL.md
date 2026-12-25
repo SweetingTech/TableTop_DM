@@ -152,6 +152,12 @@ leaves the step intact. The optional `meeting_plan` belongs to personal
 working memory. Neither a meeting choice nor an invitation moves a body,
 adds a guard or proves arrival.
 
+For escort speech, a selected volume must map to the exact current
+`tabletop.dialogue.speak` action. The normal, loud and shout estimates
+are advisory. A successful receipt proves that the speaker spoke.
+Only event-time perception determines an observer's access to the words.
+Reconsidering a proposed departure during a rally commits no action.
+
 The escort uses a run-scoped private projection. `tabletop.convoy.open`
 binds a traveller, challenger, route and invited company. A controlled
 participant uses `tabletop.convoy.act` for a personal choice. Guard and scout

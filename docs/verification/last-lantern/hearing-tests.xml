@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites name="pytest tests">
+<testsuite name="pytest" errors="0" failures="0" skipped="0" tests="24" time="1.290" timestamp="2026-12-24T18:50:35.467875-05:00">
+<testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_quiet_level_ground_is_an_estimate_not_an_acl[2-normal]" time="0.001" />
+<testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_quiet_level_ground_is_an_estimate_not_an_acl[3-loud]" time="0.001" />
+<testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_quiet_level_ground_is_an_estimate_not_an_acl[5-loud]" time="0.001" />
+<testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_quiet_level_ground_is_an_estimate_not_an_acl[6-shout]" time="0.001" />
+<testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_quiet_level_ground_is_an_estimate_not_an_acl[16-shout]" time="0.001" />
+<testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_quiet_level_ground_is_an_estimate_not_an_acl[17-uncertain]" time="0.001" />
+<testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_ambiguous_hidden_or_different_level_do_not_imply_delivery" time="0.000" />
+<testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_hosted_voice_requires_choice_and_matching_receipt" time="0.002" />
+<testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_soft_call_is_never_auto_promoted_and_distance_warning_is_bounded" time="0.002" />
+<testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_direct_address_rechecked_on_range_change_even_inside_audience" time="0.001" />
+<testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_unoffered_volume_cannot_be_sent" time="0.001" />
+<testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_step_keeps_selected_volume_and_requires_two_independent_receipts" time="0.002" />
+<testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_live_mixed_draft_protects_only_the_overlapping_conversation" time="0.001" />
+<testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_first_time_detour_prompts_once_and_player_can_still_go" time="0.001" />
+<testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_waiting_or_onward_travel_is_not_a_rally_detour[MOVE south]" time="0.001" />
+<testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_waiting_or_onward_travel_is_not_a_rally_detour[GO quay]" time="0.001" />
+<testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_waiting_or_onward_travel_is_not_a_rally_detour[WAIT]" time="0.001" />
+<testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_early_arrival_notices_departure_without_promoting_a_promise[GO side]" time="0.001" />
+<testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_early_arrival_notices_departure_without_promoting_a_promise[GO quay]" time="0.001" />
+<testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_early_arrival_notices_departure_without_promoting_a_promise[MOVE north]" time="0.001" />
+<testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_same_identified_listener_can_cross_inspection_distance_but_not_be_replaced" time="0.000" />
+<testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_group_question_cannot_count_a_bystander_as_a_companion" time="0.001" />
+<testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_confirmed_onward_trip_does_not_suggest_return_to_the_muster" time="0.001" />
+<testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_return_over_a_tile_is_visible_despite_a_change_of_leg" time="0.001" />
+</testsuite>
+</testsuites>

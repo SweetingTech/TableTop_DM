@@ -91,6 +91,11 @@ Anyone who sees the traveller can consider meeting up, including people
 who never volunteered to guard. Check where each person actually stood
 in the [walk and talk replay audit](docs/verification/last-lantern/2026-12-24-walk-and-talk.md).
 
+Hosted escorts estimate which visible companions can make out ordinary words.
+They can raise their voice, move closer, seek an answer or let the matter drop.
+The [hearing and route check](docs/verification/last-lantern/2026-12-24-hearing.md)
+compares those choices with who actually received clear words on the chat map.
+
 The director uses your [OpenRouter settings](docs/OPERATIONS.md#openrouter-defaults-and-artwork)
 automatically. Choose **Use six different models** for a mixed party or
 **Rules for everyone** to play without API charges.

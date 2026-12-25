@@ -1,0 +1,655 @@
+{
+  "77154bedc664d000d5e02b94f2eddb50cf0e7d11": {
+    "events": 153,
+    "elapsed": 330.06,
+    "outcome": "safe",
+    "replay": {
+      "spoken": 43,
+      "grants": 213,
+      "party": 39,
+      "clear_to_another_player": 35,
+      "opening_address": 8,
+      "clear_address": 6
+    },
+    "addresses": [
+      {
+        "frame": 25,
+        "clear": true
+      },
+      {
+        "frame": 42,
+        "clear": false
+      },
+      {
+        "frame": 46,
+        "clear": false
+      },
+      {
+        "frame": 64,
+        "clear": true
+      },
+      {
+        "frame": 84,
+        "clear": true
+      },
+      {
+        "frame": 105,
+        "clear": true
+      },
+      {
+        "frame": 108,
+        "clear": true
+      },
+      {
+        "frame": 125,
+        "clear": true
+      }
+    ],
+    "choices": {
+      "chosen": 87,
+      "committed": 39,
+      "stale": 46,
+      "repeat": 2,
+      "obsolete": 0,
+      "heading": 0,
+      "invalid": 0,
+      "projection": 0,
+      "rejected": 0,
+      "mismatch": 0,
+      "uncertain": 0,
+      "cancelled": 0
+    },
+    "stale": {
+      "conversation": 19,
+      "coverage": 4,
+      "walking": 12,
+      "audience": 4,
+      "escort": 6,
+      "churn": 1
+    },
+    "walking_stale": {
+      "conversation": 4,
+      "audience": 3,
+      "step": 1,
+      "arrival": 2,
+      "escort": 2
+    },
+    "counters": {
+      "walking_spoken": 7,
+      "step_speech_offered": 157,
+      "step_speech_committed": 6,
+      "speech_loud": 0,
+      "speech_shout": 0,
+      "speech_maybe_missed": 0,
+      "speech_distance_reminders": 0,
+      "speech_reoffered": 44,
+      "speech_reconsidered_delivered": 11,
+      "speech_reconsidered_silent": 19,
+      "rally_checks": 0,
+      "rally_reconsidered": 0,
+      "parallel_actions": 140,
+      "retries": 0
+    },
+    "within_one_at_end": 6,
+    "serev_steps": [
+      {"frame": 8, "x": -2, "y": 0},
+      {"frame": 17, "x": -1, "y": 0},
+      {"frame": 26, "x": 0, "y": 0},
+      {"frame": 30, "x": 0, "y": -1},
+      {"frame": 34, "x": 1, "y": -1},
+      {"frame": 36, "x": 2, "y": -1},
+      {"frame": 41, "x": 3, "y": -1},
+      {"frame": 43, "x": 4, "y": -1},
+      {"frame": 48, "x": 5, "y": -1},
+      {"frame": 55, "x": 6, "y": -1},
+      {"frame": 59, "x": 5, "y": -1},
+      {"frame": 82, "x": 4, "y": -1},
+      {"frame": 83, "x": 5, "y": -1},
+      {"frame": 85, "x": 5, "y": -2},
+      {"frame": 88, "x": 6, "y": -2},
+      {"frame": 89, "x": 7, "y": -2},
+      {"frame": 90, "x": 6, "y": -2},
+      {"frame": 91, "x": 6, "y": -1},
+      {"frame": 92, "x": 5, "y": -1},
+      {"frame": 97, "x": 5, "y": -2},
+      {"frame": 98, "x": 5, "y": -1},
+      {"frame": 100, "x": 5, "y": 0},
+      {"frame": 101, "x": 5, "y": 1},
+      {"frame": 118, "x": 5, "y": 2},
+      {"frame": 120, "x": 5, "y": 3},
+      {"frame": 132, "x": 5, "y": 4}
+    ],
+    "verified_direct_links": 213,
+    "serev_named_journeys": [
+      {
+        "frame": 30,
+        "destination": "East Causeway"
+      },
+      {
+        "frame": 41,
+        "destination": "East Causeway"
+      },
+      {
+        "frame": 59,
+        "destination": "East Causeway"
+      },
+      {
+        "frame": 83,
+        "destination": "East Causeway"
+      },
+      {
+        "frame": 85,
+        "destination": "East Culvert"
+      },
+      {
+        "frame": 91,
+        "destination": "East Causeway"
+      },
+      {
+        "frame": 98,
+        "destination": "East Causeway"
+      },
+      {
+        "frame": 118,
+        "destination": "Wardens' Quay"
+      }
+    ],
+    "closing_seconds": 304.61
+  },
+  "6e70a0ae87f3108671d55f3e10bf260b5df38c4d": {
+    "events": 134,
+    "elapsed": 220.09,
+    "outcome": "safe",
+    "replay": {
+      "spoken": 28,
+      "grants": 147,
+      "party": 24,
+      "clear_to_another_player": 22,
+      "opening_address": 2,
+      "clear_address": 2
+    },
+    "addresses": [
+      {
+        "frame": 123,
+        "clear": true
+      },
+      {
+        "frame": 125,
+        "clear": true
+      }
+    ],
+    "choices": {
+      "chosen": 43,
+      "committed": 24,
+      "stale": 18,
+      "repeat": 1,
+      "obsolete": 0,
+      "heading": 0,
+      "invalid": 0,
+      "projection": 0,
+      "rejected": 0,
+      "mismatch": 0,
+      "uncertain": 0,
+      "cancelled": 0
+    },
+    "stale": {
+      "conversation": 4,
+      "escort": 2,
+      "walking": 5,
+      "audience": 4,
+      "coverage": 3
+    },
+    "walking_stale": {
+      "pause": 1,
+      "escort": 3,
+      "step": 1
+    },
+    "counters": {
+      "walking_spoken": 1,
+      "step_speech_offered": 54,
+      "step_speech_committed": 0,
+      "speech_loud": 2,
+      "speech_shout": 0,
+      "speech_maybe_missed": 0,
+      "speech_distance_reminders": 0,
+      "speech_reoffered": 12,
+      "speech_reconsidered_delivered": 5,
+      "speech_reconsidered_silent": 3,
+      "rally_checks": 0,
+      "rally_reconsidered": 0,
+      "parallel_actions": 189,
+      "retries": 0
+    },
+    "within_one_at_end": 6,
+    "serev_steps": [
+      {"frame": 1, "x": -2, "y": 0},
+      {"frame": 5, "x": -1, "y": 0},
+      {"frame": 14, "x": 0, "y": 0},
+      {"frame": 18, "x": 0, "y": -1},
+      {"frame": 21, "x": 1, "y": -1},
+      {"frame": 22, "x": 2, "y": -1},
+      {"frame": 25, "x": 3, "y": -1},
+      {"frame": 26, "x": 4, "y": -1},
+      {"frame": 29, "x": 5, "y": -1},
+      {"frame": 32, "x": 5, "y": 0},
+      {"frame": 34, "x": 5, "y": 1},
+      {"frame": 36, "x": 5, "y": 2},
+      {"frame": 38, "x": 5, "y": 3},
+      {"frame": 40, "x": 5, "y": 4},
+      {"frame": 41, "x": 5, "y": 3},
+      {"frame": 43, "x": 5, "y": 2},
+      {"frame": 52, "x": 5, "y": 1},
+      {"frame": 55, "x": 5, "y": 0},
+      {"frame": 56, "x": 5, "y": -1},
+      {"frame": 62, "x": 5, "y": -2},
+      {"frame": 65, "x": 6, "y": -2},
+      {"frame": 66, "x": 7, "y": -2},
+      {"frame": 70, "x": 7, "y": -3},
+      {"frame": 72, "x": 7, "y": -2},
+      {"frame": 74, "x": 8, "y": -2},
+      {"frame": 78, "x": 8, "y": -1},
+      {"frame": 81, "x": 7, "y": -1},
+      {"frame": 82, "x": 6, "y": -1},
+      {"frame": 87, "x": 5, "y": -1},
+      {"frame": 93, "x": 5, "y": 0},
+      {"frame": 99, "x": 5, "y": 1},
+      {"frame": 101, "x": 5, "y": 2},
+      {"frame": 104, "x": 5, "y": 3},
+      {"frame": 116, "x": 5, "y": 4}
+    ],
+    "verified_direct_links": 147,
+    "serev_named_journeys": [
+      {
+        "frame": 5,
+        "destination": "Last Lantern Hearth"
+      },
+      {
+        "frame": 18,
+        "destination": "East Causeway"
+      },
+      {
+        "frame": 32,
+        "destination": "Wardens' Quay"
+      },
+      {
+        "frame": 41,
+        "destination": "East Causeway"
+      },
+      {
+        "frame": 65,
+        "destination": "East Culvert"
+      },
+      {
+        "frame": 78,
+        "destination": "East Causeway"
+      },
+      {
+        "frame": 99,
+        "destination": "Wardens' Quay"
+      }
+    ],
+    "closing_seconds": 203.77
+  },
+  "04b2a8249473b92d578c243bfb19db134a1575e9": {
+    "events": 166,
+    "elapsed": 309.09,
+    "outcome": "safe",
+    "replay": {
+      "spoken": 40,
+      "grants": 220,
+      "party": 36,
+      "clear_to_another_player": 33,
+      "opening_address": 4,
+      "clear_address": 4
+    },
+    "addresses": [
+      {
+        "frame": 99,
+        "clear": true
+      },
+      {
+        "frame": 131,
+        "clear": true
+      },
+      {
+        "frame": 154,
+        "clear": true
+      },
+      {
+        "frame": 159,
+        "clear": true
+      }
+    ],
+    "choices": {
+      "chosen": 82,
+      "committed": 36,
+      "stale": 43,
+      "repeat": 2,
+      "obsolete": 0,
+      "heading": 0,
+      "invalid": 0,
+      "projection": 1,
+      "rejected": 0,
+      "mismatch": 0,
+      "uncertain": 0,
+      "cancelled": 0
+    },
+    "stale": {
+      "audience": 4,
+      "coverage": 14,
+      "walking": 10,
+      "conversation": 9,
+      "escort": 5,
+      "churn": 1
+    },
+    "walking_stale": {
+      "audience": 4,
+      "step": 1,
+      "escort": 2,
+      "pause": 2,
+      "arrival": 1
+    },
+    "counters": {
+      "walking_spoken": 4,
+      "step_speech_offered": 116,
+      "step_speech_committed": 4,
+      "speech_loud": 4,
+      "speech_shout": 0,
+      "speech_maybe_missed": 0,
+      "speech_distance_reminders": 0,
+      "speech_reoffered": 35,
+      "speech_reconsidered_delivered": 8,
+      "speech_reconsidered_silent": 14,
+      "rally_checks": 15,
+      "rally_reconsidered": 11,
+      "parallel_actions": 219,
+      "retries": 0
+    },
+    "within_one_at_end": 6,
+    "serev_steps": [
+      {"frame": 1, "x": -1, "y": -1},
+      {"frame": 6, "x": 0, "y": -1},
+      {"frame": 18, "x": 1, "y": -1},
+      {"frame": 19, "x": 2, "y": -1},
+      {"frame": 20, "x": 3, "y": -1},
+      {"frame": 26, "x": 4, "y": -1},
+      {"frame": 27, "x": 5, "y": -1},
+      {"frame": 31, "x": 4, "y": -1},
+      {"frame": 32, "x": 5, "y": -1},
+      {"frame": 34, "x": 4, "y": -1},
+      {"frame": 36, "x": 5, "y": -1},
+      {"frame": 41, "x": 4, "y": -1},
+      {"frame": 44, "x": 5, "y": -1},
+      {"frame": 49, "x": 5, "y": -2},
+      {"frame": 55, "x": 5, "y": -1},
+      {"frame": 60, "x": 5, "y": 0},
+      {"frame": 63, "x": 5, "y": -1},
+      {"frame": 69, "x": 5, "y": -2},
+      {"frame": 73, "x": 5, "y": -1},
+      {"frame": 79, "x": 5, "y": 0},
+      {"frame": 84, "x": 5, "y": -1},
+      {"frame": 89, "x": 5, "y": -2},
+      {"frame": 93, "x": 5, "y": -1},
+      {"frame": 95, "x": 5, "y": 0},
+      {"frame": 97, "x": 5, "y": 1},
+      {"frame": 98, "x": 5, "y": 0},
+      {"frame": 104, "x": 5, "y": -1},
+      {"frame": 105, "x": 5, "y": 0},
+      {"frame": 107, "x": 5, "y": 1},
+      {"frame": 114, "x": 5, "y": 0},
+      {"frame": 118, "x": 5, "y": -1},
+      {"frame": 122, "x": 5, "y": 0},
+      {"frame": 123, "x": 5, "y": 1},
+      {"frame": 125, "x": 5, "y": 2},
+      {"frame": 127, "x": 5, "y": 3},
+      {"frame": 129, "x": 5, "y": 4}
+    ],
+    "verified_direct_links": 220,
+    "serev_named_journeys": [
+      {
+        "frame": 1,
+        "destination": "Last Lantern Hearth"
+      },
+      {
+        "frame": 6,
+        "destination": "East Causeway"
+      },
+      {
+        "frame": 55,
+        "destination": "East Causeway"
+      },
+      {
+        "frame": 63,
+        "destination": "East Causeway"
+      },
+      {
+        "frame": 73,
+        "destination": "East Causeway"
+      },
+      {
+        "frame": 79,
+        "destination": "Wardens' Quay"
+      },
+      {
+        "frame": 84,
+        "destination": "East Causeway"
+      },
+      {
+        "frame": 93,
+        "destination": "East Causeway"
+      },
+      {
+        "frame": 95,
+        "destination": "Wardens' Quay"
+      },
+      {
+        "frame": 98,
+        "destination": "East Causeway"
+      },
+      {
+        "frame": 105,
+        "destination": "Wardens' Quay"
+      },
+      {
+        "frame": 118,
+        "destination": "East Causeway"
+      }
+    ],
+    "closing_seconds": 295.25
+  },
+  "20a051e752ae2c409cb1bfffeceea1fd3005cefd": {
+    "events": 144,
+    "elapsed": 303.73,
+    "outcome": "safe",
+    "replay": {
+      "spoken": 40,
+      "grants": 234,
+      "party": 36,
+      "clear_to_another_player": 33,
+      "opening_address": 8,
+      "clear_address": 7
+    },
+    "addresses": [
+      {
+        "frame": 11,
+        "clear": true
+      },
+      {
+        "frame": 18,
+        "clear": true
+      },
+      {
+        "frame": 107,
+        "clear": true
+      },
+      {
+        "frame": 120,
+        "clear": true
+      },
+      {
+        "frame": 126,
+        "clear": true
+      },
+      {
+        "frame": 131,
+        "clear": true
+      },
+      {
+        "frame": 134,
+        "clear": false
+      },
+      {
+        "frame": 141,
+        "clear": true
+      }
+    ],
+    "choices": {
+      "chosen": 66,
+      "committed": 36,
+      "stale": 27,
+      "repeat": 2,
+      "obsolete": 0,
+      "heading": 0,
+      "invalid": 0,
+      "projection": 1,
+      "rejected": 0,
+      "mismatch": 0,
+      "uncertain": 0,
+      "cancelled": 0
+    },
+    "stale": {
+      "conversation": 7,
+      "audience": 3,
+      "coverage": 7,
+      "walking": 8,
+      "escort": 2
+    },
+    "walking_stale": {
+      "conversation": 1,
+      "audience": 3,
+      "escort": 2,
+      "arrival": 1,
+      "pause": 1
+    },
+    "counters": {
+      "walking_spoken": 2,
+      "step_speech_offered": 104,
+      "step_speech_committed": 2,
+      "speech_loud": 8,
+      "speech_shout": 2,
+      "speech_maybe_missed": 1,
+      "speech_distance_reminders": 2,
+      "speech_reoffered": 25,
+      "speech_reconsidered_delivered": 10,
+      "speech_reconsidered_silent": 7,
+      "rally_checks": 4,
+      "rally_reconsidered": 2,
+      "parallel_actions": 192,
+      "retries": 0
+    },
+    "within_one_at_end": 5,
+    "serev_steps": [
+      {"frame": 10, "x": -1, "y": -1},
+      {"frame": 17, "x": 0, "y": -1},
+      {"frame": 20, "x": 1, "y": -1},
+      {"frame": 24, "x": 2, "y": -1},
+      {"frame": 26, "x": 3, "y": -1},
+      {"frame": 27, "x": 4, "y": -1},
+      {"frame": 28, "x": 5, "y": -1},
+      {"frame": 33, "x": 6, "y": -1},
+      {"frame": 42, "x": 7, "y": -1},
+      {"frame": 52, "x": 6, "y": -1},
+      {"frame": 55, "x": 5, "y": -1},
+      {"frame": 77, "x": 5, "y": 0},
+      {"frame": 80, "x": 5, "y": -1},
+      {"frame": 82, "x": 5, "y": 0},
+      {"frame": 84, "x": 5, "y": -1},
+      {"frame": 88, "x": 5, "y": 0},
+      {"frame": 95, "x": 5, "y": 1},
+      {"frame": 109, "x": 5, "y": 2},
+      {"frame": 112, "x": 5, "y": 3},
+      {"frame": 128, "x": 5, "y": 4},
+      {"frame": 137, "x": 4, "y": 4}
+    ],
+    "verified_direct_links": 234,
+    "raised_voice_receipts": [
+      {
+        "frame": 32,
+        "voice": "LOUD",
+        "other_players": 5
+      },
+      {
+        "frame": 49,
+        "voice": "LOUD",
+        "other_players": 4
+      },
+      {
+        "frame": 57,
+        "voice": "LOUD",
+        "other_players": 5
+      },
+      {
+        "frame": 83,
+        "voice": "LOUD",
+        "other_players": 4
+      },
+      {
+        "frame": 107,
+        "voice": "SHOUT",
+        "other_players": 5
+      },
+      {
+        "frame": 116,
+        "voice": "LOUD",
+        "other_players": 5
+      },
+      {
+        "frame": 126,
+        "voice": "SHOUT",
+        "other_players": 5
+      },
+      {
+        "frame": 130,
+        "voice": "LOUD",
+        "other_players": 5
+      },
+      {
+        "frame": 131,
+        "voice": "LOUD",
+        "other_players": 5
+      },
+      {
+        "frame": 141,
+        "voice": "LOUD",
+        "other_players": 5
+      }
+    ],
+    "serev_named_journeys": [
+      {
+        "frame": 24,
+        "destination": "East Causeway"
+      },
+      {
+        "frame": 55,
+        "destination": "East Causeway"
+      },
+      {
+        "frame": 77,
+        "destination": "Wardens' Quay"
+      },
+      {
+        "frame": 82,
+        "destination": "Wardens' Quay"
+      },
+      {
+        "frame": 84,
+        "destination": "East Causeway"
+      },
+      {
+        "frame": 88,
+        "destination": "Wardens' Quay"
+      }
+    ],
+    "closing_seconds": 289.56
+  }
+}
