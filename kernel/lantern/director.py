@@ -69,15 +69,38 @@ def propose(
     speech_only = choices in (["say"], ["STAND_DOWN"])
     moving_voice = (
         context.get("moving_companions")
-        and "say" in choices
+        and ("say" in choices or context.get("step_only_voice"))
         and any(a.startswith(("GO ", "MOVE ")) for a in choices)
     )
+    can_speak = "say" in choices or moving_voice
+    volumes = context.get("voice_options", []) if can_speak else []
+    if "attendance" in context:
+        guide += (
+            " Check attendance now. Only within_group is confirmed near the indicated"
+            " person. Hearing someone or securing passage does not prove arrival."
+            " At a meeting you can wait, check on companions or leave. Never claim"
+            " the whole group arrived unless all_six_confirmed."
+        )
+    if "likely_clear_at" in context and can_speak:
+        scene = dict(scene)
+        scene.pop("companions_in_earshot", None)
+        guide += (
+            " likely_clear_at estimates the quietest voice for clear words. Noise, walls"
+            " or movement may interfere. Absent names have no confirmed position."
+            " Do not assume someone heard, agreed or will follow. You can get closer,"
+            " ask a companion to relay, seek an answer, or let it go."
+        )
+        if len(volumes) > 1:
+            guide += (
+                " Set voice to one of " + json.dumps(volumes) + ". Default normal."
+                " Louder speech can alert others. Choose for the person you address."
+            )
     if moving_voice:
         guide += (
             " Walking and talking are compatible. With GO or MOVE you may set"
             " speak_during_step to true and put one short in-character remark in text."
-            " Ask a travelling companion a question, answer something you heard or"
-            " coordinate on the way. No need to stop to talk. Avoid position, arrival"
+            " Talk directly to a moving companion, respond to what you heard or share"
+            " a thought while continuing your journey. Avoid position, arrival"
             " and guard handoff claims. For silent travel or other actions set it false."
         )
     if route_keys:
@@ -113,6 +136,12 @@ def propose(
         guide += (
             " You chose personal_destination. Speaking or waiting can leave that goal active. "
             "Other people's arrivals are not yours. You may continue, change course or stop."
+        )
+    if "recent_return" in context:
+        guide += (
+            " You just stepped away and came right back. recent_return.would_repeat "
+            "takes you back over the same tile. WAIT keeps watch without moving."
+            " Repeat the step only if you have a reason."
         )
     if "just_reached" in context:
         guide += (
@@ -282,6 +311,9 @@ def propose(
     }
 
     schema = request["response_format"]["json_schema"]["schema"]
+    if len(volumes) > 1:
+        schema["properties"]["voice"] = {"type": "string", "enum": volumes}
+        schema["required"].append("voice")
     if moving_voice:
         schema["properties"]["speak_during_step"] = {"type": "boolean"}
         schema["required"].append("speak_during_step")
@@ -315,6 +347,20 @@ def propose(
     if offered not in choices:
         raise ValueError("choice unavailable")
     choice = route_keys.get(offered, offered)
+    if len(volumes) > 1 and (
+        choice == "say"
+        or (
+            moving_voice
+            and choice.startswith(("GO ", "MOVE "))
+            and result.get("speak_during_step") is True
+        )
+    ):
+        voice = result.get("voice", "normal")
+        if voice not in volumes and choice == "say":
+            raise ValueError("voice unavailable")
+        if voice not in volumes:
+            return choice, ""
+        context["selected_voice"] = voice
     if context.get("rendezvous") and result.get("meeting_plan") in ("meet", "separate"):
         context["meeting_choice"] = result["meeting_plan"]
     if "responsibility" in context and result.get("intention") in INTENTIONS:
@@ -411,7 +457,9 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-32"
+        prompt="lantern-35"
+        if "likely_clear_at" in context
+        else "lantern-32"
         if context.get("moving_companions") or context.get("rendezvous")
         else "lantern-31"
         if context.get("just_reached")
@@ -428,7 +476,9 @@ def choose(
         else "lantern-25"
         if context.get("possible_next_actions")
         else "lantern-26",
-        policy="escort-14"
+        policy="escort-17"
+        if "likely_clear_at" in context
+        else "escort-14"
         if context.get("discussion") == "walking" or context.get("job", {}).get("traveller")
         else "shipment-11"
         if "journey_memory" in context

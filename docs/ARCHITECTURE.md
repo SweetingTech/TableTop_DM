@@ -23,11 +23,18 @@ and circumstances. New direct questions take priority. Restarting the
 director discards unsent remarks. Only committed speech can inform listeners.
 
 The audience check excludes perceived landmarks. For a walking remark,
-it also excludes distant bodies beyond normal speech range on the same
+it also excludes distant bodies beyond the selected voice's range on the same
 level. An identified companion can cross the inspection threshold without
 changing from a listener to a stranger. Visible incapacitation, changed
 identity and entering or leaving earshot still invalidate the draft.
 Only the kernel's event-time grants establish who actually heard it.
+The speaker's estimate uses named, visible bodies on the same level and the
+dialogue domain's unobstructed sound range. It assumes ordinary acuity
+and no attenuation. A normal voice may carry sound much further than
+intelligible words. A new distance risk for an explicit address invalidates
+the draft. Explicit opening addresses and group calls use the same estimate.
+Only known companions count toward likely group reach. The host never sends
+witness grants back into the player's prompt.
 Changing scene ordinals alone cannot substitute a different listener.
 The peer adapter provides scoped comparison keys for visible named
 people outside the model-facing scene. The keys do not confer control.
@@ -66,10 +73,19 @@ Position, coverage and proposed next actions stay in the ordinary action
 menu. A completed draft can request an earlier observation after a step.
 The worker never waits for inference to let a step proceed.
 
-The final gathering timer also checks accepted personal journeys and
-explicit plans to reunite. It reads the matching body and destination for pacing
-only. No seat receives another player's intentions or a new escort role.
-The timer still expires 90 active seconds after the traveller arrives.
+The host tracks gathering progress separately at the crossing and the
+destination. Capable volunteers count, as do independent players with a
+matching accepted trip or explicit plan to meet. The private save records
+the best grid distance and last progress time per body. A new best distance
+or the first matching plan allows 90 more active seconds. Only players
+still outside the radius can extend the wait. A player can leave a plan,
+and the session deadline still applies.
+
+The model gets a separate attendance summary from its own current sight.
+It identifies the centre of the group and distinguishes visible companions
+outside the radius from an unknown count. Neither claims of arrival nor
+hearing a voice confirm attendance. No seat receives the host's distances,
+another player's intentions or a new escort role.
 
 ## General checks
 
@@ -145,8 +161,11 @@ world recovery no longer erases the worker's scheduling delay. Witness
 projection, authorization and action eligibility still gate the actual turn.
 Between passes the scheduler waits for a completed worker, the next
 eligible seat deadline or the 250 ms idle poll, whichever comes first.
-Multiple mixed action menus can include speech for the same audience.
-Only a dedicated exchange reserves that audience during deliberation.
+On a live escort at most two overlapping ordinary menus can offer speech
+alongside other actions. A dedicated reply or a fresh choice after an
+interruption has priority over new mixed menus. Other players can move or work.
+An existing walking remark can be submitted subject to a fresh check.
+Outside this table, mixed menus can still include concurrent speech choices.
 Actual broadcasts still reserve overlapping actors during submission.
 A local counter invalidates a potential speaker's view if another
 hosted line landed during observation. It carries no content. Only a new

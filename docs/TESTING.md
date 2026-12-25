@@ -2,6 +2,13 @@
 
 ## Personal memory and chat map
 
+Run `uv run pytest tests/unit/kernel/test_lantern_attendance.py` to
+check sight against hearing, late arrivals, expiring waits, saved
+progress, voluntary silence during a busy conversation and fresh
+decisions after an interruption. In a watched escort compare the
+final locations of all six with the host's eligible group. See the
+[attendance and dialogue retest](verification/last-lantern/2026-12-25-gathering.md).
+
 Run `uv run pytest tests/unit/kernel/test_lantern_walk_and_talk.py` for
 paired choices, listener changes, expiration, silence and independent
 meetings. For a [live comparison](verification/last-lantern/2026-12-24-walk-and-talk.md),
@@ -178,8 +185,14 @@ Include the ordinary menus in which speech remained available, then
 compare the roster and dialogue with the committed ledger.
 Run `uv run python -m pytest tests/unit/kernel/test_lantern_decisions.py`
 to exercise old speech leaving the history, repeated warnings, optional
-replies, gathering, deliberate departures and interrupted trips. In
-`tests/integration/test_agent_play.py`, check the same observer before
+replies, gathering, deliberate departures and interrupted trips.
+Run `uv run python -m pytest tests/unit/kernel/test_lantern_hearing.py`
+for distance estimates, volume selection, overlapping speakers, address
+retention, moving remarks and voluntary interruptions at a rally.
+On a [fresh escort](verification/last-lantern/2026-12-24-hearing.md), compare
+stale and committed lines per choice. Cross-check replay recipients with
+the original direct text grants before counting successful addresses.
+In `tests/integration/test_agent_play.py`, check the same observer before
 and after restarting the application, different observers of one line
 and the same observer after another utterance.
 Include `tests/integration/test_lantern_convoy.py` in the PostgreSQL lane.

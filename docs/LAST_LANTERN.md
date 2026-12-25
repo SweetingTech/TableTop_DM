@@ -132,9 +132,11 @@ walk silently or decide to speak later.
 During a quiet crossing or after arrival, a player who sees the traveller
 can choose to meet up or stay apart. The meeting point and a personal
 destination can differ. A player can see nearby companions still on the
-way and can invite them. Each player chooses their own route. The closing
-window can allow up to 90 active seconds for arrivals. A successful escort
-can still end with a scattered party.
+way and can invite them. Each player chooses their own route. A player
+can include a remark with a step even while someone else is thinking
+about what to say. Changed circumstances can cancel the remark and give
+the speaker a fresh choice. A successful escort can still end with a
+scattered party.
 
 Each seat keeps up to eight stops in working memory for this outing.
 Returning to the same spot after a detour can prompt one more look before
@@ -162,8 +164,8 @@ the detour. See the [escort retest](verification/last-lantern/2026-12-23-speech.
    Three failed checks can cost the party the traveller. A guard in position
    allows one more attempt. Safe passage still requires someone to rally with
    Elara before the party can leave the crossing. After passage is secured,
-   Elara allows up to 90 active seconds for capable volunteers to gather
-   within two steps. A volunteer can rally, wait, leave or go ahead. A
+   Elara waits for capable volunteers and others coming to meet her to
+   gather within two steps. A volunteer can rally, wait, leave or go ahead. A
    straggler cannot waive the need for a nearby escort who rallied.
    The DM can deliberate while the players act. Once a player sees the
    change, earlier questions and promises leave their active agenda. The
@@ -177,11 +179,13 @@ the detour. See the [escort retest](verification/last-lantern/2026-12-23-speech.
    chooses again before continuing automatically. If the last leg stalls
    without an escort nearby, Elara can call for help once. Only characters
    who hear her can respond to the call.
-5. At the quay or after retreat, the director gives volunteers and independent
-   players already travelling to that destination up to 90 active seconds
-   to gather within one step before closing remarks. The clock starts when
-   Elara arrives. For an independent player, a matching accepted journey
-   counts until they arrive or abandon it. A remark alone cannot hold the
+5. At the quay or after retreat, the group gathers within one step.
+   At both meetings the initial wait is 90 active seconds. Each person
+   still outside gets another 90 seconds from their last new best distance
+   or their first matching plan. Circling or repeating a plan earns no
+   extra time. The wait can end early once everyone expected is present.
+   An independent player can opt in by choosing to meet or actually starting
+   the matching trip. Abandoning both ends that wait. A remark alone cannot hold the
    group, and the game does not sign the player up for escort duty.
    Staying within one step counts as gathering. A player can wait,
    talk when speech is available or head elsewhere. A proposed new
@@ -304,8 +308,12 @@ own reach and eligibility checks. At supper each character can respond or
 decline, then rest while the others finish. A closing remark cannot schedule
 a second action after that character's final turn.
 
-Ordinary menus let several players consider speaking at once. The host
-orders their actual lines and rechecks for new speech or a changed audience.
+On a live escort, up to two players can consider speaking alongside
+other actions for an overlapping audience. Dedicated conversations and
+interrupted speakers get priority. Another group can still talk.
+The host checks a ready remark against the latest personal observation.
+After an interruption, a player can remember an explicit opening address
+and choose new words or another action. The old draft never becomes history.
 A player who deliberately waits after speaking can answer a new question.
 Two rejected unsolicited drafts give
 the player an ordinary turn before another exchange. The topic remains
@@ -319,6 +327,29 @@ For diagnostics, the private session save counts stale drafts
 (`speech_provider_failures`, `dm_provider_failures`) and deliberate silence
 (`speech_passed`, `dm_wait`) separately. These count attempts and decisions.
 Several drafts can belong to one question.
+
+Players estimate which visible people can hear clear words. In quiet open
+space with typical hearing, the estimated distances are two tiles at
+normal volume, 5.4 for a loud call and 16 for a shout. Walls, noise,
+movement and individual hearing can change that. Raising one's voice can
+alert bystanders. A player must choose an available volume. The game never
+automatically amplifies a line or tells the speaker who actually heard it.
+
+After a potentially missed opening address or group call, a player can recall their
+own words for two more decisions in the same leg. `speech_maybe_missed`
+counts these risks and `speech_distance_reminders` counts reminders.
+`speech_loud` and `speech_shout` count accepted calls. Use the chat map
+and [replay audit](verification/last-lantern/2026-12-24-hearing.md) to check
+actual results. A name mentioned in passing need not be an address.
+
+An early arrival can see that the traveller has yet to reach the first
+meeting. Offering help in a speech does not enrol anyone. A volunteer
+can see whether they already rallied and which landmark lies on the
+next leg. `rally_checks` counts chances to reconsider side trips.
+A confirmed departure still needs a legal movement action. A player already
+travelling onward can distinguish their chosen destination from the
+group's muster point. The last twelve distinct consecutive positions
+on a level help them notice when they keep walking away and back.
 
 At the final gathering an AI player who sees the traveller receives
 their own distance and those of visible companions on the same level.
@@ -362,7 +393,8 @@ first accepted move. These counters do not measure a player's motives.
 For new escort and shipment sessions, reconcile `speech_chosen` with the sum of
 `speech_committed`, `speech_stale`, `speech_repeat`, `speech_invalid`,
 `speech_projection`, `speech_rejected`, `speech_mismatch`,
-`speech_obsolete`, `speech_uncertain` and `speech_cancelled`. A projection wait means the
+`speech_obsolete`, `speech_heading`, `speech_uncertain` and `speech_cancelled`.
+A projection wait means the
 observation never caught up. An unexpected receipt or transport failure
 doesn't authorize replay. A missing acknowledgement alone cannot establish
 whether the game applied an action. The private counters record no drafts.

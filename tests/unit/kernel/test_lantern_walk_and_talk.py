@@ -13,7 +13,7 @@ from cognition.outing import Site, Traveller
 from kernel.lantern import company, travel
 from kernel.lantern.coordination import obsolete_draft, remember_intention
 from kernel.lantern.director import propose
-from kernel.lantern.game import QUAY, ROYAL, SITES
+from kernel.lantern.game import CAST, QUAY, ROYAL, SITES
 from tests.unit.kernel.test_lantern_memory import SOUTH, memory, road, seat, think
 from tests.unit.kernel.test_lantern_navigation import client_reply
 
@@ -187,6 +187,11 @@ def test_a_visible_straggler_prevents_an_unqualified_all_here_claim():
     assert not obsolete_draft(v, "We're all here at the Quay?")
     assert not obsolete_draft(v, "Are we all here?")
     v["scene"]["surroundings"][1]["position"].update(y=4)
+    assert obsolete_draft(v, "We're all here.")
+    for name in sorted(set(CAST) - {"Torren", "Lark"}):
+        v["scene"]["surroundings"].append(
+            dict(reference=name, name=name, position=v["scene"]["surroundings"][0]["position"])
+        )
     assert not obsolete_draft(v, "We're all here.")
 
 

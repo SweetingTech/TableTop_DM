@@ -5,7 +5,8 @@ from __future__ import annotations
 import re
 
 from cognition.expedition import travel_choices, travel_context
-from domains.tabletop.convoy import PREFIX
+from domains.tabletop.convoy import ACTIONS, PREFIX
+from kernel.lantern.attendance import attendance, unsupported_arrival
 from kernel.lantern.game import CAST
 from kernel.lantern.recall import addressed, orient, remember_crossings
 from kernel.lantern.shipment import conversation
@@ -146,24 +147,8 @@ def obsolete_draft(view: Data, words: str) -> bool:
     if not job:
         return False
     line = words.strip().casefold().replace("’", "'")
-    if (
-        job.get("stage") in ("safe", "withdrawn")
-        and (guest := job.get("traveller_here"))
-        and re.match(
-            r"^(?:we're all|we are all|everyone is|everyone's) "
-            r"(?:here|gathered|together)(?: now)?(?: at [^.!?—,]+)?[.!—]",
-            line,
-        )
-    ):
-        evidence = travel_context(view)
-        visible = [evidence["position"]] + [
-            row["position"]
-            for row in evidence["nearby"]
-            if row["name"] in CAST
-            and row["position"].get("z", 0) == evidence["position"].get("z", 0)
-        ]
-        if any(sum(abs(p[k] - guest[k]) for k in ("x", "y")) > 1 for p in visible):
-            return True
+    if unsupported_arrival(view, line):
+        return True
     if (
         job.get("stage") == "crossing"
         and job.get("mustering") is False
@@ -308,6 +293,12 @@ def escort_plan(
         goal += "You declined. You are free to go your own way. "
     elif "join" in job["own"]:
         goal += "You volunteered. You may stay with the traveller or act independently. "
+    elif (join := PREFIX + ACTIONS["join"]) in options:
+        goal += (
+            "You have not joined. Saying you will help does not join the escort. "
+            f"Compare your own words with your actions. You can choose {join}, "
+            "decline or remain independent. "
+        )
     else:
         goal += "Participation is voluntary. "
     if stage not in ("safe", "withdrawn", "lost", "declined", "surrendered"):
@@ -398,6 +389,7 @@ def escort_plan(
     )
     ctx.update(
         name=name,
+        attendance=attendance(view),
         beside_you_now=alongside(ctx),
         job=job,
         card=view["scene"]["identity"],
@@ -411,10 +403,78 @@ def escort_plan(
         destination=target,
         announce_trip=False,
     )
+    # A chosen onward journey and the traveller's own muster can coexist.
+    # Present the latter as group context, never as a route back.
+    trip = seat.get("working", {}).get("trip")
+    if (
+        muster
+        and trip
+        and trip["name"] == destination
+        and trip["area"] == ctx["position"].get("area")
+        and trip["z"] == ctx["position"].get("z", 0)
+    ):
+        ctx["suggested_route"] = None
+        ctx["destination"] = destination
+        ctx["goal"] = (
+            f"The traveller is waiting at {checkpoint}. You already set out toward "
+            f"{destination}. Returning to {checkpoint} reverses your trip. Decide whether "
+            "to keep going, wait here, or change plans."
+        )
     responsibility(ctx, seat, closing)
     orient(ctx, seat, closing, options)
     if not closing:
         escort_spacing(ctx, options)
+        early = stage == "outbound" and checkpoint in ctx["here"]
+        mustering = stage == "crossing" and job.get("mustering")
+        if (
+            (early or mustering)
+            and job.get("traveller_here")
+            and "decline" not in job["own"]
+            and not ctx["danger"]
+        ):
+            if checkpoint in ctx["here"]:
+                options.remove("WAIT")
+                options.insert(0, "WAIT")
+                ctx["suggested_route"] = None
+                ctx["goal"] += (
+                    " You are on the meeting tile. WAIT holds this position."
+                    " MOVE leaves it. You do not need to patrol to stay here."
+                )
+                if seat.get("escort_intention") == "go ahead":
+                    ctx["goal"] += (
+                        " You chose to go ahead. Moving back toward the traveller now"
+                        " would change that plan. You may change it deliberately."
+                    )
+            ctx["rally"] = dict(
+                before_crossing=early,
+                meeting=checkpoint,
+                already_here=checkpoint in ctx["here"],
+                already_rallied="rally" in job["own"],
+                onward=destination,
+            )
+            if early:
+                ctx["goal"] += (
+                    " You are already at the first meeting point. The traveller is still"
+                    " on the way. The final destination comes after the crossing."
+                    " You can wait, talk, go ahead or leave on your own."
+                )
+            elif "rally" in job["own"]:
+                ctx["goal"] += (
+                    " You already rallied. The traveller is still at the checkpoint."
+                    " WAIT keeps your position. The onward leg leads to " + destination + "."
+                    " Other destinations are separate trips."
+                )
+            check = seat.get("rally_check")
+            if check and check["origin"] == ctx["position"] and check["rally"] == ctx["rally"]:
+                ctx["rally"]["considering_departure"] = check["target"]
+                ctx["goal"] += (
+                    " Your proposed departure takes you away from the meeting point."
+                    " Choose it again if intended or choose freely."
+                )
+            else:
+                seat.pop("rally_check", None)
+        else:
+            seat.pop("rally_check", None)
         # A shared destination can matter even to someone who never took
         # a formal guard role. Only offer a meeting this player knows about.
         if (

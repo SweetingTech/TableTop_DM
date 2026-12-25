@@ -8,12 +8,13 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 from cognition.expedition import travel_choices, travel_context
+from domains.tabletop.dialogue import unobstructed_range
 from kernel.lantern.game import FOE
 from kernel.lantern.shipment import key
 from kernel.lantern.transport import Data
 
 
-def resources(name: str, view: Data, action: str) -> set[str]:
+def resources(name: str, view: Data, action: str, voice: str = "normal") -> set[str]:
     """Use the private view to identify the interaction, never a party-wide turn."""
     ctx = travel_context(view)
     pos = ctx["position"]
@@ -32,10 +33,12 @@ def resources(name: str, view: Data, action: str) -> set[str]:
         for x, y in ((pos["x"], pos["y"]), (pos["x"] + dx, pos["y"] + dy)):
             locks.add(f"tile:{pos.get('area')}:{x}:{y}:{pos.get('z', 0)}")
     elif action == "say":
-        # A normal-voice line is a broadcast. Nobody has invented a private
+        # Every voice is a broadcast. Nobody has invented a private
         # addressee from the text. Serialize intersecting conversations.
+        radius = unobstructed_range(voice.upper())
         for row in ctx["nearby"]:
-            if sum((row["position"].get(k, 0) - pos.get(k, 0)) ** 2 for k in ("x", "y", "z")) <= 64:
+            gap = sum((row["position"].get(k, 0) - pos.get(k, 0)) ** 2 for k in ("x", "y", "z"))
+            if gap <= radius**2:
                 locks.add("actor:" + row["name"])
     elif action.startswith("Escort · "):
         locks.add("convoy")
@@ -100,14 +103,23 @@ class Interactions:
         *,
         optional: bool = False,
         mixed: bool = False,
+        limit: int | None = None,
     ) -> Iterator[str]:
         """Only a dedicated conversation holds the floor during deliberation.
 
         Several players can weigh speech alongside actions. Their chosen
         broadcasts still serialize at reserve() and require a current view.
         """
+
+        def available() -> bool:
+            return self.exchanges.isdisjoint(audience) and (
+                not mixed
+                or limit is None
+                or all(self.considering[name] < limit for name in audience)
+            )
+
         with self.changed:
-            if self.exchanges.isdisjoint(audience):
+            if available():
                 if mixed:
                     self.considering.update(audience)
                 else:
@@ -118,9 +130,7 @@ class Interactions:
                 # while someone nearby drafts speech. No discussion is consumed.
                 state = "occupied"
             else:
-                released = self.changed.wait_for(
-                    lambda: stop.is_set() or self.exchanges.isdisjoint(audience), timeout=4
-                )
+                released = self.changed.wait_for(lambda: stop.is_set() or available(), timeout=4)
                 state = "refresh" if released else "busy"
         try:
             yield state
@@ -134,7 +144,7 @@ class Interactions:
                                 del self.considering[name]
                     else:
                         self.exchanges.difference_update(audience)
-                        self.changed.notify_all()
+                    self.changed.notify_all()
 
     @contextmanager
     def reserve(self, keys: set[str], since: int) -> Iterator[bool]:
