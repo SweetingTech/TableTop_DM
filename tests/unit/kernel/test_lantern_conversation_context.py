@@ -174,6 +174,64 @@ def test_named_personal_line_may_lose_only_a_visible_incidental_companion(change
     assert not company.review_choice(old, new, "say", line)[0]
 
 
+@pytest.mark.parametrize("mode", ["direct", "group", "distant", "danger", "ordinary"])
+def test_only_deliberation_can_split_an_audience(mode):
+    audience = {"Torren", "Lark", "Cinder", "Vesper", "Elara"}
+    ctx = dict(
+        likely_clear_at=dict(Torren="normal", Cinder="normal", Vesper="loud"),
+        asked_by="Torren",
+        question_for_you=ASK,
+    )
+    if mode == "group":
+        ctx["group_call"] = True
+    if mode == "danger":
+        ctx["danger"] = True
+    if mode == "distant":
+        ctx["asked_by"] = "Vesper"
+    if mode == "ordinary":
+        del ctx["question_for_you"]
+    original = audience.copy()
+    draft = company.discussion_partners("Lark", audience, ctx)
+    assert audience == original
+    assert draft == {"direct": {"Lark", "Torren"}, "ordinary": {"Lark", "Torren", "Cinder"}}.get(
+        mode, original
+    )
+
+
+@pytest.mark.parametrize("flag,again", [(True, False), (False, False), (True, True)])
+def test_player_can_choose_to_listen_after_an_uncrowded_step(flag, again):
+    ctx = dict(
+        name="Lark",
+        moving_companions=["Torren"],
+        after_listening=again,
+        conversation=dict(can_talk_with=["Torren"]),
+        job=dict(traveller="Elara"),
+    )
+    assert propose(
+        client_reply(action="MOVE south", text="", speak_during_step=flag),
+        "Lark",
+        ctx,
+        ["say", "MOVE south"],
+        5,
+    ) == ("MOVE south", "")
+    assert bool(ctx.get("listen_after_step")) == (flag and not again)
+    assert "step_line" not in ctx
+
+
+def test_addressing_another_person_cannot_consume_an_open_question(monkeypatch):
+    player = seat()
+    view = asked(0)
+    view["scene"]["surroundings"].append(
+        dict(view["scene"]["surroundings"][1], name="Cinder", reference="other")
+    )
+    chooser = Mock(return_value=("say", "Cinder, did you grow up near the river?"))
+    with ThreadPoolExecutor(1) as pool:
+        stats, ops = think(monkeypatch, player, view, chooser, gate=company.WalkingTable(pool))
+    assert len(ops) == 1 and stats["speech_committed"] == 1
+    assert player["pending_replies"] == [dict(speaker="Torren", text=ASK)]
+    assert "answered" not in player and "reply_committed" not in stats
+
+
 @pytest.mark.parametrize("label", ["normal", "LOUD", " Shout "])
 def test_volume_is_neither_dialogue_nor_a_listen_request(label):
     ctx = dict(

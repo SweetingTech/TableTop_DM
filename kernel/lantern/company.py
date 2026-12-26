@@ -1102,6 +1102,23 @@ class Result:
     reflected: bool = False
 
 
+def discussion_partners(name: str, audience: set[str], ctx: Data) -> set[str]:
+    """Scope concurrent drafting only. The actual broadcast still reserves every ear."""
+    if not audience or ctx.get("group_call") or ctx.get("danger"):
+        return audience
+    clear = {
+        who
+        for who in audience - {name}
+        if who in CAST and ctx.get("likely_clear_at", {}).get(who) == "normal"
+    }
+    if not clear:
+        return audience
+    if ctx.get("question_for_you"):
+        asker = ctx.get("asked_by")
+        return {name, asker} if asker in clear else audience
+    return {name, *clear}
+
+
 def finish_exchange(seat: Data, ctx: Data) -> None:
     if topic := ctx.get("discussion"):
         if topic not in seat.setdefault("exchanges", []):
@@ -1674,7 +1691,7 @@ def company_turn(
         if not remark:
             floor = voice.enter_context(
                 interactions.discussion(
-                    audience,
+                    discussion_partners(name, audience, ctx) if road else audience,
                     stop,
                     optional=optional,
                     mixed=not (
@@ -1752,7 +1769,11 @@ def company_turn(
                     oil["speech_mixed_offered"] = 1
                 # An occupied floor defers a standalone exchange. It needn't
                 # silence an optional line on an independently chosen step.
-                if can_chat and "say" in opts and not ctx.get("group_call"):
+                if (
+                    can_chat
+                    and ("say" in opts or floor == "occupied")
+                    and not ctx.get("group_call")
+                ):
                     ctx["personal_listeners"] = sorted(
                         companions.intersection(ctx["likely_clear_at"])
                     )
@@ -1817,7 +1838,12 @@ def company_turn(
             action, words = intent.choice
             if road and ("say" in opts or ctx.get("step_only_voice")):
                 if action == "say" or ctx.get("step_line"):
-                    if ctx.get("personal_to"):
+                    if personal_line(
+                        view,
+                        words or ctx.get("step_line", ""),
+                        intent.voice,
+                        ctx.get("personal_to"),
+                    ):
                         oil["personal_selected"] = 1
                     if "?" in (words or ctx.get("step_line", "")):
                         oil["question_proposed"] = 1
@@ -1990,9 +2016,15 @@ def company_turn(
         if action == "say":
             if escort and "?" in words:
                 oil["question_committed"] = 1
-            if escort and ctx.get("question_for_you"):
+            recipient = addressee(view, words) if escort else None
+            unrelated = bool(
+                recipient and ctx.get("question_for_you") and recipient != ctx.get("asked_by")
+            )
+            if escort and ctx.get("question_for_you") and not unrelated:
                 oil["reply_committed"] = 1
-            if escort and s.get("_personal_to"):
+            if escort and personal_line(
+                view, words, s.get("_voice", "normal"), s.get("_personal_to")
+            ):
                 oil["personal_committed"] = 1
             if oil.get("after_listening_chosen"):
                 oil["after_listening_committed"] = 1
@@ -2013,8 +2045,10 @@ def company_turn(
                     if who and distance == "in earshot"
                 )
             interactions.spoke(audience)
-            remember_reply(seat, ctx, words)
-            finish_exchange(seat, ctx)
+            # Speaking to a third person cannot settle the original question.
+            if not unrelated:
+                remember_reply(seat, ctx, words)
+                finish_exchange(seat, ctx)
             if not closing:
                 retain_follow_up(seat, view, ctx, words)
                 if "unconfirmed_trip" in seat.get("working", {}):

@@ -75,14 +75,7 @@ def propose(
     can_speak = "say" in choices or moving_voice
     volumes = context.get("voice_options", []) if can_speak else []
     personal = context.get("personal_listeners", []) if can_speak else []
-    if can_speak and context.get("conversation"):
-        guide += (
-            " You have a life outside this errand. Use your own card, bonds and what"
-            " you personally heard or witnessed to decide if anything matters to you"
-            " just now. Let your temperament shape how much you say. You may ask about"
-            " a companion, react, joke, confide or stay quiet. Don't assume another"
-            " person's past or feelings. Keep secrets private. Skip routine status echoes."
-        )
+    social = can_speak and context.get("conversation")
     if "attendance" in context:
         guide += (
             " Check attendance now. Only within_group is confirmed near the indicated"
@@ -104,15 +97,20 @@ def propose(
             )
     if personal:
         guide += (
-            " For public personal talk independent of place and duties, set personal_to"
-            " and open with their name. Others can hear. Otherwise leave it empty."
+            " For a personal remark or question that makes sense even if the group"
+            " moves, set personal_to and start text with their name. Others can hear."
+            " Leave personal_to empty for reports, plans, duties or silence."
         )
-    if moving_voice and context.get("step_only_voice"):
+    if (
+        moving_voice
+        and not context.get("after_listening")
+        and (context.get("step_only_voice") or social)
+    ):
         guide += (
-            " The conversation is busy. With GO or MOVE you can choose"
+            " With GO or MOVE you can choose"
             " speak_during_step true with EMPTY text to listen after moving and"
-            " decide then what to say. Use that when your words depend on who"
-            " is there or what they say. For a self-contained remark use true"
+            " decide then what to say. Prefer this when a listener, formation or"
+            " topic might change. For a self-contained remark use true"
             " with your words now. For a silent step use false and empty text."
         )
     elif moving_voice:
@@ -210,17 +208,23 @@ def propose(
                 " place choose say. PASS declines the exchange. A silent step leaves a"
                 " direct question open."
             )
-        guide += (
-            " Decide whether you have "
-            "something useful to say. Listen to your conversation partner before offering your "
-            "own plan. If you speak, use your own voice and address a nearby companion. "
-            "Answer a question for you, react to a specific remark, ask for someone's "
-            "opinion or volunteer help. If the others already covered your idea, don't "
-            "repeat it. Don't invent facts or speak for anyone else. "
-            "A promise is not proof that work has started. Check your job and goal first. "
-            "Distinguish firsthand evidence from a report. Avoid repeating completed work. "
-            "To stay silent choose action PASS with empty text. Never speak the action label."
-        )
+        if social:
+            guide += (
+                " Choose say for a line in place or PASS with empty text to decline."
+                " Don't speak for others or invent facts. A report or promise proves nothing."
+            )
+        else:
+            guide += (
+                " Decide whether you have "
+                "something useful to say. Listen to your conversation partner before offering your "
+                "own plan. If you speak, use your own voice and address a nearby companion. "
+                "Answer a question for you, react to a specific remark, ask for someone's "
+                "opinion or volunteer help. If the others already covered your idea, don't "
+                "repeat it. Don't invent facts or speak for anyone else. "
+                "A promise is not proof that work has started. Check your job and goal first. "
+                "Distinguish firsthand evidence from a report. Avoid repeating completed work. "
+                "To stay silent choose action PASS with empty text. Never speak the action label."
+            )
         if context["discussion"] == "walking":
             guide += (
                 " Keep this a personal exchange. Don't report positions, arrival or coverage, "
@@ -316,6 +320,16 @@ def propose(
             "with current contact. A person nearby may have other business. Before leaving "
             "someone alone consider asking for relief and checking for a reply. You may "
             "decline, change plans or leave. Nobody else is obliged to agree."
+        )
+    if social:
+        guide += (
+            " Decide what to do about the job and, separately, whether you want to"
+            " talk to someone in conversation.can_talk_with. Travel already shows"
+            " where you're heading. What did you notice about a companion, hear,"
+            " or remember from your own life that matters to you right now?"
+            " Let your card and bonds shape whether you ask, answer, joke, share"
+            " something or stay quiet. Keep secrets private. Never assume anyone"
+            " else's feelings or past. Skip status echoes."
         )
     prompt = json.dumps(
         {"scene": scene, "actions": choices}, ensure_ascii=False, separators=(",", ":")
@@ -426,7 +440,7 @@ def propose(
         # Validate the line like any other speech. Never reinterpret it as
         # a route announcement, even if the words mention another journey.
         if (
-            context.get("step_only_voice")
+            (context.get("step_only_voice") or social)
             and not context.get("after_listening")
             and result.get("text") == ""
         ):
@@ -509,7 +523,7 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-42"
+        prompt="lantern-43"
         if "likely_clear_at" in context
         else "lantern-32"
         if context.get("moving_companions") or context.get("rendezvous")
@@ -528,7 +542,7 @@ def choose(
         else "lantern-25"
         if context.get("possible_next_actions")
         else "lantern-26",
-        policy="escort-24"
+        policy="escort-25"
         if "likely_clear_at" in context
         else "escort-14"
         if context.get("discussion") == "walking" or context.get("job", {}).get("traveller")
