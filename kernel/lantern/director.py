@@ -75,6 +75,14 @@ def propose(
     can_speak = "say" in choices or moving_voice
     volumes = context.get("voice_options", []) if can_speak else []
     personal = context.get("personal_listeners", []) if can_speak else []
+    if can_speak and context.get("conversation"):
+        guide += (
+            " You have a life outside this errand. Use your own card, bonds and what"
+            " you personally heard or witnessed to decide if anything matters to you"
+            " just now. Let your temperament shape how much you say. You may ask about"
+            " a companion, react, joke, confide or stay quiet. Don't assume another"
+            " person's past or feelings. Keep secrets private. Skip routine status echoes."
+        )
     if "attendance" in context:
         guide += (
             " Check attendance now. Only within_group is confirmed near the indicated"
@@ -96,8 +104,8 @@ def propose(
             )
     if personal:
         guide += (
-            " personal_to is empty except for public personal conversation independent"
-            " of place and duties. For that, name your listener and open with their name."
+            " For public personal talk independent of place and duties, set personal_to"
+            " and open with their name. Others can hear. Otherwise leave it empty."
         )
     if moving_voice and context.get("step_only_voice"):
         guide += (
@@ -173,12 +181,8 @@ def propose(
         )
     if context.get("job", {}).get("traveller"):
         guide += (
-            " Treat settled matters as finished, even if someone repeats an old concern. "
-            "Speak about a current need, invite those present to meet at the current waypoint, "
-            "or pass if there is nothing to add. Respect refusals and don't claim the group "
-            "is together until you see them. Everyone in beside_you_now is on your tile "
-            "already, even if you remember them saying they were on their way. Your own "
-            "arrival differs from the traveller's."
+            " Respect refusals. Settled business is over. Trust beside_you_now for"
+            " your tile. Don't confuse your arrival with anyone else's."
         )
         if "visible_steps_to_gathering" in context["job"]:
             guide += (
@@ -194,13 +198,9 @@ def propose(
             )
     if context.get("rendezvous"):
         guide += (
-            " You and your companions can reunite at rendezvous.place, even if you never"
-            " volunteered as a guard. Choose meeting_plan: meet, separate, or an empty"
-            " string to leave your intention unchanged. This is private and moves nobody."
-            " If meeting, compare your personal trip with the gathering and choose your"
-            " own next step or GO there. If already gathered, you can wait, talk to"
-            " someone still travelling or leave. Consider inviting a separated companion."
-            " Respect refusals. Never report arrivals from plans."
+            " meeting_plan is private. Use meet, separate or empty for unchanged."
+            " Anyone can meet at rendezvous.place. Choose your own travel action or"
+            " stay. A meeting plan proves no arrival."
         )
     if context.get("discussion"):
         if moving_voice:
@@ -226,7 +226,11 @@ def propose(
                 " Keep this a personal exchange. Don't report positions, arrival or coverage, "
                 "assign duties, make a new commitment or change your trip while chatting."
             )
-        elif not moving_voice and context.get("job", {}).get("stage") not in ("safe", "withdrawn"):
+        elif (
+            not moving_voice
+            and not context.get("conversation")
+            and context.get("job", {}).get("stage") not in ("safe", "withdrawn")
+        ):
             guide += " Share a discovery, propose a meeting point or ask whether a role is covered."
         if context.get("question_for_you"):
             guide += (
@@ -401,6 +405,17 @@ def propose(
         # Private draft only. A matching speech receipt must still precede retention.
         context["selected_next"] = route_keys.get(result["follow_up"], result["follow_up"])
     words = result.get("text", "")
+    # A bare volume selector isn't a character line. Keep an otherwise
+    # legal step, without turning invalid output into a listening request.
+    if (
+        context.get("job", {}).get("traveller")
+        and isinstance(words, str)
+        and words.strip().casefold() in {"normal", "loud", "shout"}
+    ):
+        if choice == "say":
+            raise ValueError("invalid spoken line")
+        if moving_voice and choice.startswith(("GO ", "MOVE ")):
+            return choice, ""
     if personal and result.get("personal_to") in personal and not context.get("selected_next"):
         context["personal_to"] = result["personal_to"]
     if (
@@ -494,7 +509,7 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-41"
+        prompt="lantern-42"
         if "likely_clear_at" in context
         else "lantern-32"
         if context.get("moving_companions") or context.get("rendezvous")
@@ -513,7 +528,7 @@ def choose(
         else "lantern-25"
         if context.get("possible_next_actions")
         else "lantern-26",
-        policy="escort-23"
+        policy="escort-24"
         if "likely_clear_at" in context
         else "escort-14"
         if context.get("discussion") == "walking" or context.get("job", {}).get("traveller")

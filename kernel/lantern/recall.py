@@ -23,6 +23,47 @@ def remember_reply(seat: Data, ctx: Data, words: str) -> None:
         seat["answered"] = [*seat.get("answered", []), pair][-12:]
 
 
+def conversation_context(ctx: Data, seat: Data) -> None:
+    """Bring this seat's own social context to the foreground without inventing a topic."""
+    if not ctx.get("job", {}).get("traveller") or ctx.get("danger"):
+        return
+    card = ctx.get("card") or {}
+    if not any(card.get(k) for k in ("backstory", "motives", "bonds", "values")):
+        return
+    listeners = sorted(
+        n
+        for n, volume in ctx.get("likely_clear_at", {}).items()
+        if n in CAST and n != ctx["name"] and volume == "normal"
+    )
+    if not listeners:
+        return
+    social: Data = {"can_talk_with": listeners}
+    # A one-sided bond is neither reciprocal nor known to the other person.
+    linked = [
+        n
+        for n in listeners
+        if any(re.search(r"\b" + re.escape(n) + r"\b", b, re.I) for b in card.get("bonds", ()))
+    ]
+    if linked:
+        social["in_your_bonds"] = linked
+    if not ctx.get("question_for_you"):
+        # A milestone can retire a directive without erasing whom we spoke to.
+        # Recall only a reply we actually gave, never revive the old request.
+        previous = next(
+            (pair for pair in reversed(seat.get("answered", ())) if pair["speaker"] in listeners),
+            None,
+        )
+        if previous and previous not in ctx.get("earlier_exchange", ()):
+            social["past_reply"] = dict(to=previous["speaker"], you_said=previous["you_said"])
+        # Work is already masked for this actor. A settled issue can matter
+        # socially even when it is no longer an action for the party to take.
+        for work in reversed(ctx["job"].get("witnessed_work", ())):
+            if work.get("worker") in listeners and work.get("completed"):
+                social["you_saw"] = {k: work[k] for k in ("worker", "completed")}
+                break
+    ctx["conversation"] = social
+
+
 def focus(ctx: Data, seat: Data) -> str:
     """Retrieve by speaker from masked exchanges, by subject from the private index."""
     exchanges = [

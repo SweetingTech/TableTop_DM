@@ -284,6 +284,35 @@ def escort_plan(
         for action in travel_choices(view)
         if action.startswith((PREFIX, "GO ", "MOVE ", "Try to mend", "Take a defensive"))
     ]
+    if (
+        seat.get("act_next")
+        and not closing
+        and view["speech_actions"]
+        and not ctx["danger"]
+        and not seat.get("follow_up")
+        and stage != "standoff"
+    ):
+        # The one-action gap prevents monologues. A new question from a
+        # present companion is a different turn, not a second monologue.
+        present = {
+            row["name"]
+            for row in ctx["nearby"]
+            if row["name"] in CAST
+            and row["name"] != name
+            and row["position"].get("z", 0) == ctx["position"].get("z", 0)
+            and sum((row["position"][k] - ctx["position"][k]) ** 2 for k in ("x", "y")) <= 64
+        }
+        if any(
+            q.get("speaker") in present
+            and "?" in q["text"]
+            and addressed(q["text"], name)
+            and q not in seat.get("seen_questions", ())
+            and q not in seat.get("pending_replies", ())
+            and q["text"] != seat.get("last_question")
+            for q in ctx["heard"]
+        ):
+            seat.pop("act_next", None)
+            ctx["incoming_question"] = True
     if view["speech_actions"] and (closing or not seat.get("act_next")):
         options.append("say")
     options.append("WAIT")

@@ -1,0 +1,204 @@
+"""Use actual player menus and receipts, with no role-specific choices in the host."""
+
+import json
+from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
+from unittest.mock import Mock
+
+import pytest
+
+from kernel.api.lantern import public
+from kernel.lantern import company
+from kernel.lantern.coordination import escort_plan
+from kernel.lantern.director import propose
+from kernel.lantern.game import CAST, concept
+from kernel.lantern.recall import conversation_context
+from tests.unit.kernel.test_lantern_memory import road, seat, think
+from tests.unit.kernel.test_lantern_navigation import client_reply
+from tests.unit.kernel.test_lantern_road_dialogue import ASK, WORDS, asked
+
+pytestmark = pytest.mark.unit
+
+
+@pytest.mark.parametrize("name", sorted(CAST))
+def test_actor_owns_their_voice_and_can_pass(name):
+    card = concept(name)
+    friend = "Cinder" if name != "Cinder" else "Vesper"
+    ctx = dict(
+        name=name,
+        card=dict(
+            name=name, backstory=card["backstory"], bonds=[card["bond"]], motives=[card["motive"]]
+        ),
+        likely_clear_at={
+            name: "normal",
+            friend: "normal",
+            "Serev": "shout",
+            "Unidentified": "normal",
+        },
+        job=dict(
+            traveller="Traveller",
+            stage="outbound",
+            witnessed_work=[dict(worker=friend, completed="Offered assistance", other="excluded")],
+        ),
+        discussion="outbound",
+    )
+    actor = dict(
+        answered=[dict(speaker=friend, asked="Old request", you_said="That was kind.")],
+        key="not part of a prompt",
+    )
+    conversation_context(ctx, actor)
+    before = deepcopy(ctx)
+    client = client_reply(action="PASS", text="")
+    assert propose(client, name, ctx, ["say", "PASS"], 5) == ("PASS", "")
+    guide, prompt, _ = client._payload.call_args.args
+    shown = json.loads(prompt)["scene"]
+    assert ctx == before and shown["card"]["backstory"] == card["backstory"]
+    assert "stay quiet" in guide
+    assert shown["conversation"]["can_talk_with"] == [friend]
+    assert shown["conversation"]["you_saw"] == dict(worker=friend, completed="Offered assistance")
+    assert shown["conversation"]["past_reply"] == dict(to=friend, you_said="That was kind.")
+    assert ("in_your_bonds" in shown["conversation"]) == (name == "Vesper")
+    assert "Old request" not in prompt and actor["key"] not in prompt
+
+
+@pytest.mark.parametrize("change", ["distant", "danger", "other_job", "empty"])
+def test_no_invented_topic_or_private_memory_without_context(change):
+    ctx = dict(
+        name="Vesper",
+        card=dict(bonds=["Cinder"]),
+        likely_clear_at={"Cinder": "normal"},
+        job=dict(traveller="Elara"),
+    )
+    if change == "danger":
+        ctx["danger"] = True
+    if change == "distant":
+        ctx["likely_clear_at"]["Cinder"] = "loud"
+    if change == "other_job":
+        ctx["job"].clear()
+    if change == "empty":
+        ctx["card"].clear()
+    conversation_context(ctx, {})
+    assert "conversation" not in ctx
+
+
+@pytest.mark.parametrize("action", ["say", "PASS", "MOVE south"])
+def test_new_question_can_interrupt_quiet_turn_without_directing_the_answer(monkeypatch, action):
+    player = seat(act_next=True)
+    chooser = Mock(return_value=(action, WORDS if action == "say" else ""))
+    with ThreadPoolExecutor(1) as pool:
+        gate = company.WalkingTable(pool)
+        stats, ops = think(monkeypatch, player, asked(0), chooser, gate=gate)
+    assert stats["reply_reopened"] == stats["direct_question_offered"] == 1
+    ctx, opts = chooser.call_args.args[2:4]
+    assert ctx["question_for_you"] == ASK
+    assert {"say", "PASS", "MOVE south"} <= set(opts)
+    assert bool(stats.get("reply_committed")) == (action == "say")
+    assert bool(player["pending_replies"]) == (action == "MOVE south")
+    assert bool(ops) == (action != "PASS")
+    assert len(ops) <= 1
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "already_seen",
+        "pending",
+        "distant",
+        "other",
+        "report",
+        "unknown",
+        "standoff",
+        "previously_answered",
+    ],
+)
+def test_no_reopened_question_for_other_context(change):
+    player = seat(act_next=True)
+    view = asked(0)
+    row = view["scene"]["heard_speech"][0]
+    if change == "already_seen":
+        player["seen_questions"] = [row]
+    if change == "pending":
+        player["pending_replies"] = [row]
+    if change == "previously_answered":
+        player["last_question"] = ASK
+    if change == "other":
+        row["text"] = "Nera, is Lark here?"
+    if change == "report":
+        row["text"] = "Lark, I found a road."
+    if change == "unknown":
+        row["speaker"] = "Unknown"
+    if change == "distant":
+        view["scene"]["surroundings"][1]["position"]["x"] = 16
+    if change == "standoff":
+        view["scene"]["escort"]["stage"] = "standoff"
+        player["escort_stage"] = "standoff"
+    ctx, opts, _ = escort_plan(view, player, "Lark", False)
+    assert "incoming_question" not in ctx and "say" not in opts
+
+
+@pytest.mark.parametrize(
+    "change",
+    ["leaves", "new", "replaced", "injury", "warning", "listener", "no_identity", "tactical"],
+)
+def test_named_personal_line_may_lose_only_a_visible_incidental_companion(change):
+    old = road(0)
+    old["scene"]["surroundings"].append(
+        dict(
+            reference="other",
+            name="Cinder",
+            position=dict(old["scene"]["surroundings"][1]["position"], x=12),
+        )
+    )
+    old["speech_references"] = {"other": "cinder-body"}
+    new = deepcopy(old)
+    new["turn"] = "second"
+    row = new["scene"]["surroundings"][-1]
+    row["position"]["x"] = 14
+    line = WORDS
+    if change == "new":
+        old, new = new, old
+    if change == "replaced":
+        new["speech_references"]["other"] = "replacement"
+    if change == "injury":
+        row["status"] = "DEFEATED"
+    if change == "warning":
+        new["speech_revision"] = "warning"
+    if change == "listener":
+        new["scene"]["surroundings"][1]["position"]["x"] = 14
+    if change == "no_identity":
+        new.pop("speech_references")
+    if change == "tactical":
+        line = "Torren, cover my flank."
+    choice, _ = company.review_choice(old, new, "say", line, personal_to="Torren")
+    assert bool(choice) == (change == "leaves")
+    assert not company.review_choice(old, new, "say", line)[0]
+
+
+@pytest.mark.parametrize("label", ["normal", "LOUD", " Shout "])
+def test_volume_is_neither_dialogue_nor_a_listen_request(label):
+    ctx = dict(
+        name="Lark", job=dict(traveller="Elara"), moving_companions=["Torren"], step_only_voice=True
+    )
+    opts = ["MOVE south", "say", "WAIT"]
+    with pytest.raises(ValueError, match="invalid spoken"):
+        propose(client_reply(action="say", text=label), "Lark", ctx, opts, 5)
+    assert propose(
+        client_reply(action="MOVE south", text=label, speak_during_step=True), "Lark", ctx, opts, 6
+    ) == ("MOVE south", "")
+    assert "step_line" not in ctx and "listen_after_step" not in ctx
+
+
+def test_diagnostics_record_no_words_and_do_not_reach_the_public_scene():
+    table = dict(phase="Escort", seats={})
+    for name in ["Lark", "Torren", "Torren"]:
+        oil = (
+            {"speech_chosen": 1, "speech_stale": 1, "stale_conversation": 1}
+            if name == "Lark"
+            else {"speech_chosen": 1, "speech_committed": 1}
+        )
+        local = dict(oil=oil, seats={name: dict(recent_lines=["unpublished"])})
+        company.collect(table, name, company.Result(local, 0))
+    assert table["conversation_counts"]["Torren"]["speech_committed"] == 2
+    assert table["conversation_counts"]["Lark"]["stale_conversation"] == 1
+    assert "unpublished" not in json.dumps(table["conversation_counts"])
+    assert "conversation_counts" not in public(table)
