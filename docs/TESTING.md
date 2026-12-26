@@ -2,6 +2,12 @@
 
 ## Personal memory and chat map
 
+Run `uv run pytest tests/unit/kernel/test_lantern_conversation_context.py`
+for per-character context, concurrent pairs, changes in bystanders, a
+fresh question after speaking and voluntary silence. Compare attempted
+lines with receipts by seat in the
+[conversation audit](verification/last-lantern/2026-12-26-character-conversations.md).
+
 Run `uv run pytest tests/unit/kernel/test_lantern_road_dialogue.py` for
 walking replies, silent steps, interrupted questions, changed formation
 and timing on the road versus combat. In a [watched escort](verification/last-lantern/2026-12-26-road-dialogue.md),

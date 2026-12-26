@@ -1,0 +1,46 @@
+Windows local verification
+First run ea4451870e7c6c56ef15d2e0240ca80032a22135
+Second run 40c7d0215484a8e90010e77afc5270f225b0daaa
+Main comparison C and D dec7b33739b8a133e378e774018f5f47b36782df
+Last gameplay run E 3387afbecf8e1f194856e406b1512acbac95e00c
+Diagnostic counter before the traveller fix 00e4dd317ce2050dcd13bfaa85bdd437ed3548f1
+Selected output from local tests. Counts overlap. Machine paths and credentials omitted.
+
+$ uv run pytest -q -o addopts="" --tb=short tests/unit/kernel -k "lantern or shipment or convoy" (first run)
+510 passed, 2 skipped, 485 deselected in 18.96s
+exit 0
+
+$ uv run pytest -q -o addopts="" --tb=short tests/unit/kernel -k "lantern or shipment or convoy" (second run)
+519 passed, 2 skipped, 485 deselected in 12.95s
+exit 0
+
+$ uv run pytest -q -o addopts="" --tb=short tests/unit/kernel/test_lantern_conversation_context.py tests/unit/kernel/test_lantern_road_dialogue.py tests/unit/kernel/test_lantern_moving_speech.py tests/unit/kernel/test_lantern_hearing.py tests/unit/kernel/test_lantern_walk_and_talk.py tests/unit/kernel/test_lantern_attendance.py --junitxml=<local results>/character-conversations.xml
+214 passed in 1.56s
+exit 0
+
+$ uv run pytest -q -o addopts="" --tb=short tests/unit/kernel -k "lantern or shipment or convoy"
+535 passed, 2 skipped, 485 deselected in 13.07s
+exit 0
+
+$ uv run mypy kernel persona cognition population experiments domains identity infra main.py
+Success: no issues found in 233 source files
+exit 0
+
+$ TTDM_INTEGRATION=1 uv run python -m pytest -q -o addopts="" --tb=short -m integration tests/integration/test_lantern_convoy.py tests/integration/test_agent_play.py tests/integration/test_lantern_transaction_reuse.py tests/integration/test_four_witnesses.py tests/integration/test_conversation.py
+14 passed in 158.86s (0:02:38)
+exit 0
+
+$ uv run python scripts/test.py fast
+All checks passed!
+595 files already formatted
+1539 passed, 3 skipped, 388 deselected in 503.98s (0:08:23)
+> tabletop-simulation-kernel-ui@2.0.0 lint
+> eslint .
+> tabletop-simulation-kernel-ui@2.0.0 test
+> vitest run
+ Test Files  19 passed (19)
+      Tests  105 passed (105)
+> tabletop-simulation-kernel-ui@2.0.0 build
+> tsc -b && vite build
+✓ built in 323ms
+exit 0

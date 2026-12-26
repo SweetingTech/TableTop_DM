@@ -1,5 +1,9 @@
 # Changelog
 
+- Hosted escorts can draw on their own bonds, previous replies and witnessed
+  help when deciding whether to speak. Independent pairs can consider replies
+  concurrently. A remark explicitly addressed to someone else leaves an open
+  question pending. Private counts separate each seat's choices and outcomes.
 - Hosted escorts can answer while walking or listen before composing
   a reply on a busy road. A blocked step can preserve
   the intended listener for a new decision. The host distinguishes a

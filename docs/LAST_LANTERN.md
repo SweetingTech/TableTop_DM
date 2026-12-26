@@ -391,8 +391,21 @@ the difference. Those are movement outcomes and must not be added to
 for all delivered walking lines. `walking_reply_committed` counts paired
 answers to an observed question. Older saves lack the pre-step counters.
 
-During a busy conversation a player can move first and listen before
-composing. Compare `listen_requested` with `listen_after_step` to see
+The private director save tracks counts by player under `conversation_counts`.
+Compare `social_context` (a decision with a clear companion and a usable
+character card), `speech_passed` (an explicit pass), `other_choice` (another
+choice without a remark or listening request), `speech_chosen`,
+`speech_stale` and `speech_committed`. These counters overlap. They omit
+the text. Old saves have no per-player history for earlier choices.
+`question_committed` detects a question mark and `reply_committed` counts
+a line on a question turn without an explicit different addressee.
+Neither measures meaning. Check the chat map for actual witnesses.
+The [six-character audit](verification/last-lantern/2026-12-26-character-conversations.md)
+compares deliveries with the opportunities each player received.
+
+During a busy conversation or with an available companion and a character
+card, a player can move first and listen before composing.
+Compare `listen_requested` with `listen_after_step` to see
 which of these steps actually happened. The next decision may include
 an opportunity to speak (`after_listening_offered`). A line composed
 then counts toward `after_listening_committed` only with a matching
