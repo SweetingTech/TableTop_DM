@@ -543,7 +543,7 @@ def choose(
         else "lantern-25"
         if context.get("possible_next_actions")
         else "lantern-26",
-        policy="escort-26"
+        policy="escort-27"
         if "likely_clear_at" in context
         else "escort-14"
         if context.get("discussion") == "walking" or context.get("job", {}).get("traveller")

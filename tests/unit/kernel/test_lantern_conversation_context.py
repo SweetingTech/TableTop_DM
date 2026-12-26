@@ -300,6 +300,34 @@ def test_paired_aside_does_not_count_as_a_walking_answer(monkeypatch):
     assert player["pending_replies"] == [dict(speaker="Torren", text=ASK)]
 
 
+@pytest.mark.parametrize("traveller", ["Princess Elara", "Captain Red Willow"])
+@pytest.mark.parametrize("stage", ["quiet", "pending", "heard", "comment"])
+def test_mentioned_teammate_is_not_the_addressee(traveller, stage):
+    view = asked(0)
+    view["scene"]["escort"]["traveller"] = traveller
+    line = view["scene"]["heard_speech"][0]
+    line["text"] = f"{traveller}, shall we pause a moment to let Lark catch up?"
+    if stage == "comment":
+        line["text"] = f"{traveller}, Lark is coming."
+    player = seat(act_next=stage == "quiet")
+    if stage == "pending":
+        player["pending_replies"] = [line]
+    ctx, opts, _ = escort_plan(view, player, "Lark", False)
+    assert line in ctx["heard"]
+    assert "incoming_question" not in ctx and "question_for_you" not in ctx
+    assert not ctx.get("said_to_you") and not player.get("pending_replies")
+    assert ("say" in opts) == (stage != "quiet")
+
+
+def test_mentioning_the_traveller_does_not_suppress_a_question_for_a_companion():
+    view = asked(0)
+    view["scene"]["escort"]["traveller"] = "Captain Red Willow"
+    question = "Lark, can you see Captain Red Willow?"
+    view["scene"]["heard_speech"][0]["text"] = question
+    ctx, opts, _ = escort_plan(view, seat(act_next=True), "Lark", False)
+    assert "say" in opts and ctx["question_for_you"] == question and ctx["incoming_question"]
+
+
 @pytest.mark.parametrize("label", ["normal", "LOUD", " Shout "])
 def test_volume_is_neither_dialogue_nor_a_listen_request(label):
     ctx = dict(

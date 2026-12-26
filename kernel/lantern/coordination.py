@@ -305,7 +305,7 @@ def escort_plan(
         if any(
             q.get("speaker") in present
             and "?" in q["text"]
-            and addressed(q["text"], name)
+            and addressed(q["text"], name, job.get("traveller"))
             and q not in seat.get("seen_questions", ())
             and q not in seat.get("pending_replies", ())
             and q["text"] != seat.get("last_question")
@@ -552,7 +552,7 @@ def escort_plan(
         for line in reversed(ctx["heard"]):
             if line["speaker"] == name:
                 break
-            if line["speaker"] in nearby and addressed(line["text"], name):
+            if line["speaker"] in nearby and addressed(line["text"], name, job.get("traveller")):
                 recent.append(line)
         if recent:
             ctx["said_to_you"] = list(reversed(recent[:2]))

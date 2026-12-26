@@ -8,11 +8,17 @@ from kernel.lantern.game import CAST, INN
 from kernel.lantern.transport import Data
 
 
-def addressed(text: str, name: str) -> bool:
+def addressed(text: str, name: str, traveller: str | None = None) -> bool:
     """A leading address takes precedence over third parties mentioned in a question."""
-    first = re.match(r"\s*(\w+)\s*[,!:—]", text)
-    if first and first[1].casefold() in {n.casefold() for n in CAST}:
-        return first[1].casefold() == name.casefold()
+    first = re.match(r"\s*([^,!:—]{1,64}?)\s*[,!:—]", text)
+    if first:
+        to = first[1].casefold()
+        if to in {n.casefold() for n in CAST}:
+            return to == name.casefold()
+        # The player can hear a request about themselves directed at the
+        # traveller. Use only the name in their own observed assignment.
+        if traveller and to == traveller.casefold():
+            return to == name.casefold()
     return bool(re.search(r"\b" + re.escape(name) + r"\b", text, re.I))
 
 
@@ -81,7 +87,7 @@ def focus(ctx: Data, seat: Data) -> str:
             for line in ctx["heard"]
             if line["speaker"] in nearby
             and "?" not in line["text"]
-            and addressed(line["text"], ctx["name"])
+            and addressed(line["text"], ctx["name"], ctx.get("job", {}).get("traveller"))
         ][-2:]
     return " ".join([ctx.get("destination", ""), *ctx["here"], *ctx.get("recent_actions", [])[-1:]])
 
