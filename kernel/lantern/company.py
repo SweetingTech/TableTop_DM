@@ -2063,7 +2063,7 @@ def company_turn(
                     oil["step_speech_committed"] = 1
                     if paired.discussion:
                         oil["exchange_step_committed"] = 1
-                    if paired.question:
+                    if paired.question and not unrelated:
                         oil["walking_reply_committed"] = 1
             if oil.get("speech_reoffered"):
                 oil["speech_reconsidered_delivered"] = 1

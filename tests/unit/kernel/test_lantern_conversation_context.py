@@ -272,6 +272,34 @@ def test_addressing_another_person_cannot_consume_an_open_question(monkeypatch):
     assert "answered" not in player and "reply_committed" not in stats
 
 
+def test_paired_aside_does_not_count_as_a_walking_answer(monkeypatch):
+    player = seat()
+
+    def scene(y):
+        view = asked(y)
+        rows = view["scene"]["surroundings"]
+        rows.append(dict(rows[1], name="Cinder", reference="other"))
+        return view
+
+    line = "Cinder, did you grow up near the river?"
+
+    def choose(state, name, ctx, opts, default, models):
+        return propose(
+            client_reply(action="MOVE south", text=line, speak_during_step=True), name, ctx, opts, 5
+        )
+
+    with ThreadPoolExecutor(1) as pool:
+        gate = company.WalkingTable(pool)
+        first, _ = think(monkeypatch, player, scene(-1), choose, gate=gate)
+        assert first["exchange_step_queued"] == 1
+        second, ops = think(
+            monkeypatch, player, scene(0), Mock(side_effect=AssertionError), gate=gate
+        )
+    assert ops[0]["text"] == line and second["walking_spoken"] == 1
+    assert "reply_committed" not in second and "walking_reply_committed" not in second
+    assert player["pending_replies"] == [dict(speaker="Torren", text=ASK)]
+
+
 @pytest.mark.parametrize("label", ["normal", "LOUD", " Shout "])
 def test_volume_is_neither_dialogue_nor_a_listen_request(label):
     ctx = dict(
