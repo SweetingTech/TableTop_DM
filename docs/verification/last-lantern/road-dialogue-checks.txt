@@ -1,0 +1,70 @@
+Windows local verification
+Earlier candidate 1e4131d34d9ea9c530ddf099ca60951710d023a4
+Second candidate a2009187eed455bdcf890aebaede913682b96180
+Third candidate f2a6ba4ef742ef7c2faeafebc1038a037c6915d2
+Fourth candidate f5ed6c3e28d7772d921b5d7a837b395764798570
+Fifth candidate 6d3639e2a7d9162429988125a193d7b2a2f9d194
+Watched final application 02bdc7ddfc3767ed1311621820aa02fa32a7a6fa
+The first run of the new tests had one assertion using the wrong refusal category. The expectation was corrected to distinguish the traveller moving from changes in guard coverage. The full suite runs include the correction. The initial distant-contact receipt test used a fixture rejecting every attempt. Its replacement rejects the old turn and accepts only the refreshed request.
+Selected output. Machine paths and credentials omitted. Test counts overlap.
+
+$ uv run python scripts/test.py fast (earlier candidate)
+All checks passed!
+593 files already formatted
+1439 passed, 3 skipped, 388 deselected in 663.45s (0:11:03)
+> tabletop-simulation-kernel-ui@2.0.0 lint
+> eslint .
+> tabletop-simulation-kernel-ui@2.0.0 test
+> vitest run
+ Test Files  19 passed (19)
+      Tests  105 passed (105)
+> tabletop-simulation-kernel-ui@2.0.0 build
+> tsc -b && vite build
+✓ built in 600ms
+exit 0
+
+$ uv run python scripts/test.py fast (second candidate)
+All checks passed!
+593 files already formatted
+1447 passed, 3 skipped, 388 deselected in 655.08s (0:10:55)
+> tabletop-simulation-kernel-ui@2.0.0 lint
+> eslint .
+> tabletop-simulation-kernel-ui@2.0.0 test
+> vitest run
+ Test Files  19 passed (19)
+      Tests  105 passed (105)
+> tabletop-simulation-kernel-ui@2.0.0 build
+> tsc -b && vite build
+✓ built in 383ms
+exit 0
+
+$ uv run pytest -q -o addopts="" --tb=short tests/unit/kernel/test_lantern_road_dialogue.py tests/unit/kernel/test_lantern_moving_speech.py tests/unit/kernel/test_lantern_hearing.py tests/unit/kernel/test_lantern_walk_and_talk.py tests/unit/kernel/test_lantern_attendance.py --junitxml=<local results>/road-dialogue.xml
+156 passed in 2.18s
+exit 0
+
+$ uv run pytest -q -o addopts="" --tb=short tests/unit/kernel -k "lantern or shipment or convoy"
+477 passed, 2 skipped, 485 deselected in 17.97s
+exit 0
+
+$ uv run mypy kernel persona cognition population experiments domains identity infra main.py
+Success: no issues found in 233 source files
+exit 0
+
+$ TTDM_INTEGRATION=1 uv run python -m pytest -q -o addopts="" --tb=short -m integration tests/integration/test_lantern_convoy.py tests/integration/test_agent_play.py tests/integration/test_lantern_transaction_reuse.py tests/integration/test_four_witnesses.py tests/integration/test_conversation.py
+14 passed in 189.83s (0:03:09)
+exit 0
+
+$ uv run python scripts/test.py fast
+All checks passed!
+593 files already formatted
+1481 passed, 3 skipped, 388 deselected in 663.63s (0:11:03)
+> tabletop-simulation-kernel-ui@2.0.0 lint
+> eslint .
+> tabletop-simulation-kernel-ui@2.0.0 test
+> vitest run
+ Test Files  19 passed (19)
+      Tests  105 passed (105)
+> tabletop-simulation-kernel-ui@2.0.0 build
+> tsc -b && vite build
+✓ built in 330ms
+exit 0

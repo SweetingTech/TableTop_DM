@@ -86,6 +86,9 @@ stops they actually reached and can still turn back. See the
 [six-player retest](docs/verification/last-lantern/2026-12-23-speech.md).
 
 With companions in earshot, a player can choose a remark with a step.
+On an open stretch of road a hosted escort can also answer a question
+while walking. The player chooses the words, direction and whether to
+combine them. A silent step leaves the question open.
 The chat map shows the words only when the game accepts the speech.
 Anyone who sees the traveller can consider meeting up, including people
 who never volunteered to guard. Check where each person actually stood

@@ -311,6 +311,11 @@ a second action after that character's final turn.
 On a live escort, up to two players can consider speaking alongside
 other actions for an overlapping audience. Dedicated conversations and
 interrupted speakers get priority. Another group can still talk.
+During an ordinary travel exchange a hosted player can speak in place,
+pass, choose a silent step, or reply as they walk. A question can remain
+open across a silent step. The chat map shows who actually heard the
+reply. An intended listener can still miss it. A personal remark to
+one companion is audible to others.
 The host checks a ready remark against the latest personal observation.
 After an interruption, a player can remember an explicit opening address
 and choose new words or another action. The old draft never becomes history.
@@ -376,6 +381,25 @@ peer still rebuilds the current scene and authorizes each submission.
 ordinary decisions where the player could also speak. `speech_mixed_chosen`
 counts speech choices from those menus. `parallel_actions` counts a
 deferred speaking opportunity where other choices remained available.
+
+For a combined choice, compare `step_line_selected` with `step_speech_queued`.
+The first includes remarks proposed on moves that never took place. Only
+a confirmed step can queue one. The `line_before_step_*` counters explain
+the difference. Those are movement outcomes and must not be added to
+`speech_stale` as if they were separate speech attempts. See
+`step_speech_committed` for delivered paired lines and `walking_spoken`
+for all delivered walking lines. `walking_reply_committed` counts paired
+answers to an observed question. Older saves lack the pre-step counters.
+
+During a busy conversation a player can move first and listen before
+composing. Compare `listen_requested` with `listen_after_step` to see
+which of these steps actually happened. The next decision may include
+an opportunity to speak (`after_listening_offered`). A line composed
+then counts toward `after_listening_committed` only with a matching
+speech receipt. These are ordinary remarks, separate from paired lines.
+The `distant_speech_rebound` count records lines accepted on a fresh
+turn despite changes beyond the reach of the speaker's chosen volume.
+
 See the [comparison](verification/last-lantern/2026-12-23-freshness.md)
 for denominators and limits of the older saves.
 

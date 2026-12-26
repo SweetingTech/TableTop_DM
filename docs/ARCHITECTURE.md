@@ -22,6 +22,35 @@ The original and current observations must agree on the relevant listeners
 and circumstances. New direct questions take priority. Restarting the
 director discards unsent remarks. Only committed speech can inform listeners.
 
+On an uneventful escort leg, the conversation menu can offer the player's
+legal steps alongside speaking in place and passing. The movement proposal
+and the spoken reply have separate receipts. A pending reply binds the
+topic, question and asker from that seat's observed conversation. The
+speaker checks them again after moving. If travel fails before a speech
+attempt, the player may retain whom they wanted to address. The next model
+decision gets a fresh scene without the previous wording or an automatic
+movement retry. Closing remarks, combat and waypoint departures retain
+their own decision checks.
+
+When no companion is estimated to hear normal speech clearly, an
+unaddressed travel discussion can wait. The player still has their
+ordinary menu and can call out. Direct questions keep their reply
+window. A continuing journey can narrow a gap of two or more tiles
+only when its next step is already among the observed moves toward
+the traveller. A single step never becomes a standing travel plan.
+
+On a busy step, a hosted seat can request another look before composing
+anything. Only a successful step creates this opportunity. The live
+director keeps the seat name in memory until the next eligible choice.
+It never saves wording or issues a speech command from this signal.
+Danger, a standoff, closing, a pending action or lack of nearby listeners
+can interrupt it. The new decision still uses the current menu.
+
+Ordinary hosted road steps allow a fresh observation after 100 ms. A queued
+remark or a delivered moving remark makes the next observation due immediately.
+This changes host scheduling only. Projection readiness, the actor's
+eligibility, control, and permission to keep travelling still apply.
+
 When evaluating a combined movement and speech choice, the player sees
 estimated changes in voice requirements and proximity for the first
 step in each available direction. The planner assumes visible people hold
