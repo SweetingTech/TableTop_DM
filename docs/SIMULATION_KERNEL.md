@@ -2,6 +2,18 @@
 
 ## Last Lantern travel and speech
 
+The host can explain two differences in a paired remark by the confirmed
+step itself. The speaker may cross the two-step boundary around a stationary
+visible traveller. A stationary bystander who remains visibly identified may
+fall outside the sound radius if the speaker moves away. The latter case
+requires a remaining companion, no added listener, and matching observer
+references, names, positions and active status. It cannot excuse losing
+an explicitly addressed companion or a newly missed call. New warnings,
+injury, changes of role or task and arrival still interrupt the remark.
+The predicted view exists only for comparison. A current authorized turn
+and an independent speech receipt are required. Only the actual event
+determines who receives the words.
+
 Only a chosen journey can set a personal destination. An unambiguous
 remembered landmark on the same level can suggest an available step that
 reduces distance. The seat still needs a current legal action. A suggestion

@@ -1,0 +1,589 @@
+{
+  "serev_replay_comparison": {
+    "prior": {"path":[[-2,-1],[-1,-1],[-1,0],[-1,-1],[0,-1],[1,-1],[2,-1],[3,-1],[4,-1],[4,-2],[4,-1],[5,-1],[5,0],[5,1],[5,2],[5,3]],"steps":15,"first_step_s":28.37,"last_step_s":220.34,"serev_median_gap":8.297,"serev_lines_to_player":5,"other_players":{"Cinder":16,"Lark":16,"Nera":26,"Serev":21,"Torren":21,"Vesper":17},"heard_by_companion":31},
+    "watched": {"path":[[-2,-1],[-1,-1],[0,-1],[1,-1],[2,-1],[3,-1],[4,-1],[5,-1],[5,0],[5,1],[5,2],[5,3],[5,4]],"steps":12,"first_step_s":65.01,"last_step_s":237.72,"serev_median_gap":11.404,"serev_lines_to_player":5,"other_players":{"Cinder":19,"Lark":18,"Nera":30,"Serev":20,"Torren":25,"Vesper":17},"heard_by_companion":35}
+  },
+  "previous": {
+    "revision": "13c2b1c95e38d8801804ed6cb3658963bd38644f",
+    "walks": [
+      {
+        "frame": 50,
+        "speaker": "Lark",
+        "previous_player_step": 49,
+        "clear_companions": [
+          "Nera",
+          "Serev",
+          "Torren",
+          "Vesper"
+        ]
+      },
+      {
+        "frame": 71,
+        "speaker": "Nera",
+        "previous_player_step": 70,
+        "clear_companions": [
+          "Cinder",
+          "Lark",
+          "Torren",
+          "Vesper"
+        ]
+      },
+      {
+        "frame": 75,
+        "speaker": "Serev",
+        "previous_player_step": 74,
+        "clear_companions": [
+          "Cinder",
+          "Lark",
+          "Nera",
+          "Torren",
+          "Vesper"
+        ]
+      },
+      {
+        "frame": 78,
+        "speaker": "Nera",
+        "previous_player_step": 77,
+        "clear_companions": [
+          "Cinder",
+          "Serev",
+          "Torren",
+          "Vesper"
+        ]
+      },
+      {
+        "frame": 83,
+        "speaker": "Vesper",
+        "previous_player_step": 82,
+        "clear_companions": [
+          "Cinder",
+          "Nera",
+          "Torren"
+        ]
+      }
+    ],
+    "replay": {
+      "spoken": 34,
+      "grants": 177,
+      "party": 31,
+      "clear_to_another_player": 31,
+      "opening_address": 2,
+      "clear_address": 1
+    },
+    "choices": {
+      "chosen": 76,
+      "committed": 31,
+      "stale": 44,
+      "repeat": 0,
+      "obsolete": 0,
+      "heading": 0,
+      "invalid": 0,
+      "projection": 1,
+      "rejected": 0,
+      "mismatch": 0,
+      "uncertain": 0,
+      "cancelled": 0
+    },
+    "stale": {
+      "walking": 31,
+      "coverage": 2,
+      "audience": 2,
+      "escort": 1,
+      "conversation": 8
+    },
+    "walking_stale": {
+      "escort": 10,
+      "audience": 13,
+      "coverage": 3,
+      "conversation": 2,
+      "arrival": 1,
+      "pause": 1,
+      "step": 1
+    },
+    "pace": {
+      "party_receipts": 117,
+      "party_receipts_per_minute": 26.5,
+      "median_seconds_between_same_player_receipts": 9.253,
+      "mean_seconds_between_same_player_receipts": 13.461,
+      "mean_ms": {
+        "observe": 322.1,
+        "model": 1677.7,
+        "interaction_wait": 57.5,
+        "dispatch": 195.5,
+        "commit_request": 431.9,
+        "scheduler_wait": 185.2
+      },
+      "serev_receipts": 21,
+      "serev_lines": 5,
+      "turns": 379
+    }
+  },
+  "provider_totals": {
+    "67d": {
+      "deepseek/deepseek-v4-flash": {
+        "attempts": 61,
+        "failures": 0
+      },
+      "meta/muse-spark-1.3": {
+        "attempts": 4,
+        "failures": 0
+      },
+      "z-ai/glm-5.3-flash": {
+        "attempts": 59,
+        "failures": 0
+      },
+      "nvidia/nemotron-3.5-lightning": {
+        "attempts": 38,
+        "failures": 5
+      },
+      "openai/gpt-oss-20b": {
+        "attempts": 93,
+        "failures": 0
+      },
+      "qwen/qwen3-30b-a3b-instruct-2507": {
+        "attempts": 51,
+        "failures": 0
+      },
+      "meta/muse-ember-1.1": {
+        "attempts": 65,
+        "failures": 0
+      }
+    },
+    "67e": {
+      "z-ai/glm-5.3-flash": {
+        "attempts": 84,
+        "failures": 0
+      },
+      "nvidia/nemotron-3.5-lightning": {
+        "attempts": 12,
+        "failures": 4
+      },
+      "openai/gpt-oss-20b": {
+        "attempts": 107,
+        "failures": 1
+      },
+      "gemma3:4b": {
+        "attempts": 7,
+        "failures": 0
+      },
+      "meta/muse-spark-1.3": {
+        "attempts": 4,
+        "failures": 1
+      },
+      "deepseek/deepseek-v4-flash": {
+        "attempts": 57,
+        "failures": 0
+      },
+      "meta/muse-ember-1.1": {
+        "attempts": 63,
+        "failures": 0
+      },
+      "qwen/qwen3-30b-a3b-instruct-2507": {
+        "attempts": 17,
+        "failures": 3
+      }
+    },
+    "68a": {
+      "deepseek/deepseek-v4-flash": {
+        "attempts": 50,
+        "failures": 0
+      },
+      "tencent/hy4.1-flash": {
+        "attempts": 59,
+        "failures": 0
+      },
+      "z-ai/glm-5.3-flash": {
+        "attempts": 55,
+        "failures": 0
+      },
+      "qwen/qwen3-30b-a3b-instruct-2507": {
+        "attempts": 62,
+        "failures": 0
+      },
+      "meta/muse-ember-1.1": {
+        "attempts": 60,
+        "failures": 0
+      },
+      "openai/gpt-oss-20b": {
+        "attempts": 54,
+        "failures": 2
+      },
+      "meta/muse-spark-1.3": {
+        "attempts": 4,
+        "failures": 0
+      }
+    }
+  },
+  "68a": {
+    "revision": "7fd2bfbd53acd77cfb8ea80a7750fa800e98e4c2",
+    "pace": {
+      "party_receipts": 129,
+      "party_receipts_per_minute": 28.53,
+      "median_seconds_between_same_player_receipts": 8.396,
+      "mean_seconds_between_same_player_receipts": 12.561,
+      "mean_ms": {
+        "observe": 351.5,
+        "model": 1492.4,
+        "interaction_wait": 173,
+        "dispatch": 364.1,
+        "commit_request": 466.8,
+        "scheduler_wait": 210.6
+      },
+      "serev_receipts": 20,
+      "serev_lines": 5,
+      "turns": 385
+    },
+    "same_six_and_fallbacks": true,
+    "only_primary_changed": "Serev",
+    "fresh_world": true,
+    "final_quay_distances": {
+      "Cinder": 1,
+      "Lark": 1,
+      "Nera": 0,
+      "Serev": 0,
+      "Torren": 0,
+      "Vesper": 0
+    },
+    "first_quay_gathering_frame": 138,
+    "arrival_frame": 109,
+    "progress": {
+      "muster": 94.59,
+      "departed": 160.27,
+      "assembled_at_crossing": true,
+      "arrived": 194.92,
+      "closing": 253.5,
+      "assembled_at_end": true,
+      "parallel_step_offers": 166,
+      "step_verified_escort": 1,
+      "step_speech_queued": 12,
+      "step_speech_reconsidered": 3,
+      "step_speech_committed": 3,
+      "step_speech_refused": 1,
+      "walking_offers": 5,
+      "walking_passed": 1,
+      "walking_changed": 12,
+      "promised": 6,
+      "fulfilled": 6
+    },
+    "errors": 0,
+    "alerts": {
+      "Nera": 0,
+      "Serev": 0,
+      "Torren": 0,
+      "Lark": 0,
+      "Vesper": 0,
+      "Cinder": 2,
+      "DM": 0
+    },
+    "events": 144,
+    "elapsed": 271.25,
+    "outcome": "safe",
+    "replay": {
+      "spoken": 41,
+      "grants": 219,
+      "party": 37,
+      "clear_to_another_player": 35,
+      "opening_address": 10,
+      "clear_address": 10
+    },
+    "addresses": [
+      {
+        "frame": 29,
+        "clear": true
+      },
+      {
+        "frame": 30,
+        "clear": true
+      },
+      {
+        "frame": 47,
+        "clear": true
+      },
+      {
+        "frame": 52,
+        "clear": true
+      },
+      {
+        "frame": 56,
+        "clear": true
+      },
+      {
+        "frame": 58,
+        "clear": true
+      },
+      {
+        "frame": 80,
+        "clear": true
+      },
+      {
+        "frame": 97,
+        "clear": true
+      },
+      {
+        "frame": 131,
+        "clear": true
+      },
+      {
+        "frame": 143,
+        "clear": true
+      }
+    ],
+    "choices": {
+      "chosen": 68,
+      "committed": 37,
+      "stale": 30,
+      "repeat": 1,
+      "obsolete": 0,
+      "heading": 0,
+      "invalid": 0,
+      "projection": 0,
+      "rejected": 0,
+      "mismatch": 0,
+      "uncertain": 0,
+      "cancelled": 0
+    },
+    "stale": {
+      "conversation": 7,
+      "audience": 3,
+      "coverage": 5,
+      "walking": 12,
+      "range": 1,
+      "escort": 2
+    },
+    "walking_stale": {
+      "audience": 2,
+      "coverage": 2,
+      "conversation": 2,
+      "escort": 3,
+      "pause": 1,
+      "step": 1,
+      "arrival": 1
+    },
+    "counters": {
+      "walking_spoken": 3,
+      "step_speech_offered": 223,
+      "step_speech_committed": 3,
+      "speech_loud": 2,
+      "speech_shout": 0,
+      "speech_maybe_missed": 0,
+      "speech_distance_reminders": 0,
+      "speech_reoffered": 27,
+      "speech_reconsidered_delivered": 10,
+      "speech_reconsidered_silent": 8,
+      "rally_checks": 0,
+      "rally_reconsidered": 0,
+      "parallel_actions": 192,
+      "retries": 0
+    },
+    "within_one_at_end": 6,
+    "serev_steps": [
+      [
+        44,
+        [
+          -1,
+          -1
+        ]
+      ],
+      [
+        49,
+        [
+          0,
+          -1
+        ]
+      ],
+      [
+        57,
+        [
+          1,
+          -1
+        ]
+      ],
+      [
+        60,
+        [
+          2,
+          -1
+        ]
+      ],
+      [
+        63,
+        [
+          3,
+          -1
+        ]
+      ],
+      [
+        65,
+        [
+          4,
+          -1
+        ]
+      ],
+      [
+        76,
+        [
+          5,
+          -1
+        ]
+      ],
+      [
+        107,
+        [
+          5,
+          0
+        ]
+      ],
+      [
+        117,
+        [
+          5,
+          1
+        ]
+      ],
+      [
+        120,
+        [
+          5,
+          2
+        ]
+      ],
+      [
+        124,
+        [
+          5,
+          3
+        ]
+      ],
+      [
+        133,
+        [
+          5,
+          4
+        ]
+      ]
+    ],
+    "walking_frames": [
+      {
+        "frame": 13,
+        "speaker": "Nera",
+        "previous_player_step": 12,
+        "clear_companions": [
+          "Cinder",
+          "Vesper"
+        ]
+      },
+      {
+        "frame": 108,
+        "speaker": "Nera",
+        "previous_player_step": 106,
+        "clear_companions": [
+          "Cinder",
+          "Serev",
+          "Vesper"
+        ]
+      },
+      {
+        "frame": 127,
+        "speaker": "Torren",
+        "previous_player_step": 123,
+        "clear_companions": [
+          "Cinder",
+          "Nera",
+          "Serev",
+          "Vesper"
+        ]
+      }
+    ],
+    "provider_attempts": {
+      "Nera": [
+        {
+          "model": "deepseek/deepseek-v4-flash",
+          "attempts": 50,
+          "failures": 0,
+          "reasons": {}
+        }
+      ],
+      "Serev": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "attempts": 59,
+          "failures": 0,
+          "reasons": {}
+        }
+      ],
+      "Torren": [
+        {
+          "model": "z-ai/glm-5.3-flash",
+          "attempts": 55,
+          "failures": 0,
+          "reasons": {}
+        }
+      ],
+      "Lark": [
+        {
+          "model": "qwen/qwen3-30b-a3b-instruct-2507",
+          "attempts": 53,
+          "failures": 0,
+          "reasons": {}
+        }
+      ],
+      "Vesper": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "attempts": 60,
+          "failures": 0,
+          "reasons": {}
+        }
+      ],
+      "Cinder": [
+        {
+          "model": "openai/gpt-oss-20b",
+          "attempts": 54,
+          "failures": 2,
+          "reasons": {
+            "Output limit reached": 2
+          }
+        },
+        {
+          "model": "qwen/qwen3-30b-a3b-instruct-2507",
+          "attempts": 9,
+          "failures": 0,
+          "reasons": {}
+        }
+      ],
+      "DM": [
+        {
+          "model": "meta/muse-spark-1.3",
+          "attempts": 4,
+          "failures": 0,
+          "reasons": {}
+        }
+      ]
+    },
+    "visual_checks": {
+      "live_expanded_panel": [
+        "{'chat': None, 'visible': True, 'players': 8, 'entries': '13 entries', 'lines': 13, 'live': 'Live · Escort', 'chatFrames': 4, 'errors': 0}",
+        "{'chat': None, 'visible': True, 'players': 8, 'entries': '77 entries', 'lines': 60, 'live': 'Live · Escort', 'chatFrames': 20, 'errors': 0}",
+        "{'chat': None, 'visible': True, 'players': 8, 'entries': '116 entries', 'lines': 60, 'live': 'Live · Escort', 'chatFrames': 30, 'errors': 0}"
+      ],
+      "offline_playwright": {
+        "exit": 0,
+        "stdout": "Offline frames, rendered on-map links, records 144 195 144"
+      },
+      "dashboard_playwright": {
+        "exit": 0,
+        "stdout": "Matched replay selection and direct listeners 381 6\r\noverflow [390, 390] mobile bubble {'x': 22, 'y': 111.6875, 'width': 350, 'height': 108.359375}"
+      },
+      "listener_audit": "41 matched 219 links",
+      "accounting": [
+        "reconciled 6 68 {}",
+        "discarded 182 out of 312"
+      ],
+      "cpu_samples": [
+        "samples 133 elapsed 270.1 span 266.9",
+        "pc mean,median,p95,max 26.04 25.27 35.53 38.99",
+        "host mean,median,p95,max 2.48 2.45 3.52 4.2"
+      ]
+    }
+  }
+}

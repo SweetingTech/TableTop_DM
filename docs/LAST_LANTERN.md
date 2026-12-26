@@ -465,14 +465,15 @@ in **AI providers**, then go back to Last Lantern and select that profile.
 | Nera | Human cleric, former assassin | `deepseek/deepseek-v4-flash` |
 | Torren | Gnome cleric looking for a smith | `z-ai/glm-5.3-flash` |
 | Lark | Dwarf fighter and performer | `qwen/qwen3-30b-a3b-instruct-2507` |
-| Serev | Human wizard with a paladin's vow | `nvidia/nemotron-3.5-lightning` |
+| Serev | Human wizard with a paladin's vow | `tencent/hy4.1-flash` |
 | Cinder | Tiefling rogue, survivor of a burned bridge | `openai/gpt-oss-20b` |
 | Vesper | Elf ranger mapping the harbor | `meta/muse-ember-1.1` (paid route) |
 
 The mixed preset applies when you select it. To update an existing table,
 pause it and use **Change models** to select the new primary for Serev.
-Lightning and DeepSeek V4 Flash use a 960-token limit with hidden reasoning
-disabled for these short decisions. The director keeps saved custom routes intact.
+Tencent HY4.1 Flash, DeepSeek V4 Flash and existing Nemotron 3.5 Lightning
+routes request no reasoning and a 960-token limit for these short decisions.
+The director keeps saved custom routes intact.
 
 **Secondary models** lets you pick a different hosted model for each hosted
 player and the DM. The mixed preset selects Qwen as backup and GLM for seats

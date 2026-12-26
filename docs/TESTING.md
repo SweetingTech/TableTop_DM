@@ -2,6 +2,15 @@
 
 ## Personal memory and chat map
 
+Run `uv run pytest tests/unit/kernel/test_lantern_moving_speech.py` for
+predicted and unexpected listener changes. Run
+`npm --prefix frontend run test -- LanternRouting` for the mixed preset.
+Compare the [watched escort](verification/last-lantern/2026-12-25-moving-speech.md)
+with its predecessor using committed player events per minute, elapsed
+time between the same player's events, scheduling delay and the number of
+lines another player could hear. Count model failures and interrupted
+speech drafts separately.
+
 Run `uv run pytest tests/unit/kernel/test_lantern_attendance.py` to
 check sight against hearing, late arrivals, expiring waits, saved
 progress, voluntary silence during a busy conversation and fresh
