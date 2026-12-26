@@ -3,6 +3,7 @@
 import json
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
+from threading import Event
 from unittest.mock import Mock
 
 import pytest
@@ -11,6 +12,7 @@ from kernel.lantern import company
 from kernel.lantern.director import propose
 from tests.unit.kernel.test_lantern_memory import SOUTH, road, seat, think
 from tests.unit.kernel.test_lantern_navigation import client_reply
+from tests.unit.kernel.test_lantern_walk_and_talk import moving_choice
 
 pytestmark = pytest.mark.unit
 ASK = "Lark, where did you learn that song?"
@@ -329,3 +331,48 @@ def test_distant_milestone_keeps_ordinary_movement_and_voice_choice(monkeypatch)
         think(monkeypatch, player, v, pick, gate=gate)
         assert pick.call_args.args[2]["discussion"] == "outbound"
         assert "outbound" in player["exchanges"]
+
+
+@pytest.mark.parametrize("next_choice", ["say", "WAIT", "MOVE south"])
+def test_busy_listener_composes_only_on_the_fresh_view(monkeypatch, next_choice):
+    player = seat()
+    with ThreadPoolExecutor(1) as pool:
+        gate = company.WalkingTable(pool)
+        with gate.discussion({"Lark", "Torren"}, Event()):
+            counts, acts = think(monkeypatch, player, road(), moving_choice(words=""), gate=gate)
+        assert counts["listen_after_step"] == 1 and not gate.remarks
+        assert len(acts) == 1 and acts[0]["action"] == SOUTH and "text" not in acts[0]
+        assert not counts.get("speech_chosen")
+        assert "Lark" in gate.listening
+        assert "Lark" not in company.WalkingTable(pool).listening
+        pick = Mock(return_value=(next_choice, WORDS if next_choice == "say" else ""))
+        counts, acts = think(monkeypatch, player, road(0), pick, gate=gate)
+        ctx, opts = pick.call_args.args[2:4]
+        assert ctx["position"]["y"] == 0 and ctx["after_listening"]
+        assert {"say", "WAIT", "MOVE south"} <= set(opts)
+        assert not gate.listening and not gate.remarks
+        assert counts["after_listening_offered"] == 1
+        assert bool(counts.get("after_listening_committed")) == (next_choice == "say")
+        assert not counts.get("walking_spoken")
+        if next_choice == "say":
+            assert acts[0]["turn"] == "at 0" and acts[0]["text"] == WORDS
+        elif next_choice == "WAIT":
+            assert not acts
+        else:
+            assert len(acts) == 1 and acts[0]["action"] == SOUTH and "text" not in acts[0]
+
+
+@pytest.mark.parametrize("invalid", ["quiet", "refused", "open", "malformed"])
+def test_listening_requires_an_explicit_busy_choice_and_a_receipt(monkeypatch, invalid):
+    with ThreadPoolExecutor(1) as pool:
+        gate = company.WalkingTable(pool)
+        initial = road()
+        reject = (
+            dict(initial, turn="warning", speech_revision="new") if invalid == "refused" else None
+        )
+        pick = moving_choice(words="\n" if invalid == "malformed" else "", flag=invalid != "quiet")
+        with gate.discussion(set() if invalid == "open" else {"Lark", "Torren"}, Event()):
+            counts, _ = think(monkeypatch, seat(), initial, pick, gate=gate, reject=reject)
+        assert bool(counts.get("listen_requested")) == (invalid == "refused")
+        assert not gate.listening and not gate.remarks and not counts.get("listen_after_step")
+        assert not counts.get("speech_chosen")

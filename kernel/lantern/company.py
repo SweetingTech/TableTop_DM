@@ -1279,6 +1279,9 @@ class WalkingTable(Interactions):
         self.slots = threading.BoundedSemaphore(2)
         self.drafts: dict[str, WalkingDraft] = {}
         self.remarks: dict[str, StepRemark] = {}
+        # One optional chance to compose after a busy step. No words,
+        # movement permissions or pending operations survive a restart.
+        self.listening: set[str] = set()
 
     def remember_step(
         self,
@@ -1524,6 +1527,24 @@ def company_turn(
         and "unconfirmed_trip" not in ctx
     )
     road = interactions if escort and isinstance(interactions, WalkingTable) else None
+    listening = bool(road and name in road.listening)
+    if (
+        listening
+        and road
+        and (
+            closing
+            or ctx["danger"]
+            or ctx["job"].get("stage") == "standoff"
+            or "say" not in opts
+            or not ctx.get("nearby")
+            or follow
+        )
+    ):
+        road.listening.discard(name)
+        listening = False
+    if listening:
+        # Compose from this observation. All ordinary actions remain available.
+        walking = False
     paired = road.remarks.pop(name, None) if road else None
     if paired:
         reason = paired.changed(view, oil)
@@ -1600,7 +1621,11 @@ def company_turn(
                     audience,
                     stop,
                     optional=optional,
-                    mixed=not (ctx.get("discussion") or (road and seat.get("revisit_exchange"))),
+                    mixed=not (
+                        ctx.get("discussion")
+                        or listening
+                        or (road and seat.get("revisit_exchange"))
+                    ),
                     limit=2 if road else None,
                 )
             )
@@ -1666,6 +1691,14 @@ def company_turn(
                     ctx["personal_listeners"] = sorted(
                         companions.intersection(ctx["likely_clear_at"])
                     )
+                if listening:
+                    ctx["after_listening"] = True
+                    if can_chat and "say" in opts:
+                        ctx["goal"] += (
+                            " You wanted to listen after stepping. Check who can hear you"
+                            " now and what you heard. You can speak now, act or stay quiet."
+                        )
+                        oil["after_listening_offered"] = 1
                 if (
                     can_chat
                     and ("say" in opts or floor == "occupied")
@@ -1709,6 +1742,10 @@ def company_turn(
             if not intent.choice or (stop.is_set() and intent.choice[0] != "say"):
                 return Result(s, 1.0)
             action, words = intent.choice
+            if road and listening:
+                road.listening.discard(name)
+                if oil.get("after_listening_offered") and action == "say":
+                    oil["after_listening_chosen"] = 1
             if escort:
                 if action == "say":
                     s["_voice"] = intent.voice
@@ -1731,6 +1768,8 @@ def company_turn(
             voice.close()
         if oil.get("step_speech_offered") and action.startswith(("GO ", "MOVE ")):
             oil["step_chosen_with_offer"] = 1
+            if ctx.get("listen_after_step"):
+                oil["listen_requested"] = 1
             if ctx.get("step_line"):
                 oil["step_line_selected"] = 1
         if action in ("WAIT", "PASS", "END TRIP", "say"):
@@ -1830,6 +1869,9 @@ def company_turn(
             fresh_choice = road and decided_at is not None and oil.get("stale")
             return Result(s, 0.05 if fresh_choice or (escort and action == "say") else 0.25)
         remember_intention(seat, ctx)
+        if road and oil.get("listen_requested"):
+            road.listening.add(name)
+            oil["listen_after_step"] = 1
         paired_step = (
             road
             and ctx.get("step_line")
@@ -1865,6 +1907,8 @@ def company_turn(
             )
             resolve_promise(seat, oil, s["turn"], outcome)
         if action == "say":
+            if oil.get("after_listening_chosen"):
+                oil["after_listening_committed"] = 1
             if remark:
                 oil["walking_spoken"] = 1
                 if paired:
@@ -1922,7 +1966,7 @@ def company_turn(
             and ctx["job"].get("stage") != "standoff"
             and s["models"][name] not in ("rules", "peer")
         ):
-            return Result(s, 0.0 if paired_step else 0.1)
+            return Result(s, 0.0 if paired_step or oil.get("listen_after_step") else 0.1)
         return Result(s, 1.0, reflected=closing and action == "say")
 
 

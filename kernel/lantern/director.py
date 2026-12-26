@@ -105,6 +105,13 @@ def propose(
             " the step, false stays silent. You can reply, ask a companion something or"
             " share a personal reaction. Avoid routine updates, arrival claims and handoffs."
         )
+        if context.get("step_only_voice") and not context.get("after_listening"):
+            guide += (
+                " The conversation is busy. To talk, you can choose speak_during_step"
+                " true with EMPTY text to listen after moving and decide then what to"
+                " say. Use that when your words depend on who is there or what they say."
+                " Only draft words now if they can stand on their own."
+            )
         if context.get("after_step_changes"):
             guide += (
                 " after_step_changes estimates changes in clear voice and traveller"
@@ -403,6 +410,13 @@ def propose(
         # Validate the line like any other speech. Never reinterpret it as
         # a route announcement, even if the words mention another journey.
         if (
+            context.get("step_only_voice")
+            and not context.get("after_listening")
+            and result.get("text") == ""
+        ):
+            context["listen_after_step"] = True
+            return choice, ""
+        if (
             isinstance(words, str)
             and words.strip()
             and len(words) <= 220
@@ -479,7 +493,7 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-38"
+        prompt="lantern-39"
         if "likely_clear_at" in context
         else "lantern-32"
         if context.get("moving_companions") or context.get("rendezvous")
@@ -498,7 +512,7 @@ def choose(
         else "lantern-25"
         if context.get("possible_next_actions")
         else "lantern-26",
-        policy="escort-20"
+        policy="escort-21"
         if "likely_clear_at" in context
         else "escort-14"
         if context.get("discussion") == "walking" or context.get("job", {}).get("traveller")
