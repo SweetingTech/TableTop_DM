@@ -86,31 +86,24 @@ def propose(
         scene = dict(scene)
         scene.pop("companions_in_earshot", None)
         guide += (
-            " likely_clear_at estimates the quietest voice for clear words. Noise, walls"
-            " or movement may interfere. Absent names have no confirmed position."
-            " Do not assume someone heard, agreed or will follow. You can get closer,"
-            " ask a companion to relay, seek an answer, or let it go."
+            " likely_clear_at gives each visible person's minimum estimated volume."
+            " Walls, noise or motion can interfere. Never assume hearing or agreement."
         )
         if len(volumes) > 1:
             guide += (
-                " Set voice to one of " + json.dumps(volumes) + ". Default normal."
-                " Louder speech can alert others. Choose for the person you address."
+                " Choose voice from " + json.dumps(volumes) + ". A normal voice won't"
+                " carry clearly to a loud or shout listener. Louder calls may alert others."
             )
     if personal:
         guide += (
-            " For a personal exchange independent of position or duties, set personal_to"
-            " to the companion's name and address them by name at the start of text."
-            " It is still public. For plans, reports, instructions, promises, group"
-            " remarks or silence set personal_to to the empty string."
+            " personal_to is empty except for public personal conversation independent"
+            " of place and duties. For that, name your listener and open with their name."
         )
     if moving_voice:
         guide += (
-            " Choose where to step and whether to speak independently. With GO or MOVE,"
-            " speak_during_step true delivers text just after that step if still valid."
-            " False leaves the step silent. Consider your own history, what a companion"
-            " just said, what you'd like to know about them or how you feel about it."
-            " Speak to someone likely to hear you then. Avoid progress reports,"
-            " repeated directions, arrival claims and guard handoffs."
+            " With GO or MOVE, speak_during_step true offers one public line just after"
+            " the step, false stays silent. You can reply, ask a companion something or"
+            " share a personal reaction. Avoid routine updates, arrival claims and handoffs."
         )
         if context.get("after_step_changes"):
             guide += (
@@ -119,7 +112,8 @@ def propose(
             )
     if route_keys:
         guide += (
-            " GO travels to the named place. Check its name against your own plan. "
+            " GO keeps travelling to the named place while valid. MOVE is one"
+            " step only. Choose the scope of travel you intend. "
             "Bearing lists the directions from here, not a guaranteed path. "
             "North decreases y, south increases y, east increases x and west decreases x. "
             "If you cannot see a route, do not substitute another place for it."
@@ -311,7 +305,9 @@ def propose(
             "someone alone consider asking for relief and checking for a reply. You may "
             "decline, change plans or leave. Nobody else is obliged to agree."
         )
-    prompt = json.dumps({"scene": scene, "actions": choices}, ensure_ascii=False)
+    prompt = json.dumps(
+        {"scene": scene, "actions": choices}, ensure_ascii=False, separators=(",", ":")
+    )
     payload = client._payload(guide, prompt, seed)
     request = json.loads(payload)
     request["response_format"] = {
@@ -483,7 +479,7 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-37"
+        prompt="lantern-38"
         if "likely_clear_at" in context
         else "lantern-32"
         if context.get("moving_companions") or context.get("rendezvous")
@@ -502,7 +498,7 @@ def choose(
         else "lantern-25"
         if context.get("possible_next_actions")
         else "lantern-26",
-        policy="escort-19"
+        policy="escort-20"
         if "likely_clear_at" in context
         else "escort-14"
         if context.get("discussion") == "walking" or context.get("job", {}).get("traveller")

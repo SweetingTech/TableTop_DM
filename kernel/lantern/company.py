@@ -1258,6 +1258,18 @@ class StepRemark:
         return None
 
 
+def maintains_contact(view: Data, ctx: Data, trip: str) -> bool:
+    """Only continue the same authorized journey if this step cannot widen a gap."""
+    if "responsibility" not in ctx:
+        return True
+    if ctx.get("escort_distance", 3) < 2:
+        return True
+    step = travel_choices(view).get(trip, "")
+    if not step.startswith("Try to take one step "):
+        return False
+    return "MOVE " + step.split()[-1] in ctx.get("steps_toward_traveller", ())
+
+
 class WalkingTable(Interactions):
     """Only the seat worker may commit. Background calls can only offer a remark."""
 
@@ -1507,7 +1519,7 @@ def company_turn(
         and not (escort and (ctx.get("discussion") or ctx["job"].get("stage") == "standoff"))
         # Before an automatic step can separate an escort, let that player
         # reconsider once at the boundary. The same route remains available.
-        and ("responsibility" not in ctx or ctx.get("escort_distance", 3) < 2)
+        and maintains_contact(view, ctx, trip)
         and "prior_promise" not in ctx
         and "unconfirmed_trip" not in ctx
     )
@@ -1536,6 +1548,19 @@ def company_turn(
         # Return to the full menu with the same private destination and
         # intended listener. Never reuse words that failed the fresh check.
         walking = False
+    # A new question always retains its own reply window.
+    if (
+        road
+        and not closing
+        and not remark
+        and ctx.get("discussion")
+        and not ctx.get("question_for_you")
+        and ctx.get("group_call")
+    ):
+        # A faint sound is not a conversation. Leave the milestone open
+        # until someone is in clear range. Keep both travel and calls available.
+        ctx.pop("discussion")
+        oil["distant_exchange_open"] = 1
     if remark:
         s["_voice"] = paired.voice if paired else thought.voice if thought else "normal"
         if paired and paired.personal_to:
@@ -1637,7 +1662,7 @@ def company_turn(
                     oil["speech_mixed_offered"] = 1
                 # An occupied floor defers a standalone exchange. It needn't
                 # silence an optional line on an independently chosen step.
-                if can_chat and ("say" in opts or floor == "occupied"):
+                if can_chat and "say" in opts and not ctx.get("group_call"):
                     ctx["personal_listeners"] = sorted(
                         companions.intersection(ctx["likely_clear_at"])
                     )
@@ -1881,6 +1906,8 @@ def company_turn(
                 return Result(s, 0.0)
         elif walking:
             oil["continued"] = 1
+            if "responsibility" in ctx and ctx.get("escort_distance", 0) >= 2:
+                oil["closing_gap_step"] = 1
             if draft and draft.future.done():
                 # A completed thought should not spend another second in the
                 # queue. Never wait for a slow model or poll a pending draft.

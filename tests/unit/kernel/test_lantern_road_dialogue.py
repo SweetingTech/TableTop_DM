@@ -259,3 +259,73 @@ def test_road_pacing_does_not_accelerate_combat(monkeypatch, stage, delay):
             s, "Lark", api, Mock(), company.threading.Event(), Mock(), company.WalkingTable(pool)
         )
     assert api.peer.call_count == 2 and result.delay == delay
+
+
+def travelling(y, guest_y):
+    v = road(y)
+    v["scene"]["escort"].update(stage="outbound", traveller_here={"x": 5, "y": guest_y})
+    v["scene"]["surroundings"][1]["position"].update(x=5, y=y)
+    return v
+
+
+@pytest.mark.parametrize("distance", [2, 3, 4])
+def test_authorized_route_can_close_the_visible_gap(monkeypatch, distance):
+    view = travelling(0, distance)
+    player = dict(
+        key="opaque",
+        escort_stage="outbound",
+        exchanges=["outbound"],
+        travelling=True,
+        trip_revision=None,
+        act_next=True,
+    )
+    company.accepted_trip(player, view, "GO quay")
+    counts, ops = think(monkeypatch, player, view, Mock(side_effect=AssertionError))
+    assert counts["continued"] == 1 and ops[0]["action"] == SOUTH
+
+
+@pytest.mark.parametrize("change", ["away", "absent", "heard", "danger", "different_goal"])
+def test_closing_a_gap_never_authorizes_a_changed_plan(monkeypatch, change):
+    view = travelling(0, 3)
+    player = dict(
+        key="opaque",
+        escort_stage="outbound",
+        exchanges=["outbound"],
+        travelling=True,
+        trip_revision=None,
+        act_next=True,
+    )
+    company.accepted_trip(player, view, "GO quay")
+    if change == "away":
+        view["scene"]["escort"]["traveller_here"]["y"] = -2
+    elif change == "absent":
+        del view["scene"]["escort"]["traveller_here"]
+    elif change == "heard":
+        view["speech_revision"] = "warning"
+    elif change == "danger":
+        view["scene"]["travel_interrupted"] = True
+    else:
+        view["scene"]["destinations"][0]["name"] = "Pier"
+    pick = Mock(return_value=("WAIT", ""))
+    counts, ops = think(monkeypatch, player, view, pick)
+    assert pick.called and not ops and not counts.get("continued")
+
+
+def test_distant_milestone_keeps_ordinary_movement_and_voice_choice(monkeypatch):
+    v = travelling(-1, 2)
+    v["scene"]["surroundings"][1]["position"]["x"] = 10
+    player = dict(key="opaque", escort_stage="outbound")
+    with ThreadPoolExecutor(1) as pool:
+        gate = company.WalkingTable(pool)
+        pick = Mock(return_value=("WAIT", ""))
+        counts, ops = think(monkeypatch, player, v, pick, gate=gate)
+        ctx, opts = pick.call_args.args[2:4]
+        assert not ops and counts["distant_exchange_open"] == 1
+        assert {"say", "WAIT", "GO quay", "MOVE south"} <= set(opts)
+        assert "discussion" not in ctx and "group_call" in ctx
+        assert "outbound" not in player.get("exchanges", [])
+        v["scene"]["surroundings"][1]["position"]["x"] = 6
+        pick.return_value = ("PASS", "")
+        think(monkeypatch, player, v, pick, gate=gate)
+        assert pick.call_args.args[2]["discussion"] == "outbound"
+        assert "outbound" in player["exchanges"]
