@@ -1629,7 +1629,16 @@ def company_turn(
                     limit=2 if road else None,
                 )
             )
-        if floor == "occupied":
+        if floor == "occupied" and listening:
+            # An explicit request to listen has already yielded one step.
+            # A competing draft isn't speech. Let this player decide again
+            # without blocking that speaker. Actual delivery still takes the
+            # normal audience reservation and verifies a current private view.
+            if interactions.speech_since(name, since):
+                oil["speech_refreshes"] = 1
+                return Result(s, 0.05)
+            oil["listening_overlap"] = 1
+        elif floor == "occupied":
             oil["parallel_actions"] = 1
             ctx.pop("discussion", None)
             opts.remove("say")
@@ -1707,7 +1716,7 @@ def company_turn(
                     ctx["moving_companions"] = sorted(companions)
                     step_forecast(view, ctx, opts)
                     oil["step_speech_offered"] = 1
-                    if floor == "occupied":
+                    if floor == "occupied" and "say" not in opts:
                         ctx["step_only_voice"] = True
                         oil["parallel_step_offers"] = 1
                 if (

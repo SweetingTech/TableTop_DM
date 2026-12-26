@@ -334,7 +334,8 @@ def test_distant_milestone_keeps_ordinary_movement_and_voice_choice(monkeypatch)
 
 
 @pytest.mark.parametrize("next_choice", ["say", "WAIT", "MOVE south"])
-def test_busy_listener_composes_only_on_the_fresh_view(monkeypatch, next_choice):
+@pytest.mark.parametrize("still_busy", [True, False])
+def test_busy_listener_composes_only_on_the_fresh_view(monkeypatch, next_choice, still_busy):
     player = seat()
     with ThreadPoolExecutor(1) as pool:
         gate = company.WalkingTable(pool)
@@ -346,8 +347,11 @@ def test_busy_listener_composes_only_on_the_fresh_view(monkeypatch, next_choice)
         assert "Lark" in gate.listening
         assert "Lark" not in company.WalkingTable(pool).listening
         pick = Mock(return_value=(next_choice, WORDS if next_choice == "say" else ""))
-        counts, acts = think(monkeypatch, player, road(0), pick, gate=gate)
+        with gate.discussion({"Torren"} if still_busy else set(), Event()):
+            counts, acts = think(monkeypatch, player, road(0), pick, gate=gate)
         ctx, opts = pick.call_args.args[2:4]
+        assert bool(counts.get("listening_overlap")) == still_busy
+        assert "step_only_voice" not in ctx
         assert ctx["position"]["y"] == 0 and ctx["after_listening"]
         assert {"say", "WAIT", "MOVE south"} <= set(opts)
         assert not gate.listening and not gate.remarks
@@ -376,3 +380,27 @@ def test_listening_requires_an_explicit_busy_choice_and_a_receipt(monkeypatch, i
         assert bool(counts.get("listen_requested")) == (invalid == "refused")
         assert not gate.listening and not gate.remarks and not counts.get("listen_after_step")
         assert not counts.get("speech_chosen")
+
+
+@pytest.mark.parametrize("change", ["before_choice", "before_dispatch"])
+def test_listening_never_overrides_new_speech(monkeypatch, change):
+    player = seat()
+    with ThreadPoolExecutor(1) as pool:
+        gate = company.WalkingTable(pool)
+        with gate.discussion({"Torren"}, Event()):
+            think(monkeypatch, player, road(), moving_choice(words=""), gate=gate)
+            pick = Mock(return_value=("say", WORDS))
+            fresh = road(0)
+            updated = dict(fresh, turn="warning", speech_revision="new")
+            if change == "before_choice":
+                monkeypatch.setattr(gate, "speech_since", lambda *_: True)
+            counts, acts = think(monkeypatch, player, fresh, pick, gate=gate, reject=updated)
+            if change == "before_choice":
+                assert counts["speech_refreshes"] == 1
+                assert not acts and not pick.called and "Lark" in gate.listening
+            else:
+                assert counts["stale_conversation"] == counts["after_listening_chosen"] == 1
+                assert len(acts) == 1 and not gate.listening
+            assert not counts.get("after_listening_committed") and not counts.get(
+                "speech_committed"
+            )

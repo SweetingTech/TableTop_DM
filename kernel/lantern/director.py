@@ -99,24 +99,25 @@ def propose(
             " personal_to is empty except for public personal conversation independent"
             " of place and duties. For that, name your listener and open with their name."
         )
-    if moving_voice:
+    if moving_voice and context.get("step_only_voice"):
+        guide += (
+            " Others may speak while you take a step. For GO or MOVE choose"
+            " speak_during_step false with empty text to travel quietly, or true"
+            " with empty text to hear the latest and choose your words after"
+            " moving. A short self-contained remark can go with the step by"
+            " choosing true and writing it now. Skip filler and progress reports."
+        )
+    elif moving_voice:
         guide += (
             " With GO or MOVE, speak_during_step true offers one public line just after"
             " the step, false stays silent. You can reply, ask a companion something or"
             " share a personal reaction. Avoid routine updates, arrival claims and handoffs."
         )
-        if context.get("step_only_voice") and not context.get("after_listening"):
-            guide += (
-                " The conversation is busy. To talk, you can choose speak_during_step"
-                " true with EMPTY text to listen after moving and decide then what to"
-                " say. Use that when your words depend on who is there or what they say."
-                " Only draft words now if they can stand on their own."
-            )
-        if context.get("after_step_changes"):
-            guide += (
-                " after_step_changes estimates changes in clear voice and traveller"
-                " proximity for each first step if others stay put. Choose for that step."
-            )
+    if moving_voice and context.get("after_step_changes"):
+        guide += (
+            " after_step_changes estimates changes in clear voice and traveller"
+            " proximity for each first step if others stay put. Choose for that step."
+        )
     if route_keys:
         guide += (
             " GO keeps travelling to the named place while valid. MOVE is one"
@@ -493,7 +494,7 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-39"
+        prompt="lantern-40"
         if "likely_clear_at" in context
         else "lantern-32"
         if context.get("moving_companions") or context.get("rendezvous")
@@ -512,7 +513,7 @@ def choose(
         else "lantern-25"
         if context.get("possible_next_actions")
         else "lantern-26",
-        policy="escort-21"
+        policy="escort-22"
         if "likely_clear_at" in context
         else "escort-14"
         if context.get("discussion") == "walking" or context.get("job", {}).get("traveller")
