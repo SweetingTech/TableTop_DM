@@ -1566,7 +1566,8 @@ def company_turn(
         # The discussion floor schedules *deliberation*. A walking speaker
         # has already chosen their words. Someone else composing a line
         # cannot consume that choice. Actual broadcasts still reserve the
-        # audience, check speech_since and validate against a fresh turn.
+        # audience and validate against a fresh turn. A hint about a possible
+        # broadcast cannot establish that this speaker actually heard it.
         floor = "ready"
         if not remark:
             floor = voice.enter_context(
@@ -1776,6 +1777,13 @@ def company_turn(
         if not accepted:
             if paired:
                 oil["step_speech_refused"] = 1
+            if road and ctx.get("step_line") and not stop.is_set():
+                # The step never earned a receipt. Retain the intended audience,
+                # never the words or an instruction to repeat the move.
+                listener = ctx.get("asked_by") or addressee(view, ctx["step_line"])
+                if listener:
+                    seat["revisit_exchange"] = listener
+                    oil["step_listener_retained"] = 1
             if escort and action == "say" and oil.get("speech_stale"):
                 seat["revisit_exchange"] = addressee(view, words) or True
             if "reviewing" in seat:
@@ -1794,7 +1802,8 @@ def company_turn(
                 if attempts[topic] >= 2:
                     seat["defer_discussion"] = True
                     attempts.pop(topic)
-            return Result(s, 0.05 if escort and action == "say" else 0.25)
+            fresh_choice = road and decided_at is not None and oil.get("stale")
+            return Result(s, 0.05 if fresh_choice or (escort and action == "say") else 0.25)
         remember_intention(seat, ctx)
         paired_step = (
             road
@@ -1876,9 +1885,18 @@ def company_turn(
                 # A completed thought should not spend another second in the
                 # queue. Never wait for a slow model or poll a pending draft.
                 return Result(s, 0.05)
-        # Once movement has a receipt the next private observation is due
-        # immediately. It still passes the ordinary witness and control gates.
-        return Result(s, 0.0 if paired_step else 1.0, reflected=closing and action == "say")
+        # Independent road turns can refresh while their companions move.
+        # Keep the ordinary cadence for combat, rest and non-player seats.
+        if (
+            road
+            and action.startswith(("MOVE ", "GO "))
+            and not closing
+            and not ctx["danger"]
+            and ctx["job"].get("stage") != "standoff"
+            and s["models"][name] not in ("rules", "peer")
+        ):
+            return Result(s, 0.0 if paired_step else 0.1)
+        return Result(s, 1.0, reflected=closing and action == "say")
 
 
 def work(
@@ -1933,8 +1951,30 @@ def seat_copy(s: Data, name: str, paid: bool) -> Data:
     return local
 
 
+def unconfirmed_step_reason(counts: Data) -> str | None:
+    """Classify a combined proposal before any speech is eligible to dispatch."""
+    if not counts.get("step_line_selected") or counts.get("step_speech_queued"):
+        return None
+    for key in counts:
+        if key.startswith(("discard_step_", "discard_route_")):
+            return key.split("_", 2)[2]
+    for reason in (
+        "departure_checks",
+        "rally_checks",
+        "detours_considered",
+        "route_checks",
+        "projection_waits",
+        "retries",
+    ):
+        if counts.get(reason):
+            return reason
+    return "unconfirmed"
+
+
 def collect(s: Data, name: str, result: Result) -> None:
     local = result.state
+    if reason := unconfirmed_step_reason(local["oil"]):
+        local["oil"]["line_before_step_" + reason] = 1
     merge_role(s, local, name)
     s["seats"][name] = local["seats"][name]
     oil = s.setdefault(

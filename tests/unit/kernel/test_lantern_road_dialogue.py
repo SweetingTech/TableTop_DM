@@ -188,3 +188,74 @@ def test_personal_flag_cannot_override_other_dependencies(change):
         case "speech_menu":
             new["speech_actions"] = []
     assert company.review_choice(old, new, "say", words, personal_to="Torren")[0] is None
+
+
+def test_failed_step_returns_intent_without_reusing_words_or_finishing_exchange(monkeypatch):
+    player = seat()
+    with ThreadPoolExecutor(1) as pool:
+        gate = company.WalkingTable(pool)
+        view = asked(-1)
+        changed = dict(view, turn="warning", speech_revision="new")
+        counts, ops = think(monkeypatch, player, view, answer(), gate=gate, reject=changed)
+        assert counts["step_line_selected"] == counts["step_listener_retained"] == 1
+        assert company.unconfirmed_step_reason(counts) == "conversation"
+        assert not counts.get("speech_chosen") and not gate.remarks
+        assert len(ops) == 1 and "text" not in ops[0]
+        assert "answered" not in player and player["revisit_exchange"] == "Torren"
+        assert WORDS not in str(player)
+        pick = Mock(return_value=("PASS", ""))
+        counts, ops = think(monkeypatch, player, changed, pick, gate=gate)
+        ctx = pick.call_args.args[2]
+        assert ctx["wanted_to_address"] == "Torren" and WORDS not in str(ctx)
+        assert not ops and not player["pending_replies"]
+        assert company.unconfirmed_step_reason(counts) is None
+
+
+@pytest.mark.parametrize("reason", ["projection_waits", "route_checks", "rally_checks", "retries"])
+def test_classify_only_combined_proposals_without_a_confirmed_step(reason):
+    counts = {reason: 1}
+    assert company.unconfirmed_step_reason(counts) is None
+    counts["step_line_selected"] = 1
+    assert company.unconfirmed_step_reason(counts) == reason
+    counts["step_speech_queued"] = 1
+    assert company.unconfirmed_step_reason(counts) is None
+
+
+def test_unnamed_reply_still_needs_the_asker_at_final_dispatch(monkeypatch):
+    player = seat()
+    with ThreadPoolExecutor(1) as pool:
+        gate = company.WalkingTable(pool)
+        think(monkeypatch, player, asked(-1), answer(text="My mother taught it to me."), gate=gate)
+        view = asked(0)
+        fresh = deepcopy(view)
+        fresh["turn"] = "later"
+        fresh["scene"]["surroundings"][1]["position"]["x"] = 9
+        counts, ops = think(
+            monkeypatch, player, view, Mock(side_effect=AssertionError), gate=gate, reject=fresh
+        )
+        assert len(ops) == 1 and counts["stale_range"] == 1
+        assert player["pending_replies"] and "answered" not in player
+
+
+@pytest.mark.parametrize("stage,delay", [("outbound", 0.1), ("standoff", 1.0)])
+def test_road_pacing_does_not_accelerate_combat(monkeypatch, stage, delay):
+    v = road(-1)
+    v["scene"]["escort"]["stage"] = stage
+    player = {"key": "seat", "escort_stage": stage, "exchanges": [stage]}
+    s = dict(
+        phase="Escort",
+        models={"Lark": "hosted"},
+        seats={"Lark": player},
+        oil={"paid": False},
+        turn=1,
+        errors={},
+    )
+    api = Mock()
+    api.peer.side_effect = [v, dict(accepted=True, turn=v["turn"], action=SOUTH)]
+    monkeypatch.setattr(company, "choose", Mock(return_value=("MOVE south", "")))
+    monkeypatch.setattr(company, "check_host", Mock())
+    with ThreadPoolExecutor(1) as pool:
+        result = company.company_turn(
+            s, "Lark", api, Mock(), company.threading.Event(), Mock(), company.WalkingTable(pool)
+        )
+    assert api.peer.call_count == 2 and result.delay == delay
