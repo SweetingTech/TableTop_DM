@@ -404,3 +404,101 @@ def test_listening_never_overrides_new_speech(monkeypatch, change):
             assert not counts.get("after_listening_committed") and not counts.get(
                 "speech_committed"
             )
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "hidden",
+        "farther",
+        "now_visible",
+        "entered",
+        "left",
+        "louder",
+        "named",
+        "other_level",
+        "unknown",
+        "injured",
+        "alone",
+        "warning",
+    ],
+)
+def test_local_exchange_ignores_only_sight_changes_beyond_voice_range(change):
+    old = road(0)
+    rows = old["scene"]["surroundings"]
+    distant = dict(reference="far", name="Serev", position=dict(rows[1]["position"], x=-5))
+    rows.append(distant)
+    later = deepcopy(old)
+    later["turn"] = "later"
+    later["scene"]["surroundings"].pop()
+    voice = "normal"
+    line = WORDS
+    match change:
+        case "farther":
+            distant.pop("name")
+            later["scene"]["surroundings"].append(
+                dict(distant, position=dict(distant["position"], x=-6))
+            )
+        case "now_visible":
+            old, later = later, old
+        case "entered":
+            later["scene"]["surroundings"].append(
+                dict(distant, position=dict(distant["position"], x=-3))
+            )
+        case "left":
+            distant["position"]["x"] = -3
+        case "louder":
+            voice = "loud"
+        case "named":
+            line = "Torren, did you see Serev?"
+        case "other_level":
+            distant["position"]["z"] = 2
+        case "unknown":
+            distant["position"].pop("x")
+        case "injured":
+            distant["status"] = "DEFEATED"
+        case "alone":
+            for v in (old, later):
+                v["scene"]["surroundings"][1]["position"]["x"] = 11
+        case "warning":
+            later["speech_revision"] = "new"
+    choice, reason = company.review_choice(old, later, "say", line, voice)
+    if change in ("hidden", "now_visible", "farther"):
+        assert (choice, reason) == ("say", "rebound")
+    else:
+        assert choice is None and reason == ("conversation" if change == "warning" else "audience")
+
+
+def test_local_speech_rebind_uses_fresh_authorization_once(monkeypatch):
+    old = road(0)
+    current = deepcopy(old)
+    current["turn"] = "after"
+    old["scene"]["surroundings"].append(
+        dict(
+            reference="far",
+            name="Serev",
+            position=dict(old["scene"]["surroundings"][1]["position"], x=-5),
+        )
+    )
+    api = Mock()
+
+    def peer(key, op):
+        if op["turn"] == old["turn"]:
+            raise company.ChangedView(current)
+        return dict(accepted=True, turn=op["turn"], action=op["action"])
+
+    api.peer.side_effect = peer
+    monkeypatch.setattr(company, "check_host", Mock())
+    counts = {}
+    state = dict(phase="Escort", turn=1, seats={"Lark": seat()}, oil=counts)
+    with company.selected_action(counts, "say", Event()):
+        assert company.dispatch(state, api, "Lark", old, "say", WORDS, True, Event())
+    acts = [c.args[1] for c in api.peer.call_args_list]
+    assert [a["turn"] for a in acts] == ["at 0", "after"]
+    assert (
+        counts["speech_committed"]
+        == counts["speech_chosen"]
+        == counts["distant_speech_rebound"]
+        == 1
+    )
+    assert not counts.get("speech_stale")

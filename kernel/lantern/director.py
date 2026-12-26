@@ -101,11 +101,11 @@ def propose(
         )
     if moving_voice and context.get("step_only_voice"):
         guide += (
-            " Others may speak while you take a step. For GO or MOVE choose"
-            " speak_during_step false with empty text to travel quietly, or true"
-            " with empty text to hear the latest and choose your words after"
-            " moving. A short self-contained remark can go with the step by"
-            " choosing true and writing it now. Skip filler and progress reports."
+            " The conversation is busy. With GO or MOVE you can choose"
+            " speak_during_step true with EMPTY text to listen after moving and"
+            " decide then what to say. Use that when your words depend on who"
+            " is there or what they say. For a self-contained remark use true"
+            " with your words now. For a silent step use false and empty text."
         )
     elif moving_voice:
         guide += (
@@ -494,7 +494,7 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-40"
+        prompt="lantern-41"
         if "likely_clear_at" in context
         else "lantern-32"
         if context.get("moving_companions") or context.get("rendezvous")
@@ -513,7 +513,7 @@ def choose(
         else "lantern-25"
         if context.get("possible_next_actions")
         else "lantern-26",
-        policy="escort-22"
+        policy="escort-23"
         if "likely_clear_at" in context
         else "escort-14"
         if context.get("discussion") == "walking" or context.get("job", {}).get("traveller")

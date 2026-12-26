@@ -165,7 +165,9 @@ def merge_role(s: Data, local: Data, name: str) -> None:
             s.get(k, {}).pop(name, None)
 
 
-def listeners(view: Data, *, travelling: bool = False, voice: str = "normal") -> dict[str, tuple]:
+def listeners(
+    view: Data, *, travelling: bool = False, voice: str = "normal", local_line: str = ""
+) -> dict[str, tuple]:
     """Preserve presence, identity, status and audibility, not every footstep."""
     origin = travel_context(view)["position"]
     radius = unobstructed_range(voice.upper())
@@ -179,7 +181,7 @@ def listeners(view: Data, *, travelling: bool = False, voice: str = "normal") ->
         location = pos
         status = row.get("status")
         if (
-            travelling
+            (travelling or local_line)
             and pos
             and pos.get("area") == origin.get("area")
             and pos.get("z", 0) == origin.get("z", 0)
@@ -187,7 +189,13 @@ def listeners(view: Data, *, travelling: bool = False, voice: str = "normal") ->
             and "y" in pos
         ):
             # This is the potential broadcast audience, not proof of hearing.
-            if sum((pos[k] - origin[k]) ** 2 for k in ("x", "y")) > radius**2:
+            if sum((pos[k] - origin[k]) ** 2 for k in ("x", "y")) > radius**2 and (
+                travelling
+                or (
+                    status in (None, "ACTIVE")
+                    and not (row.get("name") and row["name"].casefold() in local_line.casefold())
+                )
+            ):
                 continue
         # A stable identity crossing the inspection boundary can lose the
         # ACTIVE label. Actual injury or incapacitation remains significant.
@@ -259,7 +267,25 @@ def speech_change(
         return "conversation"
     audience = listeners(old, travelling=after_step or personal, voice=voice)
     if audience != listeners(now, travelling=after_step or personal, voice=voice):
-        return "audience"
+        # A visual contact leaving the scene beyond the entire sound horizon
+        # need not cancel a local exchange. Never ignore a possible listener,
+        # an unknown position, a named subject or a change in guard coverage.
+        if (
+            after_step
+            or personal
+            or not words
+            or not old["scene"].get("escort")
+            or not any(
+                pos == "in earshot"
+                and name in CAST
+                and clear_companion(old, name, voice)
+                and clear_companion(now, name, voice)
+                for name, pos, _ in audience.values()
+            )
+            or listeners(old, voice=voice, local_line=words)
+            != listeners(now, voice=voice, local_line=words)
+        ):
+            return "audience"
     if words and missed_address(now, words, voice) and not missed_address(old, words, voice):
         return "range"
     before = dict(old["scene"].get("escort") or {})
@@ -632,6 +658,10 @@ def dispatch(
                 oil["personal_rebound"] = oil.get("personal_rebound", 0) + 1
             if accepted and action == "say" and fresh["turn"] != prior["turn"]:
                 oil["speech_rebound"] = oil.get("speech_rebound", 0) + 1
+                if reason == "rebound" and listeners(
+                    prior, voice=s.get("_voice", "normal")
+                ) != listeners(fresh, voice=s.get("_voice", "normal")):
+                    oil["distant_speech_rebound"] = oil.get("distant_speech_rebound", 0) + 1
             return accepted
         except ChangedView as change:
             oil["turn_changes"] = oil.get("turn_changes", 0) + 1
