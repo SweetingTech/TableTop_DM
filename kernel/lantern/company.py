@@ -1102,9 +1102,20 @@ class Result:
     reflected: bool = False
 
 
-def discussion_partners(name: str, audience: set[str], ctx: Data) -> set[str]:
+def discussion_partners(
+    name: str, audience: set[str], ctx: Data, *, recovering: bool = False
+) -> set[str]:
     """Scope concurrent drafting only. The actual broadcast still reserves every ear."""
-    if not audience or ctx.get("group_call") or ctx.get("danger"):
+    job = ctx.get("job", {})
+    if (
+        not audience
+        or recovering
+        or ctx.get("group_call")
+        or ctx.get("danger")
+        or job.get("at_gathering")
+        or job.get("mustering")
+        or job.get("stage") in {"standoff", "safe", "withdrawn", "lost", "declined", "surrendered"}
+    ):
         return audience
     clear = {
         who
@@ -1115,7 +1126,10 @@ def discussion_partners(name: str, audience: set[str], ctx: Data) -> set[str]:
         return audience
     if ctx.get("question_for_you"):
         asker = ctx.get("asked_by")
-        return {name, asker} if asker in clear else audience
+        # A third nearby speaker can interrupt the reply even when they
+        # weren't addressed. Distant pairs can still deliberate separately.
+        if asker not in clear:
+            return audience
     return {name, *clear}
 
 
@@ -1689,16 +1703,31 @@ def company_turn(
         # broadcast cannot establish that this speaker actually heard it.
         floor = "ready"
         if not remark:
+            # Don't let the fastest model claim every conversational turn.
+            # Protect a re-offer from competing in-place drafts in this
+            # audience. Ordinary actions and paired steps keep running.
+            recovering = bool(road and seat.get("revisit_exchange"))
+            partners = (
+                discussion_partners(name, audience, ctx, recovering=recovering)
+                if road
+                else audience
+            )
+            job = ctx.get("job", {})
+            gathering = bool(
+                road
+                and (
+                    closing
+                    or job.get("at_gathering")
+                    or job.get("mustering")
+                    or job.get("stage") == "standoff"
+                )
+            )
             floor = voice.enter_context(
                 interactions.discussion(
-                    discussion_partners(name, audience, ctx) if road else audience,
+                    partners,
                     stop,
                     optional=optional,
-                    mixed=not (
-                        ctx.get("discussion")
-                        or listening
-                        or (road and seat.get("revisit_exchange"))
-                    ),
+                    mixed=not (ctx.get("discussion") or listening or recovering or gathering),
                     limit=2 if road else None,
                 )
             )

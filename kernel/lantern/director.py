@@ -323,6 +323,7 @@ def propose(
         )
     if social:
         guide += (
+            f" You are {role}. Use I for yourself, including when others name you."
             " Decide what to do about the job and, separately, whether you want to"
             " talk to someone in conversation.can_talk_with. Travel already shows"
             " where you're heading. What did you notice about a companion, hear,"
@@ -523,7 +524,7 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-43"
+        prompt="lantern-44"
         if "likely_clear_at" in context
         else "lantern-32"
         if context.get("moving_companions") or context.get("rendezvous")
@@ -542,7 +543,7 @@ def choose(
         else "lantern-25"
         if context.get("possible_next_actions")
         else "lantern-26",
-        policy="escort-25"
+        policy="escort-26"
         if "likely_clear_at" in context
         else "escort-14"
         if context.get("discussion") == "walking" or context.get("job", {}).get("traveller")

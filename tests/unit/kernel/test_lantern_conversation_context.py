@@ -3,6 +3,7 @@
 import json
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
+from threading import Event
 from unittest.mock import Mock
 
 import pytest
@@ -54,6 +55,7 @@ def test_actor_owns_their_voice_and_can_pass(name):
     shown = json.loads(prompt)["scene"]
     assert ctx == before and shown["card"]["backstory"] == card["backstory"]
     assert "stay quiet" in guide
+    assert f"You are {name}." in guide
     assert shown["conversation"]["can_talk_with"] == [friend]
     assert shown["conversation"]["you_saw"] == dict(worker=friend, completed="Offered assistance")
     assert shown["conversation"]["past_reply"] == dict(to=friend, you_said="That was kind.")
@@ -193,9 +195,47 @@ def test_only_deliberation_can_split_an_audience(mode):
     original = audience.copy()
     draft = company.discussion_partners("Lark", audience, ctx)
     assert audience == original
-    assert draft == {"direct": {"Lark", "Torren"}, "ordinary": {"Lark", "Torren", "Cinder"}}.get(
-        mode, original
+    assert draft == ({"Lark", "Torren", "Cinder"} if mode in {"direct", "ordinary"} else original)
+
+
+@pytest.mark.parametrize("kind", ["retry", "gathering", "mustering", "standoff", "safe"])
+def test_contested_conversation_respects_every_listener_but_other_work_can_proceed(kind):
+    audience = {"Lark", "Torren", "Vesper"}
+    job = dict(at_gathering=kind == "gathering", mustering=kind == "mustering", stage=kind)
+    ctx = dict(likely_clear_at=dict(Torren="normal", Vesper="loud"), job=job)
+    assert (
+        company.discussion_partners("Lark", audience, ctx, recovering=kind == "retry") == audience
     )
+
+
+def test_interrupted_speaker_can_think_without_another_local_draft(monkeypatch):
+    with ThreadPoolExecutor(1) as pool:
+        gate = company.WalkingTable(pool)
+        view = road(0)
+        view["scene"]["surroundings"].append(
+            dict(
+                view["scene"]["surroundings"][1],
+                name="Vesper",
+                reference="other",
+                position=dict(view["scene"]["surroundings"][1]["position"], x=11),
+            )
+        )
+
+        def pick(state, name, ctx, opts, default, models):
+            assert "say" in opts
+            with gate.discussion(
+                {"Vesper"}, Event(), optional=True, mixed=True, limit=2
+            ) as competing:
+                assert competing == "occupied"
+            with gate.discussion({"Serev", "Nera"}, Event(), optional=True) as distant:
+                assert distant == "ready"
+            with gate.reserve({"actor:Torren"}, gate.snapshot()) as changed:
+                assert not changed
+            return "say", WORDS
+
+        counts, ops = think(monkeypatch, seat(revisit_exchange="Torren"), view, pick, gate=gate)
+        assert counts["speech_committed"] == len(ops) == 1
+        assert not gate.talking
 
 
 @pytest.mark.parametrize("flag,again", [(True, False), (False, False), (True, True)])
