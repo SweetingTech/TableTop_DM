@@ -12,6 +12,9 @@ from tests.unit.kernel.test_lantern_memory import road, seat, think
 from tests.unit.kernel.test_lantern_walk_and_talk import WORDS, moving_choice
 
 pytestmark = pytest.mark.unit
+# The shared fixture's question mentions the smith. Use a line unrelated
+# to the named bystander so each interruption test checks its own cause.
+TO_TORREN = "Torren, how was your morning?"
 
 
 def crossing():
@@ -29,7 +32,7 @@ def bystander(before, after, y=-9):
         v["speech_references"] = {ref: "stable-observed-person"}
 
 
-def remark(initial, words=WORDS):
+def remark(initial, words=TO_TORREN):
     with ThreadPoolExecutor(1) as pool:
         gate = company.WalkingTable(pool)
         assert gate.remember_step("Lark", initial, "GO quay", words)
@@ -116,7 +119,7 @@ def test_geometric_prediction_never_excuses_another_change(reason):
     bystander(before, after, 8 if reason == "approach" else -9)
     scene = after["scene"]
     extra = scene["surroundings"][-1]
-    words = WORDS
+    words = TO_TORREN
     match reason:
         case "warning":
             after["speech_revision"] = "another warning"
