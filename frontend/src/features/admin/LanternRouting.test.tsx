@@ -45,7 +45,7 @@ describe("Last Lantern model routes", () => {
     await waitFor(() => expect(controlLantern).toHaveBeenCalled());
     const request = vi.mocked(controlLantern).mock.calls[0];
     expect(request[2]).toMatchObject({
-      Cinder:"peer",Vesper:"env:ollama",Lark:qwen,Serev:"openrouter:nvidia/nemotron-3.5-lightning"
+      Cinder:"peer",Vesper:"env:ollama",Lark:qwen,Serev:"openrouter:tencent/hy4.1-flash"
     });
     expect(request[6]).toEqual({DM:qwen,Lark:glm,Torren:qwen,Serev:qwen});
   });

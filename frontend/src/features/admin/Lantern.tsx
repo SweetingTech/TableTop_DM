@@ -15,7 +15,7 @@ const mixed: Record<string,string> = {
   "Nera": "deepseek/deepseek-v4-flash",
   "Torren": "z-ai/glm-5.3-flash",
   "Lark": "qwen/qwen3-30b-a3b-instruct-2507",
-  "Serev": "nvidia/nemotron-3.5-lightning",
+  "Serev": "tencent/hy4.1-flash",
   "Cinder": "openai/gpt-oss-20b",
   "Vesper": "meta/muse-ember-1.1"
 };

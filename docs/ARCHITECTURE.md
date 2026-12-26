@@ -22,6 +22,17 @@ The original and current observations must agree on the relevant listeners
 and circumstances. New direct questions take priority. Restarting the
 director discards unsent remarks. Only committed speech can inform listeners.
 
+When evaluating a combined movement and speech choice, the player sees
+estimated changes in voice requirements and proximity for the first
+step in each available direction. The planner assumes visible people hold
+their positions for that estimate. It makes no additional model call.
+After the movement receipt the next observation is due immediately.
+The worker still waits for the relevant perception data to be ready.
+It compares the fresh view to the starting view and checks the actual
+speaker position against the selected step. If a comparison fails on
+the audience or the escort, it can check the predicted effect of the
+speaker's step. See [movement and speech](SIMULATION_KERNEL.md#last-lantern-travel-and-speech).
+
 The audience check excludes perceived landmarks. For a walking remark,
 it also excludes distant bodies beyond the selected voice's range on the same
 level. An identified companion can cross the inspection threshold without

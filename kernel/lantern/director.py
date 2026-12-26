@@ -97,12 +97,17 @@ def propose(
             )
     if moving_voice:
         guide += (
-            " Walking and talking are compatible. With GO or MOVE you may set"
-            " speak_during_step to true and put one short in-character remark in text."
-            " Talk directly to a moving companion, respond to what you heard or share"
-            " a thought while continuing your journey. Avoid position, arrival"
-            " and guard handoff claims. For silent travel or other actions set it false."
+            " With GO or MOVE you can talk as you step. Set speak_during_step true"
+            " for one short public remark in text, otherwise false. Consider what a"
+            " companion needs to hear, a reply or a personal question. Check your"
+            " last lines. Skip progress reports, repeated directions, arrival claims"
+            " and guard handoffs. If nothing is new, travel silently."
         )
+        if context.get("after_step_changes"):
+            guide += (
+                " after_step_changes estimates changes in clear voice and traveller"
+                " proximity for each first step if others stay put. Choose for that step."
+            )
     if route_keys:
         guide += (
             " GO travels to the named place. Check its name against your own plan. "
@@ -457,7 +462,7 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-35"
+        prompt="lantern-36"
         if "likely_clear_at" in context
         else "lantern-32"
         if context.get("moving_companions") or context.get("rendezvous")
@@ -476,7 +481,7 @@ def choose(
         else "lantern-25"
         if context.get("possible_next_actions")
         else "lantern-26",
-        policy="escort-17"
+        policy="escort-18"
         if "likely_clear_at" in context
         else "escort-14"
         if context.get("discussion") == "walking" or context.get("job", {}).get("traveller")

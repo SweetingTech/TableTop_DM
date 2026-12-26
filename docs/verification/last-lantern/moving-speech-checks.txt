@@ -1,0 +1,54 @@
+Local verification on Windows
+TTDM b23bff5228a2ad4cf7a49382e087fac961118999
+Selected output. Private paths omitted. The first local run of the new named-bystander test
+failed because a positive fixture named the bystander. The earlier full collection was
+stopped. The following final tests used the corrected fixture. The PostgreSQL run used
+the same application tree on a6b1c1ef. The frontend preview/build used the unchanged
+frontend sources from 7fd2bfbd.
+
+$ uv run pytest -q -o addopts="" --tb=short tests/unit/kernel/test_lantern_moving_speech.py tests/unit/kernel/test_lantern_hearing.py tests/unit/kernel/test_lantern_walk_and_talk.py tests/unit/kernel/test_lantern_attendance.py --junitxml=<private run folder>/moving-speech.xml
+88 passed in 1.43s
+exit 0
+
+$ uv run pytest -q -o addopts="" --tb=short tests/unit/kernel -k "lantern or shipment or convoy"
+409 passed, 2 skipped, 485 deselected in 12.88s
+exit 0
+
+$ uv run mypy kernel persona cognition population experiments domains identity infra main.py
+Success: no issues found in 233 source files
+exit 0
+
+$ TTDM_INTEGRATION=1 uv run python -m pytest -q -o addopts="" --tb=short -m integration tests/integration/test_lantern_convoy.py tests/integration/test_agent_play.py tests/integration/test_lantern_transaction_reuse.py tests/integration/test_four_witnesses.py tests/integration/test_conversation.py
+14 passed in 139.95s (0:02:19)
+exit 0
+
+$ npm --prefix frontend run test -- LanternRouting (plus isolated build preview)
+> tabletop-simulation-kernel-ui@2.0.0 test
+> vitest run LanternRouting
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+> tabletop-simulation-kernel-ui@2.0.0 build
+> tsc -b && vite build
+✓ built in 419ms
+exit 0
+
+$ npm --prefix frontend run build
+> tabletop-simulation-kernel-ui@2.0.0 build
+> tsc -b && vite build
+✓ built in 412ms
+exit 0
+
+$ uv run python scripts/test.py fast
+All checks passed!
+591 files already formatted
+1413 passed, 3 skipped, 388 deselected in 470.22s (0:07:50)
+> tabletop-simulation-kernel-ui@2.0.0 lint
+> eslint .
+> tabletop-simulation-kernel-ui@2.0.0 test
+> vitest run
+ Test Files  19 passed (19)
+      Tests  105 passed (105)
+> tabletop-simulation-kernel-ui@2.0.0 build
+> tsc -b && vite build
+✓ built in 380ms
+exit 0

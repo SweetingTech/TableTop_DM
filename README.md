@@ -105,6 +105,8 @@ checks the six players' actual positions and speech.
 The director uses your [OpenRouter settings](docs/OPERATIONS.md#openrouter-defaults-and-artwork)
 automatically. Choose **Use six different models** for a mixed party or
 **Rules for everyone** to play without API charges.
+The mixed preset selects `tencent/hy4.1-flash` for Serev. Existing tables
+keep their selected models. See the [moving speech and provider comparison](docs/verification/last-lantern/2026-12-25-moving-speech.md).
 Expand **Secondary models** to choose a backup for each hosted seat. A configured
 local Ollama model comes last. **Company** shows the actual model, failure counts
 and retry times. Use **Change models** while the table is ready or paused.

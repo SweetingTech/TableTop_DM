@@ -1,5 +1,10 @@
 # Changelog
 
+- The mixed preset now uses Tencent HY4.1 Flash for Serev. Existing tables
+  keep their primary and backup selections. A player can consider how an
+  intended step will affect the voice needed to reach a companion. The host
+  checks the result immediately after a successful step. No migration is required.
+
 - Hosted escorts now check arrivals against each player's sight and allow
   more time for companions making progress. A busy conversation can still
   leave room for a voluntary remark while moving. An interrupted speaker
