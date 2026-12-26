@@ -6,9 +6,10 @@ import math
 import re
 from collections import Counter
 
-from cognition.expedition import travel_context
+from cognition.expedition import travel_choices, travel_context
 from domains.tabletop.dialogue import unobstructed_range
 from kernel.lantern.game import CAST
+from kernel.lantern.memory import STEPS
 from kernel.lantern.transport import Data
 
 VOICES = ("normal", "loud", "shout")
@@ -25,9 +26,9 @@ def voices(view: Data) -> list[str]:
     ]
 
 
-def reach(view: Data) -> dict[str, str]:
+def reach(view: Data, *, at: Data | None = None) -> dict[str, str]:
     """Quiet, level ground and typical acuity. DIRECT starts at confidence .75."""
-    origin = travel_context(view)["position"]
+    origin = at or travel_context(view)["position"]
     people = [
         row
         for row in view["scene"]["surroundings"]
@@ -52,6 +53,44 @@ def reach(view: Data) -> dict[str, str]:
             (v for v in VOICES if distance <= unobstructed_range(v.upper()) / 4), "uncertain"
         )
     return result
+
+
+def step_forecast(view: Data, ctx: Data, options: list[str]) -> None:
+    """Only what the speaker can predict from their own step and visible bodies."""
+    choices = travel_choices(view)
+    origin = ctx["position"]
+    guest = ctx["job"].get("traveller_here")
+    changes: Data = {}
+    checked = set()
+    for action in options:
+        if not action.startswith(("GO ", "MOVE ")):
+            continue
+        step = choices.get(action, "")
+        if not step.startswith("Try to take one step "):
+            continue
+        direction = step.split()[-1]
+        if direction in checked:
+            continue
+        checked.add(direction)
+        dx, dy = STEPS["MOVE " + direction]
+        pos = dict(origin, x=origin["x"] + dx, y=origin["y"] + dy)
+        estimates = reach(view, at=pos)
+        difference: Data = {
+            n: v for n, v in estimates.items() if ctx["likely_clear_at"].get(n) != v
+        }
+        if guest and "near" in ctx["job"]:
+            near = sum(abs(pos[k] - guest[k]) for k in ("x", "y")) <= 2
+            if near != ctx["job"]["near"]:
+                difference["near_traveller"] = near
+        if difference:
+            changes[direction] = difference
+    if changes:
+        ctx["after_step_changes"] = changes
+        ctx["places"] = [
+            dict(p, first_step=choices[p["action"]].split()[-1]) if p["action"] in choices else p
+            for p in ctx["places"]
+        ]
+        ctx["voice_options"] = voices(view)
 
 
 def add_hearing(view: Data, seat: Data, ctx: Data) -> None:

@@ -139,8 +139,12 @@ class Providers:
             return None
         client = _client(row, OpenAICompatibleChat, 480)
         if row.kind == "OPENROUTER":
-            # Both exhausted even the larger turn budget on hidden reasoning.
-            if row.model in {"nvidia/nemotron-3.5-lightning", "deepseek/deepseek-v4-flash"}:
+            # Keep the turn budget for a structured action and optional speech.
+            if row.model in {
+                "nvidia/nemotron-3.5-lightning",
+                "deepseek/deepseek-v4-flash",
+                "tencent/hy4.1-flash",
+            }:
                 return replace(client, reasoning_effort="none", max_tokens=960)
             # Leave room for the response after the reasoning tokens.
             if row.model in {

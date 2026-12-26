@@ -34,7 +34,13 @@ from kernel.lantern.director import (
     validate,
 )
 from kernel.lantern.game import CAST, FOE, beat_key, identity
-from kernel.lantern.hearing import add_hearing, addressee, missed_address, remember_call
+from kernel.lantern.hearing import (
+    add_hearing,
+    addressee,
+    missed_address,
+    remember_call,
+    step_forecast,
+)
 from kernel.lantern.intent import (
     offer_follow_up,
     player_operation,
@@ -1067,16 +1073,82 @@ class StepRemark:
     expires: float
     voice: str = "normal"
 
-    def changed(self, view: Data) -> str | None:
+    def projected(self, view: Data, reason: str) -> Data | None:
+        """Predict only the effect of the accepted step. Never submit this view."""
+        if reason not in ("audience", "escort"):
+            return None
+        scene = self.initial["scene"]
+        job = dict(scene["escort"])
+        here = travel_context(self.initial)["position"]
+        guest = job.get("traveller_here")
+        current = view["scene"].get("escort") or {}
+        if guest and guest == current.get("traveller_here") and "near" in job:
+            # Only trust the geometric rule when it describes the old view too.
+            if job["near"] == (sum(abs(here[k] - guest[k]) for k in ("x", "y")) <= 2):
+                job["near"] = sum(abs(self.expected[k] - guest[k]) for k in ("x", "y")) <= 2
+        projected = dict(scene, escort=job)
+        projected["surroundings"] = [
+            dict(row, position=self.expected) if row["reference"] == "self" else row
+            for row in scene["surroundings"]
+        ]
+        preview = dict(self.initial, scene=projected)
+        if reason == "audience":
+            before = listeners(self.initial, travelling=True, voice=self.voice)
+            predicted = listeners(preview, travelling=True, voice=self.voice)
+            crossed = before.keys() - predicted.keys()
+            if (
+                not crossed
+                or predicted.keys() - before.keys()
+                or not any(who in CAST for who, _, _ in predicted.values())
+                or not self.same_bystanders(view, crossed)
+            ):
+                return None
+        # Foreseeing a longer reach must never excuse losing an addressee.
+        if missed_address(view, self.words, self.voice) and not missed_address(
+            self.initial, self.words, self.voice
+        ):
+            return None
+        return preview
+
+    def same_bystanders(self, view: Data, crossed: set[str]) -> bool:
+        """A sound boundary may cross a stationary, continuously visible bystander."""
+
+        def fixed(menu: Data) -> Data:
+            identifiers = menu.get("speech_references", {})
+            return {
+                identifiers[row["reference"]]: (row["name"], row["position"])
+                for row in menu["scene"]["surroundings"]
+                if row["reference"] in identifiers
+                and row.get("name")
+                and row.get("position")
+                and not row.get("landmark")
+                and row.get("status") in (None, "ACTIVE")
+            }
+
+        prior, current = fixed(self.initial), fixed(view)
+        target = addressee(self.initial, self.words)
+        return all(
+            key in prior and prior[key] == current.get(key) and prior[key][0] != target
+            for key in crossed
+        )
+
+    def changed(self, view: Data, oil: Data | None = None) -> str | None:
         if time.monotonic() > self.expires:
             return "expired"
         now = travel_context(view)
         if now["position"] != self.expected:
             return "step"
-        if reason := speech_change(
+        reason = speech_change(
             self.initial, view, after_step=True, words=self.words, voice=self.voice
-        ):
-            return reason
+        )
+        if reason:
+            predicted = self.projected(view, reason)
+            if not predicted:
+                return reason
+            if other := speech_change(
+                predicted, view, after_step=True, words=self.words, voice=self.voice
+            ):
+                return other
         if self.target:
             matches = [
                 p
@@ -1099,6 +1171,8 @@ class StepRemark:
                 travel_context(self.initial), guest
             ) != company_in_reach(now, view["scene"]["escort"]["traveller_here"]):
                 return "coverage"
+        if reason and oil is not None:
+            oil["step_verified_" + reason] = 1
         return None
 
 
@@ -1345,7 +1419,7 @@ def company_turn(
     road = interactions if escort and isinstance(interactions, WalkingTable) else None
     paired = road.remarks.pop(name, None) if road else None
     if paired:
-        reason = paired.changed(view)
+        reason = paired.changed(view, oil)
         if closing or "say" not in opts or ctx.get("question_for_you") or follow:
             reason = reason or "pause"
         if reason:
@@ -1460,6 +1534,7 @@ def company_turn(
                     and any(a.startswith(("MOVE ", "GO ")) for a in opts)
                 ):
                     ctx["moving_companions"] = sorted(companions)
+                    step_forecast(view, ctx, opts)
                     oil["step_speech_offered"] = 1
                     if floor == "occupied":
                         ctx["step_only_voice"] = True
@@ -1668,7 +1743,9 @@ def company_turn(
                 # A completed thought should not spend another second in the
                 # queue. Never wait for a slow model or poll a pending draft.
                 return Result(s, 0.05)
-        return Result(s, 0.05 if paired_step else 1.0, reflected=closing and action == "say")
+        # Once movement has a receipt the next private observation is due
+        # immediately. It still passes the ordinary witness and control gates.
+        return Result(s, 0.0 if paired_step else 1.0, reflected=closing and action == "say")
 
 
 def work(

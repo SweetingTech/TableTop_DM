@@ -448,9 +448,12 @@ def routes(tmp_path, monkeypatch):
     return Providers(tmp_path / "out", tmp_path / "static")
 
 
-@pytest.mark.parametrize("model", ["nvidia/nemotron-3.5-lightning", "deepseek/deepseek-v4-flash"])
+@pytest.mark.parametrize(
+    "model", ["nvidia/nemotron-3.5-lightning", "deepseek/deepseek-v4-flash", "tencent/hy4.1-flash"]
+)
 def test_leave_room_for_a_move_without_rewriting_saved_routes(routes, model):
     client = routes.lantern("openrouter:" + model)
+    assert client.model_version == model
     payload = json.loads(client._payload("guide", "scene", 1))
     assert payload["reasoning"] == {"effort": "none", "exclude": True}
     assert payload["max_tokens"] == 960
