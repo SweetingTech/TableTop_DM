@@ -2,6 +2,13 @@
 
 ## Personal memory and chat map
 
+Run `uv run pytest tests/unit/kernel/test_lantern_road_dialogue.py` for
+walking replies, silent steps, interrupted questions, changed formation
+and timing on the road versus combat. In a [watched escort](verification/last-lantern/2026-12-26-road-dialogue.md),
+compare the initial combined proposals with confirmed steps, actual
+speech receipts and frozen listener grants. Report both the median time
+between a player's events and the total player events per minute.
+
 Run `uv run pytest tests/unit/kernel/test_lantern_moving_speech.py` for
 predicted and unexpected listener changes. Run
 `npm --prefix frontend run test -- LanternRouting` for the mixed preset.

@@ -2,6 +2,29 @@
 
 ## Last Lantern travel and speech
 
+The host can carry a question across a step. An answer needs the original
+question and speaker on the current menu. A fresh check must still place
+the asker within estimated clear range at the chosen volume. The host
+checks range again on a changed submission turn, even if the reply omits
+the asker's name. A failed step or rejected reply cannot mark it answered.
+An explicit pass can decline it. Only the actual speech event grants hearing.
+
+A player may label a personal line with a visible companion's name. This
+is a public utterance. The host checks the opening address, range, listener
+identity, safety, conversation, party and job facts. A matching personal
+line can survive a formation change when the traveller is visible on both
+views. The host excludes explicit follow-ups and checks for references to
+the route, other people, duties and promises. These language checks are
+heuristics. They grant no movement or authority and never record an action
+or a claim in the dialogue as a world fact.
+
+A stationary local exchange can survive sight changes beyond the entire
+sound range of the chosen voice when a known companion is still estimated
+to hear clearly. The host retains possible listeners, named subjects,
+unknown positions and changes in status. This check never changes
+event-time perception. A new warning, changed role coverage or loss of
+the addressee still requires a fresh decision.
+
 The host can explain two differences in a paired remark by the confirmed
 step itself. The speaker may cross the two-step boundary around a stationary
 visible traveller. A stationary bystander who remains visibly identified may

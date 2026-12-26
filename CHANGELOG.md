@@ -1,5 +1,11 @@
 # Changelog
 
+- Hosted escorts can answer while walking or listen before composing
+  a reply on a busy road. A blocked step can preserve
+  the intended listener for a new decision. The host distinguishes a
+  failed movement proposal from a stale speech attempt. Ordinary road
+  steps can refresh sooner. No migration or model reassignment is needed.
+
 - The mixed preset now uses Tencent HY4.1 Flash for Serev. Existing tables
   keep their primary and backup selections. A player can consider how an
   intended step will affect the voice needed to reach a companion. The host
