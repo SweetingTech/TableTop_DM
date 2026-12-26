@@ -83,6 +83,13 @@ def test_a_step_past_a_still_visible_bystander_is_distinct_from_losing_the_liste
     assert remark(before).changed(after) == "audience"
 
 
+@pytest.mark.parametrize("words", ["Smith, wait!", "Hold up, SMITH.", "Are you with us, Smith?"])
+def test_keep_the_last_named_listener_even_outside_the_company(words):
+    before, after = crossing()
+    bystander(before, after)
+    assert remark(before, words).changed(after) == "audience"
+
+
 @pytest.mark.parametrize(
     "reason",
     [

@@ -1126,9 +1126,11 @@ class StepRemark:
             }
 
         prior, current = fixed(self.initial), fixed(view)
-        target = addressee(self.initial, self.words)
+        # The usual opening-address hint only recognizes the party and
+        # traveller. A named bystander anywhere in the line may be its target.
+        line = self.words.casefold()
         return all(
-            key in prior and prior[key] == current.get(key) and prior[key][0] != target
+            key in prior and prior[key] == current.get(key) and prior[key][0].casefold() not in line
             for key in crossed
         )
 
