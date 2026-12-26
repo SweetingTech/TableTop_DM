@@ -37,7 +37,9 @@ from kernel.lantern.game import CAST, FOE, beat_key, identity
 from kernel.lantern.hearing import (
     add_hearing,
     addressee,
+    clear_companion,
     missed_address,
+    personal_line,
     remember_call,
     step_forecast,
 )
@@ -231,7 +233,13 @@ def same_conversation(old: Data, now: Data) -> bool:
 
 
 def speech_change(
-    old: Data, now: Data, *, after_step: bool = False, words: str = "", voice: str = "normal"
+    old: Data,
+    now: Data,
+    *,
+    after_step: bool = False,
+    words: str = "",
+    voice: str = "normal",
+    personal: bool = False,
 ) -> str | None:
     """Classify the first safety check that requires a new decision."""
     a, b = travel_context(old), travel_context(now)
@@ -249,14 +257,23 @@ def speech_change(
         return "speaker"
     if not same_conversation(old, now):
         return "conversation"
-    audience = listeners(old, travelling=after_step, voice=voice)
-    if audience != listeners(now, travelling=after_step, voice=voice):
+    audience = listeners(old, travelling=after_step or personal, voice=voice)
+    if audience != listeners(now, travelling=after_step or personal, voice=voice):
         return "audience"
     if words and missed_address(now, words, voice) and not missed_address(old, words, voice):
         return "range"
     before = dict(old["scene"].get("escort") or {})
     after = dict(now["scene"].get("escort") or {})
-    if after_step and before.get("traveller_here") and after.get("traveller_here"):
+    if personal:
+        # Compare all job facts except relative distance. Keep the level and area.
+        for job in (before, after):
+            if not job.get("traveller_here"):
+                return "escort"
+            job["traveller_here"] = {
+                k: v for k, v in job["traveller_here"].items() if k not in ("x", "y")
+            }
+            job.pop("near", None)
+    elif after_step and before.get("traveller_here") and after.get("traveller_here"):
         # The social prompt contains no coordinates, assignments or handoffs.
         # The traveller must still be observed and the job itself unchanged.
         before.pop("traveller_here")
@@ -330,11 +347,27 @@ def step_evidence(view: Data, origin: Data, choice: str) -> Data:
 
 
 def review_choice(
-    old: Data, now: Data, choice: str, words: str = "", voice: str = "normal"
+    old: Data,
+    now: Data,
+    choice: str,
+    words: str = "",
+    voice: str = "normal",
+    *,
+    personal_to: str | None = None,
+    reply_to: str | None = None,
 ) -> tuple[str | None, str]:
     """Classify the first changed dependency. Never reuse an old turn token."""
     if old["turn"] == now["turn"]:
         return choice, "current"
+    if choice == "say" and reply_to and not clear_companion(now, reply_to, voice):
+        return None, "range"
+    if (
+        choice == "say"
+        and personal_line(old, words, voice, personal_to)
+        and personal_line(now, words, voice, personal_to)
+    ):
+        reason = speech_change(old, now, words=words, voice=voice, personal=True)
+        return (None, reason) if reason else (choice, "personal")
     job = old["scene"].get("escort") or {}
     if (
         "join" in job.get("own", ())
@@ -576,7 +609,13 @@ def dispatch(
             else:
                 fresh = observe(s, api, name)
             confirmed, reason = review_choice(
-                prior, fresh, action, words, s.get("_voice", "normal")
+                prior,
+                fresh,
+                action,
+                words,
+                s.get("_voice", "normal"),
+                personal_to=s.get("_personal_to"),
+                reply_to=s.get("_reply_to"),
             )
             if not confirmed:
                 record_stale(oil, kind, reason)
@@ -589,6 +628,8 @@ def dispatch(
                 oil[key] = oil.get(key, 0) + 1
             if accepted and reason == "independent":
                 oil["independent_steps"] = oil.get("independent_steps", 0) + 1
+            if accepted and reason == "personal":
+                oil["personal_rebound"] = oil.get("personal_rebound", 0) + 1
             if accepted and action == "say" and fresh["turn"] != prior["turn"]:
                 oil["speech_rebound"] = oil.get("speech_rebound", 0) + 1
             return accepted
@@ -635,7 +676,15 @@ def submit_choice(
         measure(s, "preflight", time.monotonic() - start)
         if stop.is_set():
             return False
-        confirmed, reason = review_choice(view, refreshed, action, words, voice)
+        confirmed, reason = review_choice(
+            view,
+            refreshed,
+            action,
+            words,
+            voice,
+            personal_to=s.get("_personal_to"),
+            reply_to=s.get("_reply_to"),
+        )
         if not confirmed:
             oil = s["oil"]
             oil["preflight_stale"] = oil.get("preflight_stale", 0) + 1
@@ -1072,6 +1121,22 @@ class StepRemark:
     target: Data | None
     expires: float
     voice: str = "normal"
+    personal_to: str | None = None
+    discussion: str | None = None
+    question: tuple[str, str] | None = None
+
+    def current_exchange(self, ctx: Data) -> bool:
+        """A question remains pending until this particular reply gets a receipt."""
+        if self.discussion and ctx.get("discussion") != self.discussion:
+            return False
+        if self.question:
+            who, question = self.question
+            return (
+                ctx.get("asked_by") == who
+                and ctx.get("question_for_you") == question
+                and clear_companion(self.initial, who, self.voice)
+            )
+        return not ctx.get("question_for_you")
 
     def projected(self, view: Data, reason: str) -> Data | None:
         """Predict only the effect of the accepted step. Never submit this view."""
@@ -1140,15 +1205,30 @@ class StepRemark:
         now = travel_context(view)
         if now["position"] != self.expected:
             return "step"
+        if self.question and not clear_companion(view, self.question[0], self.voice):
+            return "range"
+        personal = personal_line(
+            self.initial, self.words, self.voice, self.personal_to
+        ) and personal_line(view, self.words, self.voice, self.personal_to)
         reason = speech_change(
-            self.initial, view, after_step=True, words=self.words, voice=self.voice
+            self.initial,
+            view,
+            after_step=True,
+            words=self.words,
+            voice=self.voice,
+            personal=personal,
         )
         if reason:
             predicted = self.projected(view, reason)
             if not predicted:
                 return reason
             if other := speech_change(
-                predicted, view, after_step=True, words=self.words, voice=self.voice
+                predicted,
+                view,
+                after_step=True,
+                words=self.words,
+                voice=self.voice,
+                personal=personal,
             ):
                 return other
         if self.target:
@@ -1168,7 +1248,7 @@ class StepRemark:
         # A paired line came from the full decision menu. Unlike an
         # independent social draft, it could refer to guard assignments.
         job = self.initial["scene"].get("escort", {})
-        if "join" in job.get("own", ()) and (guest := job.get("traveller_here")):
+        if not personal and "join" in job.get("own", ()) and (guest := job.get("traveller_here")):
             if job.get("stage") not in ("safe", "withdrawn") and company_in_reach(
                 travel_context(self.initial), guest
             ) != company_in_reach(now, view["scene"]["escort"]["traveller_here"]):
@@ -1189,7 +1269,14 @@ class WalkingTable(Interactions):
         self.remarks: dict[str, StepRemark] = {}
 
     def remember_step(
-        self, name: str, view: Data, action: str, line: str, voice: str = "normal"
+        self,
+        name: str,
+        view: Data,
+        action: str,
+        line: str,
+        voice: str = "normal",
+        *,
+        context: Data | None = None,
     ) -> bool:
         """Queue only after an accepted step. No replay after a pause or restart."""
         from kernel.lantern.memory import STEPS
@@ -1201,6 +1288,7 @@ class WalkingTable(Interactions):
         pos = ctx["position"]
         dx, dy = STEPS["MOVE " + step.split()[-1]]
         target = next((p for p in ctx["places"] if p["action"] == action), None)
+        proposal = context or {}
         self.remarks[name] = StepRemark(
             view,
             dict(pos, x=pos["x"] + dx, y=pos["y"] + dy),
@@ -1208,6 +1296,11 @@ class WalkingTable(Interactions):
             {k: target[k] for k in ("name", "x", "y")} if target else None,
             time.monotonic() + 8,
             voice,
+            proposal.get("personal_to"),
+            proposal.get("discussion"),
+            (proposal["asked_by"], proposal["question_for_you"])
+            if proposal.get("question_for_you")
+            else None,
         )
         return True
 
@@ -1422,7 +1515,7 @@ def company_turn(
     paired = road.remarks.pop(name, None) if road else None
     if paired:
         reason = paired.changed(view, oil)
-        if closing or "say" not in opts or ctx.get("question_for_you") or follow:
+        if closing or "say" not in opts or not paired.current_exchange(ctx) or follow:
             reason = reason or "pause"
         if reason:
             oil["walking_stale_" + reason] = 1
@@ -1445,9 +1538,13 @@ def company_turn(
         walking = False
     if remark:
         s["_voice"] = paired.voice if paired else thought.voice if thought else "normal"
-        # This is the old step's remark. It cannot answer or consume a
-        # discussion newly offered by the planner at this destination.
-        ctx.pop("discussion", None)
+        if paired and paired.personal_to:
+            s["_personal_to"] = paired.personal_to
+        if paired and paired.question:
+            s["_reply_to"] = paired.question[0]
+        # A passing comment cannot consume a discussion at this destination.
+        if not (paired and paired.discussion):
+            ctx.pop("discussion", None)
     # Bound speculative speech, not movement. Dedicated exchanges and
     # reoffers have priority. Distant groups do not compete for a slot.
     audience: set[str] = set()
@@ -1490,9 +1587,7 @@ def company_turn(
             if floor == "busy":
                 seat["defer_discussion"] = True
             return Result(s, 0.05)
-        elif audience and interactions.speech_since(name, since):
-            if remark:
-                WalkingTable.discard_line(s, name, addressee(view, remark[1]))
+        elif audience and not remark and interactions.speech_since(name, since):
             # Another line landed during observation. Refresh before spending
             # an inference on an exchange that already moved on.
             oil["speech_refreshes"] = 1
@@ -1517,22 +1612,37 @@ def company_turn(
                 # current choice, but a scheduled second action cannot run.
                 if not closing:
                     offer_follow_up(ctx, opts)
+                companions = (audience - {name}).intersection(CAST)
+                can_chat = (
+                    road is not None
+                    and not closing
+                    and not ctx["danger"]
+                    and ctx["job"].get("stage") != "standoff"
+                    and bool(companions)
+                )
                 if ctx.get("discussion"):
                     oil["speech_offered"] = 1
-                    opts = ["say", "PASS"]
+                    # A break in the conversation is not a movement order.
+                    # The player can combine a reply and a legal step or do
+                    # either alone. Keep rally, departure and combat decisions
+                    # separate. Never infer a destination from someone's words.
+                    steps = []
+                    if can_chat and not ctx.get("rally") and not ctx["job"].get("at_gathering"):
+                        steps = [a for a in opts if a.startswith(("MOVE ", "GO "))]
+                    opts = ["say", "PASS", *steps]
+                    if steps:
+                        oil["exchange_step_offered"] = 1
                 elif "say" in opts:
                     oil["speech_mixed_offered"] = 1
                 # An occupied floor defers a standalone exchange. It needn't
                 # silence an optional line on an independently chosen step.
-                companions = (audience - {name}).intersection(CAST)
+                if can_chat and ("say" in opts or floor == "occupied"):
+                    ctx["personal_listeners"] = sorted(
+                        companions.intersection(ctx["likely_clear_at"])
+                    )
                 if (
-                    road
+                    can_chat
                     and ("say" in opts or floor == "occupied")
-                    and not closing
-                    and not ctx["danger"]
-                    and ctx["job"].get("stage") != "standoff"
-                    and not ctx.get("question_for_you")
-                    and companions
                     and any(a.startswith(("MOVE ", "GO ")) for a in opts)
                 ):
                     ctx["moving_companions"] = sorted(companions)
@@ -1576,6 +1686,8 @@ def company_turn(
             if escort:
                 if action == "say":
                     s["_voice"] = intent.voice
+                    if ctx.get("personal_to"):
+                        s["_personal_to"] = ctx["personal_to"]
                 if "possibly_missed" in ctx:
                     seat["working"]["uncertain_call"]["remaining"] -= 1
                     oil["speech_distance_reminders"] = 1
@@ -1591,6 +1703,10 @@ def company_turn(
             # The player won't be speaking. Let someone else start a draft
             # now, even if this action needs to wait for a contested tile.
             voice.close()
+        if oil.get("step_speech_offered") and action.startswith(("GO ", "MOVE ")):
+            oil["step_chosen_with_offer"] = 1
+            if ctx.get("step_line"):
+                oil["step_line_selected"] = 1
         if action in ("WAIT", "PASS", "END TRIP", "say"):
             seat.pop("rally_check", None)
         if action == "PASS":
@@ -1685,11 +1801,18 @@ def company_turn(
             and ctx.get("step_line")
             and action.startswith(("GO ", "MOVE "))
             and road.remember_step(
-                name, view, action, ctx["step_line"], ctx.get("selected_voice", "normal")
+                name,
+                view,
+                action,
+                ctx["step_line"],
+                ctx.get("selected_voice", "normal"),
+                context=ctx,
             )
         )
         if paired_step:
             oil["step_speech_queued"] = 1
+            if ctx.get("discussion"):
+                oil["exchange_step_queued"] = 1
             # Only a confirmed step can carry the new attempt. Choosing a
             # line with movement is not a decision to remain silent.
             if seat.pop("revisit_exchange", None):
@@ -1712,6 +1835,10 @@ def company_turn(
                 oil["walking_spoken"] = 1
                 if paired:
                     oil["step_speech_committed"] = 1
+                    if paired.discussion:
+                        oil["exchange_step_committed"] = 1
+                    if paired.question:
+                        oil["walking_reply_committed"] = 1
             if oil.get("speech_reoffered"):
                 oil["speech_reconsidered_delivered"] = 1
             if s.get("_voice", "normal") != "normal":
@@ -1739,6 +1866,10 @@ def company_turn(
                 # next private read must still confirm it and check interruptions.
                 seat["travelling"] = True
                 seat["trip_revision"] = view.get("speech_revision")
+            if remark and not closing:
+                # The remark already used this step's speech opportunity.
+                # Let the scheduler check for the next move without a second rest.
+                return Result(s, 0.0)
         elif walking:
             oil["continued"] = 1
             if draft and draft.future.done():

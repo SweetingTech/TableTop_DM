@@ -1,0 +1,190 @@
+"""Speech and an independently chosen move must survive only the right changes."""
+
+import json
+from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
+from unittest.mock import Mock
+
+import pytest
+
+from kernel.lantern import company
+from kernel.lantern.director import propose
+from tests.unit.kernel.test_lantern_memory import SOUTH, road, seat, think
+from tests.unit.kernel.test_lantern_navigation import client_reply
+
+pytestmark = pytest.mark.unit
+ASK = "Lark, where did you learn that song?"
+WORDS = "Torren, my mother sang it at dawn."
+
+
+def asked(y):
+    v = road(y)
+    v["scene"]["heard_speech"] = [dict(speaker="Torren", text=ASK)]
+    v["speech_revision"] = "heard once"
+    return v
+
+
+def answer(action="GO Quay", speaking=True, text=WORDS):
+    def choose(state, name, ctx, opts, default, models):
+        assert {"GO quay", "MOVE south", "say", "PASS"} <= set(opts)
+        assert ctx["question_for_you"] == ASK
+        client = client_reply(
+            action=action, text=text, speak_during_step=speaking, personal_to="Torren"
+        )
+        result = propose(client, name, ctx, opts, 34)
+        payload = json.loads(client._chat.call_args.args[0])
+        properties = payload["response_format"]["json_schema"]["schema"]["properties"]
+        assert properties["personal_to"]["enum"] == ["", "Torren"]
+        assert "speak_during_step" in properties
+        return result
+
+    return choose
+
+
+@pytest.mark.parametrize("move", ["GO Quay", "MOVE south"])
+def test_walk_and_answer_only_after_independent_receipts(monkeypatch, move):
+    player = seat()
+    with ThreadPoolExecutor(1) as pool:
+        gate = company.WalkingTable(pool)
+        pick = Mock(side_effect=answer(move))
+        counts, ops = think(monkeypatch, player, asked(-1), pick, gate=gate)
+        assert len(ops) == 1 and ops[0]["action"] == SOUTH and "text" not in ops[0]
+        assert counts["exchange_step_queued"] == 1
+        assert player["pending_replies"] == [dict(speaker="Torren", text=ASK)]
+        assert "answered" not in player and WORDS not in str(player)
+        counts, ops = think(monkeypatch, player, asked(0), pick, gate=gate)
+        assert counts["walking_reply_committed"] == counts["speech_committed"] == 1
+        assert len(ops) == 1 and ops[0]["turn"] == "at 0" and ops[0]["text"] == WORDS
+        assert not player["pending_replies"]
+        assert player["answered"] == [dict(speaker="Torren", asked=ASK, you_said=WORDS)]
+        assert not gate.remarks
+        pick.assert_called_once()
+
+
+@pytest.mark.parametrize("action", ["say", "PASS", "GO Quay"])
+def test_step_is_optional_and_a_silent_step_cannot_answer(monkeypatch, action):
+    with ThreadPoolExecutor(1) as pool:
+        gate = company.WalkingTable(pool)
+        player = seat()
+        _, ops = think(monkeypatch, player, asked(-1), answer(action, False), gate=gate)
+        assert bool(player["pending_replies"]) == (action == "GO Quay")
+        assert bool(ops) == (action != "PASS")
+        assert bool(player.get("answered")) == (action == "say")
+        assert not gate.remarks
+
+
+@pytest.mark.parametrize("change", ["warning", "question", "danger", "too_far", "refusal"])
+def test_interrupted_answer_does_not_consume_a_question(monkeypatch, change):
+    player = seat()
+    with ThreadPoolExecutor(1) as pool:
+        gate = company.WalkingTable(pool)
+        think(monkeypatch, player, asked(-1), answer(), gate=gate)
+        v = asked(0)
+        reject = None
+        if change == "warning":
+            v["speech_revision"] = "heard another"
+        elif change == "question":
+            player["pending_replies"].insert(0, dict(speaker="Torren", text="Lark, stop?"))
+        elif change == "danger":
+            v["scene"]["travel_interrupted"] = True
+        elif change == "too_far":
+            v["scene"]["surroundings"][1]["position"]["x"] = 9
+        else:
+            reject = dict(v, turn="later", speech_revision="new warning")
+        counts, _ = think(
+            monkeypatch, player, v, Mock(side_effect=ValueError), gate=gate, reject=reject
+        )
+        assert not gate.remarks and not player.get("answered")
+        assert any(q["text"] == ASK for q in player["pending_replies"])
+        assert counts["speech_stale"] == 1
+        assert not counts.get("speech_committed") and WORDS not in str(player)
+
+
+def changed_guard():
+    before = asked(-1)
+    before["scene"]["escort"].update(stage="outbound", traveller_here=dict(x=5, y=0))
+    after = deepcopy(before)
+    after["turn"] = "new"
+    after["scene"]["surroundings"][1]["position"]["x"] = 8
+    return before, after
+
+
+def test_personal_exchange_ignores_only_guard_geometry():
+    before, after = changed_guard()
+    original = deepcopy((before, after))
+    assert company.review_choice(before, after, "say", WORDS) == (None, "coverage")
+    after["scene"]["surroundings"][1]["position"].update(x=7, y=-1)
+    assert company.review_choice(before, after, "say", WORDS, personal_to="Torren") == (
+        "say",
+        "personal",
+    )
+    after["scene"]["surroundings"][1]["position"]["x"] = 6
+    after["scene"]["escort"]["traveller_here"]["x"] = 3
+    assert company.review_choice(before, after, "say", WORDS) == (None, "escort")
+    assert company.review_choice(before, after, "say", WORDS, personal_to="Torren") == (
+        "say",
+        "personal",
+    )
+    assert before == original[0]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "warning",
+        "lost_range",
+        "unknown",
+        "injury",
+        "stranger",
+        "threat",
+        "job",
+        "out_of_sight",
+        "wrong_name",
+        "handoff",
+        "promise",
+        "location",
+        "new_level",
+        "another_speaker",
+        "speech_menu",
+    ],
+)
+def test_personal_flag_cannot_override_other_dependencies(change):
+    old, new = changed_guard()
+    new["scene"]["surroundings"][1]["position"]["x"] = 6
+    scene = new["scene"]
+    scene["escort"]["traveller_here"]["x"] = 3
+    words = WORDS
+    match change:
+        case "warning":
+            new["speech_revision"] = "new"
+        case "lost_range":
+            scene["surroundings"][1]["position"]["x"] = 9
+        case "unknown":
+            scene["surroundings"][1]["reference"] = "changed"
+        case "injury":
+            scene["surroundings"][1]["status"] = "DEFEATED"
+        case "stranger":
+            scene["surroundings"].append(
+                dict(scene["surroundings"][1], reference="new", name="Nera")
+            )
+        case "threat":
+            scene["travel_interrupted"] = True
+        case "job":
+            scene["escort"]["stage"] = "safe"
+        case "out_of_sight":
+            del scene["escort"]["traveller_here"]
+        case "wrong_name":
+            words = "Nera, my mother sang it."
+        case "handoff":
+            words = "Torren, take my place on guard."
+        case "promise":
+            words = "Torren, I'll bring tea."
+        case "location":
+            words = "Torren, I reached the Quay."
+        case "new_level":
+            scene["escort"]["traveller_here"]["z"] = 2
+        case "another_speaker":
+            scene["identity"]["name"] = "Nera"
+        case "speech_menu":
+            new["speech_actions"] = []
+    assert company.review_choice(old, new, "say", words, personal_to="Torren")[0] is None

@@ -123,6 +123,39 @@ def addressee(view: Data, words: str) -> str | None:
     return None
 
 
+def clear_companion(view: Data, target: str, voice: str) -> bool:
+    """Require an unambiguous visible companion at the chosen volume."""
+    return target in CAST and reach(view).get(target) in VOICES[: VOICES.index(voice) + 1]
+
+
+def personal_line(view: Data, words: str, voice: str, target: str | None) -> bool:
+    """A social aside may survive changes in formation, never a change of listener."""
+    if not target or addressee(view, words) != target or not clear_companion(view, target, voice):
+        return False
+    job = view["scene"].get("escort") or {}
+    if not job.get("traveller_here") or job.get("stage") not in {
+        "outbound",
+        "crossing",
+        "returning",
+        "safe",
+        "withdrawn",
+    }:
+        return False
+    # A model cannot opt a promise, report or handoff out of tactical checks.
+    references = [job.get("traveller"), *job.get("route", ()), *(n for n in CAST if n != target)]
+    if any(name and re.search(r"\b" + re.escape(name) + r"\b", words, re.I) for name in references):
+        return False
+    return not re.search(
+        r"\b(?:guard\w*|escort\w*|cover\w*|relie\w*|protect\w*|watch\w*|shield\w*|"
+        r"beside|flank\w*|alone|ahead|behind|together|left|right|here|there|"
+        r"princess|travell?er|join\w*|rally|wait\w*|arriv\w*|stay\w*|hold\w*|"
+        r"move\w*|follow\w*|danger|stop|everyone|we|us|they|she|he|her|him|"
+        r"will|shall|promise\w*|[Ii]['’]ll)\b",
+        words,
+        re.IGNORECASE,
+    )
+
+
 def missed_address(view: Data, words: str, voice: str) -> str | None:
     if target := addressee(view, words):
         needed = reach(view).get(target)

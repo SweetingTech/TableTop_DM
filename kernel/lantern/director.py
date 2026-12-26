@@ -74,6 +74,7 @@ def propose(
     )
     can_speak = "say" in choices or moving_voice
     volumes = context.get("voice_options", []) if can_speak else []
+    personal = context.get("personal_listeners", []) if can_speak else []
     if "attendance" in context:
         guide += (
             " Check attendance now. Only within_group is confirmed near the indicated"
@@ -95,13 +96,21 @@ def propose(
                 " Set voice to one of " + json.dumps(volumes) + ". Default normal."
                 " Louder speech can alert others. Choose for the person you address."
             )
+    if personal:
+        guide += (
+            " For a personal exchange independent of position or duties, set personal_to"
+            " to the companion's name and address them by name at the start of text."
+            " It is still public. For plans, reports, instructions, promises, group"
+            " remarks or silence set personal_to to the empty string."
+        )
     if moving_voice:
         guide += (
-            " With GO or MOVE you can talk as you step. Set speak_during_step true"
-            " for one short public remark in text, otherwise false. Consider what a"
-            " companion needs to hear, a reply or a personal question. Check your"
-            " last lines. Skip progress reports, repeated directions, arrival claims"
-            " and guard handoffs. If nothing is new, travel silently."
+            " Choose where to step and whether to speak independently. With GO or MOVE,"
+            " speak_during_step true delivers text just after that step if still valid."
+            " False leaves the step silent. Consider your own history, what a companion"
+            " just said, what you'd like to know about them or how you feel about it."
+            " Speak to someone likely to hear you then. Avoid progress reports,"
+            " repeated directions, arrival claims and guard handoffs."
         )
         if context.get("after_step_changes"):
             guide += (
@@ -174,7 +183,7 @@ def propose(
                 " Check visible_steps_to_gathering before describing the group. "
                 "Only zero means on the meeting tile. Unseen companions may be elsewhere."
             )
-        if "say" in choices and not context.get("discussion"):
+        if "say" in choices and not context.get("discussion") and not moving_voice:
             guide += (
                 " You may speak or act. Consider whether a nearby companion needs a reply, "
                 "a warning or information you have. If present, said_to_you contains recent "
@@ -192,8 +201,15 @@ def propose(
             " Respect refusals. Never report arrivals from plans."
         )
     if context.get("discussion"):
+        if moving_voice:
+            guide += (
+                " Your conversation can continue on the road. To reply while walking"
+                " choose your own GO or MOVE with speak_during_step true. To speak in"
+                " place choose say. PASS declines the exchange. A silent step leaves a"
+                " direct question open."
+            )
         guide += (
-            ". Take a moment with your companions before acting. Decide whether you have "
+            " Decide whether you have "
             "something useful to say. Listen to your conversation partner before offering your "
             "own plan. If you speak, use your own voice and address a nearby companion. "
             "Answer a question for you, react to a specific remark, ask for someone's "
@@ -208,7 +224,7 @@ def propose(
                 " Keep this a personal exchange. Don't report positions, arrival or coverage, "
                 "assign duties, make a new commitment or change your trip while chatting."
             )
-        elif context.get("job", {}).get("stage") not in ("safe", "withdrawn"):
+        elif not moving_voice and context.get("job", {}).get("stage") not in ("safe", "withdrawn"):
             guide += " Share a discovery, propose a meeting point or ask whether a role is covered."
         if context.get("question_for_you"):
             guide += (
@@ -322,6 +338,9 @@ def propose(
     if moving_voice:
         schema["properties"]["speak_during_step"] = {"type": "boolean"}
         schema["required"].append("speak_during_step")
+    if personal:
+        schema["properties"]["personal_to"] = {"type": "string", "enum": ["", *personal]}
+        schema["required"].append("personal_to")
     if context.get("rendezvous"):
         schema["properties"]["meeting_plan"] = {"type": "string", "enum": ["", "meet", "separate"]}
         schema["required"].append("meeting_plan")
@@ -378,6 +397,8 @@ def propose(
         # Private draft only. A matching speech receipt must still precede retention.
         context["selected_next"] = route_keys.get(result["follow_up"], result["follow_up"])
     words = result.get("text", "")
+    if personal and result.get("personal_to") in personal and not context.get("selected_next"):
+        context["personal_to"] = result["personal_to"]
     if (
         moving_voice
         and choice.startswith(("GO ", "MOVE "))
@@ -462,7 +483,7 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-36"
+        prompt="lantern-37"
         if "likely_clear_at" in context
         else "lantern-32"
         if context.get("moving_companions") or context.get("rendezvous")
@@ -481,7 +502,7 @@ def choose(
         else "lantern-25"
         if context.get("possible_next_actions")
         else "lantern-26",
-        policy="escort-18"
+        policy="escort-19"
         if "likely_clear_at" in context
         else "escort-14"
         if context.get("discussion") == "walking" or context.get("job", {}).get("traveller")
