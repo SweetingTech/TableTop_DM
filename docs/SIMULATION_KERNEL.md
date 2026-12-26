@@ -8,6 +8,12 @@ the asker within estimated clear range at the chosen volume. The host
 checks range again on a changed submission turn, even if the reply omits
 the asker's name. A failed step or rejected reply cannot mark it answered.
 An explicit pass can decline it. Only the actual speech event grants hearing.
+An explicit opening address to a different known person cannot consume the
+question or enter memory as the answer. A recent question heard from a
+nearby companion can reopen the menu after a speaker's quiet turn.
+When a line opens with the observed traveller's full name, a later mention
+of a companion does not put the question in that companion's reply queue.
+They retain any speech they actually heard.
 
 A player may label a personal line with a visible companion's name. This
 is a public utterance. The host checks the opening address, range, listener
@@ -17,6 +23,12 @@ views. The host excludes explicit follow-ups and checks for references to
 the route, other people, duties and promises. These language checks are
 heuristics. They grant no movement or authority and never record an action
 or a claim in the dialogue as a world fact.
+
+For a named personal aside, a bystander may move out of hearing range
+while remaining visible. The same identified, active companion must be
+present in both observations. The intended companion must still be clear,
+all remaining listener records must match and no new listener may enter.
+This exception grants no private channel.
 
 A stationary local exchange can survive sight changes beyond the entire
 sound range of the chosen voice when a known companion is still estimated

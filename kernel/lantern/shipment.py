@@ -76,11 +76,17 @@ def conversation(ctx: Data, seat: Data, *, closing: bool = False) -> str | None:
     ]
     # Masked speech has no public event IDs. Deduplicate by speaker and words
     # while visible, and retain unanswered requests beyond the observation window.
-    replies = [q for q in seat.get("pending_replies", []) if q["speaker"] in company]
+    traveller = ctx["job"].get("traveller")
+    replies = [
+        q
+        for q in seat.get("pending_replies", [])
+        if q["speaker"] in company
+        and (not traveller or addressed(q["text"], ctx["name"], traveller))
+    ]
     heard = [
         dict(speaker=line["speaker"], text=line["text"])
         for line in ctx["heard"]
-        if "?" in line["text"] and addressed(line["text"], ctx["name"])
+        if "?" in line["text"] and addressed(line["text"], ctx["name"], traveller)
     ]
     for question in heard:
         if question in seat.get("seen_questions", []) or question in replies:

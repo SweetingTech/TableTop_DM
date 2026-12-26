@@ -60,7 +60,13 @@ from kernel.lantern.memory import (
     reconsider_rally,
 )
 from kernel.lantern.navigation import recheck_heading
-from kernel.lantern.recall import departure, focus, reconsider_return, remember_reply
+from kernel.lantern.recall import (
+    conversation_context,
+    departure,
+    focus,
+    reconsider_return,
+    remember_reply,
+)
 from kernel.lantern.records import Scene
 from kernel.lantern.replay import Ledger
 from kernel.lantern.scenes import Interactions, resources
@@ -228,6 +234,25 @@ def listeners(
     return result
 
 
+def lost_bystanders(old: Data, now: Data, before: Data, after: Data, voice: str) -> bool:
+    """Only a personal aside may lose an incidental, still visible companion."""
+    # No new ears, replacement identities, injury or changes to remaining listeners.
+    lost = before.keys() - after.keys()
+    if not lost or not after or any(before.get(k) != v for k, v in after.items()):
+        return False
+    observed = listeners(now, voice=voice)
+    stable = set(old.get("speech_references", {}).values()) & set(
+        now.get("speech_references", {}).values()
+    )
+    return all(
+        key in stable
+        and before[key][0] in CAST
+        and before[key][2] is None
+        and observed.get(key) == (before[key][0], "distant", None)
+        for key in lost
+    )
+
+
 def same_conversation(old: Data, now: Data) -> bool:
     """Only a proven expiry of the oldest lines can be ignored."""
     previous = old["scene"].get("heard_speech", [])
@@ -266,7 +291,8 @@ def speech_change(
     if not same_conversation(old, now):
         return "conversation"
     audience = listeners(old, travelling=after_step or personal, voice=voice)
-    if audience != listeners(now, travelling=after_step or personal, voice=voice):
+    latest = listeners(now, travelling=after_step or personal, voice=voice)
+    if audience != latest and not (personal and lost_bystanders(old, now, audience, latest, voice)):
         # A visual contact leaving the scene beyond the entire sound horizon
         # need not cancel a local exchange. Never ignore a possible listener,
         # an unknown position, a named subject or a change in guard coverage.
@@ -1076,6 +1102,37 @@ class Result:
     reflected: bool = False
 
 
+def discussion_partners(
+    name: str, audience: set[str], ctx: Data, *, recovering: bool = False
+) -> set[str]:
+    """Scope concurrent drafting only. The actual broadcast still reserves every ear."""
+    job = ctx.get("job", {})
+    if (
+        not audience
+        or recovering
+        or ctx.get("group_call")
+        or ctx.get("danger")
+        or job.get("at_gathering")
+        or job.get("mustering")
+        or job.get("stage") in {"standoff", "safe", "withdrawn", "lost", "declined", "surrendered"}
+    ):
+        return audience
+    clear = {
+        who
+        for who in audience - {name}
+        if who in CAST and ctx.get("likely_clear_at", {}).get(who) == "normal"
+    }
+    if not clear:
+        return audience
+    if ctx.get("question_for_you"):
+        asker = ctx.get("asked_by")
+        # A third nearby speaker can interrupt the reply even when they
+        # weren't addressed. Distant pairs can still deliberate separately.
+        if asker not in clear:
+            return audience
+    return {name, *clear}
+
+
 def finish_exchange(seat: Data, ctx: Data) -> None:
     if topic := ctx.get("discussion"):
         if topic not in seat.setdefault("exchanges", []):
@@ -1646,16 +1703,31 @@ def company_turn(
         # broadcast cannot establish that this speaker actually heard it.
         floor = "ready"
         if not remark:
+            # Don't let the fastest model claim every conversational turn.
+            # Protect a re-offer from competing in-place drafts in this
+            # audience. Ordinary actions and paired steps keep running.
+            recovering = bool(road and seat.get("revisit_exchange"))
+            partners = (
+                discussion_partners(name, audience, ctx, recovering=recovering)
+                if road
+                else audience
+            )
+            job = ctx.get("job", {})
+            gathering = bool(
+                road
+                and (
+                    closing
+                    or job.get("at_gathering")
+                    or job.get("mustering")
+                    or job.get("stage") == "standoff"
+                )
+            )
             floor = voice.enter_context(
                 interactions.discussion(
-                    audience,
+                    partners,
                     stop,
                     optional=optional,
-                    mixed=not (
-                        ctx.get("discussion")
-                        or listening
-                        or (road and seat.get("revisit_exchange"))
-                    ),
+                    mixed=not (ctx.get("discussion") or listening or recovering or gathering),
                     limit=2 if road else None,
                 )
             )
@@ -1726,7 +1798,11 @@ def company_turn(
                     oil["speech_mixed_offered"] = 1
                 # An occupied floor defers a standalone exchange. It needn't
                 # silence an optional line on an independently chosen step.
-                if can_chat and "say" in opts and not ctx.get("group_call"):
+                if (
+                    can_chat
+                    and ("say" in opts or floor == "occupied")
+                    and not ctx.get("group_call")
+                ):
                     ctx["personal_listeners"] = sorted(
                         companions.intersection(ctx["likely_clear_at"])
                     )
@@ -1765,6 +1841,14 @@ def company_turn(
                     if "say" in opts:
                         oil["speech_reoffered"] = 1
                 query = focus(ctx, seat)
+                if road and ("say" in opts or ctx.get("step_only_voice")):
+                    conversation_context(ctx, seat)
+                    if "conversation" in ctx:
+                        oil["social_context"] = 1
+                    if ctx.get("question_for_you"):
+                        oil["direct_question_offered"] = 1
+                    if ctx.get("incoming_question"):
+                        oil["reply_reopened"] = 1
                 if escort and ctx.get("question_for_you") and isinstance(ledger, Ledger):
                     # Only older, personally heard lines. Historical text is never a new order.
                     ctx["recalled_history"] = ledger.memories(name, query, since=0)
@@ -1781,6 +1865,19 @@ def company_turn(
             if not intent.choice or (stop.is_set() and intent.choice[0] != "say"):
                 return Result(s, 1.0)
             action, words = intent.choice
+            if road and ("say" in opts or ctx.get("step_only_voice")):
+                if action == "say" or ctx.get("step_line"):
+                    if personal_line(
+                        view,
+                        words or ctx.get("step_line", ""),
+                        intent.voice,
+                        ctx.get("personal_to"),
+                    ):
+                        oil["personal_selected"] = 1
+                    if "?" in (words or ctx.get("step_line", "")):
+                        oil["question_proposed"] = 1
+                elif action != "PASS" and not ctx.get("listen_after_step"):
+                    oil["other_choice"] = 1
             if road and listening:
                 road.listening.discard(name)
                 if oil.get("after_listening_offered") and action == "say":
@@ -1946,6 +2043,18 @@ def company_turn(
             )
             resolve_promise(seat, oil, s["turn"], outcome)
         if action == "say":
+            if escort and "?" in words:
+                oil["question_committed"] = 1
+            recipient = addressee(view, words) if escort else None
+            unrelated = bool(
+                recipient and ctx.get("question_for_you") and recipient != ctx.get("asked_by")
+            )
+            if escort and ctx.get("question_for_you") and not unrelated:
+                oil["reply_committed"] = 1
+            if escort and personal_line(
+                view, words, s.get("_voice", "normal"), s.get("_personal_to")
+            ):
+                oil["personal_committed"] = 1
             if oil.get("after_listening_chosen"):
                 oil["after_listening_committed"] = 1
             if remark:
@@ -1954,7 +2063,7 @@ def company_turn(
                     oil["step_speech_committed"] = 1
                     if paired.discussion:
                         oil["exchange_step_committed"] = 1
-                    if paired.question:
+                    if paired.question and not unrelated:
                         oil["walking_reply_committed"] = 1
             if oil.get("speech_reoffered"):
                 oil["speech_reconsidered_delivered"] = 1
@@ -1965,8 +2074,10 @@ def company_turn(
                     if who and distance == "in earshot"
                 )
             interactions.spoke(audience)
-            remember_reply(seat, ctx, words)
-            finish_exchange(seat, ctx)
+            # Speaking to a third person cannot settle the original question.
+            if not unrelated:
+                remember_reply(seat, ctx, words)
+                finish_exchange(seat, ctx)
             if not closing:
                 retain_follow_up(seat, view, ctx, words)
                 if "unconfirmed_trip" in seat.get("working", {}):
@@ -1999,7 +2110,7 @@ def company_turn(
         # Keep the ordinary cadence for combat, rest and non-player seats.
         if (
             road
-            and action.startswith(("MOVE ", "GO "))
+            and (action == "say" or action.startswith(("MOVE ", "GO ")))
             and not closing
             and not ctx["danger"]
             and ctx["job"].get("stage") != "standoff"
@@ -2095,6 +2206,31 @@ def collect(s: Data, name: str, result: Result) -> None:
             oil["lead_users"] = sorted({*oil.get("lead_users", []), name})
         elif k != "paid":
             oil[k] = oil.get(k, 0) + value
+    if s.get("phase") == "Escort":
+        # Private run totals only. Never pass drafts or other seats' choices to a model.
+        totals = s.setdefault("conversation_counts", {}).setdefault(name, {})
+        for k, value in local["oil"].items():
+            if k.startswith(("speech_", "stale_", "walking_stale_", "line_before_step_")) or k in (
+                "walking_spoken",
+                "parallel_step_offers",
+                "step_speech_offered",
+                "step_line_selected",
+                "step_speech_queued",
+                "social_context",
+                "question_proposed",
+                "question_committed",
+                "reply_committed",
+                "direct_question_offered",
+                "reply_reopened",
+                "other_choice",
+                "personal_selected",
+                "personal_committed",
+                "listen_requested",
+                "listen_after_step",
+                "after_listening_offered",
+                "after_listening_committed",
+            ):
+                totals[k] = totals.get(k, 0) + value
     # Shutdown also collects in-flight seats, after the final scheduler tick.
     oil["speech_unconfirmed"] = oil.get("speech_chosen", 0) - oil.get("speech_committed", 0)
     if result.reflected:

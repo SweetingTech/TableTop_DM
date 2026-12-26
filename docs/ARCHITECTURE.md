@@ -39,14 +39,30 @@ window. A continuing journey can narrow a gap of two or more tiles
 only when its next step is already among the observed moves toward
 the traveller. A single step never becomes a standing travel plan.
 
-On a busy step, a hosted seat can request another look before composing
-anything. Only a successful step creates this opportunity. The live
+For hosted road turns the director schedules discussion around likely
+clear companions, including anyone close enough to interrupt an answer.
+Group calls, danger, gatherings, interrupted discussions and uncertain
+listeners keep the broader set. While a player reconsiders an interrupted
+remark, other players can keep moving or start a separate conversation
+out of earshot.
+This applies only to drafting. Submission reserves the broadcast audience
+and event-time perception determines who actually heard it.
+
+An actor's conversation context uses their own card, including one-sided
+bonds with nearby companions. It can recall their last answer to a nearby
+speaker and a completed action they witnessed. The context never loads the
+other player's card or revives an old instruction.
+
+On a busy step or with a clear social opportunity, a hosted seat can
+request another look before composing a line. Only a successful step
+creates this opportunity. The live
 director keeps the seat name in memory until the next eligible choice.
 It never saves wording or issues a speech command from this signal.
 Danger, a standoff, closing, a pending action or lack of nearby listeners
 can interrupt it. The new decision still uses the current menu.
 
-Ordinary hosted road steps allow a fresh observation after 100 ms. A queued
+Ordinary hosted road steps and in-place remarks allow a fresh observation
+after 100 ms outside combat, standoffs and closing. A queued
 remark or a delivered moving remark makes the next observation due immediately.
 This changes host scheduling only. Projection readiness, the actor's
 eligibility, control, and permission to keep travelling still apply.

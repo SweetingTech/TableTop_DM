@@ -1,0 +1,218 @@
+<testsuites name="pytest tests">
+  <testsuite name="pytest" errors="0" failures="0" skipped="0" tests="214" time="1.514" timestamp="2026-12-26T02:51:51.469856-05:00">
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_actor_owns_their_voice_and_can_pass[Cinder]" time="0.002" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_actor_owns_their_voice_and_can_pass[Lark]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_actor_owns_their_voice_and_can_pass[Nera]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_actor_owns_their_voice_and_can_pass[Serev]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_actor_owns_their_voice_and_can_pass[Torren]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_actor_owns_their_voice_and_can_pass[Vesper]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_no_invented_topic_or_private_memory_without_context[distant]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_no_invented_topic_or_private_memory_without_context[danger]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_no_invented_topic_or_private_memory_without_context[other_job]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_no_invented_topic_or_private_memory_without_context[empty]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_new_question_can_interrupt_quiet_turn_without_directing_the_answer[say]" time="0.002" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_new_question_can_interrupt_quiet_turn_without_directing_the_answer[PASS]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_new_question_can_interrupt_quiet_turn_without_directing_the_answer[MOVE south]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_no_reopened_question_for_other_context[already_seen]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_no_reopened_question_for_other_context[pending]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_no_reopened_question_for_other_context[distant]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_no_reopened_question_for_other_context[other]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_no_reopened_question_for_other_context[report]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_no_reopened_question_for_other_context[unknown]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_no_reopened_question_for_other_context[standoff]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_no_reopened_question_for_other_context[previously_answered]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_named_personal_line_may_lose_only_a_visible_incidental_companion[leaves]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_named_personal_line_may_lose_only_a_visible_incidental_companion[new]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_named_personal_line_may_lose_only_a_visible_incidental_companion[replaced]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_named_personal_line_may_lose_only_a_visible_incidental_companion[injury]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_named_personal_line_may_lose_only_a_visible_incidental_companion[warning]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_named_personal_line_may_lose_only_a_visible_incidental_companion[listener]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_named_personal_line_may_lose_only_a_visible_incidental_companion[no_identity]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_named_personal_line_may_lose_only_a_visible_incidental_companion[tactical]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_only_deliberation_can_split_an_audience[direct]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_only_deliberation_can_split_an_audience[group]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_only_deliberation_can_split_an_audience[distant]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_only_deliberation_can_split_an_audience[danger]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_only_deliberation_can_split_an_audience[ordinary]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_contested_conversation_respects_every_listener_but_other_work_can_proceed[retry]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_contested_conversation_respects_every_listener_but_other_work_can_proceed[gathering]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_contested_conversation_respects_every_listener_but_other_work_can_proceed[mustering]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_contested_conversation_respects_every_listener_but_other_work_can_proceed[standoff]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_contested_conversation_respects_every_listener_but_other_work_can_proceed[safe]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_interrupted_speaker_can_think_without_another_local_draft" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_player_can_choose_to_listen_after_an_uncrowded_step[True-False]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_player_can_choose_to_listen_after_an_uncrowded_step[False-False]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_player_can_choose_to_listen_after_an_uncrowded_step[True-True]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_addressing_another_person_cannot_consume_an_open_question" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_paired_aside_does_not_count_as_a_walking_answer" time="0.002" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_mentioned_teammate_is_not_the_addressee[quiet-Princess Elara]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_mentioned_teammate_is_not_the_addressee[quiet-Captain Red Willow]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_mentioned_teammate_is_not_the_addressee[pending-Princess Elara]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_mentioned_teammate_is_not_the_addressee[pending-Captain Red Willow]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_mentioned_teammate_is_not_the_addressee[heard-Princess Elara]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_mentioned_teammate_is_not_the_addressee[heard-Captain Red Willow]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_mentioned_teammate_is_not_the_addressee[comment-Princess Elara]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_mentioned_teammate_is_not_the_addressee[comment-Captain Red Willow]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_mentioning_the_traveller_does_not_suppress_a_question_for_a_companion" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_volume_is_neither_dialogue_nor_a_listen_request[normal]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_volume_is_neither_dialogue_nor_a_listen_request[LOUD]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_volume_is_neither_dialogue_nor_a_listen_request[ Shout ]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_conversation_context" name="test_diagnostics_record_no_words_and_do_not_reach_the_public_scene" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_walk_and_answer_only_after_independent_receipts[GO Quay]" time="0.002" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_walk_and_answer_only_after_independent_receipts[MOVE south]" time="0.002" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_step_is_optional_and_a_silent_step_cannot_answer[say]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_step_is_optional_and_a_silent_step_cannot_answer[PASS]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_step_is_optional_and_a_silent_step_cannot_answer[GO Quay]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_interrupted_answer_does_not_consume_a_question[warning]" time="0.002" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_interrupted_answer_does_not_consume_a_question[question]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_interrupted_answer_does_not_consume_a_question[danger]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_interrupted_answer_does_not_consume_a_question[too_far]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_interrupted_answer_does_not_consume_a_question[refusal]" time="0.002" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_personal_exchange_ignores_only_guard_geometry" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_personal_flag_cannot_override_other_dependencies[warning]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_personal_flag_cannot_override_other_dependencies[lost_range]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_personal_flag_cannot_override_other_dependencies[unknown]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_personal_flag_cannot_override_other_dependencies[injury]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_personal_flag_cannot_override_other_dependencies[stranger]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_personal_flag_cannot_override_other_dependencies[threat]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_personal_flag_cannot_override_other_dependencies[job]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_personal_flag_cannot_override_other_dependencies[out_of_sight]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_personal_flag_cannot_override_other_dependencies[wrong_name]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_personal_flag_cannot_override_other_dependencies[handoff]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_personal_flag_cannot_override_other_dependencies[promise]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_personal_flag_cannot_override_other_dependencies[location]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_personal_flag_cannot_override_other_dependencies[new_level]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_personal_flag_cannot_override_other_dependencies[another_speaker]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_personal_flag_cannot_override_other_dependencies[speech_menu]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_failed_step_returns_intent_without_reusing_words_or_finishing_exchange" time="0.002" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_classify_only_combined_proposals_without_a_confirmed_step[projection_waits]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_classify_only_combined_proposals_without_a_confirmed_step[route_checks]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_classify_only_combined_proposals_without_a_confirmed_step[rally_checks]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_classify_only_combined_proposals_without_a_confirmed_step[retries]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_unnamed_reply_still_needs_the_asker_at_final_dispatch" time="0.002" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_road_pacing_does_not_accelerate_combat[outbound-0.1]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_road_pacing_does_not_accelerate_combat[standoff-1.0]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_authorized_route_can_close_the_visible_gap[2]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_authorized_route_can_close_the_visible_gap[3]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_authorized_route_can_close_the_visible_gap[4]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_closing_a_gap_never_authorizes_a_changed_plan[away]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_closing_a_gap_never_authorizes_a_changed_plan[absent]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_closing_a_gap_never_authorizes_a_changed_plan[heard]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_closing_a_gap_never_authorizes_a_changed_plan[danger]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_closing_a_gap_never_authorizes_a_changed_plan[different_goal]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_distant_milestone_keeps_ordinary_movement_and_voice_choice" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_busy_listener_composes_only_on_the_fresh_view[True-say]" time="0.002" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_busy_listener_composes_only_on_the_fresh_view[True-WAIT]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_busy_listener_composes_only_on_the_fresh_view[True-MOVE south]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_busy_listener_composes_only_on_the_fresh_view[False-say]" time="0.002" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_busy_listener_composes_only_on_the_fresh_view[False-WAIT]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_busy_listener_composes_only_on_the_fresh_view[False-MOVE south]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_listening_requires_an_explicit_busy_choice_and_a_receipt[quiet]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_listening_requires_an_explicit_busy_choice_and_a_receipt[refused]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_listening_requires_an_explicit_busy_choice_and_a_receipt[open]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_listening_requires_an_explicit_busy_choice_and_a_receipt[malformed]" time="0.002" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_listening_never_overrides_new_speech[before_choice]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_listening_never_overrides_new_speech[before_dispatch]" time="0.002" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_local_exchange_ignores_only_sight_changes_beyond_voice_range[hidden]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_local_exchange_ignores_only_sight_changes_beyond_voice_range[farther]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_local_exchange_ignores_only_sight_changes_beyond_voice_range[now_visible]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_local_exchange_ignores_only_sight_changes_beyond_voice_range[entered]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_local_exchange_ignores_only_sight_changes_beyond_voice_range[left]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_local_exchange_ignores_only_sight_changes_beyond_voice_range[louder]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_local_exchange_ignores_only_sight_changes_beyond_voice_range[named]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_local_exchange_ignores_only_sight_changes_beyond_voice_range[other_level]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_local_exchange_ignores_only_sight_changes_beyond_voice_range[unknown]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_local_exchange_ignores_only_sight_changes_beyond_voice_range[injured]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_local_exchange_ignores_only_sight_changes_beyond_voice_range[alone]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_local_exchange_ignores_only_sight_changes_beyond_voice_range[warning]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_road_dialogue" name="test_local_speech_rebind_uses_fresh_authorization_once" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_moving_speech" name="test_crossing_known_radius_keeps_the_line_on_a_new_turn_without_a_new_decision" time="0.002" />
+    <testcase classname="tests.unit.kernel.test_lantern_moving_speech" name="test_forecast_estimates_voice_without_moving_anyone_or_revealing_identity_keys" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_moving_speech" name="test_a_step_past_a_still_visible_bystander_is_distinct_from_losing_the_listener" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_moving_speech" name="test_keep_the_last_named_listener_even_outside_the_company[Smith, wait!]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_moving_speech" name="test_keep_the_last_named_listener_even_outside_the_company[Hold up, SMITH.]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_moving_speech" name="test_keep_the_last_named_listener_even_outside_the_company[Are you with us, Smith?]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_moving_speech" name="test_geometric_prediction_never_excuses_another_change[warning]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_moving_speech" name="test_geometric_prediction_never_excuses_another_change[injury]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_moving_speech" name="test_geometric_prediction_never_excuses_another_change[newcomer]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_moving_speech" name="test_geometric_prediction_never_excuses_another_change[swap]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_moving_speech" name="test_geometric_prediction_never_excuses_another_change[moved]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_moving_speech" name="test_geometric_prediction_never_excuses_another_change[missing_ref]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_moving_speech" name="test_geometric_prediction_never_excuses_another_change[new_work]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_moving_speech" name="test_geometric_prediction_never_excuses_another_change[hold]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_moving_speech" name="test_geometric_prediction_never_excuses_another_change[stage]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_moving_speech" name="test_geometric_prediction_never_excuses_another_change[speaker]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_moving_speech" name="test_geometric_prediction_never_excuses_another_change[guest]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_moving_speech" name="test_geometric_prediction_never_excuses_another_change[voice]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_moving_speech" name="test_geometric_prediction_never_excuses_another_change[danger]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_moving_speech" name="test_geometric_prediction_never_excuses_another_change[approach]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_moving_speech" name="test_geometric_prediction_never_excuses_another_change[range]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_moving_speech" name="test_geometric_prediction_never_excuses_another_change[target]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_quiet_level_ground_is_an_estimate_not_an_acl[2-normal]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_quiet_level_ground_is_an_estimate_not_an_acl[3-loud]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_quiet_level_ground_is_an_estimate_not_an_acl[5-loud]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_quiet_level_ground_is_an_estimate_not_an_acl[6-shout]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_quiet_level_ground_is_an_estimate_not_an_acl[16-shout]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_quiet_level_ground_is_an_estimate_not_an_acl[17-uncertain]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_ambiguous_hidden_or_different_level_do_not_imply_delivery" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_hosted_voice_requires_choice_and_matching_receipt" time="0.002" />
+    <testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_soft_call_is_never_auto_promoted_and_distance_warning_is_bounded" time="0.002" />
+    <testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_direct_address_rechecked_on_range_change_even_inside_audience" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_unoffered_volume_cannot_be_sent" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_step_keeps_selected_volume_and_requires_two_independent_receipts" time="0.002" />
+    <testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_live_mixed_draft_protects_only_the_overlapping_conversation" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_first_time_detour_prompts_once_and_player_can_still_go" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_waiting_or_onward_travel_is_not_a_rally_detour[MOVE south]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_waiting_or_onward_travel_is_not_a_rally_detour[GO quay]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_waiting_or_onward_travel_is_not_a_rally_detour[WAIT]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_early_arrival_notices_departure_without_promoting_a_promise[GO side]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_early_arrival_notices_departure_without_promoting_a_promise[GO quay]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_early_arrival_notices_departure_without_promoting_a_promise[MOVE north]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_same_identified_listener_can_cross_inspection_distance_but_not_be_replaced" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_group_question_cannot_count_a_bystander_as_a_companion" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_confirmed_onward_trip_does_not_suggest_return_to_the_muster" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_hearing" name="test_return_over_a_tile_is_visible_despite_a_change_of_leg" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_walk_and_talk" name="test_scene_renumbering_preserves_only_the_identified_listener" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_walk_and_talk" name="test_moving_speaker_distinguishes_scenery_from_listeners" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_walk_and_talk" name="test_selected_step_and_speech_require_two_receipts[GO Quay]" time="0.002" />
+    <testcase classname="tests.unit.kernel.test_lantern_walk_and_talk" name="test_selected_step_and_speech_require_two_receipts[MOVE south]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_walk_and_talk" name="test_a_companion_thinking_does_not_consume_a_ready_remark" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_walk_and_talk" name="test_extra_text_never_implies_permission[False-Torren, what did you learn from the smith?]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_walk_and_talk" name="test_extra_text_never_implies_permission[true-Torren, what did you learn from the smith?]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_walk_and_talk" name="test_extra_text_never_implies_permission[True-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_walk_and_talk" name="test_interruption_drops_only_the_undelivered_remark[step]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_walk_and_talk" name="test_interruption_drops_only_the_undelivered_remark[listener]" time="0.002" />
+    <testcase classname="tests.unit.kernel.test_lantern_walk_and_talk" name="test_interruption_drops_only_the_undelivered_remark[warning]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_walk_and_talk" name="test_interruption_drops_only_the_undelivered_remark[danger]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_walk_and_talk" name="test_interruption_drops_only_the_undelivered_remark[voice]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_walk_and_talk" name="test_interruption_drops_only_the_undelivered_remark[route]" time="0.002" />
+    <testcase classname="tests.unit.kernel.test_lantern_walk_and_talk" name="test_interruption_drops_only_the_undelivered_remark[time]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_walk_and_talk" name="test_interruption_drops_only_the_undelivered_remark[end]" time="0.038" />
+    <testcase classname="tests.unit.kernel.test_lantern_walk_and_talk" name="test_meeting_known_without_overwriting_an_independent_goal" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_walk_and_talk" name="test_arriving_on_the_chosen_step_retires_a_pre_departure_line" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_walk_and_talk" name="test_a_visible_straggler_prevents_an_unqualified_all_here_claim" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_walk_and_talk" name="test_private_opt_in_allows_time_but_no_motion_and_no_obligation" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_attendance" name="test_count_only_current_sight_not_voices_or_old_positions" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_attendance" name="test_claim_needs_visible_support[Glad everyone's here at Wardens' Quay safe.]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_attendance" name="test_claim_needs_visible_support[We've all made it. Good work.]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_attendance" name="test_claim_needs_visible_support[At last! We're all here]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_attendance" name="test_claim_needs_visible_support[Nera is here.]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_attendance" name="test_claim_needs_visible_support[Torren's with us!]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_attendance" name="test_claim_needs_visible_support[We are all together here now\u2014shall I announce the route?]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_attendance" name="test_claim_needs_visible_support[Everyone's here, should we head out?]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_attendance" name="test_questions_reports_and_hypotheses_remain_available[I heard we're all here.]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_attendance" name="test_questions_reports_and_hypotheses_remain_available[If we're all here, let's go.]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_attendance" name="test_questions_reports_and_hypotheses_remain_available[I hope everyone is here.]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_attendance" name="test_questions_reports_and_hypotheses_remain_available[Everyone's here?]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_attendance" name="test_questions_reports_and_hypotheses_remain_available[We're all here, right?]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_attendance" name="test_questions_reports_and_hypotheses_remain_available[If we're all here, shall we head out?]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_attendance" name="test_questions_reports_and_hypotheses_remain_available[Torren was here last night.]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_attendance" name="test_questions_reports_and_hypotheses_remain_available[Once we are all together we can rest.]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_attendance" name="test_best_distance_extends_only_the_active_journey[crossing-East Causeway-2]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_attendance" name="test_best_distance_extends_only_the_active_journey[safe-Wardens' Quay-1]" time="0.000" />
+    <testcase classname="tests.unit.kernel.test_lantern_attendance" name="test_occupied_discussion_allows_an_explicit_remark_on_a_real_step[True]" time="0.002" />
+    <testcase classname="tests.unit.kernel.test_lantern_attendance" name="test_occupied_discussion_allows_an_explicit_remark_on_a_real_step[False]" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_attendance" name="test_stale_remark_gets_a_fresh_choice_without_replaying_it" time="0.001" />
+    <testcase classname="tests.unit.kernel.test_lantern_attendance" name="test_interrupted_address_can_be_reconsidered_on_a_busy_step" time="0.002" />
+  </testsuite>
+</testsuites>

@@ -1,0 +1,3283 @@
+{
+  "baseline_revision": "02bdc7ddfc3767ed1311621820aa02fa32a7a6fa",
+  "runs": [
+    {
+      "tested_revision": "ea4451870e7c6c56ef15d2e0240ca80032a22135",
+      "events": 142,
+      "elapsed": 259.94,
+      "outcome": "safe",
+      "replay": {
+        "spoken": 27,
+        "grants": 124,
+        "party": 23,
+        "clear_to_another_player": 22,
+        "opening_address": 7,
+        "clear_address": 6
+      },
+      "addresses": [
+        {
+          "frame": 44,
+          "clear": true
+        },
+        {
+          "frame": 95,
+          "clear": true
+        },
+        {
+          "frame": 118,
+          "clear": true
+        },
+        {
+          "frame": 120,
+          "clear": true
+        },
+        {
+          "frame": 137,
+          "clear": true
+        },
+        {
+          "frame": 139,
+          "clear": true
+        },
+        {
+          "frame": 140,
+          "clear": false
+        }
+      ],
+      "choices": {
+        "chosen": 51,
+        "committed": 23,
+        "stale": 27,
+        "repeat": 1,
+        "obsolete": 0,
+        "heading": 0,
+        "invalid": 0,
+        "projection": 0,
+        "rejected": 0,
+        "mismatch": 0,
+        "uncertain": 0,
+        "cancelled": 0
+      },
+      "stale": {
+        "walking": 13,
+        "coverage": 7,
+        "escort": 2,
+        "conversation": 4,
+        "audience": 1
+      },
+      "walking_stale": {
+        "audience": 8,
+        "conversation": 2,
+        "arrival": 1,
+        "escort": 2
+      },
+      "counters": {
+        "walking_spoken": 4,
+        "step_speech_offered": 260,
+        "step_speech_committed": 4,
+        "speech_loud": 1,
+        "speech_shout": 0,
+        "speech_maybe_missed": 1,
+        "speech_distance_reminders": 0,
+        "speech_reoffered": 24,
+        "speech_reconsidered_delivered": 4,
+        "speech_reconsidered_silent": 8,
+        "rally_checks": 0,
+        "rally_reconsidered": 0,
+        "parallel_actions": 179,
+        "retries": 1
+      },
+      "within_one_at_end": 5,
+      "serev_steps": [
+        [
+          41,
+          [
+            -1,
+            -1
+          ]
+        ],
+        [
+          51,
+          [
+            0,
+            -1
+          ]
+        ],
+        [
+          53,
+          [
+            1,
+            -1
+          ]
+        ],
+        [
+          58,
+          [
+            2,
+            -1
+          ]
+        ],
+        [
+          65,
+          [
+            3,
+            -1
+          ]
+        ],
+        [
+          70,
+          [
+            4,
+            -1
+          ]
+        ],
+        [
+          72,
+          [
+            5,
+            -1
+          ]
+        ],
+        [
+          90,
+          [
+            5,
+            0
+          ]
+        ],
+        [
+          94,
+          [
+            5,
+            1
+          ]
+        ],
+        [
+          98,
+          [
+            5,
+            2
+          ]
+        ],
+        [
+          100,
+          [
+            5,
+            3
+          ]
+        ],
+        [
+          102,
+          [
+            5,
+            4
+          ]
+        ]
+      ],
+      "qa": [
+        {
+          "exit": 0,
+          "stdout": "Nera [(1, 'Escort · Negotiate safe passage', 'reselected', 'conversation')]\r\nTorren []\r\nLark []\r\nSerev []\r\nCinder []\r\nVesper [(1, 'Escort · Rally at the crossing for the last leg', 'direct', None)]\r\nreconciled 2 51 {}\r\ndiscarded 143 out of 271\r\nSpeech grants matched 27 124"
+        },
+        {
+          "exit": 0,
+          "stdout": "All frames verified, visible links 142 111"
+        },
+        {
+          "exit": 0,
+          "stdout": "Matched replay selection and direct listeners 374 5\r\noverflow [390, 390] mobile bubble {'x': 22, 'y': 111.6875, 'width': 350, 'height': 89.21875}"
+        },
+        {
+          "exit": 0,
+          "stdout": "samples 127 elapsed 258.8 span 255.9\r\npc mean,median,p95,max 21.29 20.8 27.52 31.07\r\nhost mean,median,p95,max 2.41 2.38 3.43 4.23"
+        }
+      ],
+      "pace": {
+        "party_receipts": 127,
+        "party_receipts_per_minute": 29.31,
+        "median_seconds_between_same_player_receipts": 6.784,
+        "mean_seconds_between_same_player_receipts": 12.284,
+        "mean_ms": {
+          "observe": 349.5,
+          "model": 1518.5,
+          "interaction_wait": 71.6,
+          "dispatch": 205.5,
+          "commit_request": 459.7,
+          "scheduler_wait": 186.3
+        },
+        "serev_receipts": 17,
+        "serev_lines": 2,
+        "turns": 367
+      },
+      "routing": {
+        "Torren": [
+          {
+            "model": "z-ai/glm-5.3-flash",
+            "attempts": 56,
+            "failures": 0,
+            "reasons": {}
+          }
+        ],
+        "Lark": [
+          {
+            "model": "qwen/qwen3-30b-a3b-instruct-2507",
+            "attempts": 54,
+            "failures": 0,
+            "reasons": {}
+          }
+        ],
+        "Serev": [
+          {
+            "model": "tencent/hy4.1-flash",
+            "attempts": 48,
+            "failures": 0,
+            "reasons": {}
+          }
+        ],
+        "Vesper": [
+          {
+            "model": "meta/muse-ember-1.1",
+            "attempts": 52,
+            "failures": 0,
+            "reasons": {}
+          }
+        ],
+        "Nera": [
+          {
+            "model": "deepseek/deepseek-v4-flash",
+            "attempts": 52,
+            "failures": 0,
+            "reasons": {}
+          }
+        ],
+        "DM": [
+          {
+            "model": "meta/muse-spark-1.3",
+            "attempts": 4,
+            "failures": 0,
+            "reasons": {}
+          }
+        ],
+        "Cinder": [
+          {
+            "model": "openai/gpt-oss-20b",
+            "attempts": 57,
+            "failures": 0,
+            "reasons": {}
+          }
+        ]
+      },
+      "turns": {
+        "step_speech_offered": 260,
+        "parallel_step_offers": 167,
+        "step_chosen_with_offer": 173,
+        "listen_requested": 20,
+        "listen_after_step": 8,
+        "speech_offered": 75,
+        "exchange_step_offered": 48,
+        "stale": 143,
+        "discard_work_conversation": 5,
+        "discard_step_conversation": 11,
+        "after_listening_offered": 8,
+        "distant_exchange_open": 43,
+        "speech_mixed_offered": 45,
+        "step_due": 174.875,
+        "step_line_selected": 41,
+        "discard_step_escort": 10,
+        "step_speech_queued": 17,
+        "exchange_step_queued": 7,
+        "discard_step_local_scene": 30,
+        "walking_stale_audience": 8,
+        "walking_changed": 13,
+        "speech_reoffered": 24,
+        "discard_step_coverage": 13,
+        "discard_route_escort": 11,
+        "discard_route_coverage": 8,
+        "step_listener_retained": 2,
+        "step_speech_reconsidered": 6,
+        "discard_step_churn": 5,
+        "step_verified_escort": 4,
+        "distant_speech_rebound": 1,
+        "walking_spoken": 4,
+        "step_speech_committed": 4,
+        "personal_selected": 14,
+        "listening_overlap": 4,
+        "promised": 2,
+        "discard_route_conversation": 16,
+        "fulfilled": 2,
+        "discard_work_unavailable": 1,
+        "discard_work_escort": 3,
+        "discard_route_churn": 2,
+        "personal_committed": 9,
+        "continued": 9,
+        "walking_stale_conversation": 2,
+        "discard_work_coverage": 1,
+        "walking_stale_arrival": 1,
+        "step_speech_refused": 1,
+        "exchange_step_committed": 2,
+        "assembled_at_crossing": true,
+        "walking_offers": 3,
+        "walking_interrupted": 2,
+        "after_listening_chosen": 2,
+        "retries": 1,
+        "arrived": 171,
+        "walking_stale_escort": 2,
+        "assembled_at_end": true,
+        "closing": 236.60900000017136
+      },
+      "before_step": {
+        "line_before_step_escort": 3,
+        "line_before_step_coverage": 10,
+        "line_before_step_churn": 1,
+        "line_before_step_conversation": 3,
+        "line_before_step_local_scene": 5,
+        "line_before_step_route_checks": 1,
+        "line_before_step_departure_checks": 1
+      },
+      "by_seat": {
+        "Torren": {
+          "step_speech_offered": 51,
+          "parallel_step_offers": 31,
+          "social_context": 27,
+          "other_choice": 36,
+          "speech_offered": 11,
+          "step_line_selected": 10,
+          "line_before_step_escort": 2,
+          "step_speech_queued": 6,
+          "walking_stale_audience": 3,
+          "speech_chosen": 10,
+          "speech_stale": 6,
+          "stale_walking": 6,
+          "speech_reoffered": 6,
+          "speech_reconsidered_silent": 4,
+          "speech_mixed_offered": 11,
+          "listen_requested": 4,
+          "listen_after_step": 2,
+          "after_listening_offered": 2,
+          "line_before_step_route_checks": 1,
+          "walking_stale_conversation": 1,
+          "walking_stale_arrival": 1,
+          "speech_committed": 4,
+          "walking_spoken": 1,
+          "personal_selected": 2,
+          "speech_rebound": 1,
+          "personal_committed": 2,
+          "question_proposed": 1,
+          "speech_mixed_chosen": 1,
+          "question_committed": 1,
+          "line_before_step_departure_checks": 1,
+          "walking_stale_escort": 1,
+          "speech_maybe_missed": 1,
+          "speech_loud": 1
+        },
+        "Lark": {
+          "step_speech_offered": 48,
+          "parallel_step_offers": 33,
+          "social_context": 36,
+          "other_choice": 34,
+          "step_line_selected": 14,
+          "step_speech_queued": 3,
+          "walking_stale_audience": 2,
+          "speech_chosen": 5,
+          "speech_stale": 3,
+          "stale_walking": 2,
+          "speech_offered": 11,
+          "speech_reoffered": 2,
+          "speech_reconsidered_silent": 1,
+          "line_before_step_churn": 1,
+          "line_before_step_coverage": 5,
+          "speech_mixed_offered": 6,
+          "line_before_step_conversation": 2,
+          "speech_committed": 2,
+          "speech_rebound": 1,
+          "stale_coverage": 1,
+          "line_before_step_escort": 1,
+          "line_before_step_local_scene": 2
+        },
+        "Serev": {
+          "step_speech_offered": 40,
+          "parallel_step_offers": 25,
+          "social_context": 38,
+          "other_choice": 34,
+          "speech_offered": 10,
+          "listen_requested": 4,
+          "step_line_selected": 2,
+          "line_before_step_coverage": 1,
+          "speech_reoffered": 1,
+          "speech_reconsidered_silent": 1,
+          "speech_mixed_offered": 8,
+          "speech_refreshes": 1,
+          "speech_passed": 2,
+          "personal_selected": 1,
+          "step_speech_queued": 1,
+          "speech_chosen": 2,
+          "speech_committed": 2,
+          "personal_committed": 1,
+          "walking_spoken": 1
+        },
+        "Vesper": {
+          "step_speech_offered": 47,
+          "parallel_step_offers": 26,
+          "social_context": 48,
+          "listen_requested": 8,
+          "listen_after_step": 3,
+          "speech_offered": 16,
+          "after_listening_offered": 3,
+          "other_choice": 37,
+          "speech_mixed_offered": 9,
+          "speech_passed": 2,
+          "speech_chosen": 2,
+          "speech_committed": 2,
+          "speech_rebound": 1,
+          "step_line_selected": 2,
+          "line_before_step_local_scene": 1,
+          "line_before_step_coverage": 1
+        },
+        "Nera": {
+          "speech_offered": 15,
+          "step_speech_offered": 30,
+          "social_context": 40,
+          "speech_chosen": 20,
+          "speech_committed": 8,
+          "speech_rebound": 3,
+          "parallel_step_offers": 20,
+          "other_choice": 16,
+          "speech_mixed_offered": 5,
+          "step_line_selected": 6,
+          "step_speech_queued": 4,
+          "walking_spoken": 2,
+          "question_proposed": 8,
+          "speech_mixed_chosen": 2,
+          "speech_stale": 12,
+          "stale_coverage": 4,
+          "question_committed": 2,
+          "personal_selected": 5,
+          "speech_reoffered": 10,
+          "stale_escort": 2,
+          "stale_conversation": 3,
+          "listen_requested": 2,
+          "listen_after_step": 2,
+          "after_listening_offered": 2,
+          "stale_audience": 1,
+          "personal_committed": 3,
+          "speech_reconsidered_delivered": 3,
+          "line_before_step_coverage": 1,
+          "walking_stale_escort": 1,
+          "stale_walking": 2,
+          "line_before_step_local_scene": 1,
+          "walking_stale_conversation": 1
+        },
+        "Cinder": {
+          "step_speech_offered": 44,
+          "parallel_step_offers": 32,
+          "social_context": 50,
+          "other_choice": 30,
+          "step_line_selected": 7,
+          "step_speech_queued": 3,
+          "walking_stale_audience": 3,
+          "speech_chosen": 12,
+          "speech_stale": 6,
+          "stale_walking": 3,
+          "line_before_step_coverage": 2,
+          "speech_offered": 12,
+          "speech_reoffered": 5,
+          "personal_selected": 6,
+          "stale_coverage": 2,
+          "speech_reconsidered_silent": 2,
+          "speech_passed": 2,
+          "speech_mixed_offered": 6,
+          "line_before_step_conversation": 1,
+          "line_before_step_local_scene": 1,
+          "speech_committed": 5,
+          "personal_committed": 3,
+          "speech_refreshes": 1,
+          "listen_requested": 2,
+          "listen_after_step": 1,
+          "after_listening_offered": 1,
+          "stale_conversation": 1,
+          "direct_question_offered": 1,
+          "reply_committed": 1,
+          "speech_reconsidered_delivered": 1,
+          "speech_mixed_chosen": 1,
+          "speech_rebound": 1,
+          "speech_repeat": 1
+        }
+      },
+      "party": {
+        "dice": [
+          50,
+          54
+        ],
+        "steps_then_lines": [
+          [
+            "Nera",
+            32,
+            1,
+            2.59
+          ],
+          [
+            "Nera",
+            40,
+            2,
+            1.83
+          ],
+          [
+            "Nera",
+            44,
+            2,
+            4
+          ],
+          [
+            "Cinder",
+            48,
+            2,
+            14.71
+          ],
+          [
+            "Vesper",
+            59,
+            2,
+            31.97
+          ],
+          [
+            "Lark",
+            74,
+            1,
+            25.93
+          ],
+          [
+            "Torren",
+            85,
+            0,
+            2.35
+          ],
+          [
+            "Serev",
+            95,
+            3,
+            2.62
+          ],
+          [
+            "Torren",
+            118,
+            4,
+            53.7
+          ],
+          [
+            "Cinder",
+            121,
+            4,
+            30.32
+          ],
+          [
+            "Nera",
+            122,
+            4,
+            17.16
+          ],
+          [
+            "Lark",
+            137,
+            4,
+            8.61
+          ],
+          [
+            "Serev",
+            139,
+            4,
+            92.03
+          ],
+          [
+            "Torren",
+            140,
+            1,
+            30.22
+          ],
+          [
+            "Vesper",
+            141,
+            4,
+            45.34
+          ]
+        ],
+        "joins": [
+          "Serev",
+          "Nera",
+          "Cinder",
+          "Lark",
+          "Vesper"
+        ],
+        "speech_per_seat": {
+          "Nera": 8,
+          "Cinder": 5,
+          "Vesper": 2,
+          "Lark": 2,
+          "Torren": 4,
+          "Serev": 2
+        }
+      }
+    },
+    {
+      "tested_revision": "40c7d0215484a8e90010e77afc5270f225b0daaa",
+      "events": 155,
+      "elapsed": 286.05,
+      "outcome": "safe",
+      "replay": {
+        "spoken": 42,
+        "grants": 214,
+        "party": 38,
+        "clear_to_another_player": 38,
+        "opening_address": 15,
+        "clear_address": 14
+      },
+      "addresses": [
+        {
+          "frame": 1,
+          "clear": true
+        },
+        {
+          "frame": 9,
+          "clear": true
+        },
+        {
+          "frame": 28,
+          "clear": true
+        },
+        {
+          "frame": 34,
+          "clear": true
+        },
+        {
+          "frame": 71,
+          "clear": true
+        },
+        {
+          "frame": 79,
+          "clear": true
+        },
+        {
+          "frame": 80,
+          "clear": true
+        },
+        {
+          "frame": 81,
+          "clear": true
+        },
+        {
+          "frame": 93,
+          "clear": false
+        },
+        {
+          "frame": 106,
+          "clear": true
+        },
+        {
+          "frame": 125,
+          "clear": true
+        },
+        {
+          "frame": 132,
+          "clear": true
+        },
+        {
+          "frame": 140,
+          "clear": true
+        },
+        {
+          "frame": 147,
+          "clear": true
+        },
+        {
+          "frame": 154,
+          "clear": true
+        }
+      ],
+      "choices": {
+        "chosen": 69,
+        "committed": 38,
+        "stale": 30,
+        "repeat": 0,
+        "obsolete": 0,
+        "heading": 0,
+        "invalid": 0,
+        "projection": 1,
+        "rejected": 0,
+        "mismatch": 0,
+        "uncertain": 0,
+        "cancelled": 0
+      },
+      "stale": {
+        "conversation": 14,
+        "walking": 5,
+        "audience": 4,
+        "coverage": 2,
+        "escort": 4,
+        "range": 1
+      },
+      "walking_stale": {
+        "conversation": 3,
+        "audience": 2
+      },
+      "counters": {
+        "walking_spoken": 3,
+        "step_speech_offered": 291,
+        "step_speech_committed": 2,
+        "speech_loud": 1,
+        "speech_shout": 0,
+        "speech_maybe_missed": 1,
+        "speech_distance_reminders": 2,
+        "speech_reoffered": 32,
+        "speech_reconsidered_delivered": 8,
+        "speech_reconsidered_silent": 8,
+        "rally_checks": 5,
+        "rally_reconsidered": 5,
+        "parallel_actions": 155,
+        "retries": 1
+      },
+      "within_one_at_end": 6,
+      "serev_steps": [
+        [
+          16,
+          [
+            -1,
+            -1
+          ]
+        ],
+        [
+          53,
+          [
+            0,
+            -1
+          ]
+        ],
+        [
+          84,
+          [
+            1,
+            -1
+          ]
+        ],
+        [
+          97,
+          [
+            2,
+            -1
+          ]
+        ],
+        [
+          107,
+          [
+            3,
+            -1
+          ]
+        ],
+        [
+          109,
+          [
+            4,
+            -1
+          ]
+        ],
+        [
+          124,
+          [
+            5,
+            -1
+          ]
+        ],
+        [
+          129,
+          [
+            5,
+            0
+          ]
+        ],
+        [
+          141,
+          [
+            5,
+            1
+          ]
+        ],
+        [
+          142,
+          [
+            5,
+            2
+          ]
+        ],
+        [
+          143,
+          [
+            5,
+            3
+          ]
+        ],
+        [
+          148,
+          [
+            5,
+            4
+          ]
+        ]
+      ],
+      "qa": [
+        {
+          "exit": 0,
+          "stdout": "Nera [(1, 'Escort · Shield the traveller at close range', 'direct', None), (2, 'Escort · Help another escort with the standoff', 'direct', None), (3, 'Escort · Ask the traveller to wait for stragglers', 'direct', None)]\r\nTorren [(1, 'Escort · Help another escort with the standoff', 'direct', None)]\r\nLark [(1, 'Escort · Join the escort', 'direct', None)]\r\nSerev []\r\nCinder []\r\nVesper [(1, 'Escort · Join the escort', 'direct', None), (2, 'Escort · Shield the traveller at close range', 'direct', None), (3, 'Escort · Rally at the crossing for the last leg', 'direct', None)]\r\nreconciled 8 69 {}\r\ndiscarded 162 out of 302\r\nSpeech grants matched 42 214"
+        },
+        {
+          "exit": 0,
+          "stdout": "All frames verified, visible links 155 188"
+        },
+        {
+          "exit": 0,
+          "stdout": "Matched replay selection and direct listeners 390 6\r\noverflow [390, 390] mobile bubble {'x': 22, 'y': 111.6875, 'width': 350, 'height': 108.359375}"
+        },
+        {
+          "exit": 0,
+          "stdout": "samples 141 elapsed 285.4 span 283.2\r\npc mean,median,p95,max 22.0 20.51 29.7 65.05\r\nhost mean,median,p95,max 2.1 2.0 3.26 3.55"
+        }
+      ],
+      "pace": {
+        "party_receipts": 140,
+        "party_receipts_per_minute": 29.37,
+        "median_seconds_between_same_player_receipts": 5.848,
+        "mean_seconds_between_same_player_receipts": 12.005,
+        "mean_ms": {
+          "observe": 239.5,
+          "model": 1722.7,
+          "interaction_wait": 43.3,
+          "dispatch": 171.9,
+          "commit_request": 371.8,
+          "scheduler_wait": 146.9
+        },
+        "serev_receipts": 16,
+        "serev_lines": 3,
+        "turns": 413
+      },
+      "routing": {
+        "Nera": [
+          {
+            "model": "deepseek/deepseek-v4-flash",
+            "attempts": 64,
+            "failures": 0,
+            "reasons": {}
+          }
+        ],
+        "Lark": [
+          {
+            "model": "qwen/qwen3-30b-a3b-instruct-2507",
+            "attempts": 58,
+            "failures": 0,
+            "reasons": {}
+          }
+        ],
+        "Cinder": [
+          {
+            "model": "openai/gpt-oss-20b",
+            "attempts": 72,
+            "failures": 0,
+            "reasons": {}
+          }
+        ],
+        "Torren": [
+          {
+            "model": "z-ai/glm-5.3-flash",
+            "attempts": 61,
+            "failures": 0,
+            "reasons": {}
+          }
+        ],
+        "Vesper": [
+          {
+            "model": "meta/muse-ember-1.1",
+            "attempts": 43,
+            "failures": 1,
+            "reasons": {
+              "Output limit reached": 1
+            }
+          },
+          {
+            "model": "qwen/qwen3-30b-a3b-instruct-2507",
+            "attempts": 9,
+            "failures": 0,
+            "reasons": {}
+          }
+        ],
+        "DM": [
+          {
+            "model": "meta/muse-spark-1.3",
+            "attempts": 4,
+            "failures": 1,
+            "reasons": {
+              "Response filtered": 1
+            }
+          },
+          {
+            "model": "z-ai/glm-5.3-flash",
+            "attempts": 1,
+            "failures": 0,
+            "reasons": {}
+          }
+        ],
+        "Serev": [
+          {
+            "model": "tencent/hy4.1-flash",
+            "attempts": 63,
+            "failures": 0,
+            "reasons": {}
+          }
+        ]
+      },
+      "turns": {
+        "speech_offered": 90,
+        "exchange_step_offered": 48,
+        "step_speech_offered": 291,
+        "parallel_step_offers": 151,
+        "step_chosen_with_offer": 179,
+        "stale": 162,
+        "discard_step_conversation": 21,
+        "discard_work_conversation": 10,
+        "listen_requested": 38,
+        "discard_route_conversation": 24,
+        "speech_reoffered": 32,
+        "promised": 8,
+        "fulfilled": 8,
+        "discard_step_local_scene": 30,
+        "distant_exchange_open": 11,
+        "speech_mixed_offered": 96,
+        "step_line_selected": 25,
+        "discard_step_coverage": 14,
+        "step_listener_retained": 3,
+        "discard_route_coverage": 4,
+        "step_speech_queued": 8,
+        "discard_work_escort": 4,
+        "walking_stale_conversation": 3,
+        "walking_changed": 5,
+        "discard_step_escort": 17,
+        "listen_after_step": 15,
+        "discard_route_escort": 7,
+        "after_listening_offered": 15,
+        "step_due": 223.82800000021234,
+        "listening_overlap": 7,
+        "after_listening_chosen": 4,
+        "step_speech_reconsidered": 1,
+        "walking_stale_audience": 2,
+        "discard_route_churn": 1,
+        "continued": 7,
+        "step_verified_escort": 1,
+        "walking_spoken": 3,
+        "step_speech_committed": 2,
+        "personal_selected": 1,
+        "personal_committed": 1,
+        "walking_offers": 4,
+        "walking_passed": 2,
+        "closing_gap_step": 3,
+        "walking_interrupted": 1,
+        "assembled_at_crossing": true,
+        "exchange_step_queued": 3,
+        "step_speech_refused": 1,
+        "retries": 1,
+        "arrived": 219.14100000006147,
+        "after_listening_committed": 1,
+        "assembled_at_end": true,
+        "closing": 268.45300000021234
+      },
+      "before_step": {
+        "line_before_step_conversation": 7,
+        "line_before_step_coverage": 2,
+        "line_before_step_escort": 3,
+        "line_before_step_local_scene": 3,
+        "line_before_step_rally_checks": 2
+      },
+      "by_seat": {
+        "Nera": {
+          "speech_offered": 7,
+          "step_speech_offered": 50,
+          "social_context": 55,
+          "question_proposed": 4,
+          "speech_chosen": 14,
+          "speech_committed": 13,
+          "question_committed": 4,
+          "parallel_step_offers": 33,
+          "other_choice": 31,
+          "speech_mixed_offered": 15,
+          "speech_mixed_chosen": 5,
+          "step_line_selected": 8,
+          "line_before_step_coverage": 1,
+          "speech_rebound": 5,
+          "line_before_step_escort": 1,
+          "step_speech_queued": 3,
+          "walking_stale_audience": 1,
+          "speech_stale": 1,
+          "stale_walking": 1,
+          "listen_requested": 5,
+          "speech_reoffered": 1,
+          "speech_loud": 1,
+          "speech_reconsidered_delivered": 1,
+          "walking_spoken": 2,
+          "line_before_step_conversation": 1,
+          "direct_question_offered": 1,
+          "reply_reopened": 1,
+          "reply_committed": 1,
+          "line_before_step_local_scene": 2
+        },
+        "Lark": {
+          "step_speech_offered": 51,
+          "parallel_step_offers": 32,
+          "social_context": 54,
+          "other_choice": 44,
+          "speech_offered": 10,
+          "speech_chosen": 7,
+          "speech_stale": 2,
+          "stale_conversation": 1,
+          "speech_reoffered": 3,
+          "speech_committed": 5,
+          "speech_reconsidered_delivered": 2,
+          "step_line_selected": 7,
+          "line_before_step_coverage": 1,
+          "speech_mixed_offered": 14,
+          "speech_reconsidered_silent": 1,
+          "line_before_step_local_scene": 1,
+          "line_before_step_conversation": 4,
+          "speech_rebound": 1,
+          "speech_maybe_missed": 1,
+          "walking_spoken": 1,
+          "speech_distance_reminders": 2,
+          "step_speech_queued": 1,
+          "walking_stale_audience": 1,
+          "stale_walking": 1
+        },
+        "Cinder": {
+          "step_speech_offered": 59,
+          "parallel_step_offers": 28,
+          "social_context": 63,
+          "other_choice": 43,
+          "speech_offered": 10,
+          "direct_question_offered": 1,
+          "speech_chosen": 10,
+          "speech_committed": 5,
+          "reply_committed": 1,
+          "speech_mixed_offered": 26,
+          "listen_requested": 10,
+          "listen_after_step": 5,
+          "after_listening_offered": 5,
+          "step_line_selected": 3,
+          "step_speech_queued": 2,
+          "walking_stale_conversation": 1,
+          "speech_stale": 5,
+          "stale_walking": 1,
+          "speech_reoffered": 5,
+          "speech_reconsidered_silent": 1,
+          "speech_refreshes": 1,
+          "stale_escort": 1,
+          "speech_reconsidered_delivered": 1,
+          "personal_selected": 1,
+          "question_proposed": 1,
+          "question_committed": 1,
+          "personal_committed": 1,
+          "stale_audience": 2,
+          "line_before_step_escort": 1,
+          "stale_conversation": 1
+        },
+        "Torren": {
+          "step_speech_offered": 49,
+          "parallel_step_offers": 24,
+          "social_context": 55,
+          "other_choice": 33,
+          "speech_offered": 10,
+          "speech_chosen": 11,
+          "speech_committed": 5,
+          "speech_mixed_offered": 21,
+          "listen_requested": 8,
+          "listen_after_step": 5,
+          "after_listening_offered": 5,
+          "speech_mixed_chosen": 3,
+          "speech_projection": 1,
+          "speech_stale": 5,
+          "stale_coverage": 1,
+          "speech_reoffered": 5,
+          "stale_conversation": 2,
+          "speech_reconsidered_silent": 2,
+          "speech_rebound": 1,
+          "stale_escort": 1,
+          "speech_reconsidered_delivered": 1,
+          "step_line_selected": 4,
+          "line_before_step_rally_checks": 2,
+          "line_before_step_conversation": 1,
+          "step_speech_queued": 1,
+          "walking_stale_conversation": 1,
+          "stale_walking": 1,
+          "after_listening_committed": 1
+        },
+        "Vesper": {
+          "step_speech_offered": 38,
+          "parallel_step_offers": 15,
+          "social_context": 39,
+          "listen_requested": 4,
+          "speech_offered": 19,
+          "speech_provider_failures": 1,
+          "other_choice": 30,
+          "speech_mixed_offered": 14,
+          "step_line_selected": 2,
+          "line_before_step_conversation": 1,
+          "step_speech_queued": 1,
+          "walking_stale_conversation": 1,
+          "speech_chosen": 11,
+          "speech_stale": 4,
+          "stale_walking": 1,
+          "speech_reoffered": 4,
+          "speech_reconsidered_silent": 1,
+          "stale_audience": 1,
+          "speech_committed": 7,
+          "speech_rebound": 3,
+          "speech_reconsidered_delivered": 3,
+          "stale_conversation": 1,
+          "direct_question_offered": 2,
+          "stale_escort": 1,
+          "reply_committed": 1,
+          "speech_mixed_chosen": 1,
+          "listen_after_step": 2,
+          "after_listening_offered": 2,
+          "speech_passed": 1
+        },
+        "Serev": {
+          "step_speech_offered": 44,
+          "parallel_step_offers": 19,
+          "social_context": 57,
+          "other_choice": 30,
+          "speech_offered": 34,
+          "listen_requested": 11,
+          "speech_chosen": 16,
+          "speech_stale": 13,
+          "stale_conversation": 9,
+          "speech_reoffered": 14,
+          "direct_question_offered": 4,
+          "step_line_selected": 1,
+          "line_before_step_escort": 1,
+          "stale_audience": 1,
+          "speech_reconsidered_silent": 3,
+          "speech_committed": 3,
+          "speech_rebound": 2,
+          "reply_committed": 1,
+          "speech_mixed_offered": 6,
+          "speech_passed": 1,
+          "stale_escort": 1,
+          "stale_coverage": 1,
+          "stale_range": 1,
+          "listen_after_step": 3,
+          "after_listening_offered": 3
+        }
+      },
+      "party": {
+        "dice": [
+          74
+        ],
+        "steps_then_lines": [
+          [
+            "Vesper",
+            34,
+            1,
+            14.59
+          ],
+          [
+            "Nera",
+            46,
+            5,
+            11.02
+          ],
+          [
+            "Nera",
+            56,
+            3,
+            2.13
+          ],
+          [
+            "Lark",
+            66,
+            1,
+            42.82
+          ],
+          [
+            "Lark",
+            93,
+            1,
+            1.89
+          ],
+          [
+            "Nera",
+            125,
+            4,
+            4.37
+          ],
+          [
+            "Nera",
+            132,
+            2,
+            3
+          ],
+          [
+            "Vesper",
+            134,
+            2,
+            19.52
+          ],
+          [
+            "Cinder",
+            135,
+            2,
+            12.3
+          ],
+          [
+            "Torren",
+            140,
+            3,
+            3.26
+          ],
+          [
+            "Serev",
+            147,
+            5,
+            14.37
+          ],
+          [
+            "Lark",
+            151,
+            5,
+            6.63
+          ],
+          [
+            "Serev",
+            155,
+            5,
+            19.91
+          ]
+        ],
+        "joins": [
+          "Nera",
+          "Torren",
+          "Cinder",
+          "Lark",
+          "Serev",
+          "Vesper"
+        ],
+        "speech_per_seat": {
+          "Nera": 13,
+          "Lark": 5,
+          "Torren": 5,
+          "Cinder": 5,
+          "Vesper": 7,
+          "Serev": 3
+        }
+      }
+    },
+    {
+      "tested_revision": "dec7b33739b8a133e378e774018f5f47b36782df",
+      "events": 134,
+      "elapsed": 253.36,
+      "outcome": "safe",
+      "replay": {
+        "spoken": 32,
+        "grants": 167,
+        "party": 28,
+        "clear_to_another_player": 26,
+        "opening_address": 15,
+        "clear_address": 15
+      },
+      "addresses": [
+        {
+          "frame": 10,
+          "clear": true
+        },
+        {
+          "frame": 13,
+          "clear": true
+        },
+        {
+          "frame": 19,
+          "clear": true
+        },
+        {
+          "frame": 40,
+          "clear": true
+        },
+        {
+          "frame": 55,
+          "clear": true
+        },
+        {
+          "frame": 56,
+          "clear": true
+        },
+        {
+          "frame": 60,
+          "clear": true
+        },
+        {
+          "frame": 75,
+          "clear": true
+        },
+        {
+          "frame": 76,
+          "clear": true
+        },
+        {
+          "frame": 103,
+          "clear": true
+        },
+        {
+          "frame": 109,
+          "clear": true
+        },
+        {
+          "frame": 121,
+          "clear": true
+        },
+        {
+          "frame": 129,
+          "clear": true
+        },
+        {
+          "frame": 132,
+          "clear": true
+        },
+        {
+          "frame": 133,
+          "clear": true
+        }
+      ],
+      "choices": {
+        "chosen": 47,
+        "committed": 28,
+        "stale": 18,
+        "repeat": 0,
+        "obsolete": 0,
+        "heading": 0,
+        "invalid": 0,
+        "projection": 1,
+        "rejected": 0,
+        "mismatch": 0,
+        "uncertain": 0,
+        "cancelled": 0
+      },
+      "stale": {
+        "walking": 6,
+        "conversation": 5,
+        "escort": 3,
+        "coverage": 4
+      },
+      "walking_stale": {
+        "audience": 3,
+        "conversation": 3
+      },
+      "counters": {
+        "walking_spoken": 4,
+        "step_speech_offered": 302,
+        "step_speech_committed": 4,
+        "speech_loud": 0,
+        "speech_shout": 0,
+        "speech_maybe_missed": 0,
+        "speech_distance_reminders": 0,
+        "speech_reoffered": 25,
+        "speech_reconsidered_delivered": 3,
+        "speech_reconsidered_silent": 17,
+        "rally_checks": 0,
+        "rally_reconsidered": 0,
+        "parallel_actions": 195,
+        "retries": 1
+      },
+      "within_one_at_end": 6,
+      "serev_steps": [
+        [
+          6,
+          [
+            -1,
+            -1
+          ]
+        ],
+        [
+          9,
+          [
+            0,
+            -1
+          ]
+        ],
+        [
+          12,
+          [
+            1,
+            -1
+          ]
+        ],
+        [
+          15,
+          [
+            2,
+            -1
+          ]
+        ],
+        [
+          18,
+          [
+            3,
+            -1
+          ]
+        ],
+        [
+          21,
+          [
+            4,
+            -1
+          ]
+        ],
+        [
+          34,
+          [
+            3,
+            -1
+          ]
+        ],
+        [
+          73,
+          [
+            4,
+            -1
+          ]
+        ],
+        [
+          78,
+          [
+            5,
+            -1
+          ]
+        ],
+        [
+          108,
+          [
+            5,
+            0
+          ]
+        ],
+        [
+          111,
+          [
+            5,
+            1
+          ]
+        ],
+        [
+          114,
+          [
+            5,
+            2
+          ]
+        ],
+        [
+          118,
+          [
+            5,
+            3
+          ]
+        ],
+        [
+          123,
+          [
+            5,
+            4
+          ]
+        ]
+      ],
+      "qa": [
+        {
+          "exit": 0,
+          "stdout": "Nera [(1, 'Escort · Scout the crossing for threats', 'direct', None), (2, 'Escort · Ask the traveller to wait for stragglers', 'direct', None)]\r\nTorren []\r\nLark []\r\nSerev []\r\nCinder []\r\nVesper [(1, 'Escort · Rally at the crossing for the last leg', 'direct', None)]\r\nreconciled 3 47 {}\r\ndiscarded 171 out of 290\r\nSpeech grants matched 32 167"
+        },
+        {
+          "exit": 0,
+          "stdout": "All frames verified, visible links 134 149"
+        },
+        {
+          "exit": 0,
+          "stdout": "Matched replay selection and direct listeners 345 6\r\noverflow [390, 390] mobile bubble {'x': 22, 'y': 111.6875, 'width': 350, 'height': 89.21875}"
+        },
+        {
+          "exit": 0,
+          "stdout": "samples 124 elapsed 252.7 span 248.9\r\npc mean,median,p95,max 21.78 21.33 29.29 34.27\r\nhost mean,median,p95,max 2.11 2.08 3.07 3.52"
+        }
+      ],
+      "pace": {
+        "party_receipts": 119,
+        "party_receipts_per_minute": 28.18,
+        "median_seconds_between_same_player_receipts": 7.275,
+        "mean_seconds_between_same_player_receipts": 12.797,
+        "mean_ms": {
+          "observe": 234.6,
+          "model": 1523.7,
+          "interaction_wait": 83,
+          "dispatch": 217.4,
+          "commit_request": 370.1,
+          "scheduler_wait": 167.2
+        },
+        "serev_receipts": 20,
+        "serev_lines": 3,
+        "turns": 385
+      },
+      "routing": {
+        "Nera": [
+          {
+            "model": "deepseek/deepseek-v4-flash",
+            "attempts": 55,
+            "failures": 0,
+            "reasons": {}
+          }
+        ],
+        "Cinder": [
+          {
+            "model": "openai/gpt-oss-20b",
+            "attempts": 65,
+            "failures": 0,
+            "reasons": {}
+          }
+        ],
+        "Lark": [
+          {
+            "model": "qwen/qwen3-30b-a3b-instruct-2507",
+            "attempts": 60,
+            "failures": 0,
+            "reasons": {}
+          }
+        ],
+        "Torren": [
+          {
+            "model": "z-ai/glm-5.3-flash",
+            "attempts": 61,
+            "failures": 0,
+            "reasons": {}
+          }
+        ],
+        "DM": [
+          {
+            "model": "meta/muse-spark-1.3",
+            "attempts": 4,
+            "failures": 0,
+            "reasons": {}
+          }
+        ],
+        "Vesper": [
+          {
+            "model": "meta/muse-ember-1.1",
+            "attempts": 61,
+            "failures": 0,
+            "reasons": {}
+          }
+        ],
+        "Serev": [
+          {
+            "model": "tencent/hy4.1-flash",
+            "attempts": 51,
+            "failures": 0,
+            "reasons": {}
+          }
+        ]
+      },
+      "turns": {
+        "speech_offered": 78,
+        "exchange_step_offered": 55,
+        "step_speech_offered": 302,
+        "step_chosen_with_offer": 201,
+        "step_line_selected": 32,
+        "step_speech_queued": 10,
+        "exchange_step_queued": 3,
+        "parallel_step_offers": 191,
+        "stale": 171,
+        "discard_step_local_scene": 34,
+        "discard_work_churn": 1,
+        "walking_stale_audience": 3,
+        "walking_changed": 6,
+        "discard_work_conversation": 5,
+        "listen_requested": 72,
+        "listen_after_step": 28,
+        "speech_reoffered": 25,
+        "listening_overlap": 19,
+        "after_listening_offered": 28,
+        "discard_step_conversation": 23,
+        "discard_step_coverage": 29,
+        "after_listening_chosen": 7,
+        "discard_work_coverage": 5,
+        "walking_stale_conversation": 3,
+        "after_listening_committed": 4,
+        "discard_route_conversation": 21,
+        "speech_mixed_offered": 57,
+        "walking_spoken": 4,
+        "step_speech_committed": 4,
+        "exchange_step_committed": 1,
+        "step_listener_retained": 12,
+        "step_due": 189,
+        "discard_step_escort": 14,
+        "discard_route_escort": 7,
+        "discard_route_coverage": 6,
+        "promised": 3,
+        "distant_exchange_open": 31,
+        "discard_step_churn": 2,
+        "fulfilled": 3,
+        "step_verified_escort": 2,
+        "retries": 1,
+        "discard_work_escort": 6,
+        "personal_selected": 2,
+        "personal_rebound": 2,
+        "personal_committed": 2,
+        "assembled_at_crossing": true,
+        "arrived": 185.23499999986961,
+        "assembled_at_end": true,
+        "closing": 233.60999999986961
+      },
+      "before_step": {
+        "line_before_step_coverage": 7,
+        "line_before_step_local_scene": 8,
+        "line_before_step_conversation": 5,
+        "line_before_step_escort": 2
+      },
+      "by_seat": {
+        "Nera": {
+          "speech_offered": 9,
+          "step_speech_offered": 45,
+          "social_context": 48,
+          "step_line_selected": 7,
+          "step_speech_queued": 2,
+          "walking_stale_audience": 2,
+          "speech_chosen": 13,
+          "speech_stale": 4,
+          "stale_walking": 2,
+          "parallel_step_offers": 28,
+          "other_choice": 25,
+          "listen_requested": 5,
+          "line_before_step_coverage": 2,
+          "line_before_step_local_scene": 3,
+          "speech_reoffered": 5,
+          "speech_committed": 9,
+          "speech_rebound": 4,
+          "speech_reconsidered_delivered": 1,
+          "speech_mixed_offered": 11,
+          "listen_after_step": 4,
+          "after_listening_offered": 4,
+          "speech_reconsidered_silent": 3,
+          "speech_mixed_chosen": 4,
+          "stale_coverage": 1,
+          "after_listening_committed": 1,
+          "question_proposed": 1,
+          "question_committed": 1,
+          "stale_conversation": 1
+        },
+        "Cinder": {
+          "step_speech_offered": 56,
+          "parallel_step_offers": 42,
+          "social_context": 57,
+          "other_choice": 33,
+          "speech_offered": 8,
+          "listen_requested": 13,
+          "listen_after_step": 4,
+          "after_listening_offered": 4,
+          "speech_chosen": 7,
+          "speech_committed": 6,
+          "speech_rebound": 2,
+          "after_listening_committed": 1,
+          "speech_mixed_offered": 9,
+          "step_line_selected": 7,
+          "line_before_step_local_scene": 3,
+          "speech_reoffered": 3,
+          "speech_reconsidered_silent": 2,
+          "line_before_step_conversation": 1,
+          "step_speech_queued": 3,
+          "walking_spoken": 2,
+          "speech_mixed_chosen": 1,
+          "speech_passed": 2,
+          "walking_stale_audience": 1,
+          "speech_stale": 1,
+          "stale_walking": 1,
+          "personal_selected": 1,
+          "personal_committed": 1
+        },
+        "Lark": {
+          "step_speech_offered": 54,
+          "parallel_step_offers": 40,
+          "social_context": 30,
+          "other_choice": 45,
+          "speech_offered": 12,
+          "speech_chosen": 8,
+          "speech_stale": 5,
+          "stale_conversation": 2,
+          "speech_reoffered": 4,
+          "speech_reconsidered_silent": 2,
+          "listen_requested": 1,
+          "listen_after_step": 1,
+          "after_listening_offered": 1,
+          "step_line_selected": 7,
+          "line_before_step_coverage": 2,
+          "line_before_step_local_scene": 1,
+          "speech_mixed_offered": 7,
+          "step_speech_queued": 2,
+          "speech_committed": 2,
+          "walking_spoken": 1,
+          "line_before_step_conversation": 2,
+          "walking_stale_conversation": 1,
+          "stale_walking": 1,
+          "speech_projection": 1,
+          "stale_coverage": 2
+        },
+        "Torren": {
+          "step_speech_offered": 48,
+          "parallel_step_offers": 30,
+          "social_context": 52,
+          "other_choice": 32,
+          "speech_offered": 7,
+          "speech_chosen": 7,
+          "speech_committed": 5,
+          "speech_rebound": 4,
+          "speech_mixed_offered": 15,
+          "step_line_selected": 6,
+          "line_before_step_coverage": 2,
+          "speech_reoffered": 5,
+          "speech_reconsidered_silent": 4,
+          "listen_requested": 8,
+          "listen_after_step": 3,
+          "after_listening_offered": 3,
+          "step_speech_queued": 1,
+          "walking_stale_conversation": 1,
+          "speech_stale": 2,
+          "stale_walking": 1,
+          "speech_mixed_chosen": 1,
+          "after_listening_committed": 1,
+          "stale_escort": 1,
+          "personal_selected": 1,
+          "personal_committed": 1,
+          "speech_reconsidered_delivered": 1,
+          "line_before_step_escort": 1,
+          "line_before_step_conversation": 1,
+          "line_before_step_local_scene": 1
+        },
+        "Vesper": {
+          "step_speech_offered": 52,
+          "parallel_step_offers": 25,
+          "social_context": 58,
+          "other_choice": 24,
+          "listen_requested": 24,
+          "speech_offered": 29,
+          "step_line_selected": 3,
+          "line_before_step_conversation": 1,
+          "speech_reoffered": 6,
+          "speech_reconsidered_silent": 4,
+          "listen_after_step": 8,
+          "after_listening_offered": 8,
+          "line_before_step_escort": 1,
+          "speech_chosen": 6,
+          "speech_stale": 3,
+          "stale_conversation": 1,
+          "speech_passed": 1,
+          "speech_refreshes": 1,
+          "speech_mixed_offered": 4,
+          "stale_escort": 2,
+          "speech_committed": 3,
+          "speech_reconsidered_delivered": 1,
+          "line_before_step_coverage": 1
+        },
+        "Serev": {
+          "step_speech_offered": 47,
+          "parallel_step_offers": 26,
+          "social_context": 49,
+          "other_choice": 23,
+          "listen_requested": 21,
+          "listen_after_step": 8,
+          "speech_offered": 13,
+          "after_listening_offered": 8,
+          "step_line_selected": 2,
+          "step_speech_queued": 2,
+          "walking_stale_conversation": 1,
+          "speech_chosen": 6,
+          "speech_stale": 3,
+          "stale_walking": 1,
+          "speech_reoffered": 2,
+          "speech_reconsidered_silent": 2,
+          "speech_committed": 3,
+          "walking_spoken": 1,
+          "speech_mixed_offered": 11,
+          "speech_mixed_chosen": 1,
+          "stale_conversation": 1,
+          "stale_coverage": 1,
+          "speech_rebound": 1,
+          "after_listening_committed": 1
+        }
+      },
+      "party": {
+        "dice": [
+          63
+        ],
+        "steps_then_lines": [
+          [
+            "Cinder",
+            13,
+            3,
+            2.75
+          ],
+          [
+            "Serev",
+            22,
+            0,
+            1.57
+          ],
+          [
+            "Nera",
+            40,
+            2,
+            16.29
+          ],
+          [
+            "Cinder",
+            49,
+            4,
+            2.03
+          ],
+          [
+            "Torren",
+            55,
+            4,
+            5.27
+          ],
+          [
+            "Cinder",
+            59,
+            4,
+            11.69
+          ],
+          [
+            "Lark",
+            70,
+            1,
+            1.69
+          ],
+          [
+            "Vesper",
+            71,
+            4,
+            36.47
+          ],
+          [
+            "Cinder",
+            84,
+            0,
+            1.45
+          ],
+          [
+            "Nera",
+            101,
+            2,
+            4.56
+          ],
+          [
+            "Cinder",
+            103,
+            1,
+            11.67
+          ],
+          [
+            "Vesper",
+            109,
+            2,
+            3.6
+          ],
+          [
+            "Nera",
+            112,
+            2,
+            13.62
+          ],
+          [
+            "Serev",
+            121,
+            4,
+            5.83
+          ],
+          [
+            "Torren",
+            126,
+            4,
+            11.47
+          ],
+          [
+            "Lark",
+            129,
+            5,
+            5.33
+          ],
+          [
+            "Serev",
+            131,
+            5,
+            28.13
+          ],
+          [
+            "Nera",
+            133,
+            5,
+            45.06
+          ]
+        ],
+        "joins": [
+          "Cinder",
+          "Torren",
+          "Vesper",
+          "Nera",
+          "Lark",
+          "Serev"
+        ],
+        "speech_per_seat": {
+          "Torren": 5,
+          "Cinder": 6,
+          "Nera": 9,
+          "Serev": 3,
+          "Lark": 2,
+          "Vesper": 3
+        }
+      }
+    },
+    {
+      "tested_revision": "dec7b33739b8a133e378e774018f5f47b36782df",
+      "events": 137,
+      "elapsed": 250.09,
+      "outcome": "safe",
+      "replay": {
+        "spoken": 29,
+        "grants": 159,
+        "party": 25,
+        "clear_to_another_player": 25,
+        "opening_address": 7,
+        "clear_address": 6
+      },
+      "addresses": [
+        {
+          "frame": 19,
+          "clear": true
+        },
+        {
+          "frame": 73,
+          "clear": true
+        },
+        {
+          "frame": 87,
+          "clear": false
+        },
+        {
+          "frame": 98,
+          "clear": true
+        },
+        {
+          "frame": 108,
+          "clear": true
+        },
+        {
+          "frame": 127,
+          "clear": true
+        },
+        {
+          "frame": 133,
+          "clear": true
+        }
+      ],
+      "choices": {
+        "chosen": 40,
+        "committed": 25,
+        "stale": 13,
+        "repeat": 1,
+        "obsolete": 1,
+        "heading": 0,
+        "invalid": 0,
+        "projection": 0,
+        "rejected": 0,
+        "mismatch": 0,
+        "uncertain": 0,
+        "cancelled": 0
+      },
+      "stale": {
+        "walking": 7,
+        "conversation": 2,
+        "escort": 2,
+        "coverage": 1,
+        "audience": 1
+      },
+      "walking_stale": {
+        "audience": 2,
+        "coverage": 2,
+        "conversation": 3
+      },
+      "counters": {
+        "walking_spoken": 5,
+        "step_speech_offered": 293,
+        "step_speech_committed": 4,
+        "speech_loud": 1,
+        "speech_shout": 0,
+        "speech_maybe_missed": 1,
+        "speech_distance_reminders": 2,
+        "speech_reoffered": 21,
+        "speech_reconsidered_delivered": 3,
+        "speech_reconsidered_silent": 12,
+        "rally_checks": 1,
+        "rally_reconsidered": 0,
+        "parallel_actions": 188,
+        "retries": 1
+      },
+      "within_one_at_end": 6,
+      "serev_steps": [
+        [
+          47,
+          [
+            -1,
+            -1
+          ]
+        ],
+        [
+          56,
+          [
+            0,
+            -1
+          ]
+        ],
+        [
+          57,
+          [
+            1,
+            -1
+          ]
+        ],
+        [
+          60,
+          [
+            2,
+            -1
+          ]
+        ],
+        [
+          64,
+          [
+            3,
+            -1
+          ]
+        ],
+        [
+          76,
+          [
+            4,
+            -1
+          ]
+        ],
+        [
+          90,
+          [
+            5,
+            -1
+          ]
+        ],
+        [
+          93,
+          [
+            5,
+            0
+          ]
+        ],
+        [
+          116,
+          [
+            5,
+            1
+          ]
+        ],
+        [
+          119,
+          [
+            5,
+            2
+          ]
+        ],
+        [
+          125,
+          [
+            5,
+            3
+          ]
+        ],
+        [
+          130,
+          [
+            5,
+            4
+          ]
+        ]
+      ],
+      "qa": [
+        {
+          "exit": 0,
+          "stdout": "Nera [(1, 'Escort · Rally at the crossing for the last leg', 'chose_wait', 'changed_before_submit'), (2, 'Escort · Ask the traveller to wait for stragglers', 'direct', None)]\r\nTorren [(1, 'Escort · Rally at the crossing for the last leg', 'direct', None)]\r\nLark []\r\nSerev []\r\nCinder []\r\nVesper []\r\nreconciled 3 40 {}\r\ndiscarded 158 out of 282\r\nSpeech grants matched 29 159"
+        },
+        {
+          "exit": 0,
+          "stdout": "All frames verified, visible links 137 145"
+        },
+        {
+          "exit": 0,
+          "stdout": "Matched replay selection and direct listeners 339 6\r\noverflow [390, 390] mobile bubble {'x': 22, 'y': 111.6875, 'width': 350, 'height': 108.359375}"
+        },
+        {
+          "exit": 0,
+          "stdout": "samples 122 elapsed 248.2 span 244.6\r\npc mean,median,p95,max 21.41 21.02 27.78 37.53\r\nhost mean,median,p95,max 2.08 2.03 2.93 3.62"
+        }
+      ],
+      "pace": {
+        "party_receipts": 122,
+        "party_receipts_per_minute": 29.27,
+        "median_seconds_between_same_player_receipts": 8.774,
+        "mean_seconds_between_same_player_receipts": 12.369,
+        "mean_ms": {
+          "observe": 230.4,
+          "model": 1605.4,
+          "interaction_wait": 57.6,
+          "dispatch": 177.2,
+          "commit_request": 372.9,
+          "scheduler_wait": 153.7
+        },
+        "serev_receipts": 17,
+        "serev_lines": 3,
+        "turns": 370
+      },
+      "routing": {
+        "Nera": [
+          {
+            "model": "deepseek/deepseek-v4-flash",
+            "attempts": 45,
+            "failures": 0,
+            "reasons": {}
+          }
+        ],
+        "Torren": [
+          {
+            "model": "z-ai/glm-5.3-flash",
+            "attempts": 48,
+            "failures": 0,
+            "reasons": {}
+          }
+        ],
+        "DM": [
+          {
+            "model": "meta/muse-spark-1.3",
+            "attempts": 4,
+            "failures": 1,
+            "reasons": {
+              "Response filtered": 1
+            }
+          },
+          {
+            "model": "z-ai/glm-5.3-flash",
+            "attempts": 1,
+            "failures": 0,
+            "reasons": {}
+          }
+        ],
+        "Cinder": [
+          {
+            "model": "openai/gpt-oss-20b",
+            "attempts": 64,
+            "failures": 0,
+            "reasons": {}
+          }
+        ],
+        "Lark": [
+          {
+            "model": "qwen/qwen3-30b-a3b-instruct-2507",
+            "attempts": 55,
+            "failures": 0,
+            "reasons": {}
+          }
+        ],
+        "Serev": [
+          {
+            "model": "tencent/hy4.1-flash",
+            "attempts": 66,
+            "failures": 0,
+            "reasons": {}
+          }
+        ],
+        "Vesper": [
+          {
+            "model": "meta/muse-ember-1.1",
+            "attempts": 54,
+            "failures": 0,
+            "reasons": {}
+          }
+        ]
+      },
+      "turns": {
+        "speech_offered": 84,
+        "exchange_step_offered": 66,
+        "step_speech_offered": 293,
+        "step_chosen_with_offer": 197,
+        "step_line_selected": 30,
+        "step_speech_queued": 12,
+        "exchange_step_queued": 6,
+        "parallel_step_offers": 182,
+        "listen_requested": 63,
+        "stale": 158,
+        "discard_step_local_scene": 43,
+        "walking_stale_audience": 2,
+        "walking_changed": 7,
+        "speech_reoffered": 21,
+        "discard_work_conversation": 10,
+        "discard_step_conversation": 26,
+        "speech_mixed_offered": 45,
+        "walking_spoken": 5,
+        "step_speech_committed": 4,
+        "step_listener_retained": 11,
+        "listen_after_step": 21,
+        "discard_route_conversation": 13,
+        "discard_step_escort": 16,
+        "listening_overlap": 12,
+        "after_listening_offered": 20,
+        "discard_step_coverage": 23,
+        "discard_route_coverage": 3,
+        "after_listening_chosen": 3,
+        "after_listening_committed": 3,
+        "personal_selected": 1,
+        "personal_committed": 1,
+        "discard_work_coverage": 1,
+        "step_verified_escort": 3,
+        "step_speech_refused": 1,
+        "walking_offers": 3,
+        "continued": 4,
+        "walking_passed": 1,
+        "discard_work_churn": 1,
+        "retries": 1,
+        "step_due": 197.9069999998901,
+        "discard_route_escort": 2,
+        "discard_step_churn": 2,
+        "walking_stale_coverage": 2,
+        "step_speech_reconsidered": 1,
+        "discard_route_churn": 3,
+        "closing_gap_step": 2,
+        "walking_stale_conversation": 3,
+        "distant_exchange_open": 4,
+        "promised": 3,
+        "fulfilled": 2,
+        "discard_work_escort": 2,
+        "assembled_at_crossing": true,
+        "walking_interrupted": 1,
+        "arrived": 193.7029999999795,
+        "exchange_step_committed": 1,
+        "assembled_at_end": true,
+        "closing": 231.42199999978766
+      },
+      "before_step": {
+        "line_before_step_conversation": 3,
+        "line_before_step_escort": 4,
+        "line_before_step_local_scene": 8,
+        "line_before_step_coverage": 2,
+        "line_before_step_churn": 1
+      },
+      "by_seat": {
+        "Nera": {
+          "speech_offered": 6,
+          "step_speech_offered": 39,
+          "social_context": 38,
+          "step_line_selected": 10,
+          "step_speech_queued": 6,
+          "walking_stale_audience": 1,
+          "speech_chosen": 11,
+          "speech_stale": 2,
+          "stale_walking": 2,
+          "speech_reoffered": 2,
+          "speech_committed": 8,
+          "speech_rebound": 3,
+          "speech_reconsidered_delivered": 1,
+          "speech_mixed_offered": 6,
+          "other_choice": 24,
+          "parallel_step_offers": 29,
+          "walking_spoken": 4,
+          "personal_selected": 1,
+          "personal_committed": 1,
+          "question_proposed": 1,
+          "question_committed": 1,
+          "line_before_step_local_scene": 4,
+          "listen_requested": 2,
+          "listen_after_step": 1,
+          "after_listening_offered": 1,
+          "walking_stale_conversation": 1,
+          "speech_reconsidered_silent": 1,
+          "speech_refreshes": 1,
+          "speech_mixed_chosen": 1,
+          "speech_obsolete": 1
+        },
+        "Torren": {
+          "step_speech_offered": 42,
+          "parallel_step_offers": 29,
+          "social_context": 46,
+          "other_choice": 33,
+          "speech_offered": 8,
+          "step_line_selected": 2,
+          "line_before_step_conversation": 2,
+          "speech_reoffered": 3,
+          "speech_reconsidered_silent": 3,
+          "speech_passed": 2,
+          "speech_mixed_offered": 9,
+          "listen_requested": 6,
+          "listen_after_step": 2,
+          "after_listening_offered": 2,
+          "speech_chosen": 4,
+          "speech_committed": 3,
+          "walking_spoken": 1,
+          "speech_rebound": 1,
+          "speech_stale": 1,
+          "stale_conversation": 1
+        },
+        "Cinder": {
+          "step_speech_offered": 50,
+          "parallel_step_offers": 25,
+          "social_context": 51,
+          "other_choice": 34,
+          "speech_offered": 11,
+          "listen_requested": 7,
+          "listen_after_step": 4,
+          "after_listening_offered": 4,
+          "speech_chosen": 11,
+          "speech_committed": 6,
+          "speech_rebound": 1,
+          "after_listening_committed": 2,
+          "step_line_selected": 3,
+          "step_speech_queued": 2,
+          "speech_repeat": 1,
+          "speech_mixed_offered": 17,
+          "line_before_step_local_scene": 1,
+          "speech_mixed_chosen": 3,
+          "speech_stale": 4,
+          "stale_escort": 2,
+          "speech_refreshes": 1,
+          "speech_reoffered": 3,
+          "speech_reconsidered_silent": 1,
+          "speech_maybe_missed": 1,
+          "speech_distance_reminders": 2,
+          "walking_stale_audience": 1,
+          "stale_walking": 1,
+          "stale_audience": 1,
+          "speech_reconsidered_delivered": 1
+        },
+        "Lark": {
+          "step_speech_offered": 52,
+          "parallel_step_offers": 26,
+          "social_context": 51,
+          "other_choice": 41,
+          "speech_offered": 27,
+          "speech_chosen": 6,
+          "speech_stale": 4,
+          "stale_conversation": 1,
+          "speech_reoffered": 6,
+          "speech_reconsidered_silent": 5,
+          "step_line_selected": 8,
+          "line_before_step_escort": 3,
+          "line_before_step_local_scene": 3,
+          "step_speech_queued": 2,
+          "walking_stale_conversation": 2,
+          "stale_walking": 2,
+          "speech_mixed_offered": 2,
+          "question_proposed": 1,
+          "stale_coverage": 1,
+          "speech_committed": 2,
+          "speech_rebound": 1,
+          "speech_reconsidered_delivered": 1,
+          "direct_question_offered": 15,
+          "listen_requested": 2,
+          "listen_after_step": 1,
+          "after_listening_offered": 1
+        },
+        "Serev": {
+          "step_speech_offered": 62,
+          "parallel_step_offers": 50,
+          "social_context": 60,
+          "listen_requested": 29,
+          "other_choice": 31,
+          "speech_offered": 8,
+          "speech_chosen": 3,
+          "speech_committed": 3,
+          "speech_loud": 1,
+          "speech_rebound": 2,
+          "speech_mixed_offered": 6,
+          "listen_after_step": 5,
+          "after_listening_offered": 4,
+          "after_listening_committed": 1,
+          "step_line_selected": 1,
+          "line_before_step_conversation": 1,
+          "speech_reoffered": 1,
+          "speech_reconsidered_silent": 1
+        },
+        "Vesper": {
+          "step_speech_offered": 48,
+          "parallel_step_offers": 23,
+          "social_context": 52,
+          "other_choice": 24,
+          "speech_offered": 24,
+          "listen_requested": 17,
+          "listen_after_step": 8,
+          "after_listening_offered": 8,
+          "step_line_selected": 6,
+          "step_speech_queued": 2,
+          "walking_stale_coverage": 2,
+          "speech_chosen": 5,
+          "speech_stale": 2,
+          "stale_walking": 2,
+          "speech_reoffered": 6,
+          "line_before_step_coverage": 2,
+          "line_before_step_churn": 1,
+          "line_before_step_escort": 1,
+          "speech_reconsidered_silent": 1,
+          "speech_passed": 2,
+          "speech_mixed_offered": 5,
+          "speech_committed": 3,
+          "speech_rebound": 2
+        }
+      },
+      "party": {
+        "dice": [
+          63
+        ],
+        "steps_then_lines": [
+          [
+            "Nera",
+            6,
+            5,
+            3.39
+          ],
+          [
+            "Nera",
+            9,
+            2,
+            1.65
+          ],
+          [
+            "Cinder",
+            16,
+            2,
+            2.46
+          ],
+          [
+            "Nera",
+            19,
+            2,
+            2.19
+          ],
+          [
+            "Torren",
+            53,
+            3,
+            3.15
+          ],
+          [
+            "Lark",
+            73,
+            1,
+            4.58
+          ],
+          [
+            "Cinder",
+            87,
+            1,
+            2.99
+          ],
+          [
+            "Vesper",
+            98,
+            2,
+            3.77
+          ],
+          [
+            "Nera",
+            108,
+            4,
+            2
+          ],
+          [
+            "Cinder",
+            110,
+            2,
+            11.32
+          ],
+          [
+            "Nera",
+            120,
+            5,
+            4.77
+          ],
+          [
+            "Vesper",
+            122,
+            5,
+            17.89
+          ],
+          [
+            "Serev",
+            127,
+            5,
+            4.45
+          ],
+          [
+            "Lark",
+            132,
+            5,
+            5.46
+          ],
+          [
+            "Serev",
+            133,
+            5,
+            14.87
+          ],
+          [
+            "Vesper",
+            134,
+            5,
+            32.36
+          ],
+          [
+            "Nera",
+            136,
+            5,
+            26.52
+          ],
+          [
+            "Torren",
+            137,
+            5,
+            52.84
+          ]
+        ],
+        "joins": [
+          "Torren",
+          "Cinder",
+          "Vesper",
+          "Serev",
+          "Lark",
+          "Nera"
+        ],
+        "speech_per_seat": {
+          "Nera": 8,
+          "Serev": 3,
+          "Cinder": 6,
+          "Torren": 3,
+          "Lark": 2,
+          "Vesper": 3
+        }
+      }
+    },
+    {
+      "tested_revision": "3387afbecf8e1f194856e406b1512acbac95e00c",
+      "events": 127,
+      "elapsed": 228.38,
+      "outcome": "safe",
+      "replay": {
+        "spoken": 33,
+        "grants": 176,
+        "party": 29,
+        "clear_to_another_player": 28,
+        "opening_address": 15,
+        "clear_address": 15
+      },
+      "addresses": [
+        {
+          "frame": 46,
+          "clear": true
+        },
+        {
+          "frame": 50,
+          "clear": true
+        },
+        {
+          "frame": 53,
+          "clear": true
+        },
+        {
+          "frame": 56,
+          "clear": true
+        },
+        {
+          "frame": 74,
+          "clear": true
+        },
+        {
+          "frame": 102,
+          "clear": true
+        },
+        {
+          "frame": 103,
+          "clear": true
+        },
+        {
+          "frame": 107,
+          "clear": true
+        },
+        {
+          "frame": 111,
+          "clear": true
+        },
+        {
+          "frame": 112,
+          "clear": true
+        },
+        {
+          "frame": 113,
+          "clear": true
+        },
+        {
+          "frame": 120,
+          "clear": true
+        },
+        {
+          "frame": 123,
+          "clear": true
+        },
+        {
+          "frame": 125,
+          "clear": true
+        },
+        {
+          "frame": 127,
+          "clear": true
+        }
+      ],
+      "choices": {
+        "chosen": 42,
+        "committed": 29,
+        "stale": 13,
+        "repeat": 0,
+        "obsolete": 0,
+        "heading": 0,
+        "invalid": 0,
+        "projection": 0,
+        "rejected": 0,
+        "mismatch": 0,
+        "uncertain": 0,
+        "cancelled": 0
+      },
+      "stale": {
+        "conversation": 2,
+        "coverage": 2,
+        "audience": 3,
+        "escort": 1,
+        "walking": 5
+      },
+      "walking_stale": {
+        "audience": 4,
+        "conversation": 1
+      },
+      "counters": {
+        "walking_spoken": 6,
+        "step_speech_offered": 266,
+        "step_speech_committed": 6,
+        "speech_loud": 0,
+        "speech_shout": 0,
+        "speech_maybe_missed": 0,
+        "speech_distance_reminders": 0,
+        "speech_reoffered": 12,
+        "speech_reconsidered_delivered": 4,
+        "speech_reconsidered_silent": 6,
+        "rally_checks": 3,
+        "rally_reconsidered": 0,
+        "parallel_actions": 184,
+        "retries": 0
+      },
+      "within_one_at_end": 6,
+      "serev_steps": [
+        [
+          2,
+          [
+            -1,
+            -1
+          ]
+        ],
+        [
+          7,
+          [
+            0,
+            -1
+          ]
+        ],
+        [
+          18,
+          [
+            1,
+            -1
+          ]
+        ],
+        [
+          38,
+          [
+            2,
+            -1
+          ]
+        ],
+        [
+          42,
+          [
+            3,
+            -1
+          ]
+        ],
+        [
+          84,
+          [
+            4,
+            -1
+          ]
+        ],
+        [
+          92,
+          [
+            5,
+            -1
+          ]
+        ],
+        [
+          95,
+          [
+            5,
+            0
+          ]
+        ],
+        [
+          97,
+          [
+            5,
+            1
+          ]
+        ],
+        [
+          105,
+          [
+            5,
+            2
+          ]
+        ],
+        [
+          110,
+          [
+            5,
+            3
+          ]
+        ],
+        [
+          114,
+          [
+            5,
+            4
+          ]
+        ]
+      ],
+      "qa": [
+        {
+          "exit": 0,
+          "stdout": "Nera []\r\nTorren []\r\nLark []\r\nSerev []\r\nCinder []\r\nVesper [(1, 'Escort · Rally at the crossing for the last leg', 'direct', None)]\r\nreconciled 1 42 {}\r\ndiscarded 136 out of 248\r\nSpeech grants matched 33 176"
+        },
+        {
+          "exit": 0,
+          "stdout": "All frames verified, visible links 127 161"
+        },
+        {
+          "exit": 0,
+          "stdout": "Matched replay selection and direct listeners 321 6\r\noverflow [390, 390] mobile bubble {'x': 22, 'y': 111.6875, 'width': 350, 'height': 108.359375}"
+        },
+        {
+          "exit": 0,
+          "stdout": "samples 112 elapsed 227.6 span 224.6\r\npc mean,median,p95,max 25.39 24.81 32.08 38.24\r\nhost mean,median,p95,max 2.28 2.24 3.2 3.62"
+        }
+      ],
+      "pace": {
+        "party_receipts": 112,
+        "party_receipts_per_minute": 29.43,
+        "median_seconds_between_same_player_receipts": 8.453,
+        "mean_seconds_between_same_player_receipts": 12.27,
+        "mean_ms": {
+          "observe": 260.6,
+          "model": 1592.6,
+          "interaction_wait": 81.2,
+          "dispatch": 219.1,
+          "commit_request": 426.8,
+          "scheduler_wait": 161.6
+        },
+        "serev_receipts": 16,
+        "serev_lines": 3,
+        "turns": 337
+      },
+      "routing": {
+        "Torren": [
+          {
+            "model": "z-ai/glm-5.3-flash",
+            "attempts": 48,
+            "failures": 0,
+            "reasons": {}
+          }
+        ],
+        "Serev": [
+          {
+            "model": "tencent/hy4.1-flash",
+            "attempts": 60,
+            "failures": 0,
+            "reasons": {}
+          }
+        ],
+        "DM": [
+          {
+            "model": "meta/muse-spark-1.3",
+            "attempts": 4,
+            "failures": 0,
+            "reasons": {}
+          }
+        ],
+        "Nera": [
+          {
+            "model": "deepseek/deepseek-v4-flash",
+            "attempts": 42,
+            "failures": 0,
+            "reasons": {}
+          }
+        ],
+        "Vesper": [
+          {
+            "model": "meta/muse-ember-1.1",
+            "attempts": 59,
+            "failures": 0,
+            "reasons": {}
+          }
+        ],
+        "Lark": [
+          {
+            "model": "qwen/qwen3-30b-a3b-instruct-2507",
+            "attempts": 37,
+            "failures": 1,
+            "reasons": {
+              "Timed out": 1
+            }
+          },
+          {
+            "model": "z-ai/glm-5.3-flash",
+            "attempts": 7,
+            "failures": 0,
+            "reasons": {}
+          }
+        ],
+        "Cinder": [
+          {
+            "model": "openai/gpt-oss-20b",
+            "attempts": 57,
+            "failures": 0,
+            "reasons": {}
+          }
+        ]
+      },
+      "turns": {
+        "step_speech_offered": 266,
+        "parallel_step_offers": 176,
+        "step_chosen_with_offer": 184,
+        "speech_offered": 75,
+        "exchange_step_offered": 56,
+        "stale": 136,
+        "discard_work_conversation": 4,
+        "discard_route_churn": 2,
+        "listen_requested": 64,
+        "discard_step_local_scene": 37,
+        "discard_step_conversation": 29,
+        "step_line_selected": 22,
+        "discard_route_conversation": 20,
+        "listen_after_step": 22,
+        "listening_overlap": 15,
+        "after_listening_offered": 22,
+        "step_speech_queued": 11,
+        "walking_spoken": 6,
+        "step_speech_committed": 6,
+        "step_listener_retained": 5,
+        "distant_exchange_open": 19,
+        "discard_route_escort": 2,
+        "speech_reoffered": 12,
+        "discard_step_coverage": 10,
+        "step_due": 148.43800000008196,
+        "discard_step_escort": 16,
+        "speech_mixed_offered": 34,
+        "discard_route_coverage": 1,
+        "discard_work_escort": 2,
+        "exchange_step_queued": 3,
+        "exchange_step_committed": 2,
+        "after_listening_chosen": 2,
+        "promised": 1,
+        "fulfilled": 1,
+        "assembled_at_crossing": true,
+        "walking_stale_audience": 4,
+        "walking_changed": 5,
+        "arrived": 144.10900000017136,
+        "personal_selected": 3,
+        "personal_committed": 3,
+        "step_speech_reconsidered": 2,
+        "step_verified_escort": 1,
+        "walking_stale_conversation": 1,
+        "personal_rebound": 1,
+        "assembled_at_end": true,
+        "closing": 211.96900000004098
+      },
+      "before_step": {
+        "line_before_step_conversation": 5,
+        "line_before_step_escort": 3,
+        "line_before_step_local_scene": 3
+      },
+      "by_seat": {
+        "Torren": {
+          "step_speech_offered": 37,
+          "parallel_step_offers": 26,
+          "social_context": 33,
+          "other_choice": 23,
+          "speech_offered": 3,
+          "question_proposed": 1,
+          "speech_chosen": 8,
+          "speech_committed": 7,
+          "speech_rebound": 3,
+          "question_committed": 1,
+          "speech_mixed_offered": 10,
+          "step_line_selected": 4,
+          "line_before_step_escort": 1,
+          "listen_requested": 6,
+          "listen_after_step": 2,
+          "after_listening_offered": 2,
+          "line_before_step_local_scene": 1,
+          "speech_reoffered": 2,
+          "speech_mixed_chosen": 3,
+          "speech_reconsidered_delivered": 1,
+          "step_speech_queued": 2,
+          "walking_spoken": 1,
+          "walking_stale_audience": 1,
+          "speech_stale": 1,
+          "stale_walking": 1,
+          "speech_reconsidered_silent": 1,
+          "personal_selected": 2,
+          "personal_committed": 2
+        },
+        "Serev": {
+          "step_speech_offered": 55,
+          "parallel_step_offers": 37,
+          "social_context": 57,
+          "other_choice": 31,
+          "speech_offered": 18,
+          "listen_requested": 20,
+          "listen_after_step": 5,
+          "after_listening_offered": 5,
+          "step_line_selected": 4,
+          "step_speech_queued": 3,
+          "speech_chosen": 5,
+          "speech_committed": 3,
+          "walking_spoken": 2,
+          "speech_mixed_offered": 2,
+          "speech_stale": 2,
+          "stale_audience": 1,
+          "line_before_step_conversation": 1,
+          "speech_reoffered": 2,
+          "speech_rebound": 1,
+          "walking_stale_audience": 1,
+          "stale_walking": 1,
+          "speech_reconsidered_silent": 1
+        },
+        "Nera": {
+          "speech_offered": 9,
+          "step_speech_offered": 35,
+          "social_context": 32,
+          "other_choice": 25,
+          "parallel_step_offers": 24,
+          "step_line_selected": 5,
+          "step_speech_queued": 3,
+          "speech_chosen": 9,
+          "speech_committed": 6,
+          "walking_spoken": 2,
+          "speech_stale": 3,
+          "stale_conversation": 2,
+          "speech_reoffered": 4,
+          "question_proposed": 1,
+          "question_committed": 1,
+          "speech_reconsidered_delivered": 2,
+          "speech_mixed_offered": 5,
+          "speech_mixed_chosen": 2,
+          "speech_rebound": 2,
+          "line_before_step_escort": 1,
+          "listen_requested": 2,
+          "listen_after_step": 1,
+          "after_listening_offered": 1,
+          "walking_stale_audience": 1,
+          "stale_walking": 1,
+          "speech_reconsidered_silent": 1,
+          "line_before_step_conversation": 1,
+          "speech_refreshes": 1
+        },
+        "Vesper": {
+          "step_speech_offered": 52,
+          "parallel_step_offers": 27,
+          "social_context": 57,
+          "other_choice": 25,
+          "listen_requested": 25,
+          "speech_offered": 25,
+          "listen_after_step": 9,
+          "after_listening_offered": 9,
+          "question_proposed": 1,
+          "speech_chosen": 6,
+          "speech_stale": 2,
+          "stale_coverage": 1,
+          "speech_reoffered": 1,
+          "speech_reconsidered_silent": 1,
+          "speech_passed": 1,
+          "speech_mixed_offered": 5,
+          "speech_mixed_chosen": 2,
+          "stale_audience": 1,
+          "speech_committed": 4,
+          "personal_selected": 1,
+          "personal_committed": 1
+        },
+        "Lark": {
+          "step_speech_offered": 41,
+          "parallel_step_offers": 29,
+          "social_context": 34,
+          "other_choice": 29,
+          "step_line_selected": 7,
+          "line_before_step_conversation": 3,
+          "speech_offered": 10,
+          "line_before_step_escort": 1,
+          "speech_reoffered": 3,
+          "speech_reconsidered_silent": 2,
+          "speech_chosen": 5,
+          "speech_committed": 2,
+          "speech_rebound": 1,
+          "speech_mixed_offered": 4,
+          "listen_requested": 3,
+          "speech_stale": 3,
+          "stale_coverage": 1,
+          "line_before_step_local_scene": 1,
+          "step_speech_queued": 2,
+          "walking_stale_conversation": 1,
+          "stale_walking": 2,
+          "listen_after_step": 1,
+          "after_listening_offered": 1,
+          "walking_stale_audience": 1,
+          "speech_reconsidered_delivered": 1
+        },
+        "Cinder": {
+          "step_speech_offered": 46,
+          "parallel_step_offers": 33,
+          "social_context": 51,
+          "other_choice": 32,
+          "listen_requested": 8,
+          "speech_offered": 10,
+          "speech_chosen": 9,
+          "speech_committed": 7,
+          "listen_after_step": 4,
+          "speech_mixed_offered": 8,
+          "after_listening_offered": 4,
+          "step_line_selected": 2,
+          "step_speech_queued": 1,
+          "walking_spoken": 1,
+          "direct_question_offered": 1,
+          "reply_committed": 1,
+          "speech_mixed_chosen": 2,
+          "speech_stale": 2,
+          "stale_escort": 1,
+          "line_before_step_local_scene": 1,
+          "stale_audience": 1,
+          "speech_passed": 1,
+          "speech_refreshes": 1
+        }
+      },
+      "party": {
+        "dice": [
+          67
+        ],
+        "steps_then_lines": [
+          [
+            "Nera",
+            21,
+            0,
+            2.01
+          ],
+          [
+            "Cinder",
+            27,
+            4,
+            4.2
+          ],
+          [
+            "Cinder",
+            34,
+            3,
+            1.55
+          ],
+          [
+            "Serev",
+            43,
+            4,
+            1.72
+          ],
+          [
+            "Nera",
+            46,
+            2,
+            35.17
+          ],
+          [
+            "Cinder",
+            47,
+            2,
+            9.84
+          ],
+          [
+            "Lark",
+            50,
+            3,
+            39.98
+          ],
+          [
+            "Torren",
+            56,
+            2,
+            12.3
+          ],
+          [
+            "Torren",
+            74,
+            3,
+            1.86
+          ],
+          [
+            "Vesper",
+            101,
+            4,
+            3.6
+          ],
+          [
+            "Torren",
+            102,
+            2,
+            25.21
+          ],
+          [
+            "Nera",
+            103,
+            3,
+            8.98
+          ],
+          [
+            "Serev",
+            107,
+            4,
+            2.56
+          ],
+          [
+            "Vesper",
+            112,
+            4,
+            10.78
+          ],
+          [
+            "Cinder",
+            113,
+            4,
+            43.86
+          ],
+          [
+            "Nera",
+            118,
+            4,
+            2.91
+          ],
+          [
+            "Serev",
+            122,
+            5,
+            25.69
+          ],
+          [
+            "Lark",
+            127,
+            5,
+            16.54
+          ]
+        ],
+        "joins": [
+          "Torren",
+          "Vesper",
+          "Cinder",
+          "Serev",
+          "Lark",
+          "Nera"
+        ],
+        "speech_per_seat": {
+          "Torren": 7,
+          "Nera": 6,
+          "Cinder": 7,
+          "Serev": 3,
+          "Lark": 2,
+          "Vesper": 4
+        }
+      },
+      "reciprocal_speech_and_steps": [
+        {
+          "frame": 46,
+          "speaker": "Nera",
+          "clear_to": "Cinder"
+        },
+        {
+          "frame": 47,
+          "speaker": "Cinder",
+          "clear_to": "Nera"
+        },
+        {
+          "frame": 103,
+          "speaker": "Nera",
+          "clear_to": "Serev"
+        },
+        {
+          "frame": 104,
+          "actor": "Nera",
+          "x": 5,
+          "y": 2
+        },
+        {
+          "frame": 105,
+          "actor": "Serev",
+          "x": 5,
+          "y": 2
+        },
+        {
+          "frame": 107,
+          "speaker": "Serev",
+          "clear_to": "Nera"
+        },
+        {
+          "frame": 109,
+          "actor": "Nera",
+          "x": 5,
+          "y": 3
+        },
+        {
+          "frame": 110,
+          "actor": "Serev",
+          "x": 5,
+          "y": 3
+        },
+        {
+          "frame": 114,
+          "actor": "Serev",
+          "x": 5,
+          "y": 4
+        },
+        {
+          "frame": 116,
+          "actor": "Nera",
+          "x": 5,
+          "y": 4
+        }
+      ]
+    }
+  ]
+}

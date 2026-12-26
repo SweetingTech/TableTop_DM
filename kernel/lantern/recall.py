@@ -8,11 +8,17 @@ from kernel.lantern.game import CAST, INN
 from kernel.lantern.transport import Data
 
 
-def addressed(text: str, name: str) -> bool:
+def addressed(text: str, name: str, traveller: str | None = None) -> bool:
     """A leading address takes precedence over third parties mentioned in a question."""
-    first = re.match(r"\s*(\w+)\s*[,!:—]", text)
-    if first and first[1].casefold() in {n.casefold() for n in CAST}:
-        return first[1].casefold() == name.casefold()
+    first = re.match(r"\s*([^,!:—]{1,64}?)\s*[,!:—]", text)
+    if first:
+        to = first[1].casefold()
+        if to in {n.casefold() for n in CAST}:
+            return to == name.casefold()
+        # The player can hear a request about themselves directed at the
+        # traveller. Use only the name in their own observed assignment.
+        if traveller and to == traveller.casefold():
+            return to == name.casefold()
     return bool(re.search(r"\b" + re.escape(name) + r"\b", text, re.I))
 
 
@@ -21,6 +27,47 @@ def remember_reply(seat: Data, ctx: Data, words: str) -> None:
     if words and ctx.get("asked_by") and ctx.get("question_for_you"):
         pair = dict(speaker=ctx["asked_by"], asked=ctx["question_for_you"], you_said=words)
         seat["answered"] = [*seat.get("answered", []), pair][-12:]
+
+
+def conversation_context(ctx: Data, seat: Data) -> None:
+    """Bring this seat's own social context to the foreground without inventing a topic."""
+    if not ctx.get("job", {}).get("traveller") or ctx.get("danger"):
+        return
+    card = ctx.get("card") or {}
+    if not any(card.get(k) for k in ("backstory", "motives", "bonds", "values")):
+        return
+    listeners = sorted(
+        n
+        for n, volume in ctx.get("likely_clear_at", {}).items()
+        if n in CAST and n != ctx["name"] and volume == "normal"
+    )
+    if not listeners:
+        return
+    social: Data = {"can_talk_with": listeners}
+    # A one-sided bond is neither reciprocal nor known to the other person.
+    linked = [
+        n
+        for n in listeners
+        if any(re.search(r"\b" + re.escape(n) + r"\b", b, re.I) for b in card.get("bonds", ()))
+    ]
+    if linked:
+        social["in_your_bonds"] = linked
+    if not ctx.get("question_for_you"):
+        # A milestone can retire a directive without erasing whom we spoke to.
+        # Recall only a reply we actually gave, never revive the old request.
+        previous = next(
+            (pair for pair in reversed(seat.get("answered", ())) if pair["speaker"] in listeners),
+            None,
+        )
+        if previous and previous not in ctx.get("earlier_exchange", ()):
+            social["past_reply"] = dict(to=previous["speaker"], you_said=previous["you_said"])
+        # Work is already masked for this actor. A settled issue can matter
+        # socially even when it is no longer an action for the party to take.
+        for work in reversed(ctx["job"].get("witnessed_work", ())):
+            if work.get("worker") in listeners and work.get("completed"):
+                social["you_saw"] = {k: work[k] for k in ("worker", "completed")}
+                break
+    ctx["conversation"] = social
 
 
 def focus(ctx: Data, seat: Data) -> str:
@@ -40,7 +87,7 @@ def focus(ctx: Data, seat: Data) -> str:
             for line in ctx["heard"]
             if line["speaker"] in nearby
             and "?" not in line["text"]
-            and addressed(line["text"], ctx["name"])
+            and addressed(line["text"], ctx["name"], ctx.get("job", {}).get("traveller"))
         ][-2:]
     return " ".join([ctx.get("destination", ""), *ctx["here"], *ctx.get("recent_actions", [])[-1:]])
 
