@@ -100,6 +100,9 @@ in the [walk and talk replay audit](docs/verification/last-lantern/2026-12-24-wa
 
 Hosted escorts estimate which visible companions can make out ordinary words.
 They can raise their voice, move closer, seek an answer or let the matter drop.
+Nearby pairs can talk independently. An unanswered personal question can
+survive a change of plans. Players can ask Elara or the captain a direct
+question between story beats. Either NPC may answer or let it pass.
 The [hearing and route check](docs/verification/last-lantern/2026-12-24-hearing.md)
 compares those choices with who actually received clear words on the chat map.
 

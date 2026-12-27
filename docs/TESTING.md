@@ -2,6 +2,14 @@
 
 ## Personal memory and chat map
 
+Run `uv run pytest tests/unit/kernel/test_lantern_independent_exchanges.py`
+to check concurrent pairs, warnings, re-evaluation after a refused step,
+question lifetime, and NPC eligibility, refusal and recovery. In a live
+escort, report paired lines lost before their step receipt separately
+from attempted speech. Compare the same routes, pace and listener grants.
+The [independent conversation report](verification/last-lantern/escort-conversations-71.md)
+compares all three fresh runs against the previous six-seat game.
+
 Run `uv run pytest tests/unit/kernel/test_lantern_conversation_context.py`
 for per-character context, concurrent pairs, changes in bystanders, a
 fresh question after speaking and voluntary silence. Compare attempted

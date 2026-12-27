@@ -2,6 +2,24 @@
 
 ## Last Lantern travel and speech
 
+The escort compares the old and current masked hearing windows. A new,
+unambiguous exchange between other companions can leave a directed reply
+or a travel choice valid. This uses a conservative English address and
+topic check. Ambiguous window overlap, a changed revision alone, a warning
+or a change involving a participant still needs another decision.
+Actual submission checks the latest turn and reserves the full audience.
+Losing a proposed step retains at most an opportunity and an optional
+listener. The host never commits the attached words as a separate action
+on the player's behalf. A companion moving away from a flank can leave a
+step valid if they remain in clear range, are outside the destination
+corridor and are neither a recent questioner nor the intended respondent.
+
+When another guard moves, a player outside the two-step protection
+radius may still take a step they selected toward the same observed
+traveller. The step must narrow the gap on both menus. A change of job,
+traveller position, threat, or step corridor still invalidates it.
+Speech concerning a handoff continues to require current coverage.
+
 The host can carry a question across a step. An answer needs the original
 question and speaker on the current menu. A fresh check must still place
 the asker within estimated clear range at the chosen volume. The host

@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import math
+import re
 import threading
 
 from domains.tabletop.convoy import ENDED
+from domains.tabletop.dialogue import unobstructed_range
 from kernel.lantern.director import Models, Reader
 from kernel.lantern.game import CAPTAIN, CAST, EAST, INN, QUAY, ROYAL, SITES, identity
 from kernel.lantern.records import Scene
@@ -66,16 +69,78 @@ def near_traveller(scene: Scene, deed: str) -> bool:
     )
 
 
+_ADDRESS = re.compile(
+    r"^\s*((?:princess\s+)?elara|princess|(?:road\s+)?captain)\b\s*[,!:—?]",
+    re.I,
+)
+
+
+def _question(s: Data, scene: Scene, stage: str) -> tuple[str, Data] | None:
+    """Keep incremental direct text grants privately, even while the DM is busy."""
+    stats = s.setdefault("oil", {})
+    queue = stats.setdefault("escort_questions", [])
+    cursor = stats.get("escort_question_cursor", s.get("start", 0))
+    for line in getattr(scene, "lines", ()):
+        if line["id"] <= cursor:
+            continue
+        cursor = line["id"]
+        if line["kind"] != "tabletop.dialogue.speak" or line["name"] not in CAST:
+            continue
+        match = _ADDRESS.match(line["text"])
+        if not match or "?" not in line["text"]:
+            continue
+        role = CAPTAIN if match[1].lower().endswith("captain") else ROYAL
+        if role not in scene.witnesses.get(cursor, ()):
+            continue
+        queue.append(
+            dict(role=role, asker=line["name"], text=line["text"], stage=stage, seq=cursor)
+        )
+    stats["escort_question_cursor"] = cursor
+    while queue:
+        first = queue[0]
+        role = first["role"]
+        npc, asker = scene.players[role], scene.players[first["asker"]]
+        here, there = npc.position, asker.position
+        if (
+            first["stage"] != stage
+            or not npc.ready
+            or not asker.ready
+            or not here.nearby(there, 8)
+            or math.hypot(here.x - there.x, here.y - there.y) > unobstructed_range("NORMAL") / 4
+        ):
+            queue.pop(0)
+            stats["npc_question_invalidated"] = stats.get("npc_question_invalidated", 0) + 1
+            continue
+        if role in scene.recovering:
+            return None
+        # Never put the host's sender identity, event key or positions into the prompt.
+        return f"escort-question-{first['seq']}", dict(
+            name=role,
+            goal=(
+                "Someone asked you a question. Answer in character from what you know, "
+                "or choose PASS with empty text. Do not invent events or speak for others."
+            ),
+            question_for_you=first["text"],
+            heard=scene.heard[role][-6:],
+        )
+    return None
+
+
 def cue(s: Data, scene: Scene) -> tuple[str, Data] | None:
     """Prepare a private NPC prompt. Only the host can commit the eventual line."""
     job = scene.convoy
     if not job:
         raise HostError("The escort contract is unavailable.")
     stage = job.stage
+    question = (
+        _question(s, scene, stage)
+        if stage in ("outbound", "standoff", "crossing", "safe", "withdrawn")
+        else None
+    )
     pos = scene.players[ROYAL].position
     if stage == "crossing" and (pos.x, pos.y) != SITES[EAST]:
         if scene.seconds < job.hold_until or near_traveller(scene, "join"):
-            return None
+            return question
         stage = "separated"
     speeches = {
         "outbound": (
@@ -111,10 +176,10 @@ def cue(s: Data, scene: Scene) -> tuple[str, Data] | None:
         ),
     }
     if stage not in speeches or "escort-" + stage in s["history"]:
-        return None
+        return question
     role, goal = speeches[stage]
     if not scene.players[role].ready or role in scene.recovering:
-        return None
+        return question
     return "escort-" + stage, dict(
         name=role,
         goal=goal,

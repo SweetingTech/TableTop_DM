@@ -1,5 +1,10 @@
 # Changelog
 
+- Hosted escorts distinguish unrelated conversation from a warning, keep
+  personal questions across changes of objective and give interrupted
+  speakers another choice even when they had no named listener. Elara and
+  the captain can respond to questions between planned appearances.
+
 - Hosted escorts can draw on their own bonds, previous replies and witnessed
   help when deciding whether to speak. Independent pairs can consider replies
   concurrently. A remark explicitly addressed to someone else leaves an open

@@ -7,6 +7,7 @@ import re
 from cognition.expedition import travel_choices, travel_context
 from domains.tabletop.convoy import ACTIONS, PREFIX
 from kernel.lantern.attendance import attendance, unsupported_arrival
+from kernel.lantern.exchanges import social_target
 from kernel.lantern.game import CAST
 from kernel.lantern.recall import addressed, orient, remember_crossings
 from kernel.lantern.shipment import conversation
@@ -232,7 +233,16 @@ def advance_topic(ctx: Data, seat: Data, stage: str) -> None:
         previous = seat.get("escort_stage")
         if previous and previous != stage:
             expired = overlap
-            for key in ("pending_replies", "seen_questions", "reports", "defer_discussion"):
+            # The old mission window expires, but an unanswered personal question
+            # is still the same exchange. conversation() checks presence anew.
+            pending = [
+                q
+                for q in seat.pop("pending_replies", [])
+                if "?" in q["text"] and social_target(q, ctx.get("job", {}))
+            ]
+            if pending:
+                seat["pending_replies"] = pending
+            for key in ("seen_questions", "reports", "defer_discussion"):
                 seat.pop(key, None)
             seat["exchange_start"] = list(seat.get("answered", []))
             seat["line_start"] = list(seat.get("recent_lines", []))

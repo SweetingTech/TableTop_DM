@@ -167,9 +167,15 @@ the detour. See the [escort retest](verification/last-lantern/2026-12-23-speech.
    Elara waits for capable volunteers and others coming to meet her to
    gather within two steps. A volunteer can rally, wait, leave or go ahead. A
    straggler cannot waive the need for a nearby escort who rallied.
-   The DM can deliberate while the players act. Once a player sees the
-   change, earlier questions and promises leave their active agenda. The
-   transcript stays available in replay.
+   The DM can deliberate while the players act. A new objective retires
+   earlier directions. A personal question can stay open if the asker
+   remains nearby. A speaker whose step failed can still choose whether
+   to speak from their current position. The transcript stays available
+   in replay.
+   To ask the traveller or captain a question, start the line with
+   “Elara,” or “Captain,” and use a question mark. Full titles work too.
+   Stay close enough to hear a normal reply. They can respond between
+   story beats or decline. The map shows who actually heard a response.
    A hosted character sees which named companions are on their own tile.
    The host can discard a draft that says those companions are still
    missing or asks for terms after passage. The character receives a

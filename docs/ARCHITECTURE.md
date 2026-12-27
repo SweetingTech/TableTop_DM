@@ -39,14 +39,28 @@ window. A continuing journey can narrow a gap of two or more tiles
 only when its next step is already among the observed moves toward
 the traveller. A single step never becomes a standing travel plan.
 
-For hosted road turns the director schedules discussion around likely
-clear companions, including anyone close enough to interrupt an answer.
+For hosted road turns the director can schedule a direct reply around
+just the two participants when both are in clear normal speaking range.
 Group calls, danger, gatherings, interrupted discussions and uncertain
 listeners keep the broader set. While a player reconsiders an interrupted
 remark, other players can keep moving or start a separate conversation
 out of earshot.
 This applies only to drafting. Submission reserves the broadcast audience
 and event-time perception determines who actually heard it.
+
+An escort NPC can consider a question after a scheduled appearance.
+The host consumes incremental, directly witnessed text into a private
+queue in the existing table checkpoint. The same asynchronous DM worker
+handles both kinds of speech. A milestone has priority. The model sees
+the question and its own recent hearing. It may speak or pass. The host
+rechecks the source, current conversation, stage and nearby participants
+before accepting that choice. A failed provider call leaves the question
+open. The source event determines the reply's idempotency key.
+
+If a due escort seat is newly blocked on its own sensory projection,
+the scheduler checks again within 75 ms of entering its wait. A persistent
+backlog returns to the usual 250 ms idle poll bound. Other seats can still
+run, and recovery deadlines are unchanged.
 
 An actor's conversation context uses their own card, including one-sided
 bonds with nearby companions. It can recall their last answer to a nearby
