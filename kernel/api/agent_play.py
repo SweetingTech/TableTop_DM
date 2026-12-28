@@ -432,8 +432,29 @@ class AgentPlay:
                     if any(p.continuing for p in paths.values()):
                         retained = prior.journey
                 scene["destinations"] = [route.present(key) for key, route in paths.items()]
+            continuity = {
+                "character_ref": stable_hash(
+                    [
+                        str(scope.world_id),
+                        str(scope.branch_id),
+                        str(scope.run_id),
+                        str(scope.entity_id),
+                        str(resolved.binding.binding_id),
+                        str(state.owner_actor_id),
+                    ]
+                ),
+                "control_ref": stable_hash(
+                    [
+                        str(scope.run_id),
+                        str(scope.entity_id),
+                        str(state.executor_actor_id),
+                        state.epoch,
+                    ]
+                ),
+            }
             turn = stable_hash(
                 {
+                    **continuity,
                     "scope": scope.model_dump(mode="json"),
                     "controller": state.decision_key,
                     "binding": str(resolved.binding.binding_id),
@@ -447,6 +468,7 @@ class AgentPlay:
                 resolved,
                 {
                     "turn": turn,
+                    **continuity,
                     "speech_references": speech_references,
                     **speech_revision,
                     "scene": scene,

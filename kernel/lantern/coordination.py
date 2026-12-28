@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import re
 
-from cognition.expedition import travel_choices, travel_context
+from cognition.activities import Formation
+from cognition.expedition import PARTY_ACTIONS, travel_choices, travel_context
 from domains.tabletop.convoy import ACTIONS, PREFIX
 from kernel.lantern.attendance import attendance, unsupported_arrival
 from kernel.lantern.conversation_memory import handles, questions
@@ -15,6 +16,55 @@ from kernel.lantern.shipment import conversation
 from kernel.lantern.transport import Data
 
 INTENTIONS = ("stay alongside", "go ahead", "bring people together", "act independently")
+
+
+def formation_option(view: Data, ctx: Data, options: list[str]) -> tuple[Formation, str] | None:
+    """Offer continuing contact only with a unique, observed, live partner on this leg."""
+    job = ctx["job"]
+    guest = job.get("traveller_here")
+    if (
+        not guest
+        or "join" not in job.get("own", ())
+        or ctx["danger"]
+        or job.get("stage") not in ("outbound", "crossing", "returning")
+        or job.get("mustering")
+        or job.get("waiting")
+        or ctx.get("rally")
+        or ctx.get("question_for_you")
+        or ctx.get("discussion")
+        or ctx.get("prior_promise")
+        or ctx.get("available_promise")
+        or ctx.get("recent_return")
+        or ctx.get("personal_destination")
+        or view["scene"].get("physical_wait")
+    ):
+        return None
+    matches = [
+        row
+        for row in view["scene"]["surroundings"]
+        if row.get("name") == job["traveller"] and row["reference"] != "self"
+    ]
+    if len(matches) != 1:
+        return None
+    row = matches[0]
+    identity = view.get("speech_references", {}).get(row["reference"])
+    origin = ctx["position"]
+    pos = row.get("position") or {}
+    if (
+        not identity
+        or row.get("landmark")
+        or row.get("status") not in (None, "ACTIVE")
+        or (row.get("health") is not None and row["health"] <= 0)
+        or pos.get("area") != origin["area"]
+        or pos.get("z", 0) != origin.get("z", 0)
+        or any(pos.get(k) != guest[k] for k in ("x", "y"))
+    ):
+        return None
+    formation = Formation(
+        identity, origin["area"], origin.get("z", 0), job["stage"], view.get("speech_revision")
+    )
+    step = formation.next_step((origin["x"], origin["y"]), (guest["x"], guest["y"]), options)
+    return (formation, step) if step else None
 
 
 def remember_intention(seat: Data, ctx: Data) -> None:
@@ -29,10 +79,13 @@ def remember_intention(seat: Data, ctx: Data) -> None:
 
 def company_in_reach(ctx: Data, traveller: Data) -> list[str]:
     """Presence near the visible traveller, without assigning anyone a role."""
+    names = [row["name"] for row in ctx["nearby"]]
     return sorted(
         row["name"]
         for row in ctx["nearby"]
         if row["name"] in CAST
+        and names.count(row["name"]) == 1
+        and not row.get("unavailable")
         and row["position"].get("z", 0) == ctx["position"].get("z", 0)
         and sum(abs(row["position"][k] - traveller[k]) for k in ("x", "y")) <= 2
     )
@@ -57,6 +110,10 @@ def responsibility(ctx: Data, seat: Data, closing: bool) -> None:
             and work["completed"]
             in {
                 "Joined the escort.",
+                "Took a protective position beside the traveller.",
+                "Prepared to assist another escort.",
+                "Asked the traveller to wait for the others.",
+                "Scouted an armed roadblock at the crossing.",
                 "Regrouped with the traveller for the last leg.",
             }
         ):
@@ -296,7 +353,9 @@ def escort_plan(
     options = [
         action
         for action in travel_choices(view)
-        if action.startswith((PREFIX, "GO ", "MOVE ", "Try to mend", "Take a defensive"))
+        if action.startswith(
+            (PREFIX, "GO ", "MOVE ", "Try to mend", "Take a defensive", *PARTY_ACTIONS)
+        )
     ]
     if (
         seat.get("act_next")

@@ -243,6 +243,17 @@ def test_one_controller_with_multiple_bodies_does_not_share_physical_knowledge()
     assert second_system_body not in observed_entities
 
 
+@pytest.mark.parametrize("acuity,expected", [(1.0, "DIRECT"), (0.5, "PARTIAL")])
+def test_adjacent_whisper_respects_hearing_acuity(acuity, expected):
+    fixture = _world()
+    profile = fixture["state"].projections["tabletop.sensory_profiles"][str(fixture["listener"])]
+    profile["hearing_acuity"] = acuity
+    receipt = _speak(fixture, "whisper", volume="WHISPER")
+    grant = next(p for p in receipt.perceptions if p.observer_entity_id == fixture["listener"])
+    assert grant.outcome == expected
+    assert ("text" in grant.allowed_payload_fields) == (expected == "DIRECT")
+
+
 def test_partial_voice_stays_indistinct_after_approach_and_legacy_read():
     from cognition.context import validated_observations
     from cognition.perception import PerceptionEngine

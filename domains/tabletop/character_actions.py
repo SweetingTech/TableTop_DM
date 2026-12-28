@@ -6,6 +6,7 @@ from cognition.activities import ActivityWindow
 from cognition.choice_state import SPEECH, VOLUMES, ChoiceFrame, choice_frame
 from cognition.engine import DecisionAction
 from cognition.goal_motivation import LEVEL, MOTIVE_TRAITS
+from cognition.journeys import routes
 from cognition.models import Observation
 from cognition.story_choices import departure_distance, departure_name, route_action_name
 from domains.tabletop.campaign.story import CHOOSE, ChooseRoute, StoryOffer
@@ -14,8 +15,8 @@ from domains.tabletop.combat import command_definition as attack_definition
 from domains.tabletop.dialogue import SpeechRequest
 from domains.tabletop.economy import contact
 from domains.tabletop.magic.tactical import InvokeRequest
-from domains.tabletop.parties import CreateParty, InviteMember, RespondToInvitation
-from domains.tabletop.party_coordination import FollowPlan
+from domains.tabletop.parties import CreateParty, InviteMember, PartyWaypoint, RespondToInvitation
+from domains.tabletop.party_coordination import FollowPlan, PlanParty
 from domains.tabletop.quests.contracts import QUESTS, QuestReference
 from domains.tabletop.rules import DEFAULT_SPELLS
 from domains.tabletop.spatial import MoveRequest, command_definition
@@ -28,7 +29,7 @@ from kernel.contracts import Actor, BranchKind
 from kernel.state import BranchState
 from persona.models import CompiledPersona
 
-ACTION_CATALOG_VERSION = "tabletop-character-actions-1.9.0"
+ACTION_CATALOG_VERSION = "tabletop-character-actions-1.10.0"
 _DIRECTIONS = (("north", 0, -1), ("east", 1, 0), ("south", 0, 1), ("west", -1, 0))
 
 
@@ -166,6 +167,46 @@ def _quest_actions(scene: PerceivedScene, state: BranchState) -> tuple[DecisionA
     return tuple(result)
 
 
+def _party_choices(
+    scene: PerceivedScene, actions: tuple[DecisionAction, ...]
+) -> tuple[DecisionAction, ...]:
+    """Plans use visible landmarks. Only a member's own decision changes their consent."""
+    extra: list[DecisionAction] = []
+    member = scene.observer_entity_id
+    for number, party in enumerate(scene.parties, 1):
+        if member not in party.member_ids:
+            continue
+        if party.plan_event_id and party.waypoint and member in party.following_member_ids:
+            extra.append(
+                DecisionAction(
+                    action=f"Stop following party plan {number}",
+                    command_type="tabletop.party.follow",
+                    parameters=FollowPlan(
+                        party_id=party.party_id, plan_event_id=party.plan_event_id, follow=False
+                    ).model_dump(mode="json"),
+                )
+            )
+        if party.leader_id != member:
+            continue
+        for key, route in routes(scene, actions, None).items():
+            if not route.steps:
+                continue
+            goal = route.journey
+            point = PartyWaypoint.model_validate(goal.target.model_dump())
+            if point == party.waypoint or len(goal.name) > 120:
+                continue
+            extra.append(
+                DecisionAction(
+                    action=f"Set party plan {number} to {goal.name} ({key})",
+                    command_type="tabletop.party.plan",
+                    parameters=PlanParty(
+                        party_id=party.party_id, goal=f"Regroup at {goal.name}.", waypoint=point
+                    ).model_dump(mode="json"),
+                )
+            )
+    return tuple(extra)
+
+
 def peer_actions(
     scene: PerceivedScene, actions: tuple[DecisionAction, ...], *, state: BranchState | None = None
 ) -> tuple[DecisionAction, ...]:
@@ -204,6 +245,8 @@ def peer_actions(
     ]
     if busy:
         return tuple(a for a in actions if company and a.command_type == "tabletop.dialogue.speak")
+    if origin and scene.parties:
+        actions += _party_choices(scene, actions)
     if origin and company:
         nearby = sorted(
             (

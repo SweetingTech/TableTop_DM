@@ -1,5 +1,6 @@
 """An untrusted model can propose only terms for the current volunteer."""
 
+from threading import Barrier
 from uuid import UUID
 
 import pytest
@@ -47,6 +48,36 @@ def table(monkeypatch, tmp_path):
         return player.get(path + "/scene", query_string={"run_id": run}).get_json()["last_check"]
 
     return game, worker, sim, world, personal
+
+
+@pytest.mark.parametrize("shared", [True, False])
+def test_distinct_requests_overlap_but_a_shared_target_serializes(table, shared):
+    from domains.tabletop.checks import ATTEMPT
+
+    game, worker, sim, world, _ = table
+    _, admin, _, _, _, run, other, base = game
+    propose(game, ask_dm=True, **({"target_id": other} if shared else {}))
+    assert (
+        command(
+            admin,
+            base,
+            {"entity_id": other},
+            ATTEMPT,
+            dict(goal="Read the sign", method="Inspect the letters", ask_dm=True),
+            "second",
+        ).status_code
+        == 200
+    )
+    barrier = Barrier(2, timeout=3)
+    judge = Judge(dict(mode="AUTOMATIC"), None if shared else barrier.wait)
+    assert worker.visit(sim, world, judge) == (1 if shared else 2)
+    if shared:
+        assert worker.visit(sim, world, judge) == 1
+    assert len(judge.calls) == 2 and not barrier.broken
+    assert worker.visit(sim, world, judge) == 0
+    assert (
+        latest(sim.states.get(UUID(base["branch_id"])), UUID(run), UUID(other)).outcome != "PENDING"
+    )
 
 
 def test_ai_contest_has_only_own_roll_and_is_not_executed_twice(table):

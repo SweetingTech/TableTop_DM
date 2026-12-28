@@ -9,8 +9,10 @@ from kernel.api.lantern import read_private, write_private
 from kernel.lantern import company
 from kernel.lantern.conversation_memory import pending_question, settle_question
 from kernel.lantern.exchanges import independent_exchange
+from kernel.lantern.memory import bind
 from tests.unit.kernel.test_lantern_independent_exchanges import together
 from tests.unit.kernel.test_lantern_memory import SOUTH, road, seat, think
+from tests.unit.kernel.test_lantern_road_dialogue import travelling
 
 pytestmark = pytest.mark.unit
 
@@ -21,6 +23,80 @@ def test_suspension_precedes_voice_and_body_availability():
     assert not ActivityWindow(True, True).eligible(voice_work=False)
     assert ActivityWindow(True, True).eligible(voice_work=True)
     assert ActivityWindow(True, False).eligible(voice_work=False)
+
+
+def test_a_fallen_or_ambiguous_companion_cannot_confirm_a_handoff():
+    view = together()
+    pos = company.travel_context(view)["position"]
+    companions = view["scene"]["surroundings"]
+    companions[:] = [row for row in companions if row["reference"] == "self"]
+    other = dict(name="Torren", reference="smith", position=pos, health=0)
+    companions.append(other)
+    assert not company.company_in_reach(company.travel_context(view), pos)
+    other["health"] = 5
+    assert company.company_in_reach(company.travel_context(view), pos) == ["Torren"]
+    companions.append(dict(other, reference="someone-else"))
+    assert not company.company_in_reach(company.travel_context(view), pos)
+
+
+def test_new_controller_keeps_experience_but_never_inherits_an_automatic_action(tmp_path):
+    view = dict(together(), control_ref="first", character_ref="original")
+    state = dict(id="test", seats=dict(Lark=dict(entity="body")), scope=dict(branch_id="root"))
+    bind(state, "Lark", view)
+    state["seats"]["Lark"].update(
+        long_term=dict(places=["Inn"]),
+        working=dict(formation={"leg": "outbound"}, trip={"name": "Inn"}),
+        pending_replies=[{"speaker": "Torren", "text": "Back home?"}],
+        travelling=True,
+        follow_up={"action": "GO quay"},
+    )
+    path = tmp_path / "checkpoint.json"
+    write_private(path, state)
+    state = read_private(path)
+    player = state["seats"]["Lark"]
+    bind(state, "Lark", view)
+    assert player["travelling"] and player["working"]["formation"]
+    changed = dict(view, control_ref="second")
+    bind(state, "Lark", changed)
+    assert player["long_term"]["places"] and player["pending_replies"]
+    assert player["working"] == {"trip": {"name": "Inn"}}
+    assert "travelling" not in player and "follow_up" not in player
+    assert company.review_choice(view, changed, "GO quay") == (None, "control")
+    bind(state, "Lark", dict(changed, character_ref="another"))
+    assert not {"pending_replies", "working", "long_term"} & player.keys()
+
+
+def test_only_selected_formation_continues_then_returns_control(monkeypatch):
+    def observe(y, guest, ref="same"):
+        v = travelling(y, guest)
+        v["speech_references"] = {"guest": ref}
+        v["scene"]["surroundings"].append(
+            dict(name="Elara", reference="guest", position=dict(area="road", x=5, y=guest))
+        )
+        return v
+
+    player = seat()
+    player.update(escort_stage="outbound", exchanges=["outbound"])
+
+    def elect(s, who, ctx, opts, *args):
+        assert "KEEP PACE" in opts and "WAIT" in opts
+        return "KEEP PACE", ""
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        gate = company.WalkingTable(pool)
+        counts, ops = think(monkeypatch, player, observe(-3, 0), elect, gate=gate)
+        assert counts["formation_accepted"] == 1 and ops[0]["action"] == SOUTH
+        counts, ops = think(
+            monkeypatch, player, observe(-2, 1), Mock(side_effect=AssertionError), gate=gate
+        )
+        assert counts["formation_continued"] == 1 and ops[0]["action"] == SOUTH
+        for changed in [observe(-1, 1, "another"), observe(-1, 0), observe(-1, 2)]:
+            if changed["scene"]["escort"]["traveller_here"]["y"] == 2:
+                changed["speech_revision"] = "warning"
+            counts, ops = think(
+                monkeypatch, deepcopy(player), changed, Mock(return_value=("WAIT", "")), gate=gate
+            )
+            assert counts.get("formation_rechecks") and not ops
 
 
 def test_question_resumes_only_for_same_listener_across_restart(tmp_path):

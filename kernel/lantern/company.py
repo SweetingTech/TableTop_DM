@@ -9,7 +9,7 @@ from collections.abc import Callable, Iterator
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from contextlib import ExitStack, contextmanager
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 from cognition.activities import ActivityWindow
 from cognition.expedition import after_rejection, continuing, travel_choices, travel_context
@@ -27,6 +27,7 @@ from kernel.lantern.conversation_memory import settle_question
 from kernel.lantern.coordination import (
     company_in_reach,
     escort_plan,
+    formation_option,
     obsolete_draft,
     remember_intention,
     share,
@@ -37,6 +38,7 @@ from kernel.lantern.director import (
     check_host,
     choose,
     direct,
+    explore_request,
     refresh,
     renew,
     seat_access,
@@ -491,6 +493,8 @@ def review_choice(
     reply_to: str | None = None,
 ) -> tuple[str | None, str]:
     """Classify the first changed dependency. Never reuse an old turn token."""
+    if any(old.get(k) != now.get(k) for k in ("character_ref", "control_ref")):
+        return None, "control"
     if choice == "say" and reply_to and not clear_companion(now, reply_to, voice):
         return None, "range"
     if old["turn"] == now["turn"]:
@@ -1182,6 +1186,45 @@ class CueWorker:
         self.job: Job | None = None
         self.asker: str | None = None
 
+    def explore(
+        self,
+        s: Data,
+        scene: Scene,
+        api: Table,
+        read: Reader,
+        models: Models,
+        save: Callable[[], None],
+        stop: threading.Event,
+    ) -> None:
+        """An optional lead uses the spare worker. Only the host can journal or publish it."""
+        if stop.is_set():
+            return
+        if self.pending is not None:
+            if not self.pending.done():
+                return
+            result = self.pending.result()
+            self.pending = None
+            receive(s, "DM", result)
+            direct(s, scene, api, read, models, save, stop, prepared=(self.context, result.choice))
+            return
+        if s.get("pending_cue") or s["models"]["DM"] == "rules":
+            direct(s, scene, api, read, models, save, stop)
+            return
+        if request := explore_request(s, scene):
+            self.context = request
+            brief = request["brief"]
+            offers = list(brief["new_leads"])
+            self.pending = self.pool.submit(
+                decide,
+                private_state(s),
+                "DM",
+                {},
+                deepcopy(brief),
+                [*offers, "say", "WAIT"],
+                (next(iter(offers), "WAIT"), ""),
+                models,
+            )
+
     def escort(
         self,
         s: Data,
@@ -1757,7 +1800,7 @@ def company_turn(
     view = observe(s, api, name)
     if stop.is_set():
         return Result(s, 0)
-    bind(s, name)
+    bind(s, name, view)
     road = (
         interactions
         if s.get("phase") == "Escort" and isinstance(interactions, WalkingTable)
@@ -1823,6 +1866,24 @@ def company_turn(
     if "available_promise" in ctx:
         # An outstanding commitment always gets a full decision menu.
         ctx.pop("discussion", None)
+    formation = (
+        formation_option(view, ctx, opts)
+        if road and not closing and not blocked and not follow and not seat.get("follow_up")
+        else None
+    )
+    prior_formation = seat.get("working", {}).get("formation")
+    in_formation = bool(
+        formation and prior_formation == asdict(formation[0]) and not seat.get("revisit_exchange")
+    )
+    if prior_formation and not in_formation and not voice_only:
+        seat["working"].pop("formation", None)
+        oil["formation_rechecks"] = 1
+    if formation:
+        opts.append("KEEP PACE")
+        ctx["goal"] += (
+            " KEEP PACE follows the visible traveller one legal step at a time until"
+            " alongside, interrupted or faced with a fork. Other choices remain yours."
+        )
     trip = continuing(view)
     if escort and trip and (goal := seat.get("working", {}).get("trip")):
         # A continuing flag is not consent to another place. Keys may rotate
@@ -1970,7 +2031,11 @@ def company_turn(
     # Bound speculative speech, not movement. Dedicated exchanges and
     # reoffers have priority. Distant groups do not compete for a slot.
     audience: set[str] = set()
-    if (remark or not (follow or walking)) and "say" in opts and s["models"][name] != "rules":
+    if (
+        (remark or not (follow or walking or in_formation))
+        and "say" in opts
+        and s["models"][name] != "rules"
+    ):
         if ctx.get("discussion") and seat.pop("defer_discussion", False) and not closing:
             # A slow speaker cannot monopolize another player's actions.
             # Keep pending questions, but offer ordinary actions on this turn.
@@ -2050,6 +2115,8 @@ def company_turn(
             decided_at = time.monotonic()
         elif follow:
             action, words = follow, ""
+        elif in_formation and formation:
+            action, words = "KEEP PACE", ""
         elif walking and trip:
             action, words = trip, ""
         elif opts == ["WAIT"]:
@@ -2227,6 +2294,9 @@ def company_turn(
             oil["speech_passed"] = oil.get("speech_passed", 0) + 1
             finish_exchange(seat, ctx)
             return Result(s, 0.05, reflected=closing)
+        keeping_pace = action == "KEEP PACE" and formation is not None
+        if keeping_pace and formation:
+            action, words = formation[1], ""
         if action == "END TRIP":
             seat["working"].pop("heading_check", None)
             seat["working"].pop("unconfirmed_trip", None)
@@ -2362,6 +2432,8 @@ def company_turn(
                     active_trip = False
                     ctx.pop("step_line")
         if not accepted:
+            if keeping_pace:
+                seat["working"].pop("formation", None)
             if paired:
                 oil["step_speech_refused"] = 1
             if road and ctx.get("step_line") and not stop.is_set():
@@ -2402,6 +2474,12 @@ def company_turn(
         # receipt. Never checkpoint an observation or a runnable draft.
         view = s.pop("_accepted_view", view)
         action = s.pop("_accepted_action", action)
+        if keeping_pace and formation:
+            seat["working"]["formation"] = asdict(formation[0])
+            oil["formation_continued" if in_formation else "formation_accepted"] = 1
+            seat["escort_intention"] = "stay alongside"
+        elif action != "say":
+            seat.get("working", {}).pop("formation", None)
         if attention:
             attention.observe_road(view, seat)
         if road and oil.get("listen_requested"):
@@ -2729,7 +2807,7 @@ def schedule(
                         s["status"] += " · Supper and closing conversation"
                 else:
                     paid = False
-                    direct(s, scene, api, read, models, save, stop)
+                    cues_worker.explore(s, scene, api, read, models, save, stop)
                     s["status"] = "Exploring the harbor together."
                 next_wake = None
                 # A seat's due time can pass while its own observations are

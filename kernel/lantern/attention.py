@@ -83,7 +83,7 @@ class Attention:
         self.check_listener = False
 
     def bind(self, seat: Data) -> bool:
-        owner = tuple(seat["mind_owner"])
+        owner = (*seat["mind_owner"], seat.get("character_ref"), seat.get("control_ref"))
         changed = bool(self.owner and owner != self.owner)
         if changed:
             self.pending.clear()

@@ -1,8 +1,10 @@
-"""Resolve one opt-in player attempt. This path never accepts arbitrary operator steps."""
+"""Deliberate on independent requests concurrently. Reauthorize every ruling separately."""
 
 from __future__ import annotations
 
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal
 from uuid import UUID
@@ -151,6 +153,15 @@ class Decision(BaseModel):
         )
 
 
+@dataclass(frozen=True)
+class PendingRuling:
+    run: RunRecord
+    row: Record
+    query: ReferenceQuery
+    request: AdjudicationInput
+    failures: int
+
+
 class LiveAdjudicator:
     def __init__(self, tools: CampaignOperatorTools, library: ReferenceLibrary | None) -> None:
         self.tools = tools
@@ -187,6 +198,8 @@ class LiveAdjudicator:
             if key[0] != world or key[1] in pending
         }
         cursor = self.last.get(world)
+        occupied: set[UUID] = set()
+        batch: list[PendingRuling] = []
         for row in sorted(
             rows, key=lambda r: (cursor is not None and r.attempt_id <= cursor, r.attempt_id)
         ):
@@ -201,15 +214,23 @@ class LiveAdjudicator:
             failures, next_try = self.failures.get(key, (0, 0.0))
             if failures >= 3 or time.monotonic() < next_try:
                 continue
+            involved = {who for who in (row.participant_id, row.target_id, row.helper_id) if who}
+            if occupied & involved:
+                continue
             try:
                 facts = ruling_facts(state, row)
             except (KernelError, ValueError):
+                continue
+            # Active initiative is ordered. Never let a second decision
+            # advance that encounter while an adjudication is outstanding.
+            in_combat = facts.get("encounter") not in (None, "None")
+            if in_combat and batch:
                 continue
             self.last[world] = row.attempt_id
             query = ReferenceQuery(query=f"{row.goal} {row.method}", limit=2)
             try:
                 if not self.current(scope, run, row, stable_hash(facts)):
-                    return 0
+                    continue
                 hits = self.library.search(world, scope.actor_id, query) if self.library else ()
                 request = AdjudicationInput(
                     instruction="Resolve the attempt",
@@ -223,31 +244,51 @@ class LiveAdjudicator:
                 # Count every dispatch, including a reply discarded after movement or a
                 # library change. Otherwise a busy scene could trigger endless paid retries.
                 self.failures[key] = (failures + 1, 0.0)
-                raw = provider.complete(request)
-                ruling = Decision.model_validate(raw).ruling(row, request, provider.model_version)
-                assert ruling.source is not None
-                if not self.current(scope, run, row, ruling.source.scene_hash):
-                    return 0
-                if self.library and hits != self.library.search(world, scope.actor_id, query):
-                    return 0
-                receipt = self.tools.execute(
-                    scope,
-                    RESOLVE,
-                    ToolInvocation(
-                        run_id=row.run_id,
-                        parameters=ruling.model_dump(mode="json"),
-                        idempotency_key=f"adjudicate:{row.attempt_id}",
-                    ),
-                )
-                if receipt.status != "DONE":
-                    return 0
+                batch.append(PendingRuling(run, row, query, request, failures))
+                occupied.update(involved)
+                if in_combat or len(batch) == 2:
+                    break
             except Exception:  # noqa: BLE001 - isolate private retrieval, inference and commit errors
                 # Never guess a verdict or disclose provider errors. Leave manual rulings available.
                 self.failures[key] = (
                     failures + 1,
                     time.monotonic() + 15 * (failures + 1),
                 )
-                return 0
-            self.failures.pop(key, None)
-            return 1
-        return 0
+        if not batch:
+            return 0
+        # Only inference leaves this thread. Database authorities and receipts
+        # stay on the worker. A fast result can finish while a slow one thinks.
+        committed = 0
+        with ThreadPoolExecutor(max_workers=len(batch), thread_name_prefix="dm-ruling") as pool:
+            requests = {pool.submit(provider.complete, item.request): item for item in batch}
+            for future in as_completed(requests):
+                item = requests[future]
+                row = item.row
+                key = (world, row.attempt_id)
+                try:
+                    ruling = Decision.model_validate(future.result()).ruling(
+                        row, item.request, provider.model_version
+                    )
+                    assert ruling.source is not None
+                    if not self.current(scope, item.run, row, ruling.source.scene_hash):
+                        continue
+                    if self.library and item.request.references != self.library.search(
+                        world, scope.actor_id, item.query
+                    ):
+                        continue
+                    receipt = self.tools.execute(
+                        scope,
+                        RESOLVE,
+                        ToolInvocation(
+                            run_id=row.run_id,
+                            parameters=ruling.model_dump(mode="json"),
+                            idempotency_key=f"adjudicate:{row.attempt_id}",
+                        ),
+                    )
+                    if receipt.status == "DONE":
+                        self.failures.pop(key, None)
+                        committed += 1
+                except Exception:  # noqa: BLE001 - private details stay out of diagnostics
+                    count = item.failures + 1
+                    self.failures[key] = count, time.monotonic() + 15 * count
+        return committed

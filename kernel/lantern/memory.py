@@ -18,6 +18,7 @@ def retire(seat: Data) -> None:
         "travelling",
         "trip_revision",
         "trip_echo",
+        "control_ref",
         "departure",
         "rally_check",
         "confirmed_exit",
@@ -58,7 +59,7 @@ def retire(seat: Data) -> None:
         seat.pop(key, None)
 
 
-def bind(s: Data, name: str) -> None:
+def bind(s: Data, name: str, view: Data | None = None) -> None:
     """A saved identity is local to its table, body and lineage, independent of model."""
     seat = s["seats"][name]
     scope = s.get("scope", {})
@@ -68,11 +69,42 @@ def bind(s: Data, name: str) -> None:
         seat.get("entity"),
         *(scope.get(k) for k in ("world_id", "branch_id", "run_id")),
     ]
-    if "mind_owner" in seat and seat["mind_owner"] != owner:
+    character = (view or {}).get("character_ref")
+    if "mind_owner" in seat and (
+        seat["mind_owner"] != owner
+        or (character and seat.get("character_ref", character) != character)
+    ):
         retire(seat)
-        for key in ("long_term", "promise_history", "promise_serial", "visited", "at"):
+        for key in (
+            "long_term",
+            "promise_history",
+            "promise_serial",
+            "visited",
+            "at",
+            "character_ref",
+        ):
             seat.pop(key, None)
     seat["mind_owner"] = owner
+    if character:
+        seat["character_ref"] = character
+    if control := (view or {}).get("control_ref"):
+        # A returning character knows the trip and the conversation. The new
+        # controller has to choose whether to act on any of those memories.
+        if seat.get("control_ref") != control:
+            for field in (
+                "travelling",
+                "trip_revision",
+                "trip_echo",
+                "follow_up",
+                "reviewing",
+                "confirmed_exit",
+                "act_next",
+                "blocked",
+                "walking_topic",
+            ):
+                seat.pop(field, None)
+            seat.get("working", {}).pop("formation", None)
+        seat["control_ref"] = control
 
 
 def _place(pos: Data, row: Data) -> Data:

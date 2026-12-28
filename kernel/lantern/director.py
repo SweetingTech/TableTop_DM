@@ -565,7 +565,7 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-47"
+        prompt="lantern-48"
         if "likely_clear_at" in context
         else "lantern-45"
         if context.get("dual_action") or context.get("private_thought")
@@ -588,7 +588,7 @@ def choose(
         else "lantern-25"
         if context.get("possible_next_actions")
         else "lantern-26",
-        policy="escort-30"
+        policy="escort-31"
         if "likely_clear_at" in context
         else "escort-14"
         if context.get("discussion") == "walking" or context.get("job", {}).get("traveller")
@@ -604,6 +604,31 @@ def validate(scene: Scene) -> None:
         raise HostError("The game, session or world clock is paused or closed.")
 
 
+def explore_request(s: Data, scene: Scene) -> Data | None:
+    """Only the brief goes to inference. The host retains the evidence for rechecking it."""
+    last = s.get("direction", {})
+    reason = pacing(s, scene)
+    if not reason or s.get("pending_cue"):
+        return None
+    name = speaker(scene, last.get("speaker", ""))
+    if not name:
+        return None
+    source = scene.players[name]
+    leads = possibilities(scene)
+    return dict(
+        brief=brief(scene, name, reason, leads, last),
+        speaker=source,
+        nearby=tuple(
+            scene.players[n].entity
+            for n in CAST
+            if source.position.nearby(scene.players[n].position, 16)
+        ),
+        quests=dict(scene.quests),
+        challenge=scene.challenge,
+        scope=dict(s.get("scope", {})),
+    )
+
+
 def direct(
     s: Data,
     scene: Scene,
@@ -612,19 +637,28 @@ def direct(
     models: Models,
     save: Callable[[], None],
     stop: threading.Event,
+    *,
+    prepared: tuple[Data, tuple[str, str] | None] | None = None,
 ) -> None:
-    """One DM decision at a time. Never consume the next player's turn."""
+    """Commit only a current DM suggestion. A journaled cue already has its exact parameters."""
     last = s.get("direction", {})
-    reason = pacing(s, scene)
-    if reason and not s.get("pending_cue"):
-        name = speaker(scene, last.get("speaker", ""))
-        if not name:
+    request = explore_request(s, scene)
+    if request:
+        if prepared and prepared[0] != request:
             return
+        context = request["brief"]
+        name, reason = context["name"], context["pacing"]
         leads = possibilities(scene)
-        context = brief(scene, name, reason, leads, last)
         default = next(iter(leads), "WAIT")
         try:
-            choice, words = choose(s, "DM", context, [*leads, "say", "WAIT"], (default, ""), models)
+            if prepared:
+                if prepared[1] is None:
+                    raise Pending()
+                choice, words = prepared[1]
+            else:
+                choice, words = choose(
+                    s, "DM", context, [*leads, "say", "WAIT"], (default, ""), models
+                )
         except (Pending, ValueError, TimeoutError):
             s["errors"].setdefault("DM", "The director will reconsider after the next round.")
             s["direction"] = {**last, "turn": s["turn"]}
@@ -633,7 +667,7 @@ def direct(
             raise Pending()
         now = read()
         validate(now)
-        if now.quests != scene.quests or now.high != scene.high or not now.players[name].ready:
+        if now.high != scene.high or explore_request(s, now) != request:
             return
         lines = last.get("lines", {})
         info = dict(
@@ -912,7 +946,7 @@ def turn(
     card = view["scene"]["identity"]
     if card["name"] != name:
         raise HostError("The bound character changed.")
-    bind(s, name)
+    bind(s, name, view)
     # An unconfirmed move may already have landed. Never replay it. Give the
     # next observation at that same origin one chance to try another step.
     blocked = seat.pop("blocked", None)

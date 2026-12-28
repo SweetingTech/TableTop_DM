@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cognition.expedition import travel_choices, travel_context
+from cognition.expedition import PARTY_ACTIONS, travel_choices, travel_context
 from domains.tabletop.shipment import LABELS
 from kernel.lantern.conversation_memory import pending_question
 from kernel.lantern.game import CAST, EAST, FOE, INN, SITES
@@ -138,10 +138,7 @@ def plan(
                 "MOVE ",
                 "GO ",
                 "Shipment · ",
-                "Form a travelling",
-                "Invite nearby",
-                "Accept party",
-                "Decline party",
+                *PARTY_ACTIONS,
                 "Try to mend",
                 "Take a defensive",
             )

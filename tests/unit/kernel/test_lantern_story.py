@@ -1,6 +1,7 @@
 """Unattended play, including stale observations and interrupted DM turns."""
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 from unittest.mock import Mock
 from uuid import uuid4
@@ -10,6 +11,7 @@ import pytest
 from cognition.outing import Site, Traveller
 from domains.tabletop.quests.contracts import ConfigureQuest
 from kernel.api.lantern import Host
+from kernel.lantern.company import CueWorker
 from kernel.lantern.director import alternate, choose, direct, run, step, turn
 from kernel.lantern.game import CAST, FOE, fresh, identity
 from kernel.lantern.records import Scene
@@ -106,6 +108,48 @@ def test_quiet_or_invalidated_decision_cannot_mutate_world(play, monkeypatch, mo
     else:
         direct(s, scene, api, lambda: newer, Mock(), Mock(), stop)
     api.command.assert_not_called()
+
+
+@pytest.mark.parametrize("change", ["elsewhere", "heard", "contact", "purse", "scope", "stop"])
+def test_slow_exploration_preserves_player_work_and_rechecks_evidence(play, monkeypatch, change):
+    s, scene, api = play
+    s["models"]["DM"] = "remote"
+    entered, release, stop = Event(), Event(), Event()
+
+    def slow(local, role, context, *args):
+        assert role == "DM" and "nearby" not in context
+        entered.set()
+        assert release.wait(4)
+        return "signal", ""
+
+    monkeypatch.setattr("kernel.lantern.company.choose", slow)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        worker = CueWorker(pool)
+        args = (s, scene, api, lambda: scene, Mock(), Mock(), stop)
+        try:
+            worker.explore(*args)
+            assert entered.wait(2)
+            original = worker.pending
+            worker.explore(*args)
+            assert original is worker.pending and not original.done()
+            assert pool.submit(lambda: "player").result(timeout=2) == "player"
+            api.command.assert_not_called()
+            scene.previous += 1
+            if change == "heard":
+                scene.heard["Mira"].append("Can you help?")
+            elif change == "contact":
+                scene.players["Nera"] = Traveller(uuid4(), "Nera", Site("port", 80, 0), 9)
+            elif change == "purse":
+                scene.purse = 0
+            elif change == "scope":
+                s["scope"] = {"branch_id": str(uuid4())}
+            elif change == "stop":
+                stop.set()
+        finally:
+            release.set()
+        original.result(timeout=2)
+        worker.explore(*args)
+    assert api.command.call_count == (2 if change == "elsewhere" else 0)
 
 
 def test_mid_cue_restart_reuses_offer_and_exact_speech(play):

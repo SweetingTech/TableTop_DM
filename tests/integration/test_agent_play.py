@@ -227,6 +227,18 @@ def test_independent_journeys_resume_after_restart(
             if index == 2:
                 assert {r["name"] for r in routes if r["here"]} == {name}
                 continue
+            if index == 1:
+                line = normal_speech(menu, f"I am on the way to the {name}.")
+                assert "destination" not in line
+                said = call(client, token, line)
+                client = create_app(artifact_root=tmp_path).test_client()
+                assert call(client, token, line) == said
+                projector.run_once(limit=1000)
+                time.sleep(1.05)
+                menu = call(client, token, {"op": "observe"})
+                assert {r["name"] for r in menu["scene"]["destinations"] if r["continuing"]} == {
+                    name
+                }
             step = travel_choice(menu, name)
             receipt = call(client, token, step)
             client = create_app(artifact_root=tmp_path).test_client()
@@ -290,6 +302,13 @@ def test_peer_conversation_survives_restart_and_retry(
     assert call(client, listener, observe)["speech_revision"] == revision
     witness_revision = call(restarted, witness, observe)["speech_revision"]
     assert witness_revision != revision
+    keys = other_menu["hearing_window"]
+    assert keys and keys == call(client, listener, observe)["hearing_window"]
+    assert "hearing_window" not in other_menu["scene"]
+    assert (
+        keys[0]["occurrence"]
+        != call(restarted, witness, observe)["hearing_window"][0]["occurrence"]
+    )
     heard = other_menu["scene"]["heard_speech"]
     assert [(row["speaker"], row["text"]) for row in heard] == [(card["name"], question["text"])]
     reply = normal_speech(other_menu, "She is over by the hearth.")

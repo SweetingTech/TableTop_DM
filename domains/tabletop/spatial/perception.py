@@ -151,6 +151,17 @@ class GridSpatialPerceptionResolver:
                 confidence, sound_reasons = self._sound_confidence(
                     origin, observer, emission, zones, portals, occluders
                 )
+                if (
+                    confidence > 0
+                    and proposal.command_type == "tabletop.dialogue.speak"
+                    and proposal.parameters.get("volume") == "WHISPER"
+                    and origin.zone_id == observer.zone_id
+                    and origin.z == observer.z
+                    and not zones.get(str(observer.zone_id), zones["world"]).ambient_noise
+                ):
+                    # A quiet whisper reaches at most one adjacent tile. Preserve
+                    # intelligibility there, before applying the listener's acuity.
+                    confidence = 0.75 + 0.25 * confidence
                 confidence = self._adjusted_confidence(confidence, profile, "hearing_acuity")
                 if confidence > 0:
                     perceived.append(SensoryModality.SOUND)

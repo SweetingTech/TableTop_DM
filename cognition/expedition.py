@@ -10,6 +10,15 @@ from domains.tabletop.spatial import MoveResult
 
 Menu = dict[str, Any]
 MOVE = "Try to take one step "
+PARTY_ACTIONS = (
+    "Form a travelling party",
+    "Invite nearby traveller",
+    "Accept party invitation",
+    "Decline party invitation",
+    "Set party plan ",
+    "Agree to follow party plan ",
+    "Stop following party plan ",
+)
 
 
 def travel_choices(view: Menu) -> dict[str, str]:
@@ -30,10 +39,7 @@ def travel_choices(view: Menu) -> dict[str, str]:
                 "Take a defensive guard",
                 "Try an arcane bolt",
                 "Try to mend",
-                "Form a travelling party",
-                "Invite nearby traveller",
-                "Accept party invitation",
-                "Decline party invitation",
+                *PARTY_ACTIONS,
                 "Accept quest ",
                 "Claim quest ",
                 "Shipment · ",
@@ -76,7 +82,17 @@ def travel_context(view: Menu) -> dict:
             if "GO " + r["key"] in choices
         ],
         "nearby": [
-            {"name": row["name"], "position": row["position"]}
+            {
+                "name": row["name"],
+                "position": row["position"],
+                **(
+                    {"unavailable": True}
+                    if row.get("landmark")
+                    or row.get("status") not in (None, "ACTIVE")
+                    or (row.get("health") is not None and row["health"] <= 0)
+                    else {}
+                ),
+            }
             for row in scene["surroundings"]
             if row["reference"] != "self"
             and row.get("name")

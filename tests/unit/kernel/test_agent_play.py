@@ -162,6 +162,55 @@ def test_travelling_party_requires_an_invitation_and_consent(tmp_path, monkeypat
     assert npc not in str(witness)
 
 
+def test_party_waypoint_is_an_offer_and_each_member_can_stop(tmp_path, monkeypatch):
+    from cognition.expedition import travel_choices
+
+    monkeypatch.setenv("TTDM_A2A_PUBLIC_URL", ORIGIN)
+    app = _app(monkeypatch, tmp_path)
+    first = setup_bound_character(app)
+    second = setup_bound_character(app, game=first[3])
+    add_landmark(first, "Dock", 2)
+    add_landmark(first, "Secret", 3, invisible=True)
+    add_landmark(first, "Arch", 4)
+    leader, other = connect(first, limit=6), connect(second, limit=6)
+    client = app.test_client()
+
+    def observe(token):
+        return call(client, token, {"op": "observe"})
+
+    def proposal(menu, prefix):
+        action = next(a for a in travel_choices(menu) if a.startswith(prefix))
+        return dict(op="act", turn=menu["turn"], action=action)
+
+    def select(token, prefix, seconds):
+        assert call(client, token, proposal(observe(token), prefix))["accepted"]
+        advance_peer_clock(monkeypatch, seconds)
+
+    select(leader, "Form a travelling party", 2)
+    select(leader, "Invite nearby traveller", 4)
+    select(other, "Accept party invitation", 6)
+    assert "Secret" not in str(observe(leader))
+    assert not any(a.startswith("Set party plan") for a in observe(other)["actions"])
+    select(leader, "Set party plan 1 to Dock", 8)
+    offered = observe(other)
+
+    def own(view):
+        return next(
+            row["position"] for row in view["scene"]["surroundings"] if row["reference"] == "self"
+        )
+
+    stale = proposal(offered, "Agree to follow")
+    select(leader, "Set party plan 1 to Arch", 10)
+    assert "error" in rpc(client, other, stale).get_json()
+    assert not observe(other)["scene"]["party_plans"][0]["following"]
+    select(other, "Agree to follow", 12)
+    assert observe(other)["scene"]["party_plans"][0]["following"]
+    select(other, "Stop following", 14)
+    after = observe(other)
+    assert not after["scene"]["party_plans"][0]["following"]
+    assert own(offered) == own(after)
+
+
 def test_travel_requires_visible_destination_and_real_steps(tmp_path, monkeypatch):
     monkeypatch.setenv("TTDM_A2A_PUBLIC_URL", ORIGIN)
     app = _app(monkeypatch, tmp_path)
