@@ -103,6 +103,10 @@ They can raise their voice, move closer, seek an answer or let the matter drop.
 Nearby pairs can talk independently. An unanswered personal question can
 survive a change of plans. Players can ask Elara or the captain a direct
 question between story beats. Either NPC may answer or let it pass.
+During a hosted escort, a player who gets interrupted can remember the
+subject and listener, keep walking, and decide later whether to pick it
+up again. A private thought never appears in the feed. See the
+[conversation tests and live replay checks](docs/verification/last-lantern/attention-72.md).
 The [hearing and route check](docs/verification/last-lantern/2026-12-24-hearing.md)
 compares those choices with who actually received clear words on the chat map.
 

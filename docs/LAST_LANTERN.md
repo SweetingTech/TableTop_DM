@@ -125,9 +125,16 @@ An escort handoff still needs the full current picture.
 When choosing a move, hosted players can also volunteer a short line
 with that choice. The step goes first. A fresh view must confirm the
 step, listeners and situation within eight seconds for the line to be
-eligible. Arriving on that first step retires a route's draft so the
-speaker can reconsider it. Only accepted speech appears in the transcript. A player can
-walk silently or decide to speak later.
+eligible. Arrival retires a route announcement. A named personal aside
+can survive arrival if the speaker explicitly chose it independently of
+the move. The speaker can also make this choice if the step is blocked.
+Only accepted speech appears in the transcript. A player can walk
+silently or decide to speak later.
+
+If the situation changes, the speaker can recall what they meant to
+discuss and with whom. The speaker may rephrase, defer or abandon the
+thought. Other characters learn only what they actually perceive. This
+brief attention span lasts for the running outing and clears on restart.
 
 During a quiet crossing or after arrival, a player who sees the traveller
 can choose to meet up or stay apart. The meeting point and a personal

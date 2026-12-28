@@ -145,13 +145,35 @@ def test_silence_can_defer_but_intent_has_a_lifetime(drop, monkeypatch):
 def test_two_purposes_do_not_merge_and_a_completed_job_expires_orders():
     a = Attention()
     a.interrupt(road(), {}, WORDS, {})
-    a.interrupt(road(), {}, "Nera, guard the road!", {})
+    prior = road()
+    prior["scene"]["escort"]["stage"] = "outbound"
+    a.interrupt(prior, {}, "Nera, guard the road!", {})
     assert len(a.pending) == 2
     ctx = context(
         job=dict(stage="withdrawn", settled=True),
         likely_clear_at={"Nera": "normal", "Torren": "normal"},
     )
     assert a.offer(ctx, {}).listener == "Torren" and len(a.pending) == 1
+
+
+@pytest.mark.parametrize("stage", ["crossing", "safe", "returning", "withdrawn"])
+def test_settled_passage_is_not_a_permanent_ban_on_new_topics(stage):
+    v = road()
+    job = v["scene"]["escort"]
+    job.update(stage=stage, mustering=False)
+    a = Attention()
+    a.interrupt(v, {}, "Torren, shall we meet beside the quay?", {})
+    ctx = context(job=dict(job, settled="Negotiations are over"))
+    oil = {}
+    assert a.offer(ctx, oil) and oil["thought_after_settlement"] == 1
+    ctx["job"]["mustering"] = True
+    assert not a.offer(ctx, {})
+
+
+def test_a_settled_toll_does_not_resurface_as_an_unfinished_thought():
+    a = Attention()
+    a.interrupt(road(), {}, "What are your terms?", {})
+    assert not a.pending
 
 
 @pytest.mark.parametrize(

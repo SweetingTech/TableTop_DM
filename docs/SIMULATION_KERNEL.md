@@ -8,9 +8,8 @@ or a travel choice valid. This uses a conservative English address and
 topic check. Ambiguous window overlap, a changed revision alone, a warning
 or a change involving a participant still needs another decision.
 Actual submission checks the latest turn and reserves the full audience.
-Losing a proposed step retains at most an opportunity and an optional
-listener. The host never commits the attached words as a separate action
-on the player's behalf. A companion moving away from a flank can leave a
+Losing a step can retain a private topic and listener for later thought.
+No draft can authorize another movement. A companion moving away from a flank can leave a
 step valid if they remain in clear range, are outside the destination
 corridor and are neither a recent questioner nor the intended respondent.
 
@@ -212,7 +211,14 @@ The kernel checks the fresh authorized turn before accepting the step.
 
 The hosted escort's optional `speak_during_step` field only supplies a
 draft. A step and a remark require separate authorized submissions and
-receipts. A rejected step cannot release the line. A rejected remark
+receipts. A rejected step alone cannot release the line. A speaker who
+could choose speech separately can also select `also_if_blocked` for
+a named personal aside. After a known movement refusal due to the local
+scene or coverage, the host checks the speaker, question, visible
+listener, voice, audience and job against a fresh view. Only a valid,
+independently authorized aside can proceed to ordinary speech submission.
+The option never applies to an uncertain result, a tactical handoff or
+an unheard order. A rejected remark
 leaves the step intact. The optional `meeting_plan` belongs to personal
 working memory. Neither a meeting choice nor an invitation moves a body,
 adds a guard or proves arrival.

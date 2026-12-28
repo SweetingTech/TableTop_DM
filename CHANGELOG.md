@@ -1,5 +1,9 @@
 # Changelog
 
+- Hosted escort players can keep a conversation in mind while moving,
+  defer or drop an unfinished topic, and choose a personal aside even
+  when a step is blocked. Directed warnings still interrupt travel.
+
 - Hosted escorts distinguish unrelated conversation from a warning, keep
   personal questions across changes of objective and give interrupted
   speakers another choice even when they had no named listener. Elara and

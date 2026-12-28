@@ -26,11 +26,28 @@ On an uneventful escort leg, the conversation menu can offer the player's
 legal steps alongside speaking in place and passing. The movement proposal
 and the spoken reply have separate receipts. A pending reply binds the
 topic, question and asker from that seat's observed conversation. The
-speaker checks them again after moving. If travel fails before a speech
-attempt, the player may retain whom they wanted to address. The next model
-decision gets a fresh scene without the previous wording or an automatic
-movement retry. Closing remarks, combat and waypoint departures retain
-their own decision checks.
+speaker checks them again after moving. When a step fails or a line goes
+stale, the seat's private attention can retain the speaker's intended
+listener, purpose, subject words and associated question. The next
+decision receives cues from its own unfinished exchange alongside the
+current observation. Only a fresh player choice can revive a stale line.
+Closing remarks, combat and waypoint departures retain their own checks.
+
+Each seat worker owns its own in-memory `Attention`, bound to the same
+table, character, body and lineage as working memory. It holds at most
+two topics for up to 90 seconds and three eligible decisions per topic.
+It yields to danger and competing questions. A failed inference consumes
+no decision. Silence may defer a topic, while a pass or explicit drop
+can retire it. The background travel worker may offer a social subject
+without changing the chosen trip. No new inference worker is required.
+These cues disappear with the director and never populate the transcript,
+another seat's prompt, or a committed memory. Only a matching speech
+receipt can count as spoken. A receipt alone cannot prove comprehension.
+
+When a trip remains authorized, an ordinary aside can preserve it. The
+next step still checks observation, route, safety and contact. Only
+an identifiable separate exchange can leave the hearing revision check
+satisfied after new speech. A warning or an unexplained change interrupts.
 
 When no companion is estimated to hear normal speech clearly, an
 unaddressed travel discussion can wait. The player still has their

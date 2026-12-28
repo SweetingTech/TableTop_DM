@@ -2,6 +2,14 @@
 
 ## Personal memory and chat map
 
+Run `uv run pytest tests/unit/kernel/test_lantern_attention.py` to cover
+an interrupted speaker taking two steps, rephrasing, choosing silence,
+provider failure, listener loss, actor changes, mission changes and
+independently chosen remarks after blocked steps. For live comparisons,
+keep unsubmitted movement lines distinct from speech attempts and verify
+hearing against the original event grants. See the
+[Scenario Lab and escort report](verification/last-lantern/attention-72.md).
+
 Run `uv run pytest tests/unit/kernel/test_lantern_independent_exchanges.py`
 to check concurrent pairs, warnings, re-evaluation after a refused step,
 question lifetime, and NPC eligibility, refusal and recovery. In a live

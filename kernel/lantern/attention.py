@@ -6,6 +6,7 @@ import re
 import time
 from dataclasses import dataclass, replace
 
+from kernel.lantern.coordination import obsolete_draft
 from kernel.lantern.exchanges import independent_exchange, social_target
 from kernel.lantern.game import CAST
 from kernel.lantern.hearing import addressee, personal_line
@@ -18,7 +19,7 @@ class Thought:
     purpose: str
     topic: tuple[str, ...]
     question: str | None
-    stage: str
+    objective: tuple[str, bool, bool]
     social: bool
     until: float
     offers: int = 0
@@ -38,6 +39,12 @@ class Thought:
                 "asked_by"
             )
         return True
+
+
+def objective(job: Data) -> tuple[str, bool, bool]:
+    # A crossing can already have a settled negotiation while the party
+    # still has to muster, travel and regroup. Bind to the observed phase.
+    return job.get("stage", ""), bool(job.get("mustering")), bool(job.get("scouted"))
 
 
 def independent_aside(view: Data, ctx: Data) -> bool:
@@ -103,7 +110,7 @@ class Attention:
         return independent_exchange(previous, view, None, walking=True)
 
     def interrupt(self, view: Data, ctx: Data, words: str, oil: Data) -> None:
-        if not words or ctx.get("danger"):
+        if not words or ctx.get("danger") or obsolete_draft(view, words):
             return
         job = view["scene"].get("escort") or {}
         target = addressee(view, words) or ctx.get("asked_by")
@@ -119,9 +126,7 @@ class Attention:
         # One unfinished exchange per listener. A third conversation displaces the oldest.
         other = [t for t in self.pending if t.listener != target]
         self.pending = [
-            Thought(
-                target, kind, subject, question, job.get("stage", ""), social, time.monotonic() + 90
-            ),
+            Thought(target, kind, subject, question, objective(job), social, time.monotonic() + 90),
             *other[:1],
         ]
         oil["thought_retained"] = oil.get("thought_retained", 0) + 1
@@ -137,9 +142,7 @@ class Attention:
         self.pending = [
             t
             for t in self.pending
-            if now < t.until
-            and t.offers < 3
-            and (t.social or (t.stage == stage and not job.get("settled")))
+            if now < t.until and t.offers < 3 and (t.social or t.objective == objective(job))
         ]
         if ctx.get("danger") or stage in {"standoff", "lost", "surrendered", "declined"}:
             return None
@@ -149,6 +152,8 @@ class Attention:
                     to=thought.listener, purpose=thought.purpose, subjects=list(thought.topic)
                 )
                 oil["thought_offered"] = 1
+                if job.get("settled") and not thought.social:
+                    oil["thought_after_settlement"] = 1
                 return thought
         return None
 
