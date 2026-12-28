@@ -63,6 +63,12 @@ next step still checks observation, route, safety and contact. Only
 an identifiable separate exchange can leave the hearing revision check
 satisfied after new speech. A warning or an unexplained change interrupts.
 
+The event projector skips busy rows when choosing work. After it claims
+the next event for a branch, it waits for that row, checks its ownership
+and remaining lease under lock, and processes the event in order. This
+avoids leaving a whole branch waiting for lease expiry after a brief
+lock conflict. A missing observation still blocks its intended recipient.
+
 When no companion is estimated to hear normal speech clearly, an
 unaddressed travel discussion can wait. The player still has their
 ordinary menu and can call out. Direct questions keep their reply

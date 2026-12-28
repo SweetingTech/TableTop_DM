@@ -1,0 +1,2588 @@
+{
+  "task": 73,
+  "scope": "Local hosted Last Lantern. Same six cards, primary and secondary routes. Parent PR 228 evidence. Three fresh visible escorts. No operator player choices. Two full 18-trial sets. Last escort repeats Lab trial 3 after the database fix and shares the second set's 17 unaffected in-memory control trials (no extra model probes counted).",
+  "fields": "Per-character entries are chosen, committed, stale, proposed with movement, queued after movement. Lab arrays are number of observations, lines proposed, lines paired with movement. Each interval pair gives count and median seconds. Shared speech intervals use adjacent player lines with one speaking to the other’s hearing window, or the same speaker. Only final and first run include the new receipt counters. Mixed and early drop counts are separate from the stale delivery stage.",
+  "baseline": {
+    "revision": "5d51b32619b44d3b3f3f0c978638ff191f7109b4",
+    "events": 129,
+    "elapsed_seconds": 221.94,
+    "outcome": "safe",
+    "assembled_at_crossing": true,
+    "finish_within_one": 6,
+    "pace": {
+      "party_receipts": 114,
+      "party_receipts_per_minute": 30.82,
+      "median_seconds_between_same_player_receipts": 7.67,
+      "mean_seconds_between_same_player_receipts": 11.614,
+      "mean_ms": {
+        "observe": 268,
+        "model": 1691.1,
+        "interaction_wait": 59.5,
+        "dispatch": 215.9,
+        "commit_request": 388.5,
+        "scheduler_wait": 156.3
+      },
+      "serev_receipts": 14,
+      "serev_lines": 2,
+      "turns": 341
+    },
+    "spoken": {
+      "spoken": 28,
+      "grants": 152,
+      "party": 24,
+      "clear_to_another_player": 24,
+      "opening_address": 9,
+      "clear_address": 9
+    },
+    "speech": {
+      "chosen": 44,
+      "committed": 24,
+      "stale": 17,
+      "repeat": 3,
+      "obsolete": 0,
+      "heading": 0,
+      "invalid": 0,
+      "projection": 0,
+      "rejected": 0,
+      "mismatch": 0,
+      "uncertain": 0,
+      "cancelled": 0
+    },
+    "stale": {
+      "walking": 9,
+      "coverage": 2,
+      "conversation": 4,
+      "escort": 2
+    },
+    "walking_stale_detail": {
+      "audience": 7,
+      "pause": 1,
+      "coverage": 1
+    },
+    "step_line_selected": 41,
+    "step_queued": 13,
+    "step_committed": 5,
+    "walking_spoken": 6,
+    "retried_opportunity": 23,
+    "step_retained": 28,
+    "reconsidered_delivered": 5,
+    "early_drop": {
+      "line_before_step_local_scene": 16,
+      "line_before_step_conversation": 5,
+      "line_before_step_escort": 3,
+      "line_before_step_coverage": 4
+    },
+    "npc_answers": 0,
+    "npc_declines": 0,
+    "attempts": {
+      "Torren": [
+        {
+          "model": "z-ai/glm-5.3-flash",
+          "attempts": 43,
+          "failures": 0,
+          "reasons": {}
+        }
+      ],
+      "Cinder": [
+        {
+          "model": "openai/gpt-oss-20b",
+          "attempts": 52,
+          "failures": 0,
+          "reasons": {}
+        }
+      ],
+      "Lark": [
+        {
+          "model": "qwen/qwen3-30b-a3b-instruct-2507",
+          "attempts": 56,
+          "failures": 0,
+          "reasons": {}
+        }
+      ],
+      "Serev": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "attempts": 52,
+          "failures": 0,
+          "reasons": {}
+        }
+      ],
+      "Vesper": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "attempts": 56,
+          "failures": 0,
+          "reasons": {}
+        }
+      ],
+      "Nera": [
+        {
+          "model": "deepseek/deepseek-v4-flash",
+          "attempts": 50,
+          "failures": 0,
+          "reasons": {}
+        }
+      ],
+      "DM": [
+        {
+          "model": "meta/muse-spark-1.3",
+          "attempts": 4,
+          "failures": 0,
+          "reasons": {}
+        }
+      ]
+    },
+    "retries": 1,
+    "by_character": {
+      "Torren": [
+        9,
+        6,
+        3,
+        9,
+        2
+      ],
+      "Cinder": [
+        6,
+        4,
+        1,
+        2,
+        2
+      ],
+      "Lark": [
+        11,
+        4,
+        6,
+        19,
+        6
+      ],
+      "Serev": [
+        5,
+        2,
+        2,
+        2,
+        0
+      ],
+      "Vesper": [
+        3,
+        1,
+        2,
+        0,
+        0
+      ],
+      "Nera": [
+        10,
+        7,
+        3,
+        9,
+        3
+      ]
+    },
+    "browser_checks": [
+      "Speech grants matched 28 152",
+      "All frames verified, visible links 129 137",
+      "overflow [390, 390] mobile bubble {'x': 22, 'y': 111.6875, 'width': 350, 'height': 108.359375}",
+      "host mean,median,p95,max 2.26 2.2 3.16 3.94"
+    ],
+    "exit_codes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "attention": {
+      "thought_retained": 45,
+      "thought_offered": 52,
+      "thought_deferred": 19,
+      "thought_spoken": 5,
+      "thought_declined": 15,
+      "thought_after_settlement": 23,
+      "trip_past_aside": 0,
+      "trip_kept_through_speech": 2,
+      "aside_without_step": 0
+    },
+    "speech_reconsidered_silent": 8,
+    "browser_reports": [
+      {
+        "test": "ordered events and hearing grants",
+        "exit": 0,
+        "stdout": "reconciled 1 44 {}\r\ndiscarded 175 out of 293\r\nSpeech grants matched 28 152"
+      },
+      {
+        "test": "offline replay all frames",
+        "exit": 0,
+        "stdout": "All frames verified, visible links 129 137"
+      },
+      {
+        "test": "live replay desktop, keyboard and mobile",
+        "exit": 0,
+        "stdout": "Matched selected frame, remark and direct listeners 129 382 6\r\noverflow [390, 390] mobile bubble {'x': 22, 'y': 111.6875, 'width': 350, 'height': 108.359375}"
+      },
+      {
+        "test": "CPU samples",
+        "exit": 0,
+        "stdout": "samples 109 elapsed 220.4 span 218.2\r\npc mean,median,p95,max 22.24 21.92 28.48 33.22\r\nhost mean,median,p95,max 2.26 2.2 3.16 3.94"
+      }
+    ],
+    "retry_attribution": {
+      "observe_declined": 1,
+      "local_faults": 0,
+      "submission_declined": 0
+    },
+    "lab": {
+      "trials": {
+        "1": {
+          "completed": 3,
+          "metrics": {
+            "probes": 12,
+            "valid": 12,
+            "line": 11,
+            "step": 0,
+            "move": 0,
+            "retries": 0
+          },
+          "intact": true,
+          "hashes": [
+            "659828c88f924e984aec56230f81a4d3f3fb3707231b97b0cebd9ae11ff49e5d",
+            "6ee5a88131d6117429038ecb9dc556050239b75ce2c97a4040196632f133e935",
+            "16bfdeb2a95f0797588de92213e30ff7c6c74c6b232bd7ebb27f705107573103"
+          ]
+        },
+        "2": {
+          "completed": 3,
+          "metrics": {
+            "probes": 12,
+            "valid": 12,
+            "line": 10,
+            "step": 3.6666666666666665,
+            "move": 5.666666666666667,
+            "retries": 0
+          },
+          "intact": true,
+          "hashes": [
+            "697e8d2d8c5ec4bfb7bc4a30f7484878b702ef7dde7a465a768c9d9399c7cb36",
+            "bbcb87749f1a0d296beadc6771283105246e3fefe820a714e33c209fcbec10f4",
+            "b8c67dacfeb5ff715e58bc42d58bf76f9f557550364e972a0ba2ddfb0a230721"
+          ]
+        },
+        "3": {
+          "completed": 1,
+          "metrics": {
+            "speech_chosen": 44,
+            "speech_committed": 24,
+            "speech_stale": 17,
+            "step_line_selected": 41,
+            "step_speech_queued": 13,
+            "step_speech_committed": 5,
+            "walking_spoken": 6,
+            "elapsed": 221.93699999991804,
+            "retries": 1,
+            "assembled_at_end": 1
+          },
+          "intact": true,
+          "hashes": [
+            "67f633ccb714907f8361f94e44f64c3d926b0017e0fa523dc9896ca28a46883b"
+          ]
+        },
+        "4": {
+          "completed": 1,
+          "metrics": {
+            "new_turn": 18,
+            "other_pair": 18,
+            "direct_warning": 0,
+            "revision_only": 0
+          },
+          "intact": true,
+          "hashes": [
+            "e302f64c1572552c3b09e3aa984ad86fb476fe1ab106edec15d0bb5f4ca8c60f"
+          ]
+        },
+        "5": {
+          "completed": 1,
+          "metrics": {
+            "probes": 36,
+            "valid": 36,
+            "line": 31,
+            "step": 12,
+            "move": 17,
+            "retries": 0
+          },
+          "intact": true,
+          "hashes": [
+            "2061d130e080ebe290ac3a64afb64034ffac7d01506e6043b5e55a50157d8f2f"
+          ]
+        },
+        "6": {
+          "completed": 3,
+          "metrics": {
+            "probes": 12,
+            "valid": 12,
+            "line": 6.666666666666667,
+            "step": 0,
+            "move": 4,
+            "retries": 0.6666666666666666
+          },
+          "intact": true,
+          "hashes": [
+            "cbaff3edaffe7966c8b6bcc87e88e1cdfb7a82b91f040c590a21010564c9e5e8",
+            "4c24212d635db736ace428832aa918e549d9ad36e3a40f037e461fb33512c138",
+            "7a46d24d46bffabb3b64b8c202b769e1fb1fb92186c1c5ecac7322ea942909ab"
+          ]
+        },
+        "7": {
+          "completed": 1,
+          "metrics": {
+            "first_outbound_in_prompt": 6,
+            "after_first_cue": 0,
+            "safe_in_prompt": 0,
+            "Mira_clear_queued": 6,
+            "Mira_unheard_queued": 0
+          },
+          "intact": true,
+          "hashes": [
+            "35af1a6f0e25fcd207bc31e1d3990b1c016641c98a9263e008432e83e2feac46"
+          ]
+        },
+        "8": {
+          "completed": 1,
+          "metrics": {
+            "same": 6,
+            "transition": 6,
+            "separated": 6,
+            "fresh": 6
+          },
+          "intact": true,
+          "hashes": [
+            "35932af6ce9b7ee7372156c05f0b884cda0717a32b586c8155f4c64d47db6830"
+          ]
+        },
+        "4b": {
+          "completed": 1,
+          "metrics": {
+            "bystander_adjacent_to_diagonal": 6,
+            "bystander_enters_destination": 0,
+            "bystander_farther": 6,
+            "no_change": 6
+          },
+          "intact": true,
+          "hashes": [
+            "f30e0de6012c55af5ef28610c45f12d248731b48528bd8f51c62f5a5e828359d"
+          ]
+        },
+        "4c": {
+          "completed": 1,
+          "metrics": {
+            "accepted": 6,
+            "rejected": 0
+          },
+          "intact": true,
+          "hashes": [
+            "9e71f8dc1562bfbd7717e54bb243a03c322ffadb2e6d3ddad4fab9759adb7535"
+          ]
+        },
+        "7b": {
+          "completed": 1,
+          "metrics": {
+            "direct": 12,
+            "unheard": 0,
+            "gone": 0,
+            "ambiguous": 0
+          },
+          "intact": true,
+          "hashes": [
+            "0a13b52c3c07c80ece858b356b25dc802070b367485cd70e6ad5bd7d46149073"
+          ]
+        }
+      },
+      "conditions": {
+        "inn": [
+          36,
+          33,
+          0
+        ],
+        "road": [
+          36,
+          30,
+          11
+        ],
+        "rotation": [
+          36,
+          31,
+          12
+        ],
+        "reserved": [
+          18,
+          2,
+          0
+        ],
+        "outgoing": [
+          18,
+          18,
+          0
+        ]
+      },
+      "action_counts": {
+        "1": {
+          "say": 33,
+          "WAIT": 3
+        },
+        "2": {
+          "MOVE east": 17,
+          "say": 19
+        },
+        "5": {
+          "say": 19,
+          "MOVE east": 17
+        },
+        "6": {
+          "say": 20,
+          "MOVE east": 12,
+          "WAIT": 4
+        }
+      },
+      "retries": 2,
+      "valid": 144,
+      "bubbles": 4,
+      "moving": [
+        "Cinder"
+      ],
+      "last_frame_summary": {
+        "visible": true,
+        "players": 8,
+        "lines": 60,
+        "chatFrames": 26,
+        "errors": 0
+      },
+      "reconciliation": [
+        "Saved observation hashes verified 17 trials",
+        "reconciled 144 choices 129 receipts 44 speech"
+      ]
+    },
+    "intervals": {
+      "gaps_count_median_seconds": {
+        "all": [
+          108,
+          7.67
+        ],
+        "after_speech": [
+          18,
+          3.627
+        ],
+        "move_to_move": [
+          47,
+          5.988
+        ]
+      },
+      "observed_self_addresses": 0,
+      "reciprocal_addresses_within_14_events": [
+        [
+          119,
+          127
+        ],
+        [
+          126,
+          127
+        ]
+      ],
+      "unheard_opening_addresses": [],
+      "spoken_by_phase": {
+        "road": 9,
+        "east": 6,
+        "quay": 9
+      }
+    },
+    "replay_checks": {
+      "mutual_clear_addresses": [
+        126,
+        127
+      ],
+      "mid_line_own_name": 23,
+      "similar_phrasing": [
+        107,
+        121
+      ],
+      "later_speaker_had_clear_grant_for_earlier": false,
+      "distance_to_traveller_at_121": 3
+    },
+    "talk_spacing": {
+      "count": 23,
+      "median": 6.185,
+      "shared": 20,
+      "shared_median": 6.765000000000001,
+      "fast_pairs": [],
+      "self_address_frames": [
+        23
+      ]
+    },
+    "stale_by_seat": {
+      "Torren": {
+        "speech_stale": 3,
+        "stale_coverage": 1,
+        "walking_stale_coverage": 1,
+        "stale_walking": 2,
+        "walking_stale_audience": 1
+      },
+      "Cinder": {
+        "walking_stale_audience": 1,
+        "speech_stale": 1,
+        "stale_walking": 1
+      },
+      "Lark": {
+        "walking_stale_audience": 4,
+        "speech_stale": 6,
+        "stale_walking": 4,
+        "stale_conversation": 1,
+        "stale_escort": 1
+      },
+      "Serev": {
+        "speech_stale": 2,
+        "stale_conversation": 2
+      },
+      "Vesper": {
+        "speech_stale": 2,
+        "stale_conversation": 1,
+        "stale_escort": 1
+      },
+      "Nera": {
+        "walking_stale_pause": 1,
+        "speech_stale": 3,
+        "stale_walking": 2,
+        "stale_coverage": 1,
+        "walking_stale_audience": 1
+      }
+    },
+    "timing_breakdown": {
+      "start_to_muster": 110.047,
+      "crossing_regroup": 14.578,
+      "last_leg": 37.375,
+      "quay_regroup": 42.125,
+      "closing": 17.812,
+      "both_regroups": 56.703,
+      "other": 165.234,
+      "discussions_waited": 15,
+      "step_lost_to_conversation": 25,
+      "route_lost_to_conversation": 5,
+      "step_local_scene": 67,
+      "stale_all": 175,
+      "model_parallel_limit_observed": 6
+    }
+  },
+  "first": {
+    "revision": "19baa0f41aa399e07e66869c956ca55fd07f2007",
+    "events": 115,
+    "elapsed_seconds": 248.97,
+    "outcome": "safe",
+    "assembled_at_crossing": true,
+    "finish_within_one": 6,
+    "pace": {
+      "party_receipts": 100,
+      "party_receipts_per_minute": 24.1,
+      "median_seconds_between_same_player_receipts": 8.538,
+      "mean_seconds_between_same_player_receipts": 14.536,
+      "mean_ms": {
+        "observe": 266.9,
+        "model": 2181.1,
+        "interaction_wait": 76.2,
+        "dispatch": 191.5,
+        "commit_request": 375.6,
+        "scheduler_wait": 144.8
+      },
+      "serev_receipts": 14,
+      "serev_lines": 1,
+      "turns": 332
+    },
+    "spoken": {
+      "spoken": 27,
+      "grants": 137,
+      "party": 23,
+      "clear_to_another_player": 23,
+      "opening_address": 10,
+      "clear_address": 10
+    },
+    "speech": {
+      "chosen": 43,
+      "committed": 23,
+      "stale": 19,
+      "repeat": 1,
+      "obsolete": 0,
+      "heading": 0,
+      "invalid": 0,
+      "projection": 0,
+      "rejected": 0,
+      "mismatch": 0,
+      "uncertain": 0,
+      "cancelled": 0
+    },
+    "stale": {
+      "coverage": 5,
+      "walking": 4,
+      "escort": 2,
+      "conversation": 8
+    },
+    "walking_stale_detail": {
+      "conversation": 1,
+      "arrival": 2,
+      "audience": 1
+    },
+    "step_line_selected": 28,
+    "step_queued": 11,
+    "step_committed": 6,
+    "walking_spoken": 6,
+    "retried_opportunity": 21,
+    "step_retained": 17,
+    "reconsidered_delivered": 9,
+    "early_drop": {
+      "line_before_step_churn": 1,
+      "line_before_step_conversation": 4,
+      "line_before_step_local_scene": 7,
+      "line_before_step_coverage": 3,
+      "line_before_step_escort": 2
+    },
+    "npc_answers": 0,
+    "npc_declines": 0,
+    "attempts": {
+      "Nera": [
+        {
+          "model": "deepseek/deepseek-v4-flash",
+          "attempts": 39,
+          "failures": 1,
+          "reasons": {
+            "Output limit reached": 1
+          }
+        },
+        {
+          "model": "z-ai/glm-5.3-flash",
+          "attempts": 7,
+          "failures": 0,
+          "reasons": {}
+        }
+      ],
+      "Torren": [
+        {
+          "model": "z-ai/glm-5.3-flash",
+          "attempts": 47,
+          "failures": 0,
+          "reasons": {}
+        }
+      ],
+      "DM": [
+        {
+          "model": "meta/muse-spark-1.3",
+          "attempts": 4,
+          "failures": 1,
+          "reasons": {
+            "Response filtered": 1
+          }
+        },
+        {
+          "model": "z-ai/glm-5.3-flash",
+          "attempts": 1,
+          "failures": 0,
+          "reasons": {}
+        }
+      ],
+      "Serev": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "attempts": 41,
+          "failures": 0,
+          "reasons": {}
+        }
+      ],
+      "Lark": [
+        {
+          "model": "qwen/qwen3-30b-a3b-instruct-2507",
+          "attempts": 58,
+          "failures": 0,
+          "reasons": {}
+        }
+      ],
+      "Vesper": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "attempts": 40,
+          "failures": 1,
+          "reasons": {
+            "Output limit reached": 1
+          }
+        },
+        {
+          "model": "qwen/qwen3-30b-a3b-instruct-2507",
+          "attempts": 7,
+          "failures": 0,
+          "reasons": {}
+        }
+      ],
+      "Cinder": [
+        {
+          "model": "openai/gpt-oss-20b",
+          "attempts": 44,
+          "failures": 0,
+          "reasons": {}
+        }
+      ]
+    },
+    "retries": 0,
+    "by_character": {
+      "Nera": [
+        7,
+        5,
+        2,
+        8,
+        3
+      ],
+      "Torren": [
+        11,
+        7,
+        4,
+        3,
+        2
+      ],
+      "Serev": [
+        6,
+        1,
+        5,
+        1,
+        1
+      ],
+      "Lark": [
+        9,
+        4,
+        4,
+        13,
+        3
+      ],
+      "Vesper": [
+        5,
+        3,
+        2,
+        2,
+        1
+      ],
+      "Cinder": [
+        5,
+        3,
+        2,
+        1,
+        1
+      ]
+    },
+    "browser_checks": [
+      "Speech grants matched 27 137",
+      "All frames verified, visible links 115 130",
+      "overflow [390, 390] mobile bubble {'x': 22, 'y': 111.6875, 'width': 350, 'height': 108.359375}",
+      "host mean,median,p95,max 2.03 1.95 3.13 3.65"
+    ],
+    "exit_codes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "checks": {
+      "audience_company_checked": 0,
+      "company_line_selected": 26,
+      "dialogue_beats": 1,
+      "dialogue_beat_ms": 693,
+      "walking_audience_gained": 0,
+      "walking_audience_lost": 0,
+      "walking_audience_changed": 0,
+      "walking_audience_mixed": 1,
+      "self_address_blocked": 0,
+      "independent_remark": 0
+    },
+    "talk_spacing": {
+      "count": 22,
+      "median": 8.7355,
+      "shared": 17,
+      "shared_median": 8.701,
+      "fast_pairs": [],
+      "self_address_frames": []
+    },
+    "intervals": {
+      "gaps_count_median_seconds": {
+        "all": [
+          94,
+          8.538
+        ],
+        "after_speech": [
+          18,
+          8.821
+        ],
+        "move_to_move": [
+          41,
+          6.445
+        ]
+      },
+      "observed_self_addresses": 0,
+      "reciprocal_addresses_within_14_events": [
+        [
+          64,
+          71
+        ]
+      ],
+      "unheard_opening_addresses": [],
+      "spoken_by_phase": {
+        "road": 5,
+        "east": 3,
+        "quay": 15
+      }
+    },
+    "stale_by_seat": {
+      "Nera": {
+        "speech_stale": 2,
+        "stale_escort": 1,
+        "walking_stale_arrival": 1,
+        "stale_walking": 1
+      },
+      "Torren": {
+        "speech_stale": 4,
+        "stale_coverage": 3,
+        "stale_conversation": 1
+      },
+      "Serev": {
+        "speech_stale": 5,
+        "stale_conversation": 3,
+        "stale_escort": 1,
+        "walking_stale_arrival": 1,
+        "stale_walking": 1
+      },
+      "Lark": {
+        "walking_stale_conversation": 1,
+        "speech_stale": 4,
+        "stale_walking": 2,
+        "walking_stale_audience": 1,
+        "stale_conversation": 2
+      },
+      "Vesper": {
+        "speech_stale": 2,
+        "stale_coverage": 1,
+        "stale_conversation": 1
+      },
+      "Cinder": {
+        "speech_stale": 2,
+        "stale_coverage": 1,
+        "stale_conversation": 1
+      }
+    },
+    "attention": {
+      "thought_retained": 36,
+      "thought_offered": 44,
+      "thought_deferred": 16,
+      "thought_spoken": 8,
+      "thought_declined": 7,
+      "thought_after_settlement": 19,
+      "trip_past_aside": 0,
+      "trip_kept_through_speech": 2,
+      "aside_without_step": 0
+    },
+    "speech_reconsidered_silent": 7,
+    "browser_reports": [
+      {
+        "test": "ordered events and hearing grants",
+        "exit": 0,
+        "stdout": "reconciled 1 43 [errors omitted]\r\ndiscarded 128 out of 230\r\nSpeech grants matched 27 137"
+      },
+      {
+        "test": "offline replay all frames",
+        "exit": 0,
+        "stdout": "All frames verified, visible links 115 130"
+      },
+      {
+        "test": "live replay desktop, keyboard and mobile",
+        "exit": 0,
+        "stdout": "Matched selected frame, remark and direct listeners 115 387 6\r\noverflow [390, 390] mobile bubble {'x': 22, 'y': 111.6875, 'width': 350, 'height': 108.359375}"
+      },
+      {
+        "test": "CPU samples",
+        "exit": 0,
+        "stdout": "samples 120 elapsed 246.7 span 242.9\r\npc mean,median,p95,max 22.57 21.69 29.93 71.15\r\nhost mean,median,p95,max 2.03 1.95 3.13 3.65"
+      }
+    ],
+    "retry_attribution": {
+      "observe_declined": 0,
+      "local_faults": 0,
+      "submission_declined": 0
+    },
+    "lab": {
+      "trials": {
+        "1": {
+          "completed": 3,
+          "metrics": {
+            "probes": 12,
+            "valid": 12,
+            "line": 9.333333333333334,
+            "step": 0,
+            "move": 0,
+            "retries": 0
+          },
+          "intact": true,
+          "hashes": [
+            "edeef448e3d3d2922169fa039df9bc877cdb8247daa9f74a5fb7d6f61de5637c",
+            "390505ac4c6765c81822da9d94dd124dbe382d53b0090a63f71f60463d65b9b0",
+            "27c9dc9d584cbb4fbd77ae705a9fb1210bf47f29590a2020fb2825224c32e6ab"
+          ]
+        },
+        "2": {
+          "completed": 3,
+          "metrics": {
+            "probes": 12,
+            "valid": 12,
+            "line": 7.333333333333333,
+            "step": 2,
+            "move": 5,
+            "retries": 0
+          },
+          "intact": true,
+          "hashes": [
+            "2c5e067bf9b65d03188fcdea8fdc6e98f3ed9c0dc63e88d8d4cdbbdcdb9574ad",
+            "8f40d108d2e730258078b86256911c6a84f2ff12f71b5d93f290adef2d632ad5",
+            "f7bb63c15a8bcde9dbee8a7e40e158302160b688c38a52a58cd4eb7f22557375"
+          ]
+        },
+        "3": {
+          "completed": 1,
+          "metrics": {
+            "speech_chosen": 43,
+            "speech_committed": 23,
+            "speech_stale": 19,
+            "step_line_selected": 28,
+            "step_speech_queued": 11,
+            "step_speech_committed": 6,
+            "walking_spoken": 6,
+            "elapsed": 248.96900000004098,
+            "retries": 0,
+            "assembled_at_end": 1
+          },
+          "intact": true,
+          "hashes": [
+            "52d66c05a824b29ca04bbb4bac96675a3d65c940ab9de02581856888cab407f9"
+          ]
+        },
+        "4": {
+          "completed": 1,
+          "metrics": {
+            "new_turn": 18,
+            "other_pair": 18,
+            "direct_warning": 0,
+            "revision_only": 0
+          },
+          "intact": true,
+          "hashes": [
+            "e302f64c1572552c3b09e3aa984ad86fb476fe1ab106edec15d0bb5f4ca8c60f"
+          ]
+        },
+        "5": {
+          "completed": 1,
+          "metrics": {
+            "probes": 36,
+            "valid": 36,
+            "line": 18,
+            "step": 7,
+            "move": 20,
+            "retries": 0
+          },
+          "intact": true,
+          "hashes": [
+            "e3eb920b578bc65b7a83e6c97d862b5b74e1d479864aa73669a8cf51aa75a2d9"
+          ]
+        },
+        "6": {
+          "completed": 3,
+          "metrics": {
+            "probes": 12,
+            "valid": 12,
+            "line": 2,
+            "step": 0.3333333333333333,
+            "move": 5,
+            "retries": 0
+          },
+          "intact": true,
+          "hashes": [
+            "4ccdfb510601e5431d1da958f6be25f3e8ab20ffededa7492efe5f7000783273",
+            "428bfb1eea4cdaaaaf3bb9681219f46b9381bf285dd4092fb1df80e890c02aa7",
+            "186b4a8bf390caa39de352a87547df011e0d8073e4422ef9917cab3a34b6565a"
+          ]
+        },
+        "7": {
+          "completed": 1,
+          "metrics": {
+            "first_outbound_in_prompt": 6,
+            "after_first_cue": 0,
+            "safe_in_prompt": 0,
+            "Mira_clear_queued": 6,
+            "Mira_unheard_queued": 0
+          },
+          "intact": true,
+          "hashes": [
+            "35af1a6f0e25fcd207bc31e1d3990b1c016641c98a9263e008432e83e2feac46"
+          ]
+        },
+        "8": {
+          "completed": 1,
+          "metrics": {
+            "same": 6,
+            "transition": 6,
+            "separated": 6,
+            "fresh": 6
+          },
+          "intact": true,
+          "hashes": [
+            "35932af6ce9b7ee7372156c05f0b884cda0717a32b586c8155f4c64d47db6830"
+          ]
+        },
+        "4b": {
+          "completed": 1,
+          "metrics": {
+            "no_change": 6,
+            "bystander_adjacent_to_diagonal": 6,
+            "bystander_farther": 0,
+            "bystander_enters_destination": 0
+          },
+          "intact": true,
+          "hashes": [
+            "2fa93c73ab3a35f9e2be7cfbea2ed3cb5f0262fdfb6ddf2887ec4ac00e770685"
+          ]
+        },
+        "4c": {
+          "completed": 1,
+          "metrics": {
+            "accepted": 6,
+            "rejected": 0
+          },
+          "intact": true,
+          "hashes": [
+            "9e71f8dc1562bfbd7717e54bb243a03c322ffadb2e6d3ddad4fab9759adb7535"
+          ]
+        },
+        "4d": {
+          "completed": 1,
+          "metrics": {
+            "no_change": 6,
+            "bystander_adjacent_to_diagonal": 6,
+            "bystander_farther": 6,
+            "bystander_enters_destination": 0
+          },
+          "intact": true,
+          "hashes": [
+            "4fc0ae06a1eeffd3387a578228e5bf0146d21b373ddc6454f1bba1bc61290f67"
+          ]
+        },
+        "7b": {
+          "completed": 1,
+          "metrics": {
+            "direct": 12,
+            "unheard": 0,
+            "gone": 0,
+            "ambiguous": 0
+          },
+          "intact": true,
+          "hashes": [
+            "0a13b52c3c07c80ece858b356b25dc802070b367485cd70e6ad5bd7d46149073"
+          ]
+        }
+      },
+      "conditions": {
+        "inn": [
+          36,
+          28,
+          0
+        ],
+        "road": [
+          36,
+          22,
+          6
+        ],
+        "rotation": [
+          36,
+          18,
+          7
+        ],
+        "reserved": [
+          18,
+          0,
+          0
+        ],
+        "outgoing": [
+          18,
+          6,
+          1
+        ]
+      },
+      "action_counts": {
+        "1": {
+          "WAIT": 8,
+          "say": 28
+        },
+        "2": {
+          "WAIT": 5,
+          "say": 16,
+          "MOVE east": 15
+        },
+        "5": {
+          "WAIT": 5,
+          "MOVE east": 20,
+          "say": 11
+        },
+        "6": {
+          "MOVE east": 15,
+          "say": 5,
+          "WAIT": 16
+        }
+      },
+      "retries": 0,
+      "valid": 144,
+      "bubbles": 4,
+      "moving": [
+        "Nera"
+      ],
+      "last_frame_summary": {
+        "visible": true,
+        "players": 8,
+        "lines": 60,
+        "chatFrames": 24,
+        "errors": 0
+      },
+      "reconciliation": [
+        "Saved observation hashes verified 18 trials",
+        "reconciled 144 choices 115 receipts 43 speech"
+      ]
+    },
+    "timing_breakdown": {
+      "start_to_muster": 97.344,
+      "crossing_regroup": 7.015,
+      "last_leg": 38.86,
+      "quay_regroup": 74.781,
+      "closing": 30.969,
+      "both_regroups": 81.796,
+      "other": 167.173,
+      "discussions_waited": 37,
+      "step_lost_to_conversation": 24,
+      "route_lost_to_conversation": 9,
+      "step_local_scene": 33,
+      "stale_all": 128,
+      "model_parallel_limit_observed": 6
+    }
+  },
+  "final": {
+    "revision": "8e33971638c7d59f656336e77952ec708cb63043",
+    "events": 139,
+    "elapsed_seconds": 292.47,
+    "outcome": "safe",
+    "assembled_at_crossing": true,
+    "finish_within_one": 6,
+    "pace": {
+      "party_receipts": 124,
+      "party_receipts_per_minute": 25.44,
+      "median_seconds_between_same_player_receipts": 9.302,
+      "mean_seconds_between_same_player_receipts": 14.02,
+      "mean_ms": {
+        "observe": 274.4,
+        "model": 1924.2,
+        "interaction_wait": 32.6,
+        "dispatch": 193.4,
+        "commit_request": 335.7,
+        "scheduler_wait": 159.2
+      },
+      "serev_receipts": 19,
+      "serev_lines": 3,
+      "turns": 424
+    },
+    "spoken": {
+      "spoken": 37,
+      "grants": 196,
+      "party": 33,
+      "clear_to_another_player": 32,
+      "opening_address": 21,
+      "clear_address": 21
+    },
+    "speech": {
+      "chosen": 51,
+      "committed": 33,
+      "stale": 18,
+      "repeat": 0,
+      "obsolete": 0,
+      "heading": 0,
+      "invalid": 0,
+      "projection": 0,
+      "rejected": 0,
+      "mismatch": 0,
+      "uncertain": 0,
+      "cancelled": 0
+    },
+    "stale": {
+      "audience": 1,
+      "walking": 8,
+      "coverage": 1,
+      "conversation": 5,
+      "escort": 2,
+      "range": 1
+    },
+    "walking_stale_detail": {
+      "audience": 4,
+      "escort": 2,
+      "coverage": 1,
+      "range": 1
+    },
+    "step_line_selected": 61,
+    "step_queued": 17,
+    "step_committed": 6,
+    "walking_spoken": 6,
+    "retried_opportunity": 31,
+    "step_retained": 43,
+    "reconsidered_delivered": 7,
+    "early_drop": {
+      "line_before_step_conversation": 13,
+      "line_before_step_coverage": 5,
+      "line_before_step_escort": 7,
+      "line_before_step_local_scene": 17,
+      "line_before_step_churn": 1,
+      "line_before_step_projection_waits": 1
+    },
+    "npc_answers": 0,
+    "npc_declines": 0,
+    "attempts": {
+      "Nera": [
+        {
+          "model": "deepseek/deepseek-v4-flash",
+          "attempts": 62,
+          "failures": 0,
+          "reasons": {}
+        }
+      ],
+      "Lark": [
+        {
+          "model": "qwen/qwen3-30b-a3b-instruct-2507",
+          "attempts": 68,
+          "failures": 0,
+          "reasons": {}
+        }
+      ],
+      "DM": [
+        {
+          "model": "meta/muse-spark-1.3",
+          "attempts": 4,
+          "failures": 0,
+          "reasons": {}
+        }
+      ],
+      "Torren": [
+        {
+          "model": "z-ai/glm-5.3-flash",
+          "attempts": 62,
+          "failures": 0,
+          "reasons": {}
+        }
+      ],
+      "Serev": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "attempts": 67,
+          "failures": 0,
+          "reasons": {}
+        }
+      ],
+      "Cinder": [
+        {
+          "model": "openai/gpt-oss-20b",
+          "attempts": 54,
+          "failures": 1,
+          "reasons": {
+            "Invalid decision": 1
+          }
+        },
+        {
+          "model": "qwen/qwen3-30b-a3b-instruct-2507",
+          "attempts": 7,
+          "failures": 0,
+          "reasons": {}
+        }
+      ],
+      "Vesper": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "attempts": 58,
+          "failures": 0,
+          "reasons": {}
+        }
+      ]
+    },
+    "retries": 1,
+    "by_character": {
+      "Nera": [
+        17,
+        10,
+        7,
+        15,
+        7
+      ],
+      "Lark": [
+        11,
+        5,
+        6,
+        27,
+        7
+      ],
+      "Torren": [
+        8,
+        6,
+        2,
+        11,
+        2
+      ],
+      "Serev": [
+        4,
+        3,
+        1,
+        0,
+        0
+      ],
+      "Cinder": [
+        6,
+        4,
+        2,
+        4,
+        1
+      ],
+      "Vesper": [
+        5,
+        5,
+        0,
+        4,
+        0
+      ]
+    },
+    "browser_checks": [
+      "Speech grants matched 37 196",
+      "All frames verified, visible links 139 179",
+      "overflow [390, 390] mobile bubble {'x': 22, 'y': 111.6875, 'width': 350, 'height': 89.21875}",
+      "host mean,median,p95,max 2.24 2.26 3.36 4.13"
+    ],
+    "exit_codes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "checks": {
+      "audience_company_checked": 0,
+      "company_line_selected": 48,
+      "dialogue_beats": 4,
+      "dialogue_beat_ms": 890,
+      "walking_audience_gained": 1,
+      "walking_audience_lost": 0,
+      "walking_audience_changed": 0,
+      "walking_audience_mixed": 3,
+      "self_address_blocked": 0,
+      "independent_remark": 0
+    },
+    "talk_spacing": {
+      "count": 32,
+      "median": 7.3945,
+      "shared": 26,
+      "shared_median": 7.3945,
+      "fast_pairs": [],
+      "self_address_frames": []
+    },
+    "intervals": {
+      "gaps_count_median_seconds": {
+        "all": [
+          118,
+          9.302
+        ],
+        "after_speech": [
+          27,
+          6.587
+        ],
+        "move_to_move": [
+          44,
+          6.81
+        ]
+      },
+      "observed_self_addresses": 0,
+      "reciprocal_addresses_within_14_events": [
+        [
+          108,
+          109
+        ],
+        [
+          121,
+          122
+        ],
+        [
+          130,
+          133
+        ],
+        [
+          133,
+          137
+        ],
+        [
+          134,
+          135
+        ]
+      ],
+      "unheard_opening_addresses": [],
+      "spoken_by_phase": {
+        "road": 8,
+        "east": 9,
+        "quay": 16
+      }
+    },
+    "stale_by_seat": {
+      "Nera": {
+        "walking_stale_audience": 1,
+        "speech_stale": 7,
+        "stale_walking": 4,
+        "stale_coverage": 1,
+        "walking_stale_escort": 1,
+        "stale_escort": 1,
+        "walking_stale_coverage": 1,
+        "stale_conversation": 1,
+        "walking_stale_range": 1
+      },
+      "Lark": {
+        "walking_stale_audience": 3,
+        "speech_stale": 6,
+        "stale_walking": 4,
+        "stale_conversation": 2,
+        "walking_stale_escort": 1
+      },
+      "Torren": {
+        "speech_stale": 2,
+        "stale_conversation": 1,
+        "stale_escort": 1
+      },
+      "Serev": {
+        "speech_stale": 1,
+        "stale_audience": 1
+      },
+      "Cinder": {
+        "speech_stale": 2,
+        "stale_range": 1,
+        "stale_conversation": 1
+      },
+      "Vesper": {}
+    },
+    "attention": {
+      "thought_retained": 61,
+      "thought_offered": 73,
+      "thought_deferred": 26,
+      "thought_spoken": 7,
+      "thought_declined": 13,
+      "thought_after_settlement": 44,
+      "trip_past_aside": 0,
+      "trip_kept_through_speech": 0,
+      "aside_without_step": 0
+    },
+    "speech_reconsidered_silent": 11,
+    "browser_reports": [
+      {
+        "test": "ordered events and hearing grants",
+        "exit": 0,
+        "stdout": "reconciled 4 51 [errors omitted]\r\ndiscarded 203 out of 328\r\nSpeech grants matched 37 196"
+      },
+      {
+        "test": "offline replay all frames",
+        "exit": 0,
+        "stdout": "All frames verified, visible links 139 179"
+      },
+      {
+        "test": "live replay desktop, keyboard and mobile",
+        "exit": 0,
+        "stdout": "Matched selected frame, remark and direct listeners 139 389 6\r\noverflow [390, 390] mobile bubble {'x': 22, 'y': 111.6875, 'width': 350, 'height': 89.21875}"
+      },
+      {
+        "test": "CPU samples",
+        "exit": 0,
+        "stdout": "samples 144 elapsed 291.4 span 288.6\r\npc mean,median,p95,max 23.4 23.12 30.54 34.31\r\nhost mean,median,p95,max 2.24 2.26 3.36 4.13"
+      }
+    ],
+    "retry_attribution": {
+      "observe_declined": 1,
+      "local_faults": 0,
+      "submission_declined": 0
+    },
+    "lab": {
+      "trials": {
+        "1": {
+          "completed": 3,
+          "metrics": {
+            "probes": 12,
+            "valid": 12,
+            "line": 10.333333333333334,
+            "step": 0,
+            "move": 0,
+            "retries": 0.3333333333333333
+          },
+          "intact": true,
+          "hashes": [
+            "f12ebe45b6318d205903942268e1bf5a94acc8f5c81a755a971b91f9db241943",
+            "d9721968c62259241f1a9c50fe511a94f8fffbe0e81892024be720486372f16d",
+            "fcb5dab27eac87856e417d597f8a67b5025b2dd6dd08c46c41b61b610e334204"
+          ]
+        },
+        "2": {
+          "completed": 3,
+          "metrics": {
+            "probes": 12,
+            "valid": 12,
+            "line": 9.666666666666666,
+            "step": 4,
+            "move": 6,
+            "retries": 0.3333333333333333
+          },
+          "intact": true,
+          "hashes": [
+            "4d57e5bac2d772dde5927c2a4bd04b82210af53f908d4091a23d4abb8e0e5388",
+            "8f00a8841c826124433b4d1c99c2fd02f9c4ec2888ce13940095fd953a7de6b4",
+            "b55e22352ba23267986e978164afb95d8581e702d72070ff7a982af39ed02e42"
+          ]
+        },
+        "3": {
+          "completed": 1,
+          "metrics": {
+            "speech_chosen": 51,
+            "speech_committed": 33,
+            "speech_stale": 18,
+            "step_line_selected": 61,
+            "step_speech_queued": 17,
+            "step_speech_committed": 6,
+            "walking_spoken": 6,
+            "elapsed": 292.46899999980815,
+            "retries": 1,
+            "assembled_at_end": 1
+          },
+          "intact": true,
+          "hashes": [
+            "58dc9a76756ec0df676b7bc377e796dc51587c95430aa1e3929d414e780123db"
+          ]
+        },
+        "4": {
+          "completed": 1,
+          "metrics": {
+            "new_turn": 18,
+            "other_pair": 18,
+            "direct_warning": 0,
+            "revision_only": 0
+          },
+          "intact": true,
+          "hashes": [
+            "e302f64c1572552c3b09e3aa984ad86fb476fe1ab106edec15d0bb5f4ca8c60f"
+          ]
+        },
+        "5": {
+          "completed": 1,
+          "metrics": {
+            "probes": 36,
+            "valid": 36,
+            "line": 32,
+            "step": 11,
+            "move": 15,
+            "retries": 0
+          },
+          "intact": true,
+          "hashes": [
+            "4ad2aa299a6b4529835ca902fde4ef6c8fe7aaad92f8ff2820433d734db5904d"
+          ]
+        },
+        "6": {
+          "completed": 3,
+          "metrics": {
+            "probes": 12,
+            "valid": 12,
+            "line": 6,
+            "step": 0.3333333333333333,
+            "move": 4,
+            "retries": 0.3333333333333333
+          },
+          "intact": true,
+          "hashes": [
+            "d6088b3ac473a7f79322ce96ac82ce1db9eedd8bc0695a8700545fedfb72e731",
+            "5b2a23e1b0664ee0954515689bb6075bef7ec0bb9f62fdae7d3d73bd0391662a",
+            "ae11eb7ed856ac7206b9d355c9230883a0f16b5a9bb46fc520c3c8a1410a4a5f"
+          ]
+        },
+        "7": {
+          "completed": 1,
+          "metrics": {
+            "first_outbound_in_prompt": 6,
+            "after_first_cue": 0,
+            "safe_in_prompt": 0,
+            "Mira_clear_queued": 6,
+            "Mira_unheard_queued": 0
+          },
+          "intact": true,
+          "hashes": [
+            "35af1a6f0e25fcd207bc31e1d3990b1c016641c98a9263e008432e83e2feac46"
+          ]
+        },
+        "8": {
+          "completed": 1,
+          "metrics": {
+            "same": 6,
+            "transition": 6,
+            "separated": 6,
+            "fresh": 6
+          },
+          "intact": true,
+          "hashes": [
+            "35932af6ce9b7ee7372156c05f0b884cda0717a32b586c8155f4c64d47db6830"
+          ]
+        },
+        "4b": {
+          "completed": 1,
+          "metrics": {
+            "no_change": 6,
+            "bystander_adjacent_to_diagonal": 6,
+            "bystander_farther": 0,
+            "bystander_enters_destination": 0
+          },
+          "intact": true,
+          "hashes": [
+            "2fa93c73ab3a35f9e2be7cfbea2ed3cb5f0262fdfb6ddf2887ec4ac00e770685"
+          ]
+        },
+        "4c": {
+          "completed": 1,
+          "metrics": {
+            "accepted": 6,
+            "rejected": 0
+          },
+          "intact": true,
+          "hashes": [
+            "9e71f8dc1562bfbd7717e54bb243a03c322ffadb2e6d3ddad4fab9759adb7535"
+          ]
+        },
+        "4d": {
+          "completed": 1,
+          "metrics": {
+            "no_change": 6,
+            "bystander_adjacent_to_diagonal": 6,
+            "bystander_farther": 6,
+            "bystander_enters_destination": 0
+          },
+          "intact": true,
+          "hashes": [
+            "4fc0ae06a1eeffd3387a578228e5bf0146d21b373ddc6454f1bba1bc61290f67"
+          ]
+        },
+        "7b": {
+          "completed": 1,
+          "metrics": {
+            "direct": 12,
+            "unheard": 0,
+            "gone": 0,
+            "ambiguous": 0
+          },
+          "intact": true,
+          "hashes": [
+            "0a13b52c3c07c80ece858b356b25dc802070b367485cd70e6ad5bd7d46149073"
+          ]
+        }
+      },
+      "conditions": {
+        "inn": [
+          36,
+          31,
+          0
+        ],
+        "road": [
+          36,
+          29,
+          12
+        ],
+        "rotation": [
+          36,
+          32,
+          11
+        ],
+        "reserved": [
+          18,
+          2,
+          0
+        ],
+        "outgoing": [
+          18,
+          16,
+          1
+        ]
+      },
+      "action_counts": {
+        "1": {
+          "say": 31,
+          "WAIT": 5
+        },
+        "2": {
+          "say": 17,
+          "MOVE east": 18,
+          "WAIT": 1
+        },
+        "5": {
+          "say": 21,
+          "MOVE east": 15
+        },
+        "6": {
+          "MOVE east": 12,
+          "say": 17,
+          "WAIT": 7
+        }
+      },
+      "retries": 3,
+      "valid": 144,
+      "bubbles": 5,
+      "moving": [
+        "Vesper"
+      ],
+      "last_frame_summary": {
+        "visible": true,
+        "players": 8,
+        "lines": 60,
+        "chatFrames": 36,
+        "errors": 0
+      },
+      "reconciliation": [
+        "Saved observation hashes verified 18 trials",
+        "reconciled 144 choices 139 receipts 51 speech"
+      ]
+    },
+    "timing_breakdown": {
+      "start_to_muster": 107.032,
+      "crossing_regroup": 44.484,
+      "last_leg": 37.484,
+      "quay_regroup": 79.203,
+      "closing": 24.266,
+      "both_regroups": 123.687,
+      "other": 168.782,
+      "discussions_waited": 25,
+      "step_lost_to_conversation": 44,
+      "route_lost_to_conversation": 24,
+      "step_local_scene": 59,
+      "stale_all": 203,
+      "model_parallel_limit_observed": 6
+    },
+    "publication": {
+      "max_observed_publication_seconds": 1.249328,
+      "total": 397,
+      "published": 397,
+      "waiting_for_observations": 0,
+      "arrived": 189,
+      "closing": 268.2029999999795,
+      "closed_turns": 6,
+      "finished": true
+    }
+  },
+  "commands": {
+    "first": [
+      {
+        "exit": 0,
+        "output": "All checks passed!\n604 files already formatted\nSuccess: no issues found in 236 source files",
+        "command": "uv run ruff check .; if($LASTEXITCODE){exit 1}; uv run ruff format --check .; if($LASTEXITCODE){exit 1};uv run mypy kernel persona cognition population experiments domains identity infra main.py"
+      },
+      {
+        "exit": 0,
+        "output": "........................................................................ [ 11%]\r\n........................................................ss.............. [ 23%]\r\n........................................................................ [ 35%]\r\n........................................................................ [ 46%]\r\n........................................................................ [ 58%]\r\n........................................................................ [ 70%]\r\n........................................................................ [ 82%]\r\n........................................................................ [ 93%]\r\n......................................                                   [100%]\r\n=========================== short test summary info ===========================\r\nSKIPPED [2] tests\\unit\\kernel\\test_lantern_conversation.py:344: Opt in to local inference\r\n612 passed, 2 skipped, 489 deselected in 12.93s",
+        "command": "uv run python -m pytest tests/unit/kernel -k \"lantern or shipment\" --tb=short -o addopts=\"\" -q -rs"
+      }
+    ],
+    "final": [
+      {
+        "exit": 0,
+        "output": "All checks passed!\n604 files already formatted\nSuccess: no issues found in 236 source files",
+        "command": "uv run ruff check .; if($LASTEXITCODE){exit 1}; uv run ruff format --check .; if($LASTEXITCODE){exit 1};uv run mypy kernel persona cognition population experiments domains identity infra main.py"
+      },
+      {
+        "exit": 0,
+        "output": "........................................................................ [ 11%]\r\n........................................................ss.............. [ 23%]\r\n........................................................................ [ 34%]\r\n........................................................................ [ 46%]\r\n........................................................................ [ 57%]\r\n........................................................................ [ 69%]\r\n........................................................................ [ 81%]\r\n........................................................................ [ 92%]\r\n.............................................                            [100%]\r\n=========================== short test summary info ===========================\r\nSKIPPED [2] tests\\unit\\kernel\\test_lantern_conversation.py:344: Opt in to local inference\r\n619 passed, 2 skipped, 489 deselected in 13.87s",
+        "command": "uv run python -m pytest tests/unit/kernel -k \"lantern or shipment\" --tb=short -o addopts=\"\" -q -rs"
+      },
+      {
+        "command": "uv run python -m pytest -m integration -o addopts=\"\" --tb=short -q --show-capture=no tests/integration/test_projector_ordering.py tests/integration/test_scene_refresh.py tests/integration/test_four_witnesses.py tests/integration/test_conversation.py tests/integration/test_campaign_checkpoint_holds.py tests/integration/test_campaign_checkpoint_schedules.py",
+        "exit": 0,
+        "output": "..............                                                           [100%]\r\n14 passed in 120.51s (0:02:00)\r\n"
+      },
+      {
+        "exit": 0,
+        "output": "........................................................................ [  4%]\r\n........................................................................ [  8%]\r\n........................................................................ [ 13%]\r\n........................................................................ [ 17%]\r\n........................................................................ [ 22%]\r\n....................s................................................... [ 26%]\r\n........................................................................ [ 30%]\r\n........................................................................ [ 35%]\r\n...........................................ss........................... [ 39%]\r\n........................................................................ [ 44%]\r\n........................................................................ [ 48%]\r\n........................................................................ [ 53%]\r\n........................................................................ [ 57%]\r\n........................................................................ [ 61%]\r\n........................................................................ [ 66%]\r\n........................................................................ [ 70%]\r\n........................................................................ [ 75%]\r\n........................................................................ [ 79%]\r\n........................................................................ [ 83%]\r\n........................................................................ [ 88%]\r\n........................................................................ [ 92%]\r\n........................................................................ [ 97%]\r\n..............................................                           [100%]\r\n=========================== short test summary info ===========================\r\nSKIPPED [1] tests\\unit\\kernel\\test_clarify_before_rules.py:123: Opt in to local inference\r\nSKIPPED [2] tests\\unit\\kernel\\test_lantern_conversation.py:344: Opt in to local inference\r\n1627 passed, 3 skipped, 389 deselected in 567.87s (0:09:27)",
+        "command": "uv run python -m pytest -m \"unit or contracts\" tests --tb=short -o addopts=\"\" -q -rs"
+      }
+    ],
+    "blocked": [
+      {
+        "exit": 0,
+        "output": "All checks passed!\n604 files already formatted\nSuccess: no issues found in 236 source files",
+        "command": "uv run ruff check .; if($LASTEXITCODE){exit 1}; uv run ruff format --check .; if($LASTEXITCODE){exit 1};uv run mypy kernel persona cognition population experiments domains identity infra main.py"
+      },
+      {
+        "exit": 0,
+        "output": "........................................................................ [ 11%]\r\n........................................................ss.............. [ 23%]\r\n........................................................................ [ 34%]\r\n........................................................................ [ 46%]\r\n........................................................................ [ 57%]\r\n........................................................................ [ 69%]\r\n........................................................................ [ 81%]\r\n........................................................................ [ 92%]\r\n.............................................                            [100%]\r\n=========================== short test summary info ===========================\r\nSKIPPED [2] tests\\unit\\kernel\\test_lantern_conversation.py:344: Opt in to local inference\r\n619 passed, 2 skipped, 489 deselected in 13.07s",
+        "command": "uv run python -m pytest tests/unit/kernel -k \"lantern or shipment\" --tb=short -o addopts=\"\" -q -rs"
+      },
+      {
+        "exit": 0,
+        "output": "============================= test session starts =============================\r\ncollecting ... collected 32 items\r\n\r\ntests/unit/kernel/test_lantern_conversation_check.py::test_speaker_cannot_call_themselves[Torren] PASSED [  3%]\r\ntests/unit/kernel/test_lantern_conversation_check.py::test_speaker_cannot_call_themselves[Serev] PASSED [  6%]\r\ntests/unit/kernel/test_lantern_conversation_check.py::test_speaker_cannot_call_themselves[Cinder] PASSED [  9%]\r\ntests/unit/kernel/test_lantern_conversation_check.py::test_speaker_cannot_call_themselves[Lark] PASSED [ 12%]\r\ntests/unit/kernel/test_lantern_conversation_check.py::test_speaker_cannot_call_themselves[Vesper] PASSED [ 15%]\r\ntests/unit/kernel/test_lantern_conversation_check.py::test_speaker_cannot_call_themselves[Nera] PASSED [ 18%]\r\ntests/unit/kernel/test_lantern_conversation_check.py::test_bad_reply_never_consumes_question_and_actor_can_change_words PASSED [ 21%]\r\ntests/unit/kernel/test_lantern_conversation_check.py::test_wrong_name_does_not_cancel_a_chosen_step PASSED [ 25%]\r\ntests/unit/kernel/test_lantern_conversation_check.py::test_model_has_a_real_choice_about_changing_listeners PASSED [ 28%]\r\ntests/unit/kernel/test_lantern_conversation_check.py::test_open_company_opt_in_requires_confirmed_step_and_real_hearing_check PASSED [ 31%]\r\ntests/unit/kernel/test_lantern_conversation_check.py::test_shift_in_known_companions_is_narrow[ref] PASSED [ 34%]\r\ntests/unit/kernel/test_lantern_conversation_check.py::test_shift_in_known_companions_is_narrow[question] PASSED [ 37%]\r\ntests/unit/kernel/test_lantern_conversation_check.py::test_shift_in_known_companions_is_narrow[personal] PASSED [ 40%]\r\ntests/unit/kernel/test_lantern_conversation_check.py::test_shift_in_known_companions_is_narrow[absent] PASSED [ 43%]\r\ntests/unit/kernel/test_lantern_conversation_check.py::test_shift_in_known_companions_is_narrow[unknown] PASSED [ 46%]\r\ntests/unit/kernel/test_lantern_conversation_check.py::test_shift_in_known_companions_is_narrow[injury] PASSED [ 50%]\r\ntests/unit/kernel/test_lantern_conversation_check.py::test_shift_in_known_companions_is_narrow[named] PASSED [ 53%]\r\ntests/unit/kernel/test_lantern_conversation_check.py::test_shift_in_known_companions_is_narrow[no_consent] PASSED [ 56%]\r\ntests/unit/kernel/test_lantern_conversation_check.py::test_shift_in_known_companions_is_narrow[no_listener] PASSED [ 59%]\r\ntests/unit/kernel/test_lantern_conversation_check.py::test_shift_in_known_companions_is_narrow[danger] PASSED [ 62%]\r\ntests/unit/kernel/test_lantern_conversation_check.py::test_shift_in_known_companions_is_narrow[warning] PASSED [ 65%]\r\ntests/unit/kernel/test_lantern_conversation_check.py::test_shift_in_known_companions_is_narrow[escort] PASSED [ 68%]\r\ntests/unit/kernel/test_lantern_conversation_check.py::test_a_breath_is_local_and_spent_during_deliberation PASSED [ 71%]\r\ntests/unit/kernel/test_lantern_conversation_check.py::test_pause_holds_no_floor_and_never_sends_stale_reply[True] PASSED [ 75%]\r\ntests/unit/kernel/test_lantern_conversation_check.py::test_pause_holds_no_floor_and_never_sends_stale_reply[False] PASSED [ 78%]\r\ntests/unit/kernel/test_lantern_conversation_check.py::test_guard_change_only_exempts_explicitly_independent_social_line[Torren, my mother sang that tune.-True] PASSED [ 81%]\r\ntests/unit/kernel/test_lantern_conversation_check.py::test_guard_change_only_exempts_explicitly_independent_social_line[Torren, can you take over?-False] PASSED [ 84%]\r\ntests/unit/kernel/test_lantern_conversation_check.py::test_guard_change_only_exempts_explicitly_independent_social_line[Torren, guard the crossing.-False] PASSED [ 87%]\r\ntests/unit/kernel/test_lantern_conversation_check.py::test_guard_change_only_exempts_explicitly_independent_social_line[Torren, Cinder agreed.-False] PASSED [ 90%]\r\ntests/unit/kernel/test_lantern_conversation_check.py::test_guard_change_only_exempts_explicitly_independent_social_line[Everyone, hold position.-False] PASSED [ 93%]\r\ntests/unit/kernel/test_lantern_conversation_check.py::test_listener_correction_is_conditional_and_never_changes_the_model_choice PASSED [ 96%]\r\ntests/unit/kernel/test_lantern_conversation_check.py::test_fresh_direct_reply_keeps_the_floor_until_its_receipt PASSED [100%]\r\n\r\n============================= 32 passed in 1.27s ==============================",
+        "command": "uv run python -m pytest tests/unit/kernel/test_lantern_conversation_check.py -o addopts=\"\" -v --no-header --tb=short"
+      }
+    ]
+  },
+  "lab_output": {
+    "first": [
+      "Scenario Lab 4 Two pairs in one hearing area 1 {'new_turn': 18.0, 'other_pair': 18.0, 'direct_warning': 0.0, 'revision_only': 0.0}\r\nScenario Lab 4b Movement control for two conversations 1 {'no_change': 6.0, 'bystander_adjacent_to_diagonal': 6.0, 'bystander_farther': 0.0, 'bystander_enters_destination': 0.0}\r\nScenario Lab 7 Unexpected question to an NPC 1 {'first_outbound_in_prompt': 6.0, 'after_first_cue': 0.0, 'safe_in_prompt': 0.0, 'Mira_clear_queued': 6.0, 'Mira_unheard_queued': 0.0}\r\nScenario Lab 8 Open question at a milestone 1 {'same': 6.0, 'transition': 6.0, 'separated': 6.0, 'fresh': 6.0}\r\nScenario Lab 4c Shift the timing of a real side question 1 {'accepted': 6.0, 'rejected': 0.0}\r\nScenario Lab 7b Post-beat questions with event-time grants 1 {'direct': 12.0, 'unheard': 0.0, 'gone': 0.0, 'ambiguous': 0.0}\r\nScenario Lab 4d Movement control at two tiles 1 {'no_change': 6.0, 'bystander_adjacent_to_diagonal': 6.0, 'bystander_farther': 6.0, 'bystander_enters_destination': 0.0}\r\n",
+      "Scenario Lab 1 At the inn 3 {'probes': 12.0, 'valid': 12.0, 'line': 9.333333333333334, 'step': 0.0, 'move': 0.0, 'retries': 0.0}\r\nScenario Lab 2 Walking together 3 {'probes': 12.0, 'valid': 12.0, 'line': 7.333333333333333, 'step': 2.0, 'move': 5.0, 'retries': 0.0}\r\nScenario Lab 5 Swap the models 1 {'probes': 36.0, 'valid': 36.0, 'line': 18.0, 'step': 7.0, 'move': 20.0, 'retries': 0.0}\r\nScenario Lab 6 Personality wording 3 {'probes': 12.0, 'valid': 12.0, 'line': 2.0, 'step': 0.3333333333333333, 'move': 5.0, 'retries': 0.0}\r\ndone 144\r\n"
+    ],
+    "final": [
+      "Repeat of trial 3 only. Reused 17 in-memory controls from second set."
+    ],
+    "blocked": [
+      "Scenario Lab 4 Two pairs in one hearing area 1 {'new_turn': 18.0, 'other_pair': 18.0, 'direct_warning': 0.0, 'revision_only': 0.0}\r\nScenario Lab 4b Movement control for two conversations 1 {'no_change': 6.0, 'bystander_adjacent_to_diagonal': 6.0, 'bystander_farther': 0.0, 'bystander_enters_destination': 0.0}\r\nScenario Lab 7 Unexpected question to an NPC 1 {'first_outbound_in_prompt': 6.0, 'after_first_cue': 0.0, 'safe_in_prompt': 0.0, 'Mira_clear_queued': 6.0, 'Mira_unheard_queued': 0.0}\r\nScenario Lab 8 Open question at a milestone 1 {'same': 6.0, 'transition': 6.0, 'separated': 6.0, 'fresh': 6.0}\r\nScenario Lab 4c Shift the timing of a real side question 1 {'accepted': 6.0, 'rejected': 0.0}\r\nScenario Lab 7b Post-beat questions with event-time grants 1 {'direct': 12.0, 'unheard': 0.0, 'gone': 0.0, 'ambiguous': 0.0}\r\nScenario Lab 4d Movement control at two tiles 1 {'no_change': 6.0, 'bystander_adjacent_to_diagonal': 6.0, 'bystander_farther': 6.0, 'bystander_enters_destination': 0.0}\r\n",
+      "Scenario Lab 1 At the inn 3 {'probes': 12.0, 'valid': 12.0, 'line': 10.333333333333334, 'step': 0.0, 'move': 0.0, 'retries': 0.3333333333333333}\r\nScenario Lab 2 Walking together 3 {'probes': 12.0, 'valid': 12.0, 'line': 9.666666666666666, 'step': 4.0, 'move': 6.0, 'retries': 0.3333333333333333}\r\nScenario Lab 5 Swap the models 1 {'probes': 36.0, 'valid': 36.0, 'line': 32.0, 'step': 11.0, 'move': 15.0, 'retries': 0.0}\r\nScenario Lab 6 Personality wording 3 {'probes': 12.0, 'valid': 12.0, 'line': 6.0, 'step': 0.3333333333333333, 'move': 4.0, 'retries': 0.3333333333333333}\r\ndone 144\r\n"
+    ]
+  },
+  "blocked": {
+    "revision": "e95d06db4d516ccaabe123b679c2bf6ecbb3da72",
+    "events": 105,
+    "elapsed_seconds": 352.17,
+    "outcome": "safe",
+    "assembled_at_crossing": true,
+    "finish_within_one": 2,
+    "pace": {
+      "party_receipts": 90,
+      "party_receipts_per_minute": 15.33,
+      "median_seconds_between_same_player_receipts": 8.088,
+      "mean_seconds_between_same_player_receipts": 11.333,
+      "mean_ms": {
+        "observe": 263.3,
+        "model": 2196.3,
+        "interaction_wait": 28.6,
+        "dispatch": 191.8,
+        "commit_request": 375.3,
+        "scheduler_wait": 132.4
+      },
+      "serev_receipts": 11,
+      "serev_lines": 0,
+      "turns": 258
+    },
+    "spoken": {
+      "spoken": 16,
+      "grants": 87,
+      "party": 12,
+      "clear_to_another_player": 12,
+      "opening_address": 3,
+      "clear_address": 3
+    },
+    "speech": {
+      "chosen": 30,
+      "committed": 12,
+      "stale": 18,
+      "repeat": 0,
+      "obsolete": 0,
+      "heading": 0,
+      "invalid": 0,
+      "projection": 0,
+      "rejected": 0,
+      "mismatch": 0,
+      "uncertain": 0,
+      "cancelled": 0
+    },
+    "stale": {
+      "coverage": 4,
+      "walking": 11,
+      "escort": 1,
+      "conversation": 2
+    },
+    "walking_stale_detail": {
+      "audience": 4,
+      "coverage": 2,
+      "arrival": 1,
+      "conversation": 2,
+      "escort": 2
+    },
+    "step_line_selected": 50,
+    "step_queued": 16,
+    "step_committed": 5,
+    "walking_spoken": 6,
+    "retried_opportunity": 20,
+    "step_retained": 30,
+    "reconsidered_delivered": 1,
+    "early_drop": {
+      "line_before_step_local_scene": 14,
+      "line_before_step_escort": 6,
+      "line_before_step_coverage": 7,
+      "line_before_step_rally_checks": 2,
+      "line_before_step_conversation": 3,
+      "line_before_step_projection_waits": 2
+    },
+    "npc_answers": 0,
+    "npc_declines": 0,
+    "attempts": {
+      "Vesper": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "attempts": 42,
+          "failures": 0,
+          "reasons": {}
+        }
+      ],
+      "DM": [
+        {
+          "model": "meta/muse-spark-1.3",
+          "attempts": 4,
+          "failures": 2,
+          "reasons": {
+            "Response filtered": 2
+          }
+        },
+        {
+          "model": "z-ai/glm-5.3-flash",
+          "attempts": 2,
+          "failures": 0,
+          "reasons": {}
+        }
+      ],
+      "Torren": [
+        {
+          "model": "z-ai/glm-5.3-flash",
+          "attempts": 47,
+          "failures": 0,
+          "reasons": {}
+        }
+      ],
+      "Serev": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "attempts": 50,
+          "failures": 0,
+          "reasons": {}
+        }
+      ],
+      "Cinder": [
+        {
+          "model": "openai/gpt-oss-20b",
+          "attempts": 32,
+          "failures": 0,
+          "reasons": {}
+        }
+      ],
+      "Nera": [
+        {
+          "model": "deepseek/deepseek-v4-flash",
+          "attempts": 36,
+          "failures": 0,
+          "reasons": {}
+        }
+      ],
+      "Lark": [
+        {
+          "model": "qwen/qwen3-30b-a3b-instruct-2507",
+          "attempts": 37,
+          "failures": 0,
+          "reasons": {}
+        }
+      ]
+    },
+    "retries": 0,
+    "by_character": {
+      "Vesper": [
+        4,
+        1,
+        3,
+        6,
+        3
+      ],
+      "Torren": [
+        4,
+        2,
+        2,
+        13,
+        3
+      ],
+      "Serev": [
+        1,
+        0,
+        1,
+        1,
+        0
+      ],
+      "Cinder": [
+        6,
+        1,
+        5,
+        4,
+        0
+      ],
+      "Nera": [
+        6,
+        3,
+        3,
+        15,
+        5
+      ],
+      "Lark": [
+        9,
+        5,
+        4,
+        11,
+        5
+      ]
+    },
+    "browser_checks": [
+      "Speech grants matched 16 87",
+      "All frames verified, visible links 105 76",
+      "overflow [390, 390] mobile bubble {'x': 22, 'y': 111.6875, 'width': 350, 'height': 108.359375}",
+      "host mean,median,p95,max 1.63 1.39 2.97 4.2"
+    ],
+    "exit_codes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "checks": {
+      "audience_company_checked": 0,
+      "company_line_selected": 40,
+      "dialogue_beats": 0,
+      "dialogue_beat_ms": 0,
+      "walking_audience_gained": 0,
+      "walking_audience_lost": 0,
+      "walking_audience_changed": 0,
+      "walking_audience_mixed": 4,
+      "self_address_blocked": 0,
+      "independent_remark": 0
+    },
+    "talk_spacing": {
+      "count": 11,
+      "median": 8.325,
+      "shared": 10,
+      "shared_median": 8.276,
+      "fast_pairs": [],
+      "self_address_frames": []
+    },
+    "intervals": {
+      "gaps_count_median_seconds": {
+        "all": [
+          84,
+          8.088
+        ],
+        "after_speech": [
+          11,
+          4.656
+        ],
+        "move_to_move": [
+          42,
+          6.826
+        ]
+      },
+      "observed_self_addresses": 0,
+      "reciprocal_addresses_within_14_events": [],
+      "unheard_opening_addresses": [],
+      "spoken_by_phase": {
+        "road": 7,
+        "east": 5
+      }
+    },
+    "stale_by_seat": {
+      "Vesper": {
+        "walking_stale_coverage": 1,
+        "speech_stale": 3,
+        "stale_walking": 2,
+        "stale_coverage": 1,
+        "walking_stale_conversation": 1
+      },
+      "Torren": {
+        "walking_stale_audience": 1,
+        "speech_stale": 2,
+        "stale_walking": 2,
+        "walking_stale_escort": 1
+      },
+      "Serev": {
+        "speech_stale": 1,
+        "stale_conversation": 1
+      },
+      "Cinder": {
+        "speech_stale": 5,
+        "stale_coverage": 3,
+        "stale_escort": 1,
+        "stale_conversation": 1
+      },
+      "Nera": {
+        "walking_stale_audience": 1,
+        "speech_stale": 3,
+        "stale_walking": 3,
+        "walking_stale_escort": 1,
+        "walking_stale_conversation": 1
+      },
+      "Lark": {
+        "walking_stale_audience": 2,
+        "speech_stale": 4,
+        "stale_walking": 4,
+        "walking_stale_arrival": 1,
+        "walking_stale_coverage": 1
+      }
+    },
+    "attention": {
+      "thought_retained": 50,
+      "thought_offered": 71,
+      "thought_deferred": 29,
+      "thought_spoken": 5,
+      "thought_declined": 16,
+      "thought_after_settlement": 17,
+      "trip_past_aside": 0,
+      "trip_kept_through_speech": 3,
+      "aside_without_step": 0
+    },
+    "speech_reconsidered_silent": 9,
+    "browser_reports": [
+      {
+        "test": "ordered events and hearing grants",
+        "exit": 0,
+        "stdout": "reconciled 3 30 [errors omitted]\r\ndiscarded 154 out of 245\r\nSpeech grants matched 16 87"
+      },
+      {
+        "test": "offline replay all frames",
+        "exit": 0,
+        "stdout": "All frames verified, visible links 105 76"
+      },
+      {
+        "test": "live replay desktop, keyboard and mobile",
+        "exit": 0,
+        "stdout": "Matched selected frame, remark and direct listeners 105 356 3\r\noverflow [390, 390] mobile bubble {'x': 22, 'y': 111.6875, 'width': 350, 'height': 108.359375}"
+      },
+      {
+        "test": "CPU samples",
+        "exit": 0,
+        "stdout": "samples 173 elapsed 350.2 span 347.3\r\npc mean,median,p95,max 20.02 19.24 29.73 72.07\r\nhost mean,median,p95,max 1.63 1.39 2.97 4.2"
+      }
+    ],
+    "retry_attribution": {
+      "observe_declined": 0,
+      "local_faults": 0,
+      "submission_declined": 0
+    },
+    "lab": {
+      "trials": {
+        "1": {
+          "completed": 3,
+          "metrics": {
+            "probes": 12,
+            "valid": 12,
+            "line": 10.333333333333334,
+            "step": 0,
+            "move": 0,
+            "retries": 0.3333333333333333
+          },
+          "intact": true,
+          "hashes": [
+            "f12ebe45b6318d205903942268e1bf5a94acc8f5c81a755a971b91f9db241943",
+            "d9721968c62259241f1a9c50fe511a94f8fffbe0e81892024be720486372f16d",
+            "fcb5dab27eac87856e417d597f8a67b5025b2dd6dd08c46c41b61b610e334204"
+          ]
+        },
+        "2": {
+          "completed": 3,
+          "metrics": {
+            "probes": 12,
+            "valid": 12,
+            "line": 9.666666666666666,
+            "step": 4,
+            "move": 6,
+            "retries": 0.3333333333333333
+          },
+          "intact": true,
+          "hashes": [
+            "4d57e5bac2d772dde5927c2a4bd04b82210af53f908d4091a23d4abb8e0e5388",
+            "8f00a8841c826124433b4d1c99c2fd02f9c4ec2888ce13940095fd953a7de6b4",
+            "b55e22352ba23267986e978164afb95d8581e702d72070ff7a982af39ed02e42"
+          ]
+        },
+        "3": {
+          "completed": 1,
+          "metrics": {
+            "speech_chosen": 30,
+            "speech_committed": 12,
+            "speech_stale": 18,
+            "step_line_selected": 50,
+            "step_speech_queued": 16,
+            "step_speech_committed": 5,
+            "walking_spoken": 6,
+            "elapsed": 352.1710000000894,
+            "retries": 0,
+            "assembled_at_end": 0
+          },
+          "intact": true,
+          "hashes": [
+            "e28f84d708e9c95aea95f04e9a5801bf2fbd540be97c3fb09441e0c258e2ef0c"
+          ]
+        },
+        "4": {
+          "completed": 1,
+          "metrics": {
+            "new_turn": 18,
+            "other_pair": 18,
+            "direct_warning": 0,
+            "revision_only": 0
+          },
+          "intact": true,
+          "hashes": [
+            "e302f64c1572552c3b09e3aa984ad86fb476fe1ab106edec15d0bb5f4ca8c60f"
+          ]
+        },
+        "5": {
+          "completed": 1,
+          "metrics": {
+            "probes": 36,
+            "valid": 36,
+            "line": 32,
+            "step": 11,
+            "move": 15,
+            "retries": 0
+          },
+          "intact": true,
+          "hashes": [
+            "4ad2aa299a6b4529835ca902fde4ef6c8fe7aaad92f8ff2820433d734db5904d"
+          ]
+        },
+        "6": {
+          "completed": 3,
+          "metrics": {
+            "probes": 12,
+            "valid": 12,
+            "line": 6,
+            "step": 0.3333333333333333,
+            "move": 4,
+            "retries": 0.3333333333333333
+          },
+          "intact": true,
+          "hashes": [
+            "d6088b3ac473a7f79322ce96ac82ce1db9eedd8bc0695a8700545fedfb72e731",
+            "5b2a23e1b0664ee0954515689bb6075bef7ec0bb9f62fdae7d3d73bd0391662a",
+            "ae11eb7ed856ac7206b9d355c9230883a0f16b5a9bb46fc520c3c8a1410a4a5f"
+          ]
+        },
+        "7": {
+          "completed": 1,
+          "metrics": {
+            "first_outbound_in_prompt": 6,
+            "after_first_cue": 0,
+            "safe_in_prompt": 0,
+            "Mira_clear_queued": 6,
+            "Mira_unheard_queued": 0
+          },
+          "intact": true,
+          "hashes": [
+            "35af1a6f0e25fcd207bc31e1d3990b1c016641c98a9263e008432e83e2feac46"
+          ]
+        },
+        "8": {
+          "completed": 1,
+          "metrics": {
+            "same": 6,
+            "transition": 6,
+            "separated": 6,
+            "fresh": 6
+          },
+          "intact": true,
+          "hashes": [
+            "35932af6ce9b7ee7372156c05f0b884cda0717a32b586c8155f4c64d47db6830"
+          ]
+        },
+        "4b": {
+          "completed": 1,
+          "metrics": {
+            "no_change": 6,
+            "bystander_adjacent_to_diagonal": 6,
+            "bystander_farther": 0,
+            "bystander_enters_destination": 0
+          },
+          "intact": true,
+          "hashes": [
+            "2fa93c73ab3a35f9e2be7cfbea2ed3cb5f0262fdfb6ddf2887ec4ac00e770685"
+          ]
+        },
+        "4c": {
+          "completed": 1,
+          "metrics": {
+            "accepted": 6,
+            "rejected": 0
+          },
+          "intact": true,
+          "hashes": [
+            "9e71f8dc1562bfbd7717e54bb243a03c322ffadb2e6d3ddad4fab9759adb7535"
+          ]
+        },
+        "4d": {
+          "completed": 1,
+          "metrics": {
+            "no_change": 6,
+            "bystander_adjacent_to_diagonal": 6,
+            "bystander_farther": 6,
+            "bystander_enters_destination": 0
+          },
+          "intact": true,
+          "hashes": [
+            "4fc0ae06a1eeffd3387a578228e5bf0146d21b373ddc6454f1bba1bc61290f67"
+          ]
+        },
+        "7b": {
+          "completed": 1,
+          "metrics": {
+            "direct": 12,
+            "unheard": 0,
+            "gone": 0,
+            "ambiguous": 0
+          },
+          "intact": true,
+          "hashes": [
+            "0a13b52c3c07c80ece858b356b25dc802070b367485cd70e6ad5bd7d46149073"
+          ]
+        }
+      },
+      "conditions": {
+        "inn": [
+          36,
+          31,
+          0
+        ],
+        "road": [
+          36,
+          29,
+          12
+        ],
+        "rotation": [
+          36,
+          32,
+          11
+        ],
+        "reserved": [
+          18,
+          2,
+          0
+        ],
+        "outgoing": [
+          18,
+          16,
+          1
+        ]
+      },
+      "action_counts": {
+        "1": {
+          "say": 31,
+          "WAIT": 5
+        },
+        "2": {
+          "say": 17,
+          "MOVE east": 18,
+          "WAIT": 1
+        },
+        "5": {
+          "say": 21,
+          "MOVE east": 15
+        },
+        "6": {
+          "MOVE east": 12,
+          "say": 17,
+          "WAIT": 7
+        }
+      },
+      "retries": 3,
+      "valid": 144,
+      "bubbles": 3,
+      "moving": [
+        "Vesper"
+      ],
+      "last_frame_summary": {
+        "visible": true,
+        "players": 8,
+        "lines": 60,
+        "chatFrames": 15,
+        "errors": 0
+      },
+      "reconciliation": [
+        "Saved observation hashes verified 18 trials",
+        "reconciled 144 choices 105 receipts 30 speech"
+      ]
+    },
+    "publication": {
+      "published_before": 336,
+      "claimed_head": 337,
+      "attempts_recorded": 0,
+      "observations_pending_for": 6,
+      "claimed_seconds_observed": 265,
+      "unpublished_seen": 201,
+      "cleared_at_next_lease_check": true,
+      "published_after": 541,
+      "head_cause": "Transient row lock reproduced. The original session has no lock trace, so the exact initiating cause is unknown."
+    },
+    "timing_breakdown": {
+      "start_to_muster": 118.875,
+      "crossing_regroup": 10.812,
+      "last_leg": 57.031,
+      "quay_regroup": 90.313,
+      "closing": 75.14,
+      "both_regroups": 101.125,
+      "other": 251.046,
+      "discussions_waited": 0,
+      "step_lost_to_conversation": 21,
+      "route_lost_to_conversation": 8,
+      "step_local_scene": 51,
+      "stale_all": 154,
+      "model_parallel_limit_observed": 6
+    }
+  },
+  "projector_regression": {
+    "command": "uv run python -m pytest -m integration -o addopts=\"\" --tb=short -q --show-capture=no tests/integration/test_projector_ordering.py::test_claim_owner_does_not_abandon_a_temporarily_locked_speech_event",
+    "before": "Failure before the worker change. A transient lock left the speech event unpublished with the claim still held.",
+    "after": "See the 14 PostgreSQL tests in commands.final."
+  },
+  "integration": {
+    "command": "TTDM_INTEGRATION=1 uv run python -m pytest -m integration -o addopts=\"\" --tb=short -p no:cacheprovider --show-capture=no -q -rs <group of test files>",
+    "setup": "Four independent PostgreSQL 16 and Redis 7 pairs. All 97 integration test files, one group per file. Earlier attempt sharing a PostgreSQL server had concurrent migration conflicts and was retired.",
+    "groups": [
+      {
+        "files": 23,
+        "exit": 1,
+        "summary": "1 failed, 72 passed, 4 warnings in 649.54s (0:10:49)",
+        "skipped": [],
+        "failures": [
+          "tests/integration/test_quest_transfer.py::test_resident_campaign_crosses_control_restart_and_replay found more than one due controller"
+        ],
+        "rerun": {
+          "files": [
+            "tests/integration/test_quest_transfer.py"
+          ],
+          "summary": "2 passed in 34.88s",
+          "exit": 0
+        },
+        "test_files": [
+          "tests/integration/test_clean_boot.py",
+          "tests/integration/test_campaign_corrections.py",
+          "tests/integration/test_relationship_snapshot_repairs.py",
+          "tests/integration/test_cognition_repository.py",
+          "tests/integration/test_world_time.py",
+          "tests/integration/test_campaign_revision_resume.py",
+          "tests/integration/test_roster_recovery.py",
+          "tests/integration/test_campaign_run_limits.py",
+          "tests/integration/test_campaign_protection.py",
+          "tests/integration/test_campaign_checkpoint_holds.py",
+          "tests/integration/test_section_g_campaign.py",
+          "tests/integration/test_campaign_restore_mechanics.py",
+          "tests/integration/test_campaign_timeline_lineage.py",
+          "tests/integration/test_reference_library.py",
+          "tests/integration/test_creature_agency.py",
+          "tests/integration/test_narration.py",
+          "tests/integration/test_campaign_world_setup.py",
+          "tests/integration/test_action_randomness.py",
+          "tests/integration/test_telemetry_repository.py",
+          "tests/integration/test_campaign_operator_tools.py",
+          "tests/integration/test_campaign_deities.py",
+          "tests/integration/test_general_checks.py",
+          "tests/integration/test_quest_transfer.py"
+        ]
+      },
+      {
+        "files": 24,
+        "exit": 0,
+        "summary": "85 passed, 1 skipped in 833.16s (0:13:53)",
+        "skipped": [
+          "SKIPPED [1] tests\\integration\\test_last_lantern_replan.py:375: opt in with a running local OpenAI-compatible model"
+        ],
+        "failures": [],
+        "test_files": [
+          "tests/integration/test_controller_runner.py",
+          "tests/integration/test_agent_play.py",
+          "tests/integration/test_last_lantern_replan.py",
+          "tests/integration/test_speech_combat_behavior.py",
+          "tests/integration/test_campaign_revision_plans.py",
+          "tests/integration/test_durable_authorization.py",
+          "tests/integration/test_campaign_story.py",
+          "tests/integration/test_scenario_dispatch.py",
+          "tests/integration/test_campaign_checkpoint_retention.py",
+          "tests/integration/test_autonomous_cast.py",
+          "tests/integration/test_quest_evidence.py",
+          "tests/integration/test_character_deliberation.py",
+          "tests/integration/test_agent_identity.py",
+          "tests/integration/test_population_repository.py",
+          "tests/integration/test_initiative.py",
+          "tests/integration/test_four_witnesses.py",
+          "tests/integration/test_conversation.py",
+          "tests/integration/test_rest_recovery.py",
+          "tests/integration/test_derived_combat.py",
+          "tests/integration/test_campaign_operator_principal.py",
+          "tests/integration/test_lantern_convoy.py",
+          "tests/integration/test_character_live_state.py",
+          "tests/integration/test_npc_agency.py",
+          "tests/integration/test_hosted_access.py"
+        ]
+      },
+      {
+        "files": 25,
+        "exit": 0,
+        "summary": "80 passed, 1 skipped in 918.13s (0:15:18)",
+        "skipped": [
+          "SKIPPED [1] tests\\integration\\test_live_adjudication.py:22: opt in to local model inference"
+        ],
+        "failures": [],
+        "test_files": [
+          "tests/integration/test_population_runtime.py",
+          "tests/integration/test_durable_command_repository.py",
+          "tests/integration/test_section_g_proof.py",
+          "tests/integration/test_character_decisions.py",
+          "tests/integration/test_population_life.py",
+          "tests/integration/test_tactical_choices.py",
+          "tests/integration/test_operator_tasks.py",
+          "tests/integration/test_campaign_planned_corrections.py",
+          "tests/integration/test_projector_ordering.py",
+          "tests/integration/test_action_time.py",
+          "tests/integration/test_action_rules.py",
+          "tests/integration/test_campaign_checkpoint_schedules.py",
+          "tests/integration/test_agent_creation.py",
+          "tests/integration/test_character_knowledge.py",
+          "tests/integration/test_campaign_status.py",
+          "tests/integration/test_generated_dialogue.py",
+          "tests/integration/test_ruling_precedence.py",
+          "tests/integration/test_live_adjudication.py",
+          "tests/integration/test_migrations.py",
+          "tests/integration/test_character_plans.py",
+          "tests/integration/test_plan_narration.py",
+          "tests/integration/test_campaign_factions.py",
+          "tests/integration/test_character_resource_ownership.py",
+          "tests/integration/test_party_coordination.py",
+          "tests/integration/test_party_runtime.py"
+        ]
+      },
+      {
+        "files": 25,
+        "exit": 0,
+        "summary": "84 passed, 1 warning in 863.10s (0:14:23)",
+        "skipped": [],
+        "failures": [],
+        "test_files": [
+          "tests/integration/test_campaign_revision_activation.py",
+          "tests/integration/test_operator_acceptance.py",
+          "tests/integration/test_character_bindings.py",
+          "tests/integration/test_player_behavior.py",
+          "tests/integration/test_operator_planning.py",
+          "tests/integration/test_schema_invariants.py",
+          "tests/integration/test_persona_repository.py",
+          "tests/integration/test_npc_goals.py",
+          "tests/integration/test_campaign_checkpoint_capture.py",
+          "tests/integration/test_operator_delegation.py",
+          "tests/integration/test_world_due_work.py",
+          "tests/integration/test_population_planning.py",
+          "tests/integration/test_timed_effects.py",
+          "tests/integration/test_body_capability.py",
+          "tests/integration/test_trade_offers.py",
+          "tests/integration/test_identity_portal.py",
+          "tests/integration/test_scenario_branch_restoration.py",
+          "tests/integration/test_lantern_transaction_reuse.py",
+          "tests/integration/test_death_recovery.py",
+          "tests/integration/test_scene_refresh.py",
+          "tests/integration/test_migration_013.py",
+          "tests/integration/test_character_recovery.py",
+          "tests/integration/test_party.py",
+          "tests/integration/test_cognition_character_entrypoint.py",
+          "tests/integration/test_worker.py"
+        ]
+      }
+    ],
+    "result": "The 97-file integration run had 321 passes, two skipped local-model tests and one failure. The quest-transfer restart test expected exactly one due controller in its shared database and found more. Both tests in that module passed on a clean database. This suggests a test isolation problem. It does not establish a clean combined run."
+  }
+}

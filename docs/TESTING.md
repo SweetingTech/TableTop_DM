@@ -8,6 +8,12 @@ choices about changing audiences. Compare attempted lines, stale
 reasons, actual listeners, elapsed time and the time between each
 player's actions in the [conversation report](verification/last-lantern/conversation-73.md).
 
+With the integration stack enabled, run
+`uv run python -m pytest -m integration tests/integration/test_projector_ordering.py`.
+The owner must finish a speech event after a short competing row lock
+and produce exactly one observation for the listener. The test requires
+neither a second poll nor a manual lease reset.
+
 Run `uv run pytest tests/unit/kernel/test_lantern_attention.py` to cover
 an interrupted speaker taking two steps, rephrasing, choosing silence,
 provider failure, listener loss, actor changes, mission changes and

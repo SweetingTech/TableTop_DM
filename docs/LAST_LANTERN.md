@@ -150,7 +150,9 @@ way and can invite them. Each player chooses their own route. A player
 can include a remark with a step even while someone else is thinking
 about what to say. Changed circumstances can cancel the remark and give
 the speaker a fresh choice. A successful escort can still end with a
-scattered party.
+scattered party. The [conversation report](verification/last-lantern/conversation-73.md)
+compares three fresh games, including a run where delayed observations
+prevented the players from acting in the closing scene.
 
 Each seat keeps up to eight stops in working memory for this outing.
 Returning to the same spot after a detour can prompt one more look before

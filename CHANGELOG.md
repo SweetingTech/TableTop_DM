@@ -1,5 +1,9 @@
 # Changelog
 
+- Fixed a five-minute gap in player observations when the delivery
+  worker briefly encountered a lock on its own event. Affected players
+  can now hear the next line as soon as the event is processed.
+
 - Hosted escort players check who they are addressing, leave a short
   beat between quick replies and can mark a walking remark as public
   to companions already in view. Other groups can keep moving.

@@ -40,6 +40,11 @@ When a line opens with the observed traveller's full name, a later mention
 of a companion does not put the question in that companion's reply queue.
 They retain any speech they actually heard.
 
+A worker that already owns the next event waits through a competing row
+lock before checking that the lease is current. Other workers still skip
+locked rows during discovery. Publication stays ordered and retries keep
+the original grants and observation identities.
+
 A player may label a personal line with a visible companion's name. This
 is a public utterance. The host checks the opening address, range, listener
 identity, safety, conversation, party and job facts. A matching personal
