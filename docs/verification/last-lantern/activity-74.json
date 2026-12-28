@@ -1,0 +1,71 @@
+{
+  "baseline": {
+    "source": "f5cd0f09d19085778bd2d2bb79c150220d00aa0d",
+    "cast": [
+      "Nera",
+      "Torren",
+      "Lark",
+      "Serev",
+      "Cinder",
+      "Vesper"
+    ],
+    "cards_hash": "466343c4040d7fda36b101b5255a59fe6cca712e0e284a171cefa76bb7025133",
+    "models": {
+      "Cinder": "openrouter:openai/gpt-oss-20b",
+      "DM": "openrouter:meta/muse-spark-1.3",
+      "Lark": "openrouter:qwen/qwen3-30b-a3b-instruct-2507",
+      "Nera": "openrouter:deepseek/deepseek-v4-flash",
+      "Serev": "openrouter:tencent/hy4.1-flash",
+      "Torren": "openrouter:z-ai/glm-5.3-flash",
+      "Vesper": "openrouter:meta/muse-ember-1.1"
+    },
+    "proposal_log_sha256": "71b9e0be1a060e364a4006dc8b667c3f3507b6ba1d5fabc6808e3d51d198ff0f",
+    "probes": {
+      "1": {
+        "proposals": 36,
+        "valid": 36,
+        "lines": 33,
+        "paired": 0,
+        "moves": 0,
+        "provider_errors": 0
+      },
+      "2": {
+        "proposals": 36,
+        "valid": 36,
+        "lines": 31,
+        "paired": 9,
+        "moves": 14,
+        "provider_errors": 0
+      },
+      "5": {
+        "proposals": 36,
+        "valid": 36,
+        "lines": 31,
+        "paired": 9,
+        "moves": 14,
+        "provider_errors": 0
+      },
+      "6": {
+        "proposals": 36,
+        "valid": 36,
+        "lines": 22,
+        "paired": 0,
+        "moves": 8,
+        "provider_errors": 0
+      }
+    },
+    "controls": {
+      "aside_step": 18,
+      "aside_reply": 18,
+      "ambient_step": 0,
+      "ambient_reply": 0,
+      "warning_step": 0,
+      "warning_reply": 0,
+      "unknown_step": 0,
+      "unknown_reply": 0,
+      "ready_speech": 18,
+      "busy_speech": 0,
+      "busy_physical": 0
+    }
+  }
+}
