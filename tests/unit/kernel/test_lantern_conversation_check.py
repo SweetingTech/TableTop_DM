@@ -11,7 +11,7 @@ import pytest
 from kernel.lantern import company
 from kernel.lantern.conversation_check import ConversationPace, addresses_self
 from kernel.lantern.director import propose
-from tests.unit.kernel.test_lantern_memory import SOUTH, road, seat, think
+from tests.unit.kernel.test_lantern_memory import SOUTH, marching, road, seat, think
 from tests.unit.kernel.test_lantern_navigation import client_reply
 from tests.unit.kernel.test_lantern_road_dialogue import ASK, WORDS, asked
 
@@ -164,6 +164,51 @@ def test_shift_in_known_companions_is_narrow(change):
         gate = company.WalkingTable(pool)
         assert gate.remember_step("Lark", old, "MOVE south", words, context=proposal)
         assert gate.remarks["Lark"].changed(new) is not None
+
+
+def test_dispatch_keeps_the_same_remark_through_a_known_boundary_crossing():
+    before, latest = shifted()
+    same = deepcopy(latest)
+    same["scene"]["surroundings"][-1]["position"]["y"] = 9
+    same["turn"] = "first read"
+    with ThreadPoolExecutor(1) as pool:
+        gate = company.WalkingTable(pool)
+        assert gate.remember_step(
+            "Lark", before, "MOVE south", WORDS, context=dict(company_ok=True)
+        )
+        remark = gate.remarks["Lark"]
+        assert remark.changed(same) is None
+        assert company.review_choice(same, latest, "say", WORDS, remark=remark)[0] == "say"
+        assert (
+            company.review_choice(same, latest, "say", "Different words", remark=remark)[0] is None
+        )
+        changed = dict(latest, control_ref="another")
+        assert remark.changed(changed) == "control"
+        latest["scene"]["surroundings"][-1]["name"] = "Stranger"
+        assert company.review_choice(same, latest, "say", WORDS, remark=remark)[0] is None
+
+
+@pytest.mark.parametrize("change", ["social", "handoff", "listener", "no_consent", "danger"])
+def test_walking_social_line_preserves_explicit_formation_consent(change):
+    old, now = marching(-1), marching(0)
+    for v, y in ((old, 1), (now, 3)):
+        v["scene"]["escort"]["own"] = ["join"]
+        ref = v["scene"]["surroundings"][1]["reference"]
+        v["speech_references"] = {ref: "listener", "other": "guard"}
+        v["scene"]["surroundings"].append(
+            dict(name="Cinder", reference="other", position=dict(area="road", x=5, y=y))
+        )
+    if change == "listener":
+        now["speech_references"][ref] = "replacement"
+    if change == "danger":
+        now["scene"]["travel_interrupted"] = True
+    words = WORDS if change != "handoff" else "Torren, take over my post."
+    with ThreadPoolExecutor(1) as pool:
+        gate = company.WalkingTable(pool)
+        proposal = dict(company_ok=change != "no_consent")
+        assert gate.remember_step("Lark", old, "MOVE south", words, context=proposal)
+        reason = gate.remarks["Lark"].changed(now)
+        assert (reason is None) == (change == "social")
 
 
 def test_a_breath_is_local_and_spent_during_deliberation(monkeypatch):

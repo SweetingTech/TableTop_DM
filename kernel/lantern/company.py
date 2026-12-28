@@ -22,6 +22,7 @@ from kernel.lantern.conversation_check import (
     audience_delta,
     company_only_change,
     independent_listener,
+    social_continuity,
 )
 from kernel.lantern.conversation_memory import settle_question
 from kernel.lantern.coordination import (
@@ -299,6 +300,8 @@ def speech_change(
     audit: Data | None = None,
 ) -> str | None:
     """Classify the first safety check that requires a new decision."""
+    if any(old.get(k) != now.get(k) for k in ("character_ref", "control_ref")):
+        return "control"
     a, b = travel_context(old), travel_context(now)
     if (
         a["danger"]
@@ -491,12 +494,19 @@ def review_choice(
     *,
     personal_to: str | None = None,
     reply_to: str | None = None,
+    remark: StepRemark | None = None,
 ) -> tuple[str | None, str]:
     """Classify the first changed dependency. Never reuse an old turn token."""
     if any(old.get(k) != now.get(k) for k in ("character_ref", "control_ref")):
         return None, "control"
     if choice == "say" and reply_to and not clear_companion(now, reply_to, voice):
         return None, "range"
+    if choice == "say" and remark is not None:
+        # Preserve the exact speech contract through the breath, preflight and final retry.
+        if words != remark.words or voice != remark.voice:
+            return None, "conversation"
+        reason = remark.changed(now)
+        return (None, reason) if reason else (choice, "walking")
     if old["turn"] == now["turn"]:
         return choice, "current"
     if (
@@ -792,6 +802,7 @@ def dispatch(
                 s.get("_voice", "normal"),
                 personal_to=s.get("_personal_to"),
                 reply_to=s.get("_reply_to"),
+                remark=s.get("_step_remark"),
             )
             if not confirmed:
                 record_stale(oil, kind, reason)
@@ -895,6 +906,7 @@ def submit_choice(
             voice,
             personal_to=s.get("_personal_to"),
             reply_to=s.get("_reply_to"),
+            remark=s.get("_step_remark"),
         )
         if not confirmed:
             oil = s["oil"]
@@ -1557,14 +1569,22 @@ class StepRemark:
                 matches[0]["here"] and personal and self.independent
             ):
                 return "route"
-        # A paired line came from the full decision menu. Unlike an
-        # independent social draft, it could refer to guard assignments.
+        # A change of guard matters to reports and handoffs. Check an opted-in
+        # social remark against the identity of the intended listener.
         job = self.initial["scene"].get("escort", {})
         if not personal and "join" in job.get("own", ()) and (guest := job.get("traveller_here")):
             if job.get("stage") not in ("safe", "withdrawn") and company_in_reach(
                 travel_context(self.initial), guest
             ) != company_in_reach(now, view["scene"]["escort"]["traveller_here"]):
-                return "coverage"
+                if (
+                    not self.company_ok
+                    or self.question
+                    or self.personal_to
+                    or not social_continuity(self.initial, view, self.words, self.voice)
+                ):
+                    return "coverage"
+                if oil is not None:
+                    oil["social_formation_kept"] = 1
         if reason and oil is not None:
             oil["step_verified_" + reason] = 1
         return None
@@ -2020,6 +2040,8 @@ def company_turn(
         oil["distant_exchange_open"] = 1
     if remark:
         s["_voice"] = paired.voice if paired else thought.voice if thought else "normal"
+        if paired:
+            s["_step_remark"] = paired
         s["_social_aside"] = bool(thought or (paired and paired.independent))
         if paired and paired.personal_to:
             s["_personal_to"] = paired.personal_to
@@ -2470,8 +2492,9 @@ def company_turn(
             fresh_choice = road and decided_at is not None and oil.get("stale")
             return Result(s, 0.05 if fresh_choice or (escort and action == "say") else 0.25)
         remember_intention(seat, ctx)
-        # Rebound route keys and the accepted hearing window belong to this
-        # receipt. Never checkpoint an observation or a runnable draft.
+        # Use the receipt for movement memory, but never silently replace the
+        # speaker's chosen audience with the audience of a rebound move.
+        chosen_view, chosen_action = view, action
         view = s.pop("_accepted_view", view)
         action = s.pop("_accepted_action", action)
         if keeping_pace and formation:
@@ -2491,8 +2514,8 @@ def company_turn(
             and action.startswith(("GO ", "MOVE "))
             and road.remember_step(
                 name,
-                view,
-                action,
+                chosen_view,
+                chosen_action,
                 ctx["step_line"],
                 ctx.get("selected_voice", "normal"),
                 context=ctx,

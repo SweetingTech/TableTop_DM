@@ -46,12 +46,17 @@ def independent_listener(view: Data, ctx: Data, words: str, voice: str) -> str |
         or ctx.get("selected_next")
         or ctx.get("asked_by")
         or ctx.get("question_for_you")
-        or re.search(
-            r"\b(?:take over|swap|replace|position|place|post|shift|duty|rotation|formation|"
-            r"centre|center|middle|rear|front|point|vanguard|rearguard|perimeter|reserve)\b",
-            words,
-            re.I,
-        )
+    ):
+        return None
+    return _social_listener(view, words, voice)
+
+
+def _social_listener(view: Data, words: str, voice: str) -> str | None:
+    if re.search(
+        r"\b(?:take over|swap|replace|position|place|post|shift|duty|rotation|formation|"
+        r"centre|center|middle|rear|front|point|vanguard|rearguard|perimeter|reserve)\b",
+        words,
+        re.I,
     ):
         return None
     scene = view["scene"]
@@ -60,6 +65,30 @@ def independent_listener(view: Data, ctx: Data, words: str, voice: str) -> str |
     if listener and personal_line(view, words, voice, listener):
         return listener
     return None
+
+
+def social_continuity(old: Data, now: Data, words: str, voice: str) -> bool:
+    """Require the same unique, recognized listener on both sides of a social aside."""
+    listener = _social_listener(old, words, voice)
+    if not listener or _social_listener(now, words, voice) != listener:
+        return False
+
+    def identity(view: Data) -> str | None:
+        matches = [
+            row
+            for row in view["scene"]["surroundings"]
+            if row.get("name") == listener and not row.get("landmark")
+        ]
+        if len(matches) != 1:
+            return None
+        who = matches[0]
+        if who.get("status") not in (None, "ACTIVE") or (
+            who.get("health") is not None and who["health"] <= 0
+        ):
+            return None
+        return view.get("speech_references", {}).get(who["reference"])
+
+    return bool((source := identity(old)) and source == identity(now))
 
 
 def company_only_change(
