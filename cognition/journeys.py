@@ -71,6 +71,10 @@ def routes(
         for a in actions
         if a.command_type == "tabletop.spatial.move"
     ]
+    waiting = any(
+        row.entity_id == scene.observer_entity_id and row.action_wait_seconds
+        for row in scene.perceived_entities
+    )
     options: dict[str, Route] = {}
     for place in sorted(scene.perceived_entities, key=lambda row: str(row.entity_id)):
         point = place.position
@@ -93,6 +97,9 @@ def routes(
             if abs(dx - move.dx) + abs(dy - move.dy) < abs(dx) + abs(dy)
         )
         options[f"route-{len(options) + 1}"] = Route(
-            journey=goal, origin=start, steps=steps, continuing=bool(steps) and prior == goal
+            journey=goal,
+            origin=start,
+            steps=steps,
+            continuing=prior == goal and (bool(steps) or (waiting and target != start)),
         )
     return options

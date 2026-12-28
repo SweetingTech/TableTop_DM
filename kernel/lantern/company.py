@@ -11,6 +11,7 @@ from contextlib import ExitStack, contextmanager
 from copy import deepcopy
 from dataclasses import dataclass
 
+from cognition.activities import ActivityWindow
 from cognition.expedition import after_rejection, continuing, travel_choices, travel_context
 from domains.tabletop.dialogue import unobstructed_range
 from domains.tabletop.shipment import Job
@@ -1665,8 +1666,9 @@ class WalkingTable(Interactions):
         if not draft.moved or b["position"] != draft.expected:
             changed = "step"
         elif changed in (None, "audience") and not any(
-            p["action"] == continuing(view) and all(p[k] == v for k, v in draft.target.items())
-            for p in b["places"]
+            p["continuing"] and all(p[k] == v for k, v in draft.target.items())
+            for p in view["scene"].get("destinations", ())
+            if view["scene"].get("physical_wait") or "GO " + p["key"] == continuing(view)
         ):
             changed = "route"
         elif not walking and changed in (None, "audience"):
@@ -1781,7 +1783,14 @@ def company_turn(
         share(ctx, seat)
     decided_at = None
     closing = oil["paid"] and not view["scene"].get("shipment", {}).get("notice")
-    follow = reconsider(seat, view, ctx, opts, outing=s)
+    voice_only = bool(view["scene"].get("physical_wait"))
+    if voice_only:
+        # Physical recovery is never a reason to cancel a promise, move or
+        # abandon the trip. A queued utterance has its own authorization.
+        if not view["speech_actions"] or ctx["danger"] or closing:
+            return Result(s, 0.25)
+        opts = ["say", "PASS"]
+    follow = None if voice_only else reconsider(seat, view, ctx, opts, outing=s)
     if "available_promise" in ctx:
         # An outstanding commitment always gets a full decision menu.
         ctx.pop("discussion", None)
@@ -1816,10 +1825,22 @@ def company_turn(
         and "prior_promise" not in ctx
         and "unconfirmed_trip" not in ctx
     )
+    recovering_trip = bool(
+        voice_only
+        and seat.get("travelling")
+        and (goal := seat.get("working", {}).get("trip"))
+        and ctx.get("current_trip") == goal["name"]
+        and goal["area"] == ctx["position"].get("area")
+        and goal["z"] == ctx["position"].get("z", 0)
+        and sum(
+            all(p[k] == goal[k] for k in ("name", "x", "y"))
+            for p in view["scene"].get("destinations", [])
+        )
+        == 1
+    )
     active_trip = bool(
         road
-        and trip
-        and trip in opts
+        and ((trip and trip in opts) or recovering_trip)
         and seat.get("travelling")
         and not blocked
         and not outward
@@ -1877,12 +1898,19 @@ def company_turn(
             s,
             name,
             view,
-            bool(walking and "say" in opts and not closing and not ctx["job"].get("at_gathering")),
+            bool(
+                (walking or recovering_trip)
+                and "say" in opts
+                and not closing
+                and not ctx["job"].get("at_gathering")
+            ),
         )
         if road
         else None
     )
     remark = ("say", paired.words) if paired else thought.choice if thought else None
+    if voice_only and not remark and not ctx.get("question_for_you"):
+        return Result(s, 0.1)
     if oil.get("walking_changed"):
         # Return to the full menu with the same private destination and
         # intended listener. Never reuse words that failed the fresh check.
@@ -1998,13 +2026,14 @@ def company_turn(
             seat.pop("departure", None)
             return Result(s, 4, resting=True)
         else:
-            seat.pop("travelling", None)
+            if not voice_only:
+                seat.pop("travelling", None)
             if s["models"][name] != "rules":
                 if ctx.get("overheard_lead") and not ctx["job"].get("witness"):
                     oil["heard_lead"] = True
                 # A closing reply is this player's last turn. Travel remains a
                 # current choice, but a scheduled second action cannot run.
-                if not closing:
+                if not closing and not voice_only:
                     offer_follow_up(ctx, opts)
                 companions = (audience - {name}).intersection(CAST)
                 can_chat = (
@@ -2601,6 +2630,7 @@ def schedule(
     due = dict.fromkeys(CAST, 0.0)
     recovering: set[str] = set()
     pending_projection: set[str] = set()
+    heard_since_turn: set[str] = set()
     resting: set[str] = set()
     refs = [s["models"][n] for n in CAST]
     # Preserve deterministic order for the provider-free regression fixture.
@@ -2635,6 +2665,7 @@ def schedule(
                     if result.resting:
                         resting.add(name)
                 for audience in scene.witnesses.values():
+                    heard_since_turn.update(audience)
                     for listener in resting & audience:
                         resting.remove(listener)
                         due[listener] = 0
@@ -2674,9 +2705,20 @@ def schedule(
                 )
                 pending_projection = projecting
                 for name in sorted((n for n in CAST if n not in pending), key=due.__getitem__):
-                    if name in getattr(scene, "recovering", ()) or (
-                        name in getattr(scene, "players", {}) and not scene.players[name].ready
-                    ):
+                    busy = name in getattr(scene, "recovering", ())
+                    window = ActivityWindow(
+                        controlled=(not busy or name in getattr(scene, "voice_ready", ()))
+                        and (
+                            name not in getattr(scene, "players", {}) or scene.players[name].ready
+                        ),
+                        recovering=busy,
+                    )
+                    voice_work = s.get("phase") == "Escort" and (
+                        name in interactions.remarks
+                        or name in heard_since_turn
+                        or (name in interactions.drafts and interactions.drafts[name].future.done())
+                    )
+                    if not window.eligible(voice_work=voice_work):
                         # Preserve the deadline. Time ineligible to act is
                         # distinct from time spent queuing for a worker.
                         recovering.add(name)
@@ -2701,6 +2743,7 @@ def schedule(
                     if due[name]:
                         measure(s, "scheduler_wait", now - due[name])
                     resting.discard(name)
+                    heard_since_turn.discard(name)
                     s["turn"] += 1
                     pending[name] = pool.submit(
                         work,

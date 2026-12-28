@@ -30,6 +30,7 @@ from cognition.dialogue_generation import fiction
 from cognition.engine import DecisionAction
 from cognition.journeys import routes
 from cognition.runner import CharacterDecisionService, attempt_context
+from domains.tabletop.action_time import wait_seconds
 from domains.tabletop.agent_creation import Concept, Create, Roll, character_schema
 from domains.tabletop.character_actions import peer_actions
 from domains.tabletop.character_state import project_character_state
@@ -259,11 +260,16 @@ class AgentPlay:
                 raise ValueError
             if branch.projections.get("tabletop.clock", {}).get("singleton", {}).get("paused"):
                 raise ValueError
-            resolved = self.decisions.resolve_turn(source, scope, actor, autonomous=True)
+            resolved = self.decisions.resolve_turn(
+                source, scope, actor, autonomous=True, delegated=True
+            )
             context = resolved.context
             actions = peer_actions(context.scene, context.actions, state=branch)
+            wait = wait_seconds(branch, scope.entity_id)
+            if wait and not actions:
+                raise ValueError
             can_try, recent = attempt_context(source, scope)
-            if actions and can_try:
+            if actions and can_try and not wait:
                 actions += (DecisionAction(action=IMPROVISE, command_type=ATTEMPT),)
             shipment, work = (
                 shipment_menu(branch, scope.run_id, scope.entity_id) if actions else ({}, ())
@@ -271,10 +277,15 @@ class AgentPlay:
             escort, tasks = (
                 escort_menu(branch, scope.run_id, scope.entity_id) if actions else ({}, ())
             )
+            if wait:
+                # The player can still observe the job and its witnesses.
+                work, tasks = (), ()
             context = context.model_copy(update={"actions": actions + work + tasks})
             resolved = replace(resolved, context=context)
             assert resolved.binding
             scene = context.situation()
+            if wait:
+                scene["physical_wait"] = wait
             # Mark only scenery this observer can classify. A distant,
             # unidentified presence must not disclose its canonical type.
             speech_references = {}
@@ -384,12 +395,15 @@ class AgentPlay:
                 ]
                 if witnesses:
                     scene["threats_to_companions"] = witnesses
+            retained = None
             if paths:
                 prior = self.decisions.previous_decision(
                     source, state, proposal_scope, resolved.binding
                 )
-                if prior and prior.journey:
+                if prior and prior.journey and not scene.get("travel_interrupted"):
                     paths = routes(context.scene, context.actions, prior.journey)
+                    if any(p.continuing for p in paths.values()):
+                        retained = prior.journey
                 scene["destinations"] = [route.present(key) for key, route in paths.items()]
             turn = stable_hash(
                 {
@@ -417,6 +431,7 @@ class AgentPlay:
                     ],
                 },
                 paths,
+                retained,
             )
 
         if body.op == "observe":
@@ -472,7 +487,7 @@ class AgentPlay:
 
         def choose():
             nonlocal prepared
-            resolved, menu, paths = current()
+            resolved, menu, paths, retained = current()
             if body.turn != menu["turn"]:
                 if body.refresh_on_change:
                     raise Changed(menu)
@@ -488,7 +503,9 @@ class AgentPlay:
                 )
             elif body.approach:
                 raise ValueError
-            journey = None
+            # Only an exact, still-observed journey may cross a speech receipt.
+            # Freshly offered steps are the only way to advance that plan.
+            journey = retained if selected.command_type == "tabletop.dialogue.speak" else None
             if body.destination is not None:
                 route = paths.get(body.destination)
                 if not route:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from cognition.activities import ActivityWindow
 from cognition.choice_state import SPEECH, VOLUMES, ChoiceFrame, choice_frame
 from cognition.engine import DecisionAction
 from cognition.goal_motivation import LEVEL, MOTIVE_TRAITS
@@ -175,7 +176,11 @@ def peer_actions(
     """
     if not actions:
         return actions
-    if state is not None:
+    busy = any(
+        row.entity_id == scene.observer_entity_id and row.action_wait_seconds
+        for row in scene.perceived_entities
+    )
+    if state is not None and not busy:
         actions += _quest_actions(scene, state)
     origin = next(
         (
@@ -197,6 +202,8 @@ def peer_actions(
         and (row.health is None or row.health > 0)
         and row.status not in {"DEAD", "DEFEATED", "UNCONSCIOUS", "INCAPACITATED"}
     ]
+    if busy:
+        return tuple(a for a in actions if company and a.command_type == "tabletop.dialogue.speak")
     if origin and company:
         nearby = sorted(
             (
@@ -246,6 +253,7 @@ def character_action_candidates(
     observations: tuple[Observation, ...] = (),
     persona: CompiledPersona | None = None,
     story_offers: tuple[StoryOffer, ...] = (),
+    allow_initiation: bool = False,
 ) -> tuple[DecisionAction, ...]:
     """Caller supplies world-scoped authority, after authorizing this exact scene.
 
@@ -272,10 +280,16 @@ def character_action_candidates(
         or body.position is None
         or (body.health is not None and body.health <= 0)
         or body.status in {"DEAD", "DEFEATED", "UNCONSCIOUS", "INCAPACITATED"}
-        or bool(body.action_wait_seconds)
     ):
         return ()
     frame = choice_frame(scene, observations)
+    window = ActivityWindow(controlled=True, recovering=bool(body.action_wait_seconds))
+    if not window.physical:
+        # A controller may still have a voice while the body is committed.
+        # Stand-ins require a witnessed opening. Delegates may initiate speech
+        # subject to peer_actions' visible-company check.
+        opportunity = allow_initiation or bool(frame and frame.speech_ready)
+        return _speech_actions() if window.eligible(voice_work=opportunity) else ()
     move_weights, party_choices = (
         _party_travel_options(scene, body.position, persona)
         if frame is not None and not frame.threats and persona is not None

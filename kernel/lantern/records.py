@@ -43,6 +43,7 @@ class Scene:
     projecting: frozenset[str] = frozenset()
     convoy: Convoy | None = None
     recovering: frozenset[str] = frozenset()
+    voice_ready: frozenset[str] = frozenset()
 
     @property
     def high(self) -> int:
@@ -318,4 +319,5 @@ def read_scene(s: Data, dsn: str, *, incremental: bool = False) -> Scene:
         projecting,
         Convoy.model_validate(raw[STORE][run]) if run in raw.get(STORE, {}) else None,
         cooling | frozenset(name for name, p in players.items() if wait_seconds(state, p.entity)),
+        frozenset(members) - cooling,
     )

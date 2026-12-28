@@ -174,6 +174,7 @@ class CharacterDecisionService:
         *,
         autonomous: bool,
         resident_turn: bool = False,
+        delegated: bool = False,
     ) -> ResolvedCharacterContext:
         proposal_scope = CharacterProposalScope.model_validate(scope.model_dump())
         require_character_proposal_authority(source, proposal_scope, actor_id)
@@ -201,13 +202,18 @@ class CharacterDecisionService:
             bindings=self.bindings,
             cards=self.cards,
             profile_reader=self.profiles,
+            allow_initiation=delegated,
         )
         if resolved.binding is None or resolved.profile is None:
             raise ValueError("a pinned character binding is required")
         body = branch.projections.get("tabletop.entities", {}).get(str(scope.entity_id), {})
         if incapacitated(body):
             raise BodyIncapacitated("body is incapacitated")
-        if wait_seconds(branch, scope.entity_id):
+        if wait_seconds(branch, scope.entity_id) and (
+            resident_turn
+            or not resolved.context.actions
+            or any(a.command_type != "tabletop.dialogue.speak" for a in resolved.context.actions)
+        ):
             raise BodyActionPending("body is still completing its previous action")
         if resident_turn:
             raw = branch.projections.get(CREATURES, {}).get(str(scope.entity_id))
@@ -279,6 +285,7 @@ class CharacterDecisionService:
                 if resident_turn
                 else None
             )
+            busy = bool(wait_seconds(source.states.get(scope.branch_id), scope.entity_id))
             plan = (
                 select_character_plan(
                     resolved.context,
@@ -289,7 +296,7 @@ class CharacterDecisionService:
                         source, controller, proposal_scope, resolved.binding
                     ),
                 )
-                if controller is not None and not creature
+                if controller is not None and not creature and not busy
                 else None
             )
             reply = None
@@ -298,6 +305,8 @@ class CharacterDecisionService:
                 reply = due_reply(
                     resolved.context, controller, source.events.get, now=datetime.now(UTC)
                 )
+                if busy and reply is None:
+                    raise BodyActionPending("body is still completing its previous action")
                 recovery = progress_constraints(
                     controller,
                     resolved.context,
@@ -324,7 +333,7 @@ class CharacterDecisionService:
                         if getattr(planner, "runtime_kind", None) == "LOCAL_LLM"
                         else "HOSTED_LLM"
                     )
-            can_try, recent = (False, None) if creature else attempt_context(source, scope)
+            can_try, recent = (False, None) if creature or busy else attempt_context(source, scope)
             if creature and not (
                 creature["intelligence"] == "REASONING"
                 and len(resolved.context.actions) > 1
@@ -429,8 +438,6 @@ class CharacterRunner:
                     .get(str(controller.entity_id), {})
                 )
                 if body.get("asleep") or incapacitated(body):
-                    continue
-                if wait_seconds(source.states.get(controller.branch_id), controller.entity_id):
                     continue
                 receipt = self.decisions.decide(
                     controller.scope,

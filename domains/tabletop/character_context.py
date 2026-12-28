@@ -45,6 +45,7 @@ def resolve_character_context(
     cards: PortalRepository,
     profile_reader: ProfileReader,
     allow_pending_experience: bool = False,
+    allow_initiation: bool = False,
 ) -> ResolvedCharacterContext:
     world, branch, entity = scene.world_id, scene.branch_id, scene.observer_entity_id
     if run_id is not None:
@@ -140,6 +141,7 @@ def resolve_character_context(
         observations=context.observations,
         persona=profile,
         story_offers=offers,
+        allow_initiation=allow_initiation,
     )
     context = context.model_copy(
         update={

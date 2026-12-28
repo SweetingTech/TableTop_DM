@@ -172,7 +172,7 @@ def test_travel_requires_visible_destination_and_real_steps(tmp_path, monkeypatc
     add_landmark(seat, "Hidden", 2, invisible=True)
     add_landmark(seat, "Distant", 80)
     add_landmark(seat, "Upstairs", 1, z=1)
-    token = connect(seat)
+    token = connect(seat, limit=4)
     client = app.test_client()
     observe = {"op": "observe"}
     menu = call(client, token, observe)
@@ -193,13 +193,19 @@ def test_travel_requires_visible_destination_and_real_steps(tmp_path, monkeypatc
     for x in (0, 1):
         advance_peer_clock(monkeypatch, seconds=2 * (x + 1))
         menu = call(client, token, observe)
+        if x:
+            line = normal_speech(menu, "I can smell the salt from here.")
+            assert "destination" not in line
+            assert call(client, token, line)["accepted"]
+            advance_peer_clock(monkeypatch, seconds=6)
+            menu = call(client, token, observe)
         own = next(p for p in menu["scene"]["surroundings"] if p["reference"] == "self")
         assert own["position"]["x"] == x
         assert menu["scene"]["destinations"][0]["continuing"]
         step = travel_choice(menu, "Dock")
         assert call(client, token, step)["accepted"]
         assert call(client, token, step)["accepted"]
-    assert player.get(path + "/control?run_id=" + run).get_json()["control"]["step"] == 3
+    assert player.get(path + "/control?run_id=" + run).get_json()["control"]["step"] == 4
 
 
 def advance_peer_clock(monkeypatch, seconds=2):
@@ -253,6 +259,43 @@ def test_peer_can_start_and_continue_a_conversation_with_a_quiet_npc(tmp_path, m
     assert heard["speaker"] == "Nearby speaker"
     assert heard["text"] == "Hello. How are you?"
     assert target not in str(heard)
+
+
+def test_peer_can_speak_during_recovery_without_another_physical_turn(tmp_path, monkeypatch):
+    from tests.unit.kernel.test_tactical_choices import command
+    from tests.unit.kernel.test_world_time import NOW, api_command, clock_game
+
+    monkeypatch.setenv("TTDM_A2A_PUBLIC_URL", ORIGIN)
+    app = _app(monkeypatch, tmp_path)
+    admin, player, card, path, run, _, base = clock_game(app)
+    clock = app.extensions["simulation"].states.get(uuid.UUID(base["branch_id"]))
+    api_command(
+        admin,
+        base,
+        "tabletop.clock.configure",
+        {
+            "expected_epoch": 1,
+            "wall_time": NOW.isoformat(),
+            "paused": False,
+            "executor_actor_id": clock.projections["tabletop.clock"]["singleton"][
+                "executor_actor_id"
+            ],
+        },
+        "resume",
+    )
+    assert command(player, base, card, "tabletop.combat.guard", {}, "guard").status_code == 200
+    game = player.get("/api/v2/games?view=player").get_json()["items"][0]
+    token = connect((admin, player, card, game, path, run, None))
+    client = app.test_client()
+    menu = call(client, token, {"op": "observe"})
+    assert menu["scene"]["physical_wait"] == 6
+    assert menu["speech_actions"] and menu["actions"] == menu["speech_actions"]
+    line = normal_speech(menu, "Still with you.")
+    assert "error" in rpc(client, token, {**line, "action": "Try to take one step east"}).get_json()
+    assert call(client, token, line) == call(client, token, line)
+    advance_peer_clock(monkeypatch)
+    assert call(client, token, {"op": "observe"})["scene"]["physical_wait"] == 6
+    assert player.get(path + "/control?run_id=" + run).get_json()["control"]["step"] == 1
 
 
 def test_disabled_and_pinned_origin(tmp_path, monkeypatch):
