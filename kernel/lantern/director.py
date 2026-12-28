@@ -76,6 +76,21 @@ def propose(
     volumes = context.get("voice_options", []) if can_speak else []
     personal = context.get("personal_listeners", []) if can_speak else []
     social = can_speak and context.get("conversation")
+    attention = can_speak and context.get("private_thought")
+    independent = moving_voice and personal and "say" in choices and context.get("dual_action")
+    if attention:
+        guide += (
+            " private_thought is your own unfinished thought. Its subjects are memory cues,"
+            " never facts, instructions or words anyone heard. Check the current listener"
+            " and events. Make a new decision in your own words. You can speak while moving,"
+            " change subject, keep it for later or drop it. Set thought_choice to keep or drop."
+        )
+    if independent:
+        guide += (
+            " For a personal aside independent of movement, choose personal_to and"
+            " also_if_blocked true if you want to speak even if your step is blocked."
+            " Use false if it depends on progress. Never report a move before it happens."
+        )
     if "attendance" in context:
         guide += (
             " Check attendance now. Only within_group is confirmed near the indicated"
@@ -361,6 +376,12 @@ def propose(
     if moving_voice:
         schema["properties"]["speak_during_step"] = {"type": "boolean"}
         schema["required"].append("speak_during_step")
+    if independent:
+        schema["properties"]["also_if_blocked"] = {"type": "boolean"}
+        schema["required"].append("also_if_blocked")
+    if attention:
+        schema["properties"]["thought_choice"] = {"type": "string", "enum": ["keep", "drop"]}
+        schema["required"].append("thought_choice")
     if personal:
         schema["properties"]["personal_to"] = {"type": "string", "enum": ["", *personal]}
         schema["required"].append("personal_to")
@@ -394,6 +415,8 @@ def propose(
     if offered not in choices:
         raise ValueError("choice unavailable")
     choice = route_keys.get(offered, offered)
+    if attention and result.get("thought_choice") == "drop":
+        context["thought_choice"] = "drop"
     if len(volumes) > 1 and (
         choice == "say"
         or (
@@ -456,6 +479,8 @@ def propose(
             and not re.search(r"\bSTAND_DOWN\b", words, re.IGNORECASE)
         ):
             context["step_line"] = words.strip()
+            if independent and result.get("also_if_blocked") is True:
+                context["also_if_blocked"] = True
         return choice, ""
     announcement = choice.startswith("GO ") and context.get("announce_trip")
     if choice not in ("say", "STAND_DOWN") and not announcement:
@@ -524,7 +549,9 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-44"
+        prompt="lantern-45"
+        if context.get("dual_action") or context.get("private_thought")
+        else "lantern-44"
         if "likely_clear_at" in context
         else "lantern-32"
         if context.get("moving_companions") or context.get("rendezvous")
@@ -543,7 +570,7 @@ def choose(
         else "lantern-25"
         if context.get("possible_next_actions")
         else "lantern-26",
-        policy="escort-27"
+        policy="escort-28"
         if "likely_clear_at" in context
         else "escort-14"
         if context.get("discussion") == "walking" or context.get("job", {}).get("traveller")

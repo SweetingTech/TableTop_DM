@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from cognition.expedition import after_rejection, continuing, travel_choices, travel_context
 from domains.tabletop.dialogue import unobstructed_range
 from domains.tabletop.shipment import Job
+from kernel.lantern.attention import Attention, Thought, independent_aside
 from kernel.lantern.coordination import (
     company_in_reach,
     escort_plan,
@@ -1292,6 +1293,8 @@ class WalkingDraft:
     expected: Data
     target: Data
     moved: bool = False
+    idea: Thought | None = None
+    prompt: Data | None = None
 
 
 @dataclass
@@ -1305,6 +1308,7 @@ class StepRemark:
     personal_to: str | None = None
     discussion: str | None = None
     question: tuple[str, str] | None = None
+    independent: bool = False
 
     def current_exchange(self, ctx: Data) -> bool:
         """A question remains pending until this particular reply gets a receipt."""
@@ -1422,11 +1426,13 @@ class StepRemark:
             ]
             if len(matches) != 1:
                 return "route"
-            if matches[0]["here"]:
+            if matches[0]["here"] and not (personal and self.independent):
                 # The player chose the words before arriving. A departure
                 # announcement is already out of date at the destination.
                 return "arrival"
-            if not matches[0]["continuing"]:
+            if not matches[0]["continuing"] and not (
+                matches[0]["here"] and personal and self.independent
+            ):
                 return "route"
         # A paired line came from the full decision menu. Unlike an
         # independent social draft, it could refer to guard assignments.
@@ -1462,6 +1468,7 @@ class WalkingTable(Interactions):
         self.slots = threading.BoundedSemaphore(2)
         self.drafts: dict[str, WalkingDraft] = {}
         self.remarks: dict[str, StepRemark] = {}
+        self.attention = {name: Attention() for name in CAST}
         # One optional chance to compose after a busy step. No words,
         # movement permissions or pending operations survive a restart.
         self.listening: set[str] = set()
@@ -1497,6 +1504,7 @@ class WalkingTable(Interactions):
             (proposal["asked_by"], proposal["question_for_you"])
             if proposal.get("question_for_you")
             else None,
+            independent_aside(view, proposal),
         )
         return True
 
@@ -1538,6 +1546,12 @@ class WalkingTable(Interactions):
             if k in ctx
         }
         add_hearing(view, seat, context)
+        idea = None
+        if self.attention[name].pending:
+            private = dict(context, job=ctx.get("job", {}))
+            idea = self.attention[name].offer(private, s["oil"], walking=True)
+            if idea:
+                context["private_thought"] = private["private_thought"]
         context.update(
             companions_in_earshot=sorted(
                 who for who, distance, _ in listeners(view).values() if distance == "in earshot"
@@ -1561,7 +1575,13 @@ class WalkingTable(Interactions):
         seat["walking_topic"] = [target["name"], view.get("speech_revision")]
         s["oil"]["walking_offers"] = 1
         draft = WalkingDraft(
-            future, started, view, after, {k: target[k] for k in ("name", "x", "y")}
+            future,
+            started,
+            view,
+            after,
+            {k: target[k] for k in ("name", "x", "y")},
+            idea=idea,
+            prompt=context if idea else None,
         )
         self.drafts[name] = draft
         return draft
@@ -1573,7 +1593,17 @@ class WalkingTable(Interactions):
         oil = s["oil"]
         old = draft.initial
         b = travel_context(view)
-        changed = speech_change(old, view, after_step=True)
+        # A completed draft has a specific addressee. Check its real dependencies
+        # before deciding whether an overheard exchange interrupts this speaker.
+        completed = draft.future.result() if draft.future.done() else None
+        chosen = completed.choice if completed else None
+        changed = speech_change(
+            old,
+            view,
+            after_step=True,
+            words=chosen[1] if chosen and chosen[0] == "say" else "",
+            voice=completed.voice if completed else "normal",
+        )
         if not draft.moved or b["position"] != draft.expected:
             changed = "step"
         elif changed in (None, "audience") and not any(
@@ -1592,15 +1622,20 @@ class WalkingTable(Interactions):
             return None
         result = draft.future.result()
         receive(s, name, result)
+        if draft.idea and draft.prompt and result.choice:
+            self.attention[name].decide(draft.idea, draft.prompt, result.choice[0], oil)
+            if result.choice[0] == "PASS":
+                s["seats"][name].pop("revisit_exchange", None)
         if not result.choice or result.choice[0] != "say":
             oil["walking_passed" if result.choice else "walking_unavailable"] = 1
             return None
-        if changed in (None, "audience"):
+        if not completed and changed in (None, "audience"):
             changed = speech_change(
                 old, view, after_step=True, words=result.choice[1], voice=result.voice
             )
         if changed:
             oil["walking_stale_" + changed] = 1
+            self.attention[name].interrupt(old, {}, result.choice[1], oil)
             self.discard_line(s, name, addressee(old, result.choice[1]))
             return None
         return result
@@ -1632,6 +1667,17 @@ def company_turn(
     if stop.is_set():
         return Result(s, 0)
     bind(s, name)
+    road = (
+        interactions
+        if s.get("phase") == "Escort" and isinstance(interactions, WalkingTable)
+        else None
+    )
+    attention = road.attention[name] if road else None
+    if road and attention and attention.bind(seat):
+        road.remarks.pop(name, None)
+        road.listening.discard(name)
+        if old_draft := road.drafts.pop(name, None):
+            old_draft.future.cancel()
     blocked = seat.pop("blocked", None)
     if blocked and travel_context(view)["position"] == blocked["origin"]:
         view = after_rejection(view, {blocked["step"]})
@@ -1639,6 +1685,9 @@ def company_turn(
     if welcome and not oil["paid"]:
         view["overheard_lead"] = ledger.heard_lead(name, welcome[0], CULVERT)
     escort = s.get("phase") == "Escort"
+    if attention and attention.observe_road(view, seat):
+        seat["trip_revision"] = view.get("speech_revision")
+        oil["trip_past_aside"] = 1
     if (
         escort
         and seat.get("travelling")
@@ -1648,8 +1697,7 @@ def company_turn(
             or seat["trip_revision"] != view.get("speech_revision")
         )
     ):
-        # New speech, including a repeated warning, interrupts automatic
-        # travel. A renewed GO remains a decision for this player.
+        # Unattributed changes and warnings still interrupt automatic travel.
         seat.pop("travelling", None)
         seat.pop("act_next", None)
         oil["trip_rechecks"] = 1
@@ -1707,7 +1755,18 @@ def company_turn(
         and "prior_promise" not in ctx
         and "unconfirmed_trip" not in ctx
     )
-    road = interactions if escort and isinstance(interactions, WalkingTable) else None
+    active_trip = bool(
+        road
+        and trip
+        and trip in opts
+        and seat.get("travelling")
+        and not blocked
+        and not outward
+        and not closing
+        and not ctx["danger"]
+        and ctx["job"].get("stage") != "standoff"
+        and seat.get("working", {}).get("trip")
+    )
     listening = bool(road and name in road.listening)
     if (
         listening
@@ -1732,16 +1791,22 @@ def company_turn(
         and not ctx["danger"]
         and ctx["job"].get("stage") != "standoff"
     )
-    if listening or retry_voice:
+    if listening or (retry_voice and not (walking and attention and attention.pending)):
         # Compose from this observation. All ordinary actions remain available.
         walking = False
     paired = road.remarks.pop(name, None) if road else None
-    if paired:
+    if paired and road:
         reason = paired.changed(view, oil)
         if closing or "say" not in opts or not paired.current_exchange(ctx) or follow:
             reason = reason or "pause"
         if reason:
             oil["walking_stale_" + reason] = 1
+            interrupted = (
+                dict(asked_by=paired.question[0], question_for_you=paired.question[1])
+                if paired.question
+                else {}
+            )
+            road.attention[name].interrupt(paired.initial, interrupted, paired.words, oil)
             WalkingTable.discard_line(s, name, addressee(paired.initial, paired.words))
             paired = None
     thought = (
@@ -1798,6 +1863,7 @@ def company_turn(
     optional = not (closing or ctx.get("question_for_you")) and any(
         option not in ("say", "WAIT") for option in opts
     )
+    idea = None
     with ExitStack() as voice:
         # The discussion floor schedules *deliberation*. A walking speaker
         # has already chosen their words. Someone else composing a line
@@ -1923,6 +1989,7 @@ def company_turn(
                     and any(a.startswith(("MOVE ", "GO ")) for a in opts)
                 ):
                     ctx["moving_companions"] = sorted(companions)
+                    ctx["dual_action"] = True
                     step_forecast(view, ctx, opts)
                     oil["step_speech_offered"] = 1
                     if floor == "occupied" and "say" not in opts:
@@ -1946,6 +2013,8 @@ def company_turn(
                 query = focus(ctx, seat)
                 if road and ("say" in opts or ctx.get("step_only_voice")):
                     conversation_context(ctx, seat)
+                    if attention and not closing:
+                        idea = attention.offer(ctx, oil)
                     if "conversation" in ctx:
                         oil["social_context"] = 1
                     if ctx.get("question_for_you"):
@@ -1968,6 +2037,8 @@ def company_turn(
             if not intent.choice or (stop.is_set() and intent.choice[0] != "say"):
                 return Result(s, 1.0)
             action, words = intent.choice
+            if idea and attention:
+                attention.decide(idea, ctx, action, oil)
             if road and ("say" in opts or ctx.get("step_only_voice")):
                 if action == "say" or ctx.get("step_line"):
                     if personal_line(
@@ -2044,20 +2115,28 @@ def company_turn(
             if leaving != previous_exit:
                 seat["departure"] = leaving
                 oil["departure_checks"] = 1
+                if attention:
+                    attention.interrupted_step(view, ctx, oil)
                 return Result(s, 0.05)
             seat.pop("route_check", None)
         elif not walking and s["models"][name] != "rules":
             reviewing_rally = "rally_check" in seat
             if escort and reconsider_rally(seat, ctx, action):
                 oil["rally_checks"] = 1
+                if attention:
+                    attention.interrupted_step(view, ctx, oil)
                 return Result(s, 0.05)
             if reviewing_rally:
                 oil["rally_reconsidered"] = 1
             elif escort and reconsider_detour(seat, ctx, action):
                 oil["detours_considered"] = 1
+                if attention:
+                    attention.interrupted_step(view, ctx, oil)
                 return Result(s, 0.05)
             elif reconsider_return(seat, ctx, action):
                 oil["route_checks"] = 1
+                if attention:
+                    attention.interrupted_step(view, ctx, oil)
                 return Result(s, 0.05)
         draft = None
         if (
@@ -2079,12 +2158,70 @@ def company_turn(
             draft.moved = accepted
             if accepted and draft.started.is_set() and not draft.future.done():
                 oil["moving_during_thought"] = 1
+        # Some speakers explicitly chose a personal aside independently of
+        # a move. Only a *known* refused move can take this path. A timeout,
+        # uncertain act, conditional remark or change of plans never can.
+        if (
+            not accepted
+            and road
+            and "say" in opts
+            and not stop.is_set()
+            and action.startswith(("MOVE ", "GO "))
+            and any(
+                oil.get(k)
+                for k in (
+                    "discard_step_local_scene",
+                    "discard_step_coverage",
+                    "discard_route_coverage",
+                )
+            )
+            and independent_aside(view, ctx)
+        ):
+            fresh_since = interactions.snapshot()
+            fresh = observe(s, api, name)
+            volume = ctx.get("selected_voice", "normal")
+            aside = ctx["step_line"]
+            if (
+                not stop.is_set()
+                and independent_aside(fresh, ctx)
+                and speech_change(
+                    view,
+                    fresh,
+                    words=aside,
+                    voice=volume,
+                    personal=True,
+                    reply_to=ctx.get("asked_by"),
+                )
+                is None
+            ):
+                s["_voice"] = volume
+                s["_personal_to"] = ctx["personal_to"]
+                with selected_action(oil, "say", stop):
+                    accepted = submit_choice(
+                        s,
+                        api,
+                        name,
+                        fresh,
+                        "say",
+                        aside,
+                        stop,
+                        interactions,
+                        fresh_since,
+                        decided_at,
+                    )
+                if accepted:
+                    oil["aside_without_step"] = 1
+                    action, words, view = "say", aside, fresh
+                    leaving = None
+                    active_trip = False
+                    ctx.pop("step_line")
         if not accepted:
             if paired:
                 oil["step_speech_refused"] = 1
             if road and ctx.get("step_line") and not stop.is_set():
-                # The step never earned a receipt. Retain the intended audience,
-                # never the words or an instruction to repeat the move.
+                road.attention[name].interrupt(view, ctx, ctx["step_line"], oil)
+                # The step never earned a receipt. Its subject stays in
+                # private attention, never a draft to send or a move to replay.
                 # A listen-only choice is conditional on taking the step.
                 # It supplies no evidence that the player wanted to talk.
                 listener = ctx.get("asked_by") or addressee(view, ctx["step_line"])
@@ -2093,6 +2230,8 @@ def company_turn(
                 if listener:
                     oil["step_listener_retained"] = 1
             if escort and action == "say" and oil.get("speech_stale"):
+                if attention and not stop.is_set():
+                    attention.interrupt(view, ctx, words, oil)
                 seat["revisit_exchange"] = addressee(view, words) or True
             if "reviewing" in seat:
                 seat["reviewing"].setdefault("reason", "changed_before_submit")
@@ -2151,6 +2290,10 @@ def company_turn(
             )
             resolve_promise(seat, oil, s["turn"], outcome)
         if action == "say":
+            if attention:
+                attention.spoke(view, ctx, words, oil)
+                if oil.get("thought_spoken"):
+                    seat.pop("revisit_exchange", None)
             if escort and "?" in words:
                 oil["question_committed"] = 1
             recipient = addressee(view, words) if escort else None
@@ -2193,15 +2336,17 @@ def company_turn(
             if "follow_up" in seat:
                 track_promise(seat, oil, s["turn"])
             elif (
-                remark
-                and trip
-                and (not paired or paired.target)
+                ((remark and trip and (not paired or paired.target)) or active_trip)
                 and "unconfirmed_trip" not in seat.get("working", {})
+                and "heading_check" not in seat.get("working", {})
+                and not ctx.get("selected_next")
             ):
                 # Preserve permission to continue an existing trip only. The
                 # next private read must still confirm it and check interruptions.
                 seat["travelling"] = True
                 seat["trip_revision"] = view.get("speech_revision")
+                if active_trip:
+                    oil["trip_kept_through_speech"] = 1
             if remark and not closing:
                 # The remark already used this step's speech opportunity.
                 # Let the scheduler check for the next move without a second rest.
