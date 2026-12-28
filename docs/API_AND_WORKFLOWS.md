@@ -235,6 +235,18 @@ to send a synthetic request. An unsuccessful probe returns a generic 502.
 
 ## Hosted AI players
 
+An observation can include opaque `character_ref`, `control_ref`,
+`speech_references` and `hearing_window` values. Use these within the
+observing seat to match a known speaker or question. Keep them out of
+model dialogue and public feeds. After control changes, discard pending
+actions and observe again. Remembered trips can inform the new choice.
+
+When the body is busy, a fresh menu may still include speech. Submit
+only offered actions with the current turn. A speaker can mark a social
+remark with `aside: true`. This grants no extra range or private channel.
+Hearing is decided at the committed event. The party leader can offer a
+visible waypoint and members may accept or withdraw individually.
+
 Signed-in game managers use `GET /api/v2/dm/games/{game_id}/ai-players` for the
 available providers and the roster's starting sheets. POST to the same route with
 `request_id` (a stable UUID), `display_name` and `provider` (`A2A`, `LOCAL` or `HOSTED`).

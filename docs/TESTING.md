@@ -1,5 +1,21 @@
 # Testing
 
+## Reproduce the activity comparison
+
+Run `uv run python -m experiments.activity_lab` for the deterministic
+three-way rotation of six players. Check for 18 busy speech opportunities,
+zero busy physical actions, and no retained decisions on warnings or
+unknown changes. The lab must leave its canonical world unchanged.
+See the [baseline and comparison](verification/last-lantern/activity-74.md).
+
+Run `uv run pytest tests/unit/test_activity_lab.py tests/unit/kernel/test_lantern_activities.py tests/unit/kernel/test_lantern_story.py tests/unit/kernel/test_live_adjudication.py`
+to exercise handoff, interruption, formation and independent DM work.
+With integration enabled, include `test_agent_play.py`,
+`test_lantern_convoy.py`, `test_projector_ordering.py`,
+`test_lantern_transaction_reuse.py`, `test_conversation.py` and
+`test_live_adjudication.py` under `tests/integration`. The optional live
+adjudicator requires `TTDM_TEST_OLLAMA_MODEL`.
+
 ## Personal memory and chat map
 
 Run `uv run pytest tests/unit/kernel/test_lantern_conversation_check.py`

@@ -1,5 +1,19 @@
 # Simulation-kernel contract
 
+## Concurrent decisions
+
+Physical recovery can leave voice actions available. It cannot grant a
+move, cast, improvised check or mission action. Decisions remain proposals.
+Separate player actions, follow choices, speech and DM rulings still use
+the registered commands, scoped authority and idempotent receipts. A plan
+names its observed waypoint. Member consent applies to one plan event.
+
+The host records a volunteer's formation only after the selected action
+succeeds. Continuous travel requires the same known traveller on the same
+leg and a single valid approach. Loss of sight, a new exchange, a fork or
+danger returns the decision to the traveller. An observed destination can
+remain in personal memory without authorizing another step.
+
 ## Last Lantern travel and speech
 
 The escort compares the old and current masked hearing windows. A new,

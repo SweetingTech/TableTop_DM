@@ -1,5 +1,27 @@
 # Architecture and invariants
 
+## Independent activities
+
+The controller and Last Lantern use the same availability rules in
+`cognition/activities.py`. A physical wait leaves a separate opportunity
+for speech. Delegated players can initiate conversation in company.
+The ordinary stand-in needs a grounded reply. Suspending control closes
+both paths. Only a current authorized kernel action can produce a receipt.
+
+The host keeps unresolved questions per observer and occurrence in
+`kernel/lantern/conversation_memory.py`. A separated speaker must be
+recognized on return. Older clients without occurrence handles retain a
+conservative text comparison. An explicit aside can preserve an independent
+decision. A warning or an unexplained gap still interrupts it.
+
+During exploration, a spare worker proposes a cue from a private brief.
+The host alone checks the current speaker, audience, heard lines, available
+leads, pacing and scope, journals the exact parameters and submits the cue.
+Arbitrary skill checks use the ordinary operator. Two independent rulings
+can be in flight. An overlapping actor, target, helper or initiative order
+keeps related work sequential. The submitting thread rechecks the scene
+and private reference evidence after inference.
+
 ## Personal memory in Last Lantern
 
 The hosted seat checkpoint binds memory to the table, world, branch, run

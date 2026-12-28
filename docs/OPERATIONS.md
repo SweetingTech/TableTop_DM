@@ -2,6 +2,14 @@
 
 ## Last Lantern host
 
+Activity checkpoints use the existing private table storage. This change
+needs no database migration or extra service. Keep the checkpoint with
+its original world, branch and run. Restore the saved table before starting
+its scheduler. A changed control assignment requires a new movement
+decision. For a rollback, stop the host first and pair the previous build
+with its matching pre-upgrade private checkpoint and database backup.
+Keep the original ledger and credentials outside source control.
+
 The private table checkpoint now includes personal landmarks, known escort
 outcomes and active journeys. Protect it with the rest of the provider
 directory. Speech in progress is transient. Existing saves populate memory

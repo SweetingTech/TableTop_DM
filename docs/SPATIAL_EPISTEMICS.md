@@ -118,6 +118,13 @@ richer spatial facts while preserving the same event, grant, cognition, and scen
 
 ## Speech and testimony
 
+With `grid-spatial-perception-1.7.0`, intelligible speech requires a direct
+sound grant with adequate confidence. A partial sound can reveal a noise
+without disclosing the words. A quiet adjacent whisper remains intelligible
+at typical acuity. Lower acuity and environmental attenuation still matter.
+The personal context also filters historical partial speech. Stored event
+grants and the original event-time audience remain unchanged.
+
 `tabletop.console.submit` is out-of-character interface text and emits no sound.
 `tabletop.dialogue.speak` is embodied speech; it requires `entity.act`, a controlled speaker, and
 emits `SOUND` from the speaker's event-time position. `WHISPER`, `NORMAL`, `LOUD`, and `SHOUT`

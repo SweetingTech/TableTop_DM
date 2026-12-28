@@ -31,6 +31,14 @@ model offline. See [Library uploads and lookup](docs/API_AND_WORKFLOWS.md#privat
 
 ## Watch six characters play
 
+The [six-player activity comparison](docs/verification/last-lantern/activity-74.md)
+uses Nera, Torren, Lark, Serev, Cinder and Vesper. Try watching the same
+speaker on the board and the chat map. A traveller can speak during
+physical recovery, let a question wait when a friend falls behind and
+resume the conversation when they recognize that friend. A volunteer
+can keep pace with the escort or choose a separate route. At a fork,
+in danger or on losing contact, they decide again.
+
 For a fresh [Last Lantern game](docs/LAST_LANTERN.md), start Docker and run
 `python scripts/manage.py start --lantern`. Open **Admin Dashboard → Last Lantern**,
 choose controllers, then select **Prepare six players**. Wait for **Ready**.

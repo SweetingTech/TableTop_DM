@@ -1,5 +1,15 @@
 # Changelog
 
+- Separated recovery from speaking, retained accepted trips through
+  conversation and kept heard questions across separation and restart.
+  A change of controller cancels automatic continuation. A new character
+  starts with their own memory.
+- Added optional escort formation and visible party waypoints. A fallen
+  or ambiguously identified companion cannot confirm protective coverage.
+- Moved exploration inference off the player scheduler. The AI DM can
+  consider two disjoint checks together and verifies each proposal again
+  before submitting it. Partial sounds no longer disclose spoken words.
+
 - Fixed a five-minute gap in player observations when the delivery
   worker briefly encountered a lock on its own event. Affected players
   can now hear the next line as soon as the event is processed.
