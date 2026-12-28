@@ -111,10 +111,12 @@ def _probe(names: list[str]) -> Counter[str]:
             ],
         ),
     )
+    old["hearing_window"] = [dict(occurrence="first", speaker="partner", own=False)]
     result: Counter[str] = Counter()
     for tag, line in [
         ("aside", f"{recipient}, a lovely tune."),
         ("ambient", "A lovely tune."),
+        ("unclassified", "A lovely tune."),
         ("warning", "Stop! A trap!"),
         ("unknown", ""),
     ]:
@@ -122,6 +124,14 @@ def _probe(names: list[str]) -> Counter[str]:
         now.update(turn="b", speech_revision="two")
         if line:
             now["scene"]["heard_speech"].append(dict(speaker=bystander, text=line))
+            now["hearing_window"].append(
+                dict(
+                    occurrence="second",
+                    speaker="bystander",
+                    own=False,
+                    aside=tag in {"ambient", "warning"},
+                )
+            )
         result[tag + "_step"] = int(review_choice(old, now, "GO quay")[0] is not None)
         result[tag + "_reply"] = int(
             review_choice(old, now, "say", "Doing well.", reply_to=partner)[0] is not None

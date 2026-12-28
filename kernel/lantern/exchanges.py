@@ -38,7 +38,53 @@ def social_target(line: Data, job: Data) -> str | None:
     return target
 
 
-def independent_exchange(old: Data, now: Data, partner: str | None, *, walking: bool) -> bool:
+def appended(old: Data, now: Data) -> list[Data] | None:
+    """Find the observed suffix by occurrence, even with repeated or expired lines."""
+    before = old["scene"].get("heard_speech", [])
+    after = now["scene"].get("heard_speech", [])
+    if not after:
+        return None
+    if "hearing_window" in old or "hearing_window" in now:
+        left, right = old.get("hearing_window", []), now.get("hearing_window", [])
+        if len(left) != len(before) or len(right) != len(after):
+            return None
+        keys = [row["occurrence"] for row in right]
+        if len(set(keys)) != len(keys):
+            return None
+        if not left:
+            if len(after) >= 16 or old.get("speech_revision"):
+                return None
+            start = 0
+        else:
+            if left[-1]["occurrence"] not in keys:
+                return None
+            start = keys.index(left[-1]["occurrence"]) + 1
+            if left[-start:] != right[:start] or before[-start:] != after[:start]:
+                return None
+        return [
+            dict(line, own=ref["own"], known=bool(ref["speaker"]), aside=ref.get("aside"))
+            for line, ref in zip(after[start:], right[start:], strict=True)
+        ]
+    if after == before or len(after) < len(before):
+        return None
+    if len(after) == 16:
+        overlaps = [i for i in range(1, min(len(before) + 1, 16)) if before[-i:] == after[:i]]
+        return after[overlaps[0] :] if len(overlaps) == 1 else None
+    return after[len(before) :] if after[: len(before)] == before else None
+
+
+def ambient(line: Data, job: Data) -> bool:
+    """A third party's ordinary remark. Holds, questions and changes of plan get attention."""
+    text = line["text"]
+    if not line.get("known") or not line.get("aside") or "?" in text or _SHARED.search(text):
+        return False
+    people = [*CAST, *job.get("route", ()), *str(job.get("traveller", "")).split()]
+    return not any(n and re.search(rf"\b{re.escape(n)}\b", text, re.I) for n in people)
+
+
+def independent_exchange(
+    old: Data, now: Data, partner: str | None, *, walking: bool, own_receipt: str | None = None
+) -> bool:
     """Require a provable append. Never excuse a changed revision alone or a lost window."""
     job = old["scene"].get("escort") or {}
     actor = old["scene"]["identity"].get("name")
@@ -48,22 +94,19 @@ def independent_exchange(old: Data, now: Data, partner: str | None, *, walking: 
         or (not walking and partner not in CAST)
     ):
         return False
-    before = old["scene"].get("heard_speech", [])
-    after = now["scene"].get("heard_speech", [])
-    if not after or after == before or len(after) < len(before):
-        return False
-    # The player API supplies the last 16 observations. With a full window,
-    # only a unique overlap can identify which lines were actually added.
-    if len(after) == 16:
-        overlaps = [i for i in range(1, min(len(before) + 1, 16)) if before[-i:] == after[:i]]
-        if len(overlaps) != 1:
-            return False
-        added = after[overlaps[0] :]
-    elif after[: len(before)] == before:
-        added = after[len(before) :]
-    else:
+    added = appended(old, now)
+    if not added:
         return False
     for line in added:
+        if walking and line.get("own") and line["speaker"] == actor and line["text"] == own_receipt:
+            own_receipt = None
+            continue
+        if (
+            line["speaker"] in CAST
+            and line["speaker"] not in {actor, partner}
+            and ambient(line, job)
+        ):
+            continue
         target = social_target(line, job)
         if not target or {actor, partner}.intersection((line["speaker"], target)):
             return False

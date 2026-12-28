@@ -14,5 +14,7 @@ def test_six_seats_rotating_partners_in_isolated_branches():
     assert first.metrics["ready_speech"] == first.metrics["aside_step"] == 18
     assert first.metrics["aside_reply"] == 18
     assert first.metrics["busy_speech"] == 18
+    assert first.metrics["ambient_step"] == first.metrics["ambient_reply"] == 18
+    assert first.metrics["unclassified_step"] == first.metrics["unclassified_reply"] == 0
     for key in ("warning_step", "warning_reply", "unknown_step", "unknown_reply", "busy_physical"):
         assert first.metrics[key] == 0

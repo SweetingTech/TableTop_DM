@@ -80,6 +80,7 @@ class Play(BaseModel):
     turn: str = Field(default="", pattern=r"^[0-9a-f]{64}$")
     action: str = Field(default="", min_length=1, max_length=256)
     text: str = Field(default="", min_length=1, max_length=800)
+    aside: bool = Field(default=False, strict=True, exclude_if=lambda v: not v)
     approach: Approach | None = Field(default=None, exclude_if=lambda v: v is None)
     destination: str | None = Field(
         default=None, pattern=r"^route-[1-9][0-9]{0,6}$", exclude_if=lambda value: value is None
@@ -289,6 +290,7 @@ class AgentPlay:
             # Mark only scenery this observer can classify. A distant,
             # unidentified presence must not disclose its canonical type.
             speech_references = {}
+            voices = {}
             for row, perceived in zip(
                 scene["surroundings"], context.scene.perceived_entities, strict=True
             ):
@@ -311,6 +313,7 @@ class AgentPlay:
                             perceived.name,
                         ]
                     )
+                    voices[str(perceived.entity_id)] = speech_references[row["reference"]]
             if recent is not None:
                 scene["recent_attempt"] = recent
             for job, label, kind in (
@@ -349,6 +352,8 @@ class AgentPlay:
             heard = [
                 (
                     item.observation_id,
+                    str(payload["speaker_entity_id"]),
+                    payload.get("aside") is True,
                     {
                         "speaker": names.get(str(payload["speaker_entity_id"]), "Unknown"),
                         "text": text,
@@ -359,11 +364,33 @@ class AgentPlay:
                 and isinstance(text := payload.get("text"), str)
                 and fiction(text)
             ][-16:]
-            scene["heard_speech"] = [line for _, line in heard]
+            scene["heard_speech"] = [line for _, _, _, line in heard]
             # Bind an occurrence to this observer. Two identical warnings are
             # different events. Do not send observation IDs to peers or models.
             speech_revision = (
-                {"speech_revision": stable_hash([str(scope.entity_id), str(heard[-1][0])])}
+                {
+                    "speech_revision": stable_hash([str(scope.entity_id), str(heard[-1][0])]),
+                    # Transport metadata only. A new observer, binding or run cannot
+                    # link these handles to an earlier conversation.
+                    "hearing_window": [
+                        dict(
+                            occurrence=stable_hash(
+                                [
+                                    str(scope.world_id),
+                                    str(scope.branch_id),
+                                    str(scope.run_id),
+                                    str(scope.entity_id),
+                                    str(resolved.binding.binding_id),
+                                    str(obs),
+                                ]
+                            ),
+                            speaker=voices.get(speaker),
+                            own=speaker == str(scope.entity_id),
+                            aside=aside,
+                        )
+                        for obs, speaker, aside, _ in heard
+                    ],
+                }
                 if heard
                 else {}
             )
@@ -520,9 +547,16 @@ class AgentPlay:
                 ):
                     raise ValueError
                 selected = selected.model_copy(
-                    update={"parameters": {**selected.parameters, "text": body.text, "claims": []}}
+                    update={
+                        "parameters": {
+                            **selected.parameters,
+                            "text": body.text,
+                            "claims": [],
+                            **({"aside": True} if body.aside else {}),
+                        }
+                    }
                 )
-            elif body.text:
+            elif body.text or body.aside:
                 raise ValueError
             assert resolved.binding and resolved.profile
             receipt = propose_for_character(

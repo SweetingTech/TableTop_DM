@@ -246,16 +246,22 @@ def test_peer_can_start_and_continue_a_conversation_with_a_quiet_npc(tmp_path, m
         body.get("name") == "Nearby speaker" and body["health"] > 0
         for body in first["scene"]["surroundings"]
     )
-    greeting = normal_speech(first, "Good evening. Is the inn still open?")
+    greeting = dict(normal_speech(first, "Good evening. Is the inn still open?"), aside=True)
     assert call(client, token, greeting)["accepted"]
     advance_peer_clock(monkeypatch)
     own_last = call(client, token, observe)
+    assert own_last["hearing_window"][-1]["own"]
+    assert own_last["hearing_window"][-1]["aside"]
     assert speaker_key(own_last) == key
     assert greeting["action"] in own_last["speech_actions"]
     prompt(admin, base, target, "npc-reply")
     reply = call(client, token, observe)
     assert reply["turn"] != own_last["turn"]
     heard = reply["scene"]["heard_speech"][-1]
+    assert reply["hearing_window"][-1]["speaker"] == key
+    assert not reply["hearing_window"][-1]["own"]
+    assert reply["hearing_window"][-1]["occurrence"] != own_last["hearing_window"][-1]["occurrence"]
+    assert str(target) not in str(reply["hearing_window"])
     assert heard["speaker"] == "Nearby speaker"
     assert heard["text"] == "Hello. How are you?"
     assert target not in str(heard)

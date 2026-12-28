@@ -31,7 +31,7 @@ def unaware(body: dict) -> bool:
 class GridSpatialPerceptionResolver:
     """Deterministic grid sight/sound resolver over event-time projections."""
 
-    VERSION = "grid-spatial-perception-1.6.0"
+    VERSION = "grid-spatial-perception-1.7.0"
 
     def visible_entities(
         self,
@@ -222,7 +222,12 @@ class GridSpatialPerceptionResolver:
                 name = worker.get("name")
                 if isinstance(name, str) and name.strip() and name.isprintable():
                     overrides = {**overrides, label: name}
-            if (
+            if proposal.command_type == "tabletop.dialogue.speak" and confidence < 0.75:
+                # A partial sound is not testimony. In particular the summary
+                # of a speech event is itself a verbatim copy of the line.
+                allowed_fields = ()
+                overrides = {"summary": "Indistinct voices nearby."}
+            elif (
                 proposal.command_type == "tabletop.dialogue.speak"
                 and allowed_fields
                 and "delivery" in allowed_fields

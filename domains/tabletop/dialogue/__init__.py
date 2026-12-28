@@ -41,6 +41,7 @@ class Address(BaseModel):
 
 
 class SpeechRequest(BaseModel):
+    aside: bool = Field(default=False, strict=True, exclude_if=lambda v: not v)
     address: Address | None = Field(default=None, exclude_if=lambda v: v is None)
     text: str = Field(min_length=1, max_length=4_000)
     volume: Literal["WHISPER", "NORMAL", "LOUD", "SHOUT"] = "NORMAL"
@@ -49,6 +50,7 @@ class SpeechRequest(BaseModel):
 
 
 class SpeechResult(BaseModel):
+    aside: bool = Field(default=False, exclude_if=lambda v: not v)
     directed: bool = Field(default=False, exclude_if=lambda v: not v)
     delivery: Literal["DIRECT", "ASSURED", "HESITANT", "MIXED"] | None = Field(
         default=None, exclude_if=lambda v: v is None
@@ -93,6 +95,8 @@ def speak(proposal: CommandProposal, state: BranchState) -> CommandResult:
     text = request.text.strip()
     if not text:
         raise ValueError("speech cannot be blank")
+    if request.aside and (request.address or request.claims or request.volume != "NORMAL"):
+        raise ValueError("only ordinary conversation can be marked as an aside")
     delivery = {}
     deltas: tuple[StateDelta, ...] = ()
     if request.address:
@@ -125,6 +129,7 @@ def speak(proposal: CommandProposal, state: BranchState) -> CommandResult:
         deltas=deltas,
         result={
             **delivery,
+            **({"aside": True} if request.aside else {}),
             **({"directed": True} if request.address else {}),
             "speaker_entity_id": str(proposal.embodied_entity_id),
             "text": text,
@@ -162,6 +167,7 @@ def speech_emission(
         intensity=_SPEECH_INTENSITY[volume],
         max_range=_SPEECH_RANGE[volume],
         allowed_payload_fields=(
+            *(("aside",) if result.result.get("aside") else ()),
             *(("delivery", "directed") if result.result.get("delivery") else ()),
             "speaker_entity_id",
             "text",

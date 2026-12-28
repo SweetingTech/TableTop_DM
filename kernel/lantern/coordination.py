@@ -7,6 +7,7 @@ import re
 from cognition.expedition import travel_choices, travel_context
 from domains.tabletop.convoy import ACTIONS, PREFIX
 from kernel.lantern.attendance import attendance, unsupported_arrival
+from kernel.lantern.conversation_memory import handles, questions
 from kernel.lantern.exchanges import social_target
 from kernel.lantern.game import CAST
 from kernel.lantern.recall import addressed, orient, remember_crossings
@@ -218,12 +219,15 @@ def share(ctx: Data, seat: Data) -> None:
         )
 
 
-def advance_topic(ctx: Data, seat: Data, stage: str) -> None:
+def advance_topic(ctx: Data, seat: Data, stage: str, view: Data) -> None:
     """Retire old exchanges only when this seat learns a new objective."""
     # The peer supplies a rolling window, sometimes with a now-unidentified
     # speaker. Track the overlap so a fresh question on the new leg survives.
     earlier = seat.get("escort_window", [])
-    window = [line["text"] for line in ctx["heard"]]
+    refs = handles(view, ctx["heard"])
+    window = (
+        [row["occurrence"] for row in refs] if refs else [line["text"] for line in ctx["heard"]]
+    )
     overlap = next(
         (n for n in range(min(len(earlier), len(window)), 0, -1) if earlier[-n:] == window[:n]),
         0,
@@ -272,7 +276,7 @@ def escort_plan(
     ):
         seat.pop("revisit_exchange", None)
         seat.pop("departure", None)
-    advance_topic(ctx, seat, "muster" if job.get("mustering") else stage)
+    advance_topic(ctx, seat, "muster" if job.get("mustering") else stage, view)
     if job.get("traveller_here"):
         seat["last_sighting"] = dict(position=job["traveller_here"], stage=stage)
     elif seat.get("last_sighting"):
@@ -318,8 +322,8 @@ def escort_plan(
             and addressed(q["text"], name, job.get("traveller"))
             and q not in seat.get("seen_questions", ())
             and q not in seat.get("pending_replies", ())
-            and q["text"] != seat.get("last_question")
-            for q in ctx["heard"]
+            and (q.get("occurrence") or q["text"] != seat.get("last_question"))
+            for q in questions(view, dict(ctx, name=name, job=job))
         ):
             seat.pop("act_next", None)
             ctx["incoming_question"] = True
@@ -543,7 +547,7 @@ def escort_plan(
                 for step in trail["away_over_old_ground"]
                 if step not in ctx["steps_toward_traveller"]
             ]
-    if "say" in options and (topic := conversation(ctx, seat, closing=closing)):
+    if "say" in options and (topic := conversation(ctx, seat, closing=closing, view=view)):
         ctx["discussion"] = topic
     elif "say" in options and not ctx["danger"]:
         # The actor can respond to an addressed comment even after the

@@ -18,7 +18,7 @@ from domains.tabletop.campaign.story import StoryOffer
 from domains.tabletop.character_history import CharacterCardContent
 from domains.tabletop.spatial.scene import PerceivedScene, actionable_party_invitations
 from kernel.contracts import EventEnvelopeV2
-from kernel.perception_contracts import NON_SENSORY_TAGS, PerceptionGrant
+from kernel.perception_contracts import NON_SENSORY_TAGS, PerceptionGrant, PerceptionOutcome
 from kernel.state import stable_hash
 
 EventReader = Callable[[uuid.UUID], EventEnvelopeV2 | None]
@@ -109,6 +109,14 @@ def validated_observations(
             continue
         masked = PerceptionEngine().observe(event, profile, grant=grant)
         if masked is None:
+            continue
+        if (
+            event.event_type == "tabletop.dialogue.speak"
+            and grant.outcome != PerceptionOutcome.DIRECT
+            and masked.perceived_payload != {"summary": "Indistinct voices nearby."}
+        ):
+            # Old saves can carry verbatim words on a partial grant. Do not
+            # convert those observations into active memories or reply offers.
             continue
         # A stored summary/override is not authority to add facts to physical evidence.
         # Keep any narrower recorded mask; do not reveal additional grant-allowed fields.

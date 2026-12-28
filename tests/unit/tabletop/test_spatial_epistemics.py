@@ -208,7 +208,7 @@ def test_hearing_uses_strongest_portal_path_independent_of_order(reverse):
     receipt = _speak(fixture, "strongest-portal")
     grant = next(g for g in receipt.perceptions if g.observer_entity_id == fixture["back_room"])
     assert grant.confidence == round(1 - 4 / (8 * 0.81), 6)
-    assert grant.resolver_version == "grid-spatial-perception-1.6.0"
+    assert grant.resolver_version == "grid-spatial-perception-1.7.0"
 
 
 def test_open_door_or_shout_changes_hearing_deterministically():
@@ -241,6 +241,37 @@ def test_one_controller_with_multiple_bodies_does_not_share_physical_knowledge()
     observed_entities = {grant.observer_entity_id for grant in receipt.perceptions}
     assert fixture["back_room"] not in observed_entities
     assert second_system_body not in observed_entities
+
+
+def test_partial_voice_stays_indistinct_after_approach_and_legacy_read():
+    from cognition.context import validated_observations
+    from cognition.perception import PerceptionEngine
+
+    fixture = _world()
+    listener = fixture["listener"]
+    row = fixture["state"].projections["tabletop.entities"][str(listener)]
+    row["x"] = 4
+    receipt = _speak(fixture, "partial")
+    grant = next(p for p in receipt.perceptions if p.observer_entity_id == listener)
+    assert grant.outcome == "PARTIAL"
+    row["x"] = 2
+    profile = PerceptionProfile(
+        observer_entity_id=listener, observer_actor_id=fixture["listener_actor"]
+    )
+    observed = PerceptionEngine().observe(receipt.event, profile, grant=grant)
+    assert observed.perceived_payload == {"summary": "Indistinct voices nearby."}
+    legacy = grant.model_copy(update={"allowed_payload_fields": None, "payload_overrides": {}})
+    old = PerceptionEngine().observe(receipt.event, profile, grant=legacy)
+    assert old.perceived_payload["text"]
+    assert not validated_observations(
+        (old,),
+        world_id=fixture["world"],
+        branch_id=fixture["branch"],
+        entity_id=listener,
+        actor_id=fixture["listener_actor"],
+        event_reader=lambda _: receipt.event,
+        grant_reader=lambda *_: legacy,
+    )
 
 
 def test_testimony_evidence_names_the_speaker_without_claiming_direct_witness():

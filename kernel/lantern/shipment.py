@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from cognition.expedition import travel_choices, travel_context
 from domains.tabletop.shipment import LABELS
+from kernel.lantern.conversation_memory import pending_question
 from kernel.lantern.game import CAST, EAST, FOE, INN, SITES
-from kernel.lantern.recall import addressed, orient
+from kernel.lantern.recall import orient
 from kernel.lantern.transport import Data
 
 CULVERT = "East Culvert"
@@ -64,7 +65,9 @@ def bearing(ctx: Data, job: Data, closing: bool) -> tuple[str, str]:
     return EAST, "Consider joining the company's search. Offer an idea or follow your own lead."
 
 
-def conversation(ctx: Data, seat: Data, *, closing: bool = False) -> str | None:
+def conversation(
+    ctx: Data, seat: Data, *, closing: bool = False, view: Data | None = None
+) -> str | None:
     """One optional exchange per personal milestone, with room for a direct reply."""
     here = ctx["position"]
     company = [
@@ -72,31 +75,10 @@ def conversation(ctx: Data, seat: Data, *, closing: bool = False) -> str | None:
         for row in ctx.get("nearby", [])
         if row["name"] in CAST
         and row["name"] != ctx["name"]
+        and row["position"].get("z", 0) == here.get("z", 0)
         and sum((row["position"].get(k, 0) - here.get(k, 0)) ** 2 for k in ("x", "y", "z")) <= 64
     ]
-    # Masked speech has no public event IDs. Deduplicate by speaker and words
-    # while visible, and retain unanswered requests beyond the observation window.
-    traveller = ctx["job"].get("traveller")
-    replies = [
-        q
-        for q in seat.get("pending_replies", [])
-        if q["speaker"] in company
-        and (not traveller or addressed(q["text"], ctx["name"], traveller))
-    ]
-    heard = [
-        dict(speaker=line["speaker"], text=line["text"])
-        for line in ctx["heard"]
-        if "?" in line["text"] and addressed(line["text"], ctx["name"], traveller)
-    ]
-    for question in heard:
-        if question in seat.get("seen_questions", []) or question in replies:
-            continue
-        if "seen_questions" not in seat and question["text"] == seat.get("last_question"):
-            continue
-        if question["speaker"] in company:
-            replies.append(question)
-    seat["seen_questions"] = heard
-    seat["pending_replies"] = replies
+    pending = pending_question(view or {}, ctx, seat, company)
     if not company or ctx["danger"] or (seat.get("act_next") and not closing):
         return None
     job = ctx["job"]
@@ -114,7 +96,6 @@ def conversation(ctx: Data, seat: Data, *, closing: bool = False) -> str | None:
     elif job.get("witness") or ctx.get("overheard_lead"):
         topic = "lead"
     topic = job.get("topic", topic)
-    pending = replies[0] if replies else None
     seen = seat.get("exchanges", [])
     if topic in seen:
         if not pending:
@@ -258,7 +239,7 @@ def plan(
         ),
         route or "WAIT",
     )
-    if "say" in options and (topic := conversation(ctx, seat, closing=closing)):
+    if "say" in options and (topic := conversation(ctx, seat, closing=closing, view=view)):
         ctx["discussion"] = topic
     return ctx, options, (preferred, "")
 

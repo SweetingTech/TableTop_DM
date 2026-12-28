@@ -98,6 +98,7 @@ class Attention:
         scene = view["scene"]
         self.last_hearing = dict(
             speech_revision=view.get("speech_revision"),
+            **({"hearing_window": view["hearing_window"]} if "hearing_window" in view else {}),
             scene={k: scene.get(k) for k in ("escort", "identity", "heard_speech") if k in scene},
         )
         if (
@@ -110,7 +111,9 @@ class Attention:
             or previous["scene"]["identity"] != scene["identity"]
         ):
             return False
-        return independent_exchange(previous, view, None, walking=True)
+        return independent_exchange(
+            previous, view, None, walking=True, own_receipt=seat.pop("trip_echo", None)
+        )
 
     def interrupt(self, view: Data, ctx: Data, words: str, oil: Data) -> None:
         if not words or ctx.get("danger") or obsolete_draft(view, words):
