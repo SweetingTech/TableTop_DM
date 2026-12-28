@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import replace
+from threading import Event
 from uuid import UUID
 
 import pytest
@@ -11,6 +13,54 @@ from tests.integration.test_world_time import prepare
 from tests.unit.kernel.test_world_time import api_command
 
 pytestmark = pytest.mark.integration
+
+
+def test_claim_owner_does_not_abandon_a_temporarily_locked_speech_event(
+    integration_stack, monkeypatch, tmp_path
+):
+    stack = integration_stack
+    app, (admin, _, card, _, _, target, base) = prepare(stack, monkeypatch, tmp_path)
+    owner = WorldEventProjector(stack.database_url)
+    topic = f"world.{base['world_id']}.branch.{base['branch_id']}"
+    with monkeypatch.context() as patch:
+        patch.setattr(app.extensions["simulation"], "subjective_projector", None)
+        event_id = api_command(
+            admin,
+            {**base, "embodied_entity_id": target},
+            "tabletop.dialogue.speak",
+            {"text": "Anyone still with me?"},
+            "contended-speech",
+        )["event"]["event_id"]
+    (head,) = owner._claim(1, topic=topic)
+    assert str(head.event.event_id) == event_id
+    started = Event()
+
+    def process():
+        started.set()
+        owner._process_claim(head)
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with transaction(dsn=stack.admin_url) as db, db.cursor() as cur:
+            cur.execute("SELECT id FROM sim.outbox WHERE id=%s FOR UPDATE", (head.outbox_id,))
+            assert cur.fetchone()
+            processing = pool.submit(process)
+            assert started.wait(3)
+            # Release the transient lock well before expiry. No second poll,
+            # manual lease reset or out-of-order delivery should be needed.
+            wait([processing], timeout=0.25)
+        processing.result(timeout=5)
+    with transaction(dsn=stack.admin_url) as db, db.cursor() as cur:
+        cur.execute(
+            "SELECT published_at IS NOT NULL, claimed_by FROM sim.outbox WHERE id=%s",
+            (head.outbox_id,),
+        )
+        assert cur.fetchone() == (True, None)
+        cur.execute(
+            "SELECT count(*) FROM cognition.observations "
+            "WHERE source_event_id=%s AND observer_entity_id=%s",
+            (event_id, card["entity_id"]),
+        )
+        assert cur.fetchone() == (1,)
 
 
 def test_branch_head_blocks_later_observations_until_retry(

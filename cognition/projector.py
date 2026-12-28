@@ -111,14 +111,18 @@ class WorldEventProjector:
 
     def _process_claim(self, item: ClaimedWorldEvent) -> None:
         with transaction(dsn=self.dsn) as connection, connection.cursor() as cursor:
-            # Hold the row lock through projection. A replacement may reclaim
-            # expired idle work, but cannot interleave with an already applying event.
+            # Discovery skips locked rows, but we already own this one. Skipping
+            # a transient lock here strands the branch until the lease expires.
+            # Wait only on our own head, then check expiry under the row lock.
             cursor.execute(
                 """
-                SELECT 1 FROM sim.outbox
-                WHERE id=%s AND claimed_by=%s AND published_at IS NULL
-                  AND claimed_at >= clock_timestamp() - interval '5 minutes'
-                FOR UPDATE SKIP LOCKED
+                WITH owned AS MATERIALIZED (
+                    SELECT claimed_at FROM sim.outbox
+                    WHERE id=%s AND claimed_by=%s AND published_at IS NULL
+                    FOR UPDATE
+                )
+                SELECT 1 FROM owned
+                WHERE claimed_at >= clock_timestamp() - interval '5 minutes'
                 """,
                 (item.outbox_id, item.claim_owner),
             )
