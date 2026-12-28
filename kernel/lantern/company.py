@@ -20,6 +20,7 @@ from kernel.lantern.conversation_check import (
     addresses_self,
     audience_delta,
     company_only_change,
+    independent_listener,
 )
 from kernel.lantern.coordination import (
     company_in_reach,
@@ -813,6 +814,7 @@ def submit_choice(
     interactions: Interactions,
     since: int,
     decided_at: float | None,
+    release_discussion: Callable[[], None] | None = None,
 ) -> bool:
     """Discard known stale choices without blocking their audience or dirtying its turn."""
     voice = s.get("_voice", "normal")
@@ -835,6 +837,8 @@ def submit_choice(
             ),
         )
         if delay > 0:
+            if release_discussion:
+                release_discussion()
             s["oil"]["dialogue_beats"] = 1
             s["oil"]["dialogue_beat_ms"] = round(1000 * delay)
             if stop.wait(delay):
@@ -2126,6 +2130,9 @@ def company_turn(
                     s["_voice"] = intent.voice
                     if ctx.get("personal_to"):
                         s["_personal_to"] = ctx["personal_to"]
+                    elif road and (partner := independent_listener(view, ctx, words, intent.voice)):
+                        s["_personal_to"] = partner
+                        oil["independent_remark"] = 1
                 if "possibly_missed" in ctx:
                     seat["working"]["uncertain_call"]["remaining"] -= 1
                     oil["speech_distance_reminders"] = 1
@@ -2137,9 +2144,9 @@ def company_turn(
             if action == "say" and not ctx.get("discussion"):
                 oil["speech_mixed_chosen"] = 1
             decided_at = intent.done
-        if action != "say" or road:
-            # Deliberation is complete. A breath or contested tile must not
-            # monopolize the floor. Delivery still reserves the physical audience.
+        if action != "say":
+            # Release the discussion floor before a contested tile. Ordinary
+            # speech keeps it through the receipt, except during a breath.
             voice.close()
         if oil.get("step_speech_offered") and action.startswith(("GO ", "MOVE ")):
             oil["step_chosen_with_offer"] = 1
@@ -2222,7 +2229,17 @@ def company_turn(
             if stop.is_set():
                 return Result(s, 0)
             accepted = submit_choice(
-                s, api, name, view, action, words, stop, interactions, since, decided_at
+                s,
+                api,
+                name,
+                view,
+                action,
+                words,
+                stop,
+                interactions,
+                since,
+                decided_at,
+                release_discussion=voice.close,
             )
         if draft:
             draft.moved = accepted

@@ -78,20 +78,16 @@ def propose(
     social = can_speak and context.get("conversation")
     attention = can_speak and context.get("private_thought")
     independent = moving_voice and personal and "say" in choices and context.get("dual_action")
-    if can_speak and "likely_clear_at" in context:
+    if can_speak and context.get("check_listener"):
         guide += (
-            f" Before speaking, check who is talking to whom. You are {role}. Never call to"
-            " yourself, even in the middle of a sentence. A name in a line you heard"
-            " may be yours. Check the original speaker before replying. Leave room to listen."
+            f" You are {role}. You addressed yourself in an unsent thought."
+            " Check the actual speaker and listener before choosing again."
         )
-        if context.get("check_listener"):
-            guide += " Your last unsent line addressed yourself. Choose again or stay silent."
     company_option = moving_voice and context.get("dual_action")
     if company_option:
         guide += (
-            " Set company_ok true only for a public line you would still say if a visible"
-            " companion other than the intended listener came into earshot or moved away."
-            " Otherwise choose false. When uncertain you can listen after stepping."
+            " Use company_ok only for words you would still say if visible companions"
+            " other than your listener changed formation or crossed earshot."
         )
     if attention:
         guide += (
@@ -474,6 +470,8 @@ def propose(
             return choice, ""
     if personal and result.get("personal_to") in personal and not context.get("selected_next"):
         context["personal_to"] = result["personal_to"]
+    if company_option and result.get("company_ok") is True and not context.get("selected_next"):
+        context["company_ok"] = True
     if (
         moving_voice
         and choice.startswith(("GO ", "MOVE "))
@@ -497,8 +495,6 @@ def propose(
             and not re.search(r"\bSTAND_DOWN\b", words, re.IGNORECASE)
         ):
             context["step_line"] = words.strip()
-            if company_option and result.get("company_ok") is True:
-                context["company_ok"] = True
             if independent and result.get("also_if_blocked") is True:
                 context["also_if_blocked"] = True
         return choice, ""
@@ -569,7 +565,7 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-46"
+        prompt="lantern-47"
         if "likely_clear_at" in context
         else "lantern-45"
         if context.get("dual_action") or context.get("private_thought")
@@ -592,7 +588,7 @@ def choose(
         else "lantern-25"
         if context.get("possible_next_actions")
         else "lantern-26",
-        policy="escort-29"
+        policy="escort-30"
         if "likely_clear_at" in context
         else "escort-14"
         if context.get("discussion") == "walking" or context.get("job", {}).get("traveller")

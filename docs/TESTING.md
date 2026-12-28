@@ -2,6 +2,12 @@
 
 ## Personal memory and chat map
 
+Run `uv run pytest tests/unit/kernel/test_lantern_conversation_check.py`
+to exercise self-address, interruptions, speaker timing and explicit
+choices about changing audiences. Compare attempted lines, stale
+reasons, actual listeners, elapsed time and the time between each
+player's actions in the [conversation report](verification/last-lantern/conversation-73.md).
+
 Run `uv run pytest tests/unit/kernel/test_lantern_attention.py` to cover
 an interrupted speaker taking two steps, rephrasing, choosing silence,
 provider failure, listener loss, actor changes, mission changes and

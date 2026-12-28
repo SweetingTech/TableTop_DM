@@ -46,6 +46,10 @@ See the [GUI walkthrough](docs/GUI_PLAYTEST_GUIDE.md#play-the-last-lantern-demo)
 and [what happened in two escort runs](docs/verification/last-lantern/2026-12-22-escort.md).
 Hosted decisions can spend API credits.
 
+During the escort, a player can speak while moving or wait for a fresh
+look at the group. A quick reply can take a breath without freezing
+other conversations. The chat map shows who actually heard each line.
+
 On the escort, each hosted volunteer can keep a private intention across
 turns and change it as the trip unfolds. Companions learn through speech
 and visible work. Watch for someone staying with Elara, checking for

@@ -19,6 +19,14 @@ traveller. The step must narrow the gap on both menus. A change of job,
 traveller position, threat, or step corridor still invalidates it.
 Speech concerning a handoff continues to require current coverage.
 
+For a public step remark, the player can explicitly accept a visible
+companion moving across the edge of hearing. Both masked observations
+must identify that same healthy companion, and a common clear listener
+must remain. This exception excludes named subjects crossing that edge,
+personal asides, replies, new identities and unknown contacts. Checks
+for danger, guard handoffs, current objective and the accepted step still
+apply. Permission to speak never grants anyone access to an event.
+
 The host can carry a question across a step. An answer needs the original
 question and speaker on the current menu. A fresh check must still place
 the asker within estimated clear range at the chosen volume. The host

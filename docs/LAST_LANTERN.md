@@ -136,6 +136,13 @@ discuss and with whom. The speaker may rephrase, defer or abandon the
 thought. Other characters learn only what they actually perceive. This
 brief attention span lasts for the running outing and clears on restart.
 
+Quick replies can take a breath. The director allows 1.2 to 2.5 seconds
+from the previous player line, depending on its length. Time already
+spent thinking counts. A warning can interrupt, and people elsewhere
+can talk or travel independently. A player can choose to say a public
+line even if a visible companion moves into or out of earshot. Look at
+the **Chat map** for the actual listeners.
+
 During a quiet crossing or after arrival, a player who sees the traveller
 can choose to meet up or stay apart. The meeting point and a personal
 destination can differ. A player can see nearby companions still on the

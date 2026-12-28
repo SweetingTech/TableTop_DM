@@ -215,3 +215,58 @@ def test_pause_holds_no_floor_and_never_sends_stale_reply(monkeypatch, cancel):
         assert state["oil"]["dialogue_beats"] == 1 and not api.peer.called
         assert state["oil"]["speech_cancelled" if cancel else "stale_conversation"] == 1
         assert not state["seats"]["Lark"].get("answered")
+
+
+@pytest.mark.parametrize(
+    "line,qualifies",
+    [
+        ("Torren, my mother sang that tune.", True),
+        ("Torren, can you take over?", False),
+        ("Torren, guard the crossing.", False),
+        ("Torren, Cinder agreed.", False),
+        ("Everyone, hold position.", False),
+    ],
+)
+def test_guard_change_only_exempts_explicitly_independent_social_line(line, qualifies):
+    from kernel.lantern.conversation_check import independent_listener
+    from tests.unit.kernel.test_lantern_independent_exchanges import together
+
+    before = together()
+    before["scene"]["heard_speech"] = []
+    before["scene"]["surroundings"][-1]["position"].update(x=6, y=2)
+    after = deepcopy(before)
+    after["turn"] = "next"
+    after["scene"]["surroundings"][-1]["position"].update(y=3)
+    for ctx in [{}, {"company_ok": False}, {"company_ok": True, "selected_next": "GO quay"}]:
+        assert independent_listener(before, ctx, line, "normal") is None
+    partner = independent_listener(before, {"company_ok": True}, line, "normal")
+    assert (partner == "Torren") is qualifies
+    decision, reason = company.review_choice(before, after, "say", line, personal_to=partner)
+    assert decision == ("say" if qualifies else None)
+    assert reason == ("personal" if qualifies else "coverage")
+    after["scene"]["travel_interrupted"] = True
+    assert not company.review_choice(before, after, "say", line, personal_to=partner)[0]
+
+
+def test_listener_correction_is_conditional_and_never_changes_the_model_choice():
+    for correction in (True, False):
+        client = client_reply(action="WAIT", text="")
+        ctx = dict(check_listener=correction, likely_clear_at={"Torren": "normal"})
+        assert propose(client, "Lark", ctx, ["WAIT", "say"], 14) == ("WAIT", "")
+        request = client._payload.call_args.args[0]
+        assert ("You addressed yourself" in request) is correction
+        assert "Leave room to listen" not in request
+
+
+def test_fresh_direct_reply_keeps_the_floor_until_its_receipt(monkeypatch):
+    with ThreadPoolExecutor(1) as pool:
+        gate = company.WalkingTable(pool)
+        original = company.execute
+
+        def checked(*args):
+            assert {"Lark", "Torren"} <= gate.talking
+            return original(*args)
+
+        monkeypatch.setattr(company, "execute", checked)
+        stats, _ = think(monkeypatch, seat(), asked(-1), lambda *_: ("say", WORDS), gate=gate)
+        assert stats["speech_committed"] == 1 and not gate.talking

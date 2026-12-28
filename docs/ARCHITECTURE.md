@@ -15,6 +15,20 @@ advances. The seat worker checks the fresh observation before submitting
 speech. Drafts stay in process and expire when their circumstances change.
 The host chat map reads event-time listeners independently of this memory.
 
+The escort checks the speaker's identity before submitting a line. A
+direct call to the speaker can prompt that player to reconsider, without
+editing their words or cancelling a separately chosen move. The check
+recognizes common English forms of direct address. Names in introductions,
+reported dialogue and ambiguous phrases can be difficult to distinguish.
+
+An accepted player line starts a short interval for that speaker. A
+reply considers the remaining time only for a corresponding line in
+the responder's own hearing window. The interval includes time already
+spent deliberating. A waiting speaker releases the discussion floor and
+holds no movement or audience reservation. After waiting, the host reads
+the private view again. A change in danger, authority or relevant facts
+can still prevent the line.
+
 A hosted player can also opt into a short remark in the movement decision
 itself. The seat holds at most one such remark in memory after an accepted
 step. It expires after eight seconds and is consumed on the next view.

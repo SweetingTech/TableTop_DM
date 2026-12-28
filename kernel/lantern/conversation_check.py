@@ -6,8 +6,9 @@ import re
 import threading
 import time
 
+from kernel.lantern.exchanges import social_target
 from kernel.lantern.game import CAST
-from kernel.lantern.hearing import addressee, clear_companion
+from kernel.lantern.hearing import addressee, clear_companion, personal_line
 from kernel.lantern.transport import Data
 
 
@@ -35,6 +36,30 @@ def audience_delta(before: Data, after: Data) -> str:
     if after.keys() < before.keys():
         return "lost"
     return "mixed"
+
+
+def independent_listener(view: Data, ctx: Data, words: str, voice: str) -> str | None:
+    """A public, personal remark can be independent of unrelated guards changing places."""
+    if (
+        ctx.get("company_ok") is not True
+        or ctx.get("personal_to")
+        or ctx.get("selected_next")
+        or ctx.get("asked_by")
+        or ctx.get("question_for_you")
+        or re.search(
+            r"\b(?:take over|swap|replace|position|place|post|shift|duty|rotation|formation|"
+            r"centre|center|middle|rear|front|point|vanguard|rearguard|perimeter|reserve)\b",
+            words,
+            re.I,
+        )
+    ):
+        return None
+    scene = view["scene"]
+    line = dict(speaker=scene["identity"]["name"], text=words)
+    listener = social_target(line, scene.get("escort") or {})
+    if listener and personal_line(view, words, voice, listener):
+        return listener
+    return None
 
 
 def company_only_change(

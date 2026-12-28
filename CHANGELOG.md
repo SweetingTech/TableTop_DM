@@ -1,5 +1,9 @@
 # Changelog
 
+- Hosted escort players check who they are addressing, leave a short
+  beat between quick replies and can mark a walking remark as public
+  to companions already in view. Other groups can keep moving.
+
 - Hosted escort players can keep a conversation in mind while moving,
   defer or drop an unfinished topic, and choose a personal aside even
   when a step is blocked. Directed warnings still interrupt travel.
