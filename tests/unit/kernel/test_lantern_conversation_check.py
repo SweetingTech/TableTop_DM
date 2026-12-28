@@ -1,0 +1,217 @@
+"""Speech remains the player's choice. Only a current, authorized line can be heard."""
+
+import json
+from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
+from threading import Event
+from unittest.mock import Mock
+
+import pytest
+
+from kernel.lantern import company
+from kernel.lantern.conversation_check import ConversationPace, addresses_self
+from kernel.lantern.director import propose
+from tests.unit.kernel.test_lantern_memory import SOUTH, road, seat, think
+from tests.unit.kernel.test_lantern_navigation import client_reply
+from tests.unit.kernel.test_lantern_road_dialogue import ASK, WORDS, asked
+
+pytestmark = pytest.mark.unit
+
+BAD = "Keep an eye on the path, Lark — I’ll watch for anything out of place."
+
+
+@pytest.mark.parametrize("name", ["Torren", "Serev", "Cinder", "Lark", "Vesper", "Nera"])
+def test_speaker_cannot_call_themselves(name):
+    assert addresses_self(name, BAD.replace("Lark", name))
+    assert addresses_self(name, f" {name.upper()}, over here!")
+    assert addresses_self(name, f"Ready, {name}?")
+    assert addresses_self(name, f"Hey {name}!")
+    assert not addresses_self(name, f"Call me {name}, if you like.")
+    assert not addresses_self(name, f'He said, "{name}, wait!"')
+    assert not addresses_self(name, f"{name} watches the road.")
+    assert not addresses_self(name, "Torren, ready?" if name != "Torren" else "Nera, ready?")
+
+
+def test_bad_reply_never_consumes_question_and_actor_can_change_words(monkeypatch):
+    player = seat()
+    with ThreadPoolExecutor(1) as pool:
+        gate = company.WalkingTable(pool)
+        stats, ops = think(monkeypatch, player, asked(-1), lambda *_: ("say", BAD), gate=gate)
+        assert not ops and not player.get("answered")
+        assert stats["self_address_blocked"] == stats["speech_invalid"] == 1
+        assert company.speech_total(stats) == stats["speech_chosen"] == 1
+        assert not gate.attention["Lark"].pending
+        assert BAD not in str(player)
+
+        def reply(_s, _n, ctx, *_):
+            assert ctx["check_listener"] and ctx["question_for_you"] == ASK
+            assert BAD not in str(ctx)
+            return "say", WORDS
+
+        stats, ops = think(monkeypatch, player, asked(-1), reply, gate=gate)
+        assert [op["text"] for op in ops] == [WORDS]
+        assert not gate.attention["Lark"].check_listener
+        assert stats["speech_committed"] == 1
+
+
+def test_wrong_name_does_not_cancel_a_chosen_step(monkeypatch):
+    def move(s, n, ctx, *_):
+        ctx.update(step_line=BAD, also_if_blocked=True, personal_to="Torren")
+        return "MOVE south", ""
+
+    with ThreadPoolExecutor(1) as pool:
+        gate = company.WalkingTable(pool)
+        counts, ops = think(monkeypatch, seat(), road(-1), move, gate=gate)
+        assert counts["self_address_blocked"] == counts["speech_invalid"] == 1
+        assert company.unconfirmed_step_reason(counts) == "self_address_blocked"
+        assert not gate.remarks and ops[0]["action"] == SOUTH
+        assert "text" not in ops[0] and len(ops) == 1
+
+
+def test_model_has_a_real_choice_about_changing_listeners():
+    for choice in [True, False, None, "true"]:
+        client = client_reply(
+            action="MOVE south", speak_during_step=True, text=WORDS, company_ok=choice
+        )
+        ctx = dict(
+            dual_action=True, moving_companions=["Torren"], likely_clear_at={"Torren": "normal"}
+        )
+        assert propose(client, "Lark", ctx, ["MOVE south", "say"], 13) == ("MOVE south", "")
+        schema = json.loads(client._chat.call_args.args[0])["response_format"]["json_schema"][
+            "schema"
+        ]
+        assert schema["properties"]["company_ok"]["type"] == "boolean"
+        assert ctx.get("company_ok", False) == (choice is True)
+
+
+def shifted():
+    before, after = road(-1), road(0)
+    for v, y in ((before, 8), (after, 8)):
+        v["scene"]["surroundings"].append(
+            dict(name="Cinder", reference="observer", position=dict(area="road", x=5, y=y))
+        )
+        v["speech_references"] = {"observer": "one"}
+    return before, after
+
+
+def test_open_company_opt_in_requires_confirmed_step_and_real_hearing_check(monkeypatch):
+    def pick(s, n, ctx, *_):
+        ctx.update(step_line=WORDS, company_ok=True)
+        return "MOVE south", ""
+
+    old, new = shifted()
+    assert company.speech_change(old, new, after_step=True, words=WORDS) == "audience"
+    with ThreadPoolExecutor(1) as pool:
+        player = seat()
+        gate = company.WalkingTable(pool)
+        stats, ops = think(monkeypatch, player, old, pick, gate=gate)
+        assert len(ops) == 1 and "text" not in ops[0]
+        assert stats["step_speech_queued"] == 1
+        stats, ops = think(monkeypatch, player, new, Mock(side_effect=AssertionError), gate=gate)
+        assert stats["audience_company_checked"] == stats["step_speech_committed"] == 1
+        assert len(ops) == 1 and ops[0]["text"] == WORDS and ops[0]["turn"] == new["turn"]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "ref",
+        "question",
+        "personal",
+        "absent",
+        "unknown",
+        "injury",
+        "named",
+        "no_consent",
+        "no_listener",
+        "danger",
+        "warning",
+        "escort",
+    ],
+)
+def test_shift_in_known_companions_is_narrow(change):
+    old, new = shifted()
+    extra = new["scene"]["surroundings"][-1]
+    proposal = dict(company_ok=True)
+    words = WORDS
+    match change:
+        case "ref":
+            new["speech_references"]["observer"] = "replacement"
+        case "question":
+            proposal.update(asked_by="Torren", question_for_you=ASK)
+        case "personal":
+            proposal.update(personal_to="Torren")
+        case "absent":
+            old["scene"]["surroundings"].pop()
+        case "unknown":
+            extra["name"] = "Unknown"
+        case "injury":
+            extra["status"] = "DEFEATED"
+        case "named":
+            words = "Cinder, are you there?"
+        case "no_consent":
+            proposal.clear()
+        case "no_listener":
+            for v in [old, new]:
+                v["scene"]["surroundings"][1]["position"]["x"] = 15
+        case "danger":
+            new["scene"]["travel_interrupted"] = True
+        case "warning":
+            new["scene"]["heard_speech"].append(dict(speaker="Nera", text="Stop!"))
+        case "escort":
+            new["scene"]["escort"]["scouted"] = True
+    with ThreadPoolExecutor(1) as pool:
+        gate = company.WalkingTable(pool)
+        assert gate.remember_step("Lark", old, "MOVE south", words, context=proposal)
+        assert gate.remarks["Lark"].changed(new) is not None
+
+
+def test_a_breath_is_local_and_spent_during_deliberation(monkeypatch):
+    clock = [20.0]
+    monkeypatch.setattr("kernel.lantern.conversation_check.time.monotonic", lambda: clock[0])
+    pace = ConversationPace()
+    pace.delivered("Torren", ASK)
+    assert pace.remaining("Lark", road(0), WORDS, {}) == 0
+    assert pace.remaining("Lark", asked(0), "Nera, how are you?", {}) == 0
+    assert pace.remaining("Lark", asked(0), "Torren, duck!", {}) == 0
+    assert pace.remaining("Lark", asked(0), WORDS, {"danger": True}) == 0
+    assert 1.2 < pace.remaining("Lark", asked(0), WORDS, {}) <= 2.5
+    clock[0] += 3
+    assert pace.remaining("Lark", asked(0), WORDS, {}) == 0
+
+
+@pytest.mark.parametrize("cancel", [True, False])
+def test_pause_holds_no_floor_and_never_sends_stale_reply(monkeypatch, cancel):
+    v = asked(-1)
+    changed = deepcopy(v)
+    changed.update(turn="different", speech_revision="danger")
+    changed["scene"]["heard_speech"].append(dict(speaker="Nera", text="Wait!"))
+    state = dict(
+        phase="Escort",
+        models={"Lark": "hosted"},
+        errors={},
+        turn=1,
+        oil={"paid": False},
+        seats={"Lark": seat()},
+    )
+    api = Mock()
+    stop = Event()
+    with ThreadPoolExecutor(1) as pool:
+        gate = company.WalkingTable(pool)
+        gate.pace.delivered("Torren", ASK)
+
+        def breathe(seconds):
+            assert 0 < seconds <= 2.5
+            assert not gate.talking and not gate.waiting
+            with gate.reserve({"actor:Torren"}, gate.snapshot()):
+                if cancel:
+                    stop.set()
+            return cancel
+
+        monkeypatch.setattr(stop, "wait", breathe)
+        monkeypatch.setattr(company, "choose", lambda *_: ("say", WORDS))
+        monkeypatch.setattr(company, "observe", Mock(side_effect=[v, changed]))
+        company.company_turn(state, "Lark", api, None, stop, Mock(), gate)
+        assert state["oil"]["dialogue_beats"] == 1 and not api.peer.called
+        assert state["oil"]["speech_cancelled" if cancel else "stale_conversation"] == 1
+        assert not state["seats"]["Lark"].get("answered")

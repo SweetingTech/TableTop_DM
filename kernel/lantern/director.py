@@ -78,6 +78,21 @@ def propose(
     social = can_speak and context.get("conversation")
     attention = can_speak and context.get("private_thought")
     independent = moving_voice and personal and "say" in choices and context.get("dual_action")
+    if can_speak and "likely_clear_at" in context:
+        guide += (
+            f" Before speaking, check who is talking to whom. You are {role}. Never call to"
+            " yourself, even in the middle of a sentence. A name in a line you heard"
+            " may be yours. Check the original speaker before replying. Leave room to listen."
+        )
+        if context.get("check_listener"):
+            guide += " Your last unsent line addressed yourself. Choose again or stay silent."
+    company_option = moving_voice and context.get("dual_action")
+    if company_option:
+        guide += (
+            " Set company_ok true only for a public line you would still say if a visible"
+            " companion other than the intended listener came into earshot or moved away."
+            " Otherwise choose false. When uncertain you can listen after stepping."
+        )
     if attention:
         guide += (
             " private_thought is your own unfinished thought. Its subjects are memory cues,"
@@ -376,6 +391,9 @@ def propose(
     if moving_voice:
         schema["properties"]["speak_during_step"] = {"type": "boolean"}
         schema["required"].append("speak_during_step")
+    if company_option:
+        schema["properties"]["company_ok"] = {"type": "boolean"}
+        schema["required"].append("company_ok")
     if independent:
         schema["properties"]["also_if_blocked"] = {"type": "boolean"}
         schema["required"].append("also_if_blocked")
@@ -479,6 +497,8 @@ def propose(
             and not re.search(r"\bSTAND_DOWN\b", words, re.IGNORECASE)
         ):
             context["step_line"] = words.strip()
+            if company_option and result.get("company_ok") is True:
+                context["company_ok"] = True
             if independent and result.get("also_if_blocked") is True:
                 context["also_if_blocked"] = True
         return choice, ""
@@ -549,7 +569,9 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-45"
+        prompt="lantern-46"
+        if "likely_clear_at" in context
+        else "lantern-45"
         if context.get("dual_action") or context.get("private_thought")
         else "lantern-44"
         if "likely_clear_at" in context
@@ -570,7 +592,7 @@ def choose(
         else "lantern-25"
         if context.get("possible_next_actions")
         else "lantern-26",
-        policy="escort-28"
+        policy="escort-29"
         if "likely_clear_at" in context
         else "escort-14"
         if context.get("discussion") == "walking" or context.get("job", {}).get("traveller")

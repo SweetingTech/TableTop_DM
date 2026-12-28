@@ -6,6 +6,7 @@ import re
 import time
 from dataclasses import dataclass, replace
 
+from kernel.lantern.conversation_check import addresses_self
 from kernel.lantern.coordination import obsolete_draft
 from kernel.lantern.exchanges import independent_exchange, social_target
 from kernel.lantern.game import CAST
@@ -79,6 +80,7 @@ class Attention:
         self.owner: tuple[object, ...] = ()
         self.pending: list[Thought] = []
         self.last_hearing: Data | None = None
+        self.check_listener = False
 
     def bind(self, seat: Data) -> bool:
         owner = tuple(seat["mind_owner"])
@@ -86,6 +88,7 @@ class Attention:
         if changed:
             self.pending.clear()
             self.last_hearing = None
+            self.check_listener = False
         self.owner = owner
         return changed
 
@@ -113,13 +116,15 @@ class Attention:
         if not words or ctx.get("danger") or obsolete_draft(view, words):
             return
         job = view["scene"].get("escort") or {}
+        speaker = view["scene"]["identity"]["name"]
+        if addresses_self(speaker, words):
+            return
         target = addressee(view, words) or ctx.get("asked_by")
         subject = topic(words, target)
         if not subject:
             return
         question = ctx.get("question_for_you") if target == ctx.get("asked_by") else None
         kind = "reply" if question else "ask" if "?" in words else "share"
-        speaker = view["scene"]["identity"]["name"]
         social = bool(social_target(dict(speaker=speaker, text=words), job))
         if question:
             social = social and social_target(dict(speaker=target, text=question), job) == speaker

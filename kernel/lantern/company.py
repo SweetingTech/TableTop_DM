@@ -15,6 +15,12 @@ from cognition.expedition import after_rejection, continuing, travel_choices, tr
 from domains.tabletop.dialogue import unobstructed_range
 from domains.tabletop.shipment import Job
 from kernel.lantern.attention import Attention, Thought, independent_aside
+from kernel.lantern.conversation_check import (
+    ConversationPace,
+    addresses_self,
+    audience_delta,
+    company_only_change,
+)
 from kernel.lantern.coordination import (
     company_in_reach,
     escort_plan,
@@ -238,6 +244,12 @@ def listeners(
     return result
 
 
+def record_audience_change(oil: Data, old: Data, now: Data, voice: str) -> None:
+    before = listeners(old, travelling=True, voice=voice)
+    after = listeners(now, travelling=True, voice=voice)
+    oil["walking_audience_" + audience_delta(before, after)] = 1
+
+
 def lost_bystanders(old: Data, now: Data, before: Data, after: Data, voice: str) -> bool:
     """Only a personal aside may lose an incidental, still visible companion."""
     # No new ears, replacement identities, injury or changes to remaining listeners.
@@ -278,6 +290,8 @@ def speech_change(
     voice: str = "normal",
     personal: bool = False,
     reply_to: str | None = None,
+    company_ok: bool = False,
+    audit: Data | None = None,
 ) -> str | None:
     """Classify the first safety check that requires a new decision."""
     a, b = travel_context(old), travel_context(now)
@@ -305,10 +319,17 @@ def speech_change(
     audience = listeners(old, travelling=after_step or personal, voice=voice)
     latest = listeners(now, travelling=after_step or personal, voice=voice)
     if audience != latest and not (personal and lost_bystanders(old, now, audience, latest, voice)):
-        # A visual contact leaving the scene beyond the entire sound horizon
-        # need not cancel a local exchange. Never ignore a possible listener,
-        # an unknown position, a named subject or a change in guard coverage.
         if (
+            company_ok
+            and after_step
+            and not personal
+            and not reply_to
+            and company_only_change(old, now, audience, latest, words, voice)
+        ):
+            if audit is not None:
+                audit["audience_company_checked"] = 1
+        # Otherwise, still require the same potential broadcast audience.
+        elif (
             after_step
             or personal
             or not words
@@ -797,7 +818,29 @@ def submit_choice(
     voice = s.get("_voice", "normal")
     keys = resources(name, view, action, voice)
     refreshed = None
-    if s.get("phase") == "Escort" and interactions.changed_since(keys, since):
+    paused = False
+    if s.get("phase") == "Escort" and action == "say" and isinstance(interactions, WalkingTable):
+        if addresses_self(name, words):
+            interactions.reject_address(s, name)
+            return False
+        # Only the speaker yields. No resource or discussion reservation is held.
+        delay = interactions.pace.remaining(
+            name,
+            view,
+            words,
+            dict(
+                danger=travel_context(view)["danger"],
+                job=view["scene"].get("escort") or {},
+                asked_by=s.get("_reply_to"),
+            ),
+        )
+        if delay > 0:
+            s["oil"]["dialogue_beats"] = 1
+            s["oil"]["dialogue_beat_ms"] = round(1000 * delay)
+            if stop.wait(delay):
+                return False
+            paused = True
+    if s.get("phase") == "Escort" and (paused or interactions.changed_since(keys, since)):
         # A normal-voice draft can reserve every listener. Do the private
         # read first, in parallel with other seats. Never enqueue a known
         # refusal. Only a successful act through the peer can commit.
@@ -1309,6 +1352,7 @@ class StepRemark:
     discussion: str | None = None
     question: tuple[str, str] | None = None
     independent: bool = False
+    company_ok: bool = False
 
     def current_exchange(self, ctx: Data) -> bool:
         """A question remains pending until this particular reply gets a receipt."""
@@ -1403,6 +1447,8 @@ class StepRemark:
             voice=self.voice,
             personal=personal,
             reply_to=self.question[0] if self.question else None,
+            company_ok=self.company_ok and not self.personal_to,
+            audit=oil,
         )
         if reason:
             predicted = self.projected(view, reason)
@@ -1469,9 +1515,16 @@ class WalkingTable(Interactions):
         self.drafts: dict[str, WalkingDraft] = {}
         self.remarks: dict[str, StepRemark] = {}
         self.attention = {name: Attention() for name in CAST}
+        self.pace = ConversationPace()
         # One optional chance to compose after a busy step. No words,
         # movement permissions or pending operations survive a restart.
         self.listening: set[str] = set()
+
+    def reject_address(self, s: Data, name: str) -> None:
+        # Nothing is spoken. Prompt only the original player on their next real choice.
+        self.attention[name].check_listener = True
+        s["oil"]["self_address_blocked"] = 1
+        s["oil"]["speech_invalid"] = s["oil"].get("speech_invalid", 0) + 1
 
     def remember_step(
         self,
@@ -1505,6 +1558,7 @@ class WalkingTable(Interactions):
             if proposal.get("question_for_you")
             else None,
             independent_aside(view, proposal),
+            proposal.get("company_ok") is True,
         )
         return True
 
@@ -1635,6 +1689,8 @@ class WalkingTable(Interactions):
             )
         if changed:
             oil["walking_stale_" + changed] = 1
+            if changed == "audience":
+                record_audience_change(oil, old, view, result.voice)
             self.attention[name].interrupt(old, {}, result.choice[1], oil)
             self.discard_line(s, name, addressee(old, result.choice[1]))
             return None
@@ -1674,6 +1730,7 @@ def company_turn(
     )
     attention = road.attention[name] if road else None
     if road and attention and attention.bind(seat):
+        road.pace.forget(name)
         road.remarks.pop(name, None)
         road.listening.discard(name)
         if old_draft := road.drafts.pop(name, None):
@@ -1801,6 +1858,8 @@ def company_turn(
             reason = reason or "pause"
         if reason:
             oil["walking_stale_" + reason] = 1
+            if reason == "audience":
+                record_audience_change(oil, paired.initial, view, paired.voice)
             interrupted = (
                 dict(asked_by=paired.question[0], question_for_you=paired.question[1])
                 if paired.question
@@ -2013,6 +2072,8 @@ def company_turn(
                 query = focus(ctx, seat)
                 if road and ("say" in opts or ctx.get("step_only_voice")):
                     conversation_context(ctx, seat)
+                    if attention and attention.check_listener:
+                        ctx["check_listener"] = True
                     if attention and not closing:
                         idea = attention.offer(ctx, oil)
                     if "conversation" in ctx:
@@ -2037,6 +2098,8 @@ def company_turn(
             if not intent.choice or (stop.is_set() and intent.choice[0] != "say"):
                 return Result(s, 1.0)
             action, words = intent.choice
+            if attention and ctx.get("check_listener"):
+                attention.check_listener = False
             if idea and attention:
                 attention.decide(idea, ctx, action, oil)
             if road and ("say" in opts or ctx.get("step_only_voice")):
@@ -2074,9 +2137,9 @@ def company_turn(
             if action == "say" and not ctx.get("discussion"):
                 oil["speech_mixed_chosen"] = 1
             decided_at = intent.done
-        if action != "say":
-            # The player won't be speaking. Let someone else start a draft
-            # now, even if this action needs to wait for a contested tile.
+        if action != "say" or road:
+            # Deliberation is complete. A breath or contested tile must not
+            # monopolize the floor. Delivery still reserves the physical audience.
             voice.close()
         if oil.get("step_speech_offered") and action.startswith(("GO ", "MOVE ")):
             oil["step_chosen_with_offer"] = 1
@@ -2084,6 +2147,13 @@ def company_turn(
                 oil["listen_requested"] = 1
             if ctx.get("step_line"):
                 oil["step_line_selected"] = 1
+                if road and addresses_self(name, ctx["step_line"]):
+                    # A bad aside cannot cancel a separately chosen step.
+                    ctx.pop("step_line")
+                    oil["speech_chosen"] = oil.get("speech_chosen", 0) + 1
+                    road.reject_address(s, name)
+                elif ctx.get("company_ok"):
+                    oil["company_line_selected"] = 1
         if action in ("WAIT", "PASS", "END TRIP", "say"):
             seat.pop("rally_check", None)
         if action == "PASS":
@@ -2290,6 +2360,8 @@ def company_turn(
             )
             resolve_promise(seat, oil, s["turn"], outcome)
         if action == "say":
+            if road:
+                road.pace.delivered(name, words)
             if attention:
                 attention.spoke(view, ctx, words, oil)
                 if oil.get("thought_spoken"):
@@ -2433,6 +2505,7 @@ def unconfirmed_step_reason(counts: Data) -> str | None:
         if key.startswith(("discard_step_", "discard_route_")):
             return key.split("_", 2)[2]
     for reason in (
+        "self_address_blocked",
         "departure_checks",
         "rally_checks",
         "detours_considered",

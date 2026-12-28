@@ -1,0 +1,121 @@
+"""Private validation of hosted players' utterances. No delivery or knowledge grants."""
+
+from __future__ import annotations
+
+import re
+import threading
+import time
+
+from kernel.lantern.game import CAST
+from kernel.lantern.hearing import addressee, clear_companion
+from kernel.lantern.transport import Data
+
+
+def addresses_self(name: str, words: str) -> bool:
+    """Recognize a direct call, including a name set off inside a sentence."""
+    if name not in CAST:
+        return False
+    # Leave quoted dialogue, introductions and ordinary references alone.
+    unquoted = re.sub(r'"[^"]*"|“[^”]*”|‘[^’]*’', " ", words)
+    return bool(
+        re.search(
+            rf"(?:^|[,!?:;.—–]|\b(?:hey|listen|oi))\s*{re.escape(name)}"
+            r"(?=\s*(?:[,!?:;.—–]|$))",
+            unquoted,
+            re.I,
+        )
+    )
+
+
+def audience_delta(before: Data, after: Data) -> str:
+    if before.keys() == after.keys():
+        return "changed"
+    if before.keys() < after.keys():
+        return "gained"
+    if after.keys() < before.keys():
+        return "lost"
+    return "mixed"
+
+
+def company_only_change(
+    old: Data, now: Data, before: Data, after: Data, words: str, voice: str
+) -> bool:
+    """An opted-in public remark can follow known companions across the sound boundary."""
+    common = before.keys() & after.keys()
+    if not words or any(before[k] != after[k] for k in common):
+        return False
+    if not any(
+        before[k][0] in CAST
+        and clear_companion(old, before[k][0], voice)
+        and clear_companion(now, before[k][0], voice)
+        for k in common
+    ):
+        return False
+
+    def known(view: Data) -> dict[str, tuple]:
+        refs = view.get("speech_references", {})
+        return {
+            refs[row["reference"]]: (row["name"], p.get("area"), p.get("z", 0))
+            for row in view["scene"]["surroundings"]
+            if row.get("reference") in refs
+            and row.get("name") in CAST
+            and not row.get("landmark")
+            and row.get("status") in (None, "ACTIVE")
+            and (p := row.get("position"))
+            and "x" in p
+            and "y" in p
+        }
+
+    earlier, later = known(old), known(now)
+    for key in before.keys() ^ after.keys():
+        if key not in earlier or earlier[key] != later.get(key):
+            return False
+        name = earlier[key][0]
+        if re.search(rf"\b{re.escape(name)}\b", words, re.I):
+            return False
+    return True
+
+
+_URGENT = re.compile(
+    r"\b(?:stop|halt|run|duck|help|beware|warning|danger|ambush|attack|retreat|look out)\b", re.I
+)
+
+
+class ConversationPace:
+    """Only an accepted line starts a beat. Never reserve movement or a room here."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._recent: dict[str, tuple[str, float]] = {}
+
+    def forget(self, name: str) -> None:
+        with self._lock:
+            self._recent.pop(name, None)
+
+    def delivered(self, name: str, words: str) -> None:
+        seconds = min(2.5, 1.2 + len(words.split()) * 0.065)
+        with self._lock:
+            self._recent[name] = words, time.monotonic() + seconds
+
+    def remaining(self, name: str, view: Data, words: str, ctx: Data) -> float:
+        if (
+            ctx.get("danger")
+            or ctx.get("job", {}).get("stage") == "standoff"
+            or _URGENT.search(words)
+        ):
+            return 0.0
+        partner = addressee(view, words) or ctx.get("asked_by")
+        with self._lock:
+            now = time.monotonic()
+            until = self._recent.get(name, ("", 0.0))[1]
+            for line in reversed(view["scene"].get("heard_speech", [])):
+                who = line.get("speaker")
+                if who not in CAST or who == name or (partner and who != partner):
+                    continue
+                previous, end = self._recent.get(who, ("", 0.0))
+                if end > now and previous == line.get("text"):
+                    # A separate exchange in the same area can proceed independently.
+                    target = addressee(view, previous)
+                    if not target or target == name:
+                        until = max(until, end)
+            return max(0.0, until - now)
