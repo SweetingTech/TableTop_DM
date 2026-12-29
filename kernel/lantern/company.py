@@ -88,6 +88,7 @@ from kernel.lantern.records import Scene
 from kernel.lantern.replay import Ledger
 from kernel.lantern.scenes import Interactions, resources
 from kernel.lantern.shipment import CULVERT, OPENING, cues, plan
+from kernel.lantern.step_checks import comparable_step, interrupted_step
 from kernel.lantern.transport import (
     ChangedView,
     Data,
@@ -524,6 +525,45 @@ def review_choice(
     company_ok: bool = False,
     open_air: bool = False,
 ) -> tuple[str | None, str]:
+    """Keep the strict result unless the same authorized step can be proven again."""
+    result = _review_choice(
+        old,
+        now,
+        choice,
+        words,
+        voice,
+        personal_to=personal_to,
+        reply_to=reply_to,
+        remark=remark,
+        company_ok=company_ok,
+        open_air=open_air,
+    )
+    if result[1] not in ("local_scene", "escort") or not choice.startswith(("MOVE ", "GO ")):
+        return result
+    comparison = comparable_step(old, now, choice, reply_to)
+    if comparison:
+        prior, cause = comparison
+        confirmed, _ = _review_choice(prior, now, choice, reply_to=reply_to)
+        if confirmed:
+            # Only return a label. The actual observation is still required at
+            # dispatch and a paired line must pass its own, original checks.
+            return confirmed, cause
+    return result
+
+
+def _review_choice(
+    old: Data,
+    now: Data,
+    choice: str,
+    words: str = "",
+    voice: str = "normal",
+    *,
+    personal_to: str | None = None,
+    reply_to: str | None = None,
+    remark: StepRemark | None = None,
+    company_ok: bool = False,
+    open_air: bool = False,
+) -> tuple[str | None, str]:
     """Classify the first changed dependency. Never reuse an old turn token."""
     if any(old.get(k) != now.get(k) for k in ("character_ref", "control_ref")):
         return None, "control"
@@ -870,6 +910,7 @@ def dispatch(
                 open_air=s.get("_open_air", False),
             )
             if not confirmed:
+                interrupted_step(oil, prior, fresh, reason)
                 record_stale(oil, kind, reason)
                 return False
             if not resources(name, fresh, confirmed, voice).issubset(reserved):
@@ -886,6 +927,10 @@ def dispatch(
                 oil[key] = oil.get(key, 0) + 1
             if accepted and reason == "independent":
                 oil["independent_steps"] = oil.get("independent_steps", 0) + 1
+            if accepted and reason in ("companion", "traveller"):
+                oil["rechecked_step_" + reason] = 1
+                if oil.get("step_line_selected"):
+                    oil["rechecked_paired_" + reason] = 1
             if accepted and reason == "personal":
                 oil["personal_rebound"] = oil.get("personal_rebound", 0) + 1
             if accepted and reason == "company":
@@ -986,6 +1031,7 @@ def submit_choice(
         )
         if not confirmed:
             oil = s["oil"]
+            interrupted_step(oil, view, refreshed, reason)
             oil["preflight_stale"] = oil.get("preflight_stale", 0) + 1
             record_stale(oil, count_attempt(oil, action), reason)
             measure(s, "interaction_wait", 0)
@@ -2103,7 +2149,7 @@ def company_turn(
         else None
     )
     remark = ("say", paired.words) if paired else thought.choice if thought else None
-    if voice_only and not remark and not ctx.get("question_for_you"):
+    if voice_only and not remark and not listening and not ctx.get("question_for_you"):
         return Result(s, 0.1)
     if oil.get("walking_changed"):
         # Return to the full menu with the same private destination and
@@ -2142,7 +2188,12 @@ def company_turn(
         and "say" in opts
         and s["models"][name] != "rules"
     ):
-        if ctx.get("discussion") and seat.pop("defer_discussion", False) and not closing:
+        if (
+            not listening
+            and ctx.get("discussion")
+            and seat.pop("defer_discussion", False)
+            and not closing
+        ):
             # A slow speaker cannot monopolize another player's actions.
             # Keep pending questions, but offer ordinary actions on this turn.
             ctx.pop("discussion")
@@ -2187,7 +2238,7 @@ def company_turn(
                 interactions.discussion(
                     partners,
                     stop,
-                    optional=optional,
+                    optional=optional or listening,
                     mixed=not (ctx.get("discussion") or listening or recovering or gathering),
                     limit=2 if road else None,
                 )
@@ -2272,6 +2323,8 @@ def company_turn(
                     )
                 if listening:
                     ctx["after_listening"] = True
+                    if voice_only:
+                        oil["listened_in_recovery"] = 1
                     if can_chat and "say" in opts:
                         ctx["goal"] += (
                             " You wanted to listen after stepping. Check who can hear you"
@@ -2950,6 +3003,7 @@ def schedule(
                     )
                     voice_work = s.get("phase") == "Escort" and (
                         name in interactions.remarks
+                        or name in interactions.listening
                         or name in heard_since_turn
                         or (name in interactions.drafts and interactions.drafts[name].future.done())
                     )

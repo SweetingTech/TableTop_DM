@@ -215,6 +215,52 @@ def _probe(names: list[str]) -> Counter[str]:
             )[0]
             is not None
         )
+    # Same walk in all rotations. Keep the chosen step when it still closes
+    # the gap. These scenes are trials and supply no choices to live players.
+    for tag in (
+        "inspection",
+        "parallel",
+        "occupied",
+        "progress",
+        "handoff",
+        "warning",
+        "stage",
+        "new_guard",
+        "control",
+    ):
+        first = deepcopy(old)
+        first["scene"]["escort"].update(traveller_here=dict(x=5, y=5), near=False)
+        first["scene"]["surroundings"].append(
+            dict(reference="guest", name="Elara", position=dict(area="road", x=5, y=5))
+        )
+        first["speech_references"]["guest"] = "recognised"
+        other = first["scene"]["surroundings"][2]
+        if tag == "inspection":
+            other.update(health=9, max_health=9, guarded=False, status="ACTIVE")
+            other["position"]["x"] = 3
+        if tag == "new_guard":
+            other["position"].update(x=5, y=3)
+        now = deepcopy(first)
+        now.update(turn="changed")
+        other = now["scene"]["surroundings"][2]
+        if tag == "inspection":
+            other["position"]["x"] = 2
+            for field in ("health", "max_health", "guarded", "status"):
+                del other[field]
+        elif tag in ("parallel", "occupied"):
+            other["position"].update(y=1, x=4 if tag == "parallel" else 5)
+        else:
+            now["scene"]["escort"]["traveller_here"]["y"] = 6
+            now["scene"]["surroundings"][-1]["position"]["y"] = 6
+            if tag == "stage":
+                now["scene"]["escort"]["stage"] = "safe"
+            if tag == "warning":
+                now["speech_revision"] = "changed"
+            if tag == "handoff":
+                now["speech_references"]["guest"] = "different"
+            if tag == "control":
+                now["control_ref"] = "different"
+        result["move_" + tag] = int(review_choice(first, now, "MOVE south")[0] is not None)
     speech = "tabletop.dialogue.speak"
     result["ready_speech"] = int(speech in _menu(who, partner, 0))
     busy = _menu(who, partner, 2)

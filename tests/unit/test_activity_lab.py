@@ -17,6 +17,10 @@ def test_six_seats_rotating_partners_in_isolated_branches():
     assert first.metrics["ambient_step"] == first.metrics["ambient_reply"] == 18
     assert first.metrics["unclassified_step"] == first.metrics["unclassified_reply"] == 0
     for name, number in first.metrics.items():
+        if name.startswith("move_"):
+            assert number == (
+                18 if name in {"move_inspection", "move_parallel", "move_progress"} else 0
+            ), name
         if name.startswith("ordinary_"):
             assert number == (
                 18
