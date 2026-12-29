@@ -93,6 +93,8 @@ def propose(
         guide += (
             " company_ok means you would still say this in public if other visible companions"
             " moved in or out of earshot. Use false for handoffs or reports about positions."
+            " With company_ok, open_air also permits distant strangers to come and go."
+            " Choose true only for words anyone may overhear."
         )
     if attention:
         guide += (
@@ -395,6 +397,8 @@ def propose(
     if company_option:
         schema["properties"]["company_ok"] = {"type": "boolean"}
         schema["required"].append("company_ok")
+        schema["properties"]["open_air"] = {"type": "boolean"}
+        schema["required"].append("open_air")
     if independent:
         schema["properties"]["also_if_blocked"] = {"type": "boolean"}
         schema["required"].append("also_if_blocked")
@@ -477,6 +481,8 @@ def propose(
         context["personal_to"] = result["personal_to"]
     if company_option and result.get("company_ok") is True and not context.get("selected_next"):
         context["company_ok"] = True
+        if result.get("open_air") is True and not context.get("personal_to"):
+            context["open_air"] = True
     if (
         moving_voice
         and choice.startswith(("GO ", "MOVE "))

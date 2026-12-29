@@ -198,6 +198,23 @@ def _probe(names: list[str]) -> Counter[str]:
             review_choice(first, now, "say", words, company_ok=tag != "no_permission")[0]
             is not None
         )
+    # The old shape and the new face are independent observations.
+    for tag, y, consent in (("open_air", 6, True), ("company_only", 6, False), ("close", 2, True)):
+        first, now = deepcopy(old), deepcopy(old)
+        first["scene"]["surroundings"].append(
+            dict(reference="shape", position=dict(area="road", x=5, y=6))
+        )
+        now["turn"] = "approaching"
+        now["scene"]["surroundings"].append(
+            dict(reference="face", name="Passerby", position=dict(area="road", x=5, y=y))
+        )
+        now["speech_references"]["face"] = "passerby"
+        result["ordinary_" + tag] = int(
+            review_choice(
+                first, now, "say", f"{partner}, a lovely tune.", company_ok=True, open_air=consent
+            )[0]
+            is not None
+        )
     speech = "tabletop.dialogue.speak"
     result["ready_speech"] = int(speech in _menu(who, partner, 0))
     busy = _menu(who, partner, 2)

@@ -253,6 +253,72 @@ def test_movement_news_keeps_job_checks_but_bystanders_can_trade_places(change):
     assert (chosen == "say") == (change == "public")
 
 
+@pytest.mark.parametrize(
+    "change",
+    [
+        "public",
+        "no_opt_in",
+        "company_only",
+        "near",
+        "named",
+        "warning",
+        "private",
+        "no_listener",
+        "injured",
+        "missing_position",
+        "moved_away",
+    ],
+)
+def test_distant_silhouette_never_becomes_an_identified_listener(change):
+    old, new = road(-1), road(0)
+    old["scene"]["surroundings"].append(
+        dict(reference="shape", position=dict(area="road", x=5, y=6))
+    )
+    extra = dict(reference="figure", name="Wayfarer", position=dict(area="road", x=5, y=6))
+    new["scene"]["surroundings"].append(extra)
+    old["speech_references"] = {old["scene"]["surroundings"][1]["reference"]: "trusted"}
+    new["speech_references"] = {**old["speech_references"], "figure": "other"}
+    words = "Torren, how did you learn that tune?"
+    ctx = dict(company_ok=change != "no_opt_in", open_air=change != "company_only")
+    if change == "near":
+        extra["position"]["y"] = 3
+    if change == "named":
+        words = "Wayfarer, do you know the tune?"
+    if change == "warning":
+        new["scene"]["heard_speech"].append(dict(speaker="Torren", text="Stop!"))
+    if change == "private":
+        ctx.update(personal_to="Torren")
+    if change == "no_listener":
+        for v in [old, new]:
+            v["scene"]["surroundings"][1]["position"]["x"] = 14
+    if change == "injured":
+        extra["status"] = "DEFEATED"
+    if change == "missing_position":
+        extra.pop("position")
+    if change == "moved_away":
+        new["scene"]["surroundings"][1]["position"]["x"] = 11
+    with ThreadPoolExecutor(1) as pool:
+        gate = company.WalkingTable(pool)
+        assert gate.remember_step("Lark", old, "MOVE south", words, context=ctx)
+        stats = {}
+        remark = gate.remarks["Lark"]
+        reason = remark.changed(new, stats)
+        assert (reason is None) == (change == "public")
+        if change == "public":
+            assert stats["distant_audience_checked"] == 1
+            assert company.review_choice(old, new, "say", words, remark=remark)[0] == "say"
+            extra["position"]["y"] = 2
+            assert company.review_choice(old, new, "say", words, remark=remark)[0] is None
+
+
+def test_only_explicit_permission_accepts_distant_public_listeners():
+    for value in [False, True, None, "true"]:
+        client = client_reply(action="say", text=WORDS, company_ok=True, open_air=value)
+        ctx = dict(likely_clear_at={"Torren": "normal"}, job={"traveller": "Elara"})
+        assert propose(client, "Lark", ctx, ["say"], 2) == ("say", WORDS)
+        assert bool(ctx.get("open_air")) == (value is True)
+
+
 def test_a_breath_is_local_and_spent_during_deliberation(monkeypatch):
     clock = [20.0]
     monkeypatch.setattr("kernel.lantern.conversation_check.time.monotonic", lambda: clock[0])

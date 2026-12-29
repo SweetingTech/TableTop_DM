@@ -314,6 +314,7 @@ def speech_change(
     personal: bool = False,
     reply_to: str | None = None,
     company_ok: bool = False,
+    open_air: bool = False,
     audit: Data | None = None,
 ) -> str | None:
     """Classify the first safety check that requires a new decision."""
@@ -355,10 +356,12 @@ def speech_change(
         if (
             company_ok
             and not reply_to
-            and company_only_change(old, now, audience, latest, words, voice)
+            and company_only_change(old, now, audience, latest, words, voice, open_air=open_air)
         ):
             if audit is not None:
                 audit["audience_company_checked"] = 1
+                if open_air and not company_only_change(old, now, audience, latest, words, voice):
+                    audit["distant_audience_checked"] = 1
         # Otherwise, still require the same potential broadcast audience.
         elif (
             after_step
@@ -519,6 +522,7 @@ def review_choice(
     reply_to: str | None = None,
     remark: StepRemark | None = None,
     company_ok: bool = False,
+    open_air: bool = False,
 ) -> tuple[str | None, str]:
     """Classify the first changed dependency. Never reuse an old turn token."""
     if any(old.get(k) != now.get(k) for k in ("character_ref", "control_ref")):
@@ -543,9 +547,16 @@ def review_choice(
             listeners(now, travelling=True, voice=voice),
             words,
             voice,
+            open_air=open_air,
         ):
             reason = speech_change(
-                old, now, words=words, voice=voice, personal=True, company_ok=True
+                old,
+                now,
+                words=words,
+                voice=voice,
+                personal=True,
+                company_ok=True,
+                open_air=open_air,
             )
             return (None, reason) if reason else (choice, "company")
     if (
@@ -578,7 +589,13 @@ def review_choice(
         # protection and job. Other known listeners may cross its sound radius.
         public = company_ok and not personal_to and not reply_to
         if reason := speech_change(
-            old, now, words=words, voice=voice, reply_to=reply_to, company_ok=public
+            old,
+            now,
+            words=words,
+            voice=voice,
+            reply_to=reply_to,
+            company_ok=public,
+            open_air=open_air,
         ):
             return None, reason
         if public and listeners(old, voice=voice) != listeners(now, voice=voice):
@@ -850,6 +867,7 @@ def dispatch(
                 reply_to=s.get("_reply_to"),
                 remark=s.get("_step_remark"),
                 company_ok=s.get("_company_ok", False),
+                open_air=s.get("_open_air", False),
             )
             if not confirmed:
                 record_stale(oil, kind, reason)
@@ -964,6 +982,7 @@ def submit_choice(
             reply_to=s.get("_reply_to"),
             remark=s.get("_step_remark"),
             company_ok=s.get("_company_ok", False),
+            open_air=s.get("_open_air", False),
         )
         if not confirmed:
             oil = s["oil"]
@@ -1499,6 +1518,7 @@ class StepRemark:
     question: tuple[str, str] | None = None
     independent: bool = False
     company_ok: bool = False
+    open_air: bool = False
 
     def current_exchange(self, ctx: Data) -> bool:
         """A question remains pending until this particular reply gets a receipt."""
@@ -1593,6 +1613,7 @@ class StepRemark:
             listeners(view, travelling=True, voice=self.voice),
             self.words,
             self.voice,
+            open_air=self.open_air,
         )
         reason = speech_change(
             self.initial,
@@ -1603,6 +1624,7 @@ class StepRemark:
             personal=personal or social,
             reply_to=self.question[0] if self.question else None,
             company_ok=public,
+            open_air=self.open_air,
             audit=oil,
         )
         if reason:
@@ -1717,6 +1739,7 @@ class WalkingTable(Interactions):
             else None,
             independent_aside(view, proposal),
             proposal.get("company_ok") is True,
+            proposal.get("open_air") is True,
         )
         return True
 
@@ -2347,6 +2370,7 @@ def company_turn(
                         and not ctx.get("question_for_you")
                     ):
                         s["_company_ok"] = True
+                        s["_open_air"] = ctx.get("open_air") is True
                         s["_prior_listener"] = independent_listener(view, ctx, words, intent.voice)
                         if public_topic(view, words):
                             s["_social_aside"] = True
@@ -2378,6 +2402,8 @@ def company_turn(
                     road.reject_address(s, name)
                 elif ctx.get("company_ok"):
                     oil["company_line_selected"] = 1
+                    if ctx.get("open_air"):
+                        oil["open_air_selected"] = 1
         if action in ("WAIT", "PASS", "END TRIP", "say"):
             seat.pop("rally_check", None)
         if action == "PASS":
@@ -2636,6 +2662,8 @@ def company_turn(
                 oil["walking_spoken"] = 1
                 if paired:
                     oil["step_speech_committed"] = 1
+                    if oil.get("distant_audience_checked"):
+                        oil["distant_audience_committed"] = 1
                     if paired.discussion:
                         oil["exchange_step_committed"] = 1
                     if paired.question and not unrelated:

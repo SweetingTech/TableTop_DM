@@ -21,7 +21,13 @@ def test_six_seats_rotating_partners_in_isolated_branches():
             assert number == (
                 18
                 if name
-                in {"ordinary_guard", "ordinary_group", "ordinary_incoming", "ordinary_bystander"}
+                in {
+                    "ordinary_guard",
+                    "ordinary_group",
+                    "ordinary_incoming",
+                    "ordinary_bystander",
+                    "ordinary_open_air",
+                }
                 else 0
             ), name
     for key in ("warning_step", "warning_reply", "unknown_step", "unknown_reply", "busy_physical"):

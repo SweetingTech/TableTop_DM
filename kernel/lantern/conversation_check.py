@@ -6,6 +6,7 @@ import re
 import threading
 import time
 
+from domains.tabletop.dialogue import unobstructed_range
 from kernel.lantern.exchanges import casual_remark, social_target
 from kernel.lantern.game import CAST
 from kernel.lantern.hearing import addressee, clear_companion, formation_words, personal_line
@@ -101,7 +102,14 @@ def public_topic(view: Data, words: str) -> bool:
 
 
 def public_continuity(
-    old: Data, now: Data, before: Data, after: Data, words: str, voice: str
+    old: Data,
+    now: Data,
+    before: Data,
+    after: Data,
+    words: str,
+    voice: str,
+    *,
+    open_air: bool = False,
 ) -> bool:
     """Same check for volunteered social speech at rest and during a step."""
     if social_continuity(old, now, words, voice):
@@ -109,22 +117,73 @@ def public_continuity(
     return (
         public_topic(old, words)
         and public_topic(now, words)
-        and company_only_change(old, now, before, after, words, voice)
+        and company_only_change(old, now, before, after, words, voice, open_air=open_air)
     )
 
 
+def distant_bystanders(view: Data, words: str, voice: str) -> set[str]:
+    """Per-view exclusions for a public call. Never correlate unidentified people."""
+    scene = view["scene"]
+    origin = next(row["position"] for row in scene["surroundings"] if row["reference"] == "self")
+    refs = view.get("speech_references", {})
+    traveller = (scene.get("escort") or {}).get("traveller")
+    edge = unobstructed_range(voice.upper()) / 2
+    result = set()
+    for row in scene["surroundings"]:
+        pos = row.get("position") or {}
+        name = row.get("name")
+        if (
+            row["reference"] == "self"
+            or row.get("landmark")
+            or row.get("status") not in (None, "ACTIVE")
+            or (row.get("health") is not None and row["health"] <= 0)
+            or (name and (name == traveller or name.casefold() in words.casefold()))
+            or pos.get("area") != origin.get("area")
+            or pos.get("z", 0) != origin.get("z", 0)
+            or "x" not in pos
+            or "y" not in pos
+            or sum((pos[k] - origin[k]) ** 2 for k in ("x", "y")) <= edge**2
+        ):
+            continue
+        ref = row["reference"]
+        result.add(refs.get(ref, ref) if name else ref)
+    return result
+
+
 def company_only_change(
-    old: Data, now: Data, before: Data, after: Data, words: str, voice: str
+    old: Data,
+    now: Data,
+    before: Data,
+    after: Data,
+    words: str,
+    voice: str,
+    *,
+    open_air: bool = False,
 ) -> bool:
     """An opted-in public remark can follow known companions across the sound boundary."""
+    edge_only = open_air and before != after
+    if edge_only:
+        if company_only_change(old, now, before, after, words, voice):
+            return True
+        # Filter each observation independently. A silhouette may cease to be
+        # anonymous with one step. Do not infer that the two bodies are the same.
+        left = distant_bystanders(old, words, voice)
+        right = distant_bystanders(now, words, voice)
+        before = {k: v for k, v in before.items() if k not in left}
+        after = {k: v for k, v in after.items() if k not in right}
     common = before.keys() & after.keys()
     if not words or any(before[k] != after[k] for k in common):
         return False
+    candidates = common
+    if edge_only:
+        candidates = common.intersection(
+            old.get("speech_references", {}).values(), now.get("speech_references", {}).values()
+        )
     if not any(
         before[k][0] in CAST
         and clear_companion(old, before[k][0], voice)
         and clear_companion(now, before[k][0], voice)
-        for k in common
+        for k in candidates
     ):
         return False
 
