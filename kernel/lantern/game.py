@@ -157,10 +157,13 @@ def provision(api: Table, s: Data, save: Callable[[], None]) -> None:
         save()
     for name in CAST:
         if name not in s["seats"]:
+            reservation = dict(request_id=identity(s, name), display_name=name, provider="A2A")
+            if s.get("models", {}).get(name, "rules") not in ("peer", "rules"):
+                reservation["cadence"] = "responsive"
             res = api.call(
                 "POST",
                 path(s) + "/ai-players",
-                dict(request_id=identity(s, name), display_name=name, provider="A2A"),
+                reservation,
             )
             if not res.get("token"):
                 raise HostError("One-time grant unavailable. Start a fresh table.")

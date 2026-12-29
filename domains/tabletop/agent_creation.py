@@ -30,6 +30,20 @@ class Reservation(BaseModel):
     request_id: uuid.UUID
     display_name: str = Field(min_length=1, max_length=60)
     provider: Literal["LOCAL", "HOSTED", "A2A"]
+    cadence: Literal["standard", "responsive"] = "standard"
+
+    @field_validator("cadence")
+    @classmethod
+    def peer_cadence(cls, value, info):
+        if value == "responsive" and info.data.get("provider") != "A2A":
+            raise ValueError("Only a peer reservation can request a responsive interval")
+        return value
+
+    @property
+    def interval_ms(self) -> int:
+        if self.provider != "A2A":
+            return 5000
+        return 250 if self.cadence == "responsive" else 1000
 
 
 class Setup(Reservation):

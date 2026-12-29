@@ -66,6 +66,33 @@ def advance_enrolled_clock(monkeypatch):
     monkeypatch.setattr("kernel.api.agent_play.datetime", NextTurn)
 
 
+@pytest.mark.parametrize("cadence,ms", [(None, 1000), ("responsive", 250)])
+def test_host_reserves_a_bounded_peer_interval(monkeypatch, tmp_path, cadence, ms):
+    from domains.tabletop.agent_creation import Reservation
+
+    app, _, admin, dm, _, path = table(monkeypatch, tmp_path)
+    endpoint = path + "/ai-players"
+    request = body()
+    if cadence:
+        request["cadence"] = cadence
+    assert dm.post(endpoint, json=dict(request, cadence="instant")).status_code == 400
+    assert admin.post(endpoint, json=request).status_code == 403
+    grant = dm.post(endpoint, json=request).get_json()
+    peer = app.test_client()
+    call(peer, grant["token"], {"op": "create", "character": CHOICE})
+    (state,) = app.extensions["simulation"].controller_states.values()
+    assert state.interval_ms == ms
+    assert (
+        dm.post(
+            endpoint, json=dict(request, cadence="standard" if cadence else "responsive")
+        ).status_code
+        == 400
+    )
+    assert Reservation.model_validate(body(provider="LOCAL")).interval_ms == 5000
+    with pytest.raises(ValueError):
+        Reservation.model_validate(dict(body(provider="HOSTED"), cadence="responsive"))
+
+
 def test_only_enrolling_host_can_continue_an_exhausted_live_seat(monkeypatch, tmp_path):
     monkeypatch.setattr("kernel.api.agent_players.AGENT_STEP_WINDOW", 1)
     app, world, admin, dm, _, path = table(monkeypatch, tmp_path)

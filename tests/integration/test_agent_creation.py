@@ -51,7 +51,10 @@ def test_profile_changes_reach_both_runners_and_survive_restart(
     assert worker.extensions["character_decisions"].provider_reader() == (None, None)
 
 
-def test_create_across_restarts_and_retain_rolls(isolated_integration_stack, monkeypatch, tmp_path):
+@pytest.mark.parametrize("cadence", ["standard", "responsive"])
+def test_create_across_restarts_and_retain_rolls(
+    isolated_integration_stack, monkeypatch, tmp_path, cadence
+):
     dsn = isolated_integration_stack.database_url
     monkeypatch.setenv("TTDM_A2A_PUBLIC_URL", ORIGIN)
     monkeypatch.setenv("DATABASE_URL", dsn)
@@ -71,6 +74,8 @@ def test_create_across_restarts_and_retain_rolls(isolated_integration_stack, mon
     ]
     _, dm, host, path = host_table(app, world)
     reservation = body()
+    if cadence == "responsive":
+        reservation["cadence"] = cadence
     endpoint = path + "/ai-players"
     first = dm.post(endpoint, json=reservation)
     assert first.status_code == 201
@@ -82,6 +87,13 @@ def test_create_across_restarts_and_retain_rolls(isolated_integration_stack, mon
     sheet = call(peer, bearer, create)
     assert sheet["character"]["rolls"] == roll["rolls"]
     assert dm.post(endpoint, json=reservation).get_json()["seat"]["status"] == "READY"
+    assert (
+        dm.post(
+            endpoint,
+            json=dict(reservation, cadence="responsive" if cadence == "standard" else "standard"),
+        ).status_code
+        == 400
+    )
     WorldEventProjector(dsn).run_once(limit=1000)
     resumed = restart()
     assert resumed.extensions["character_runner"].run_once() == 0

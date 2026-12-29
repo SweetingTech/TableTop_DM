@@ -224,6 +224,7 @@ class AgentPlayers:
                     setup.host_id != host.user_id
                     or setup.display_name != body.display_name
                     or setup.provider != body.provider
+                    or setup.cadence != body.cadence
                     or setup.model != model
                     or (setup.author_fingerprint and setup.author_fingerprint != fingerprint)
                     or not any(m.user_id == user and m.accepted for m in game.members)
@@ -420,7 +421,7 @@ class AgentPlayers:
                         max_steps=AGENT_STEP_WINDOW,
                         # Peers have their own scheduler, like directly connected
                         # seats. Keep the slower cadence of background AI workers.
-                        interval_ms=1000 if setup.provider == "A2A" else 5000,
+                        interval_ms=setup.interval_ms,
                         idempotency_key=f"agent-start:{user}",
                         a2a_key_hash=setup.token_hash,
                     ),
