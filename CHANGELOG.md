@@ -1,5 +1,10 @@
 # Changelog
 
+- Preserved a speaker's permission to continue a public remark when
+  known companions change position. Rechecked the original listener,
+  voice, speaker, control assignment and observed events before dispatch.
+  A personal label no longer exempts a handoff from guard checks.
+
 - Separated recovery from speaking, retained accepted trips through
   conversation and kept heard questions across separation and restart.
   A change of controller cancels automatic continuation. A new character

@@ -2,6 +2,16 @@
 
 ## Reproduce the activity comparison
 
+For version 1.1, also check [ordinary speech](verification/last-lantern/speech-75.md).
+All 18 pairings should keep an opted-in social remark across a change of
+guard or a familiar bystander entering or leaving earshot. The controls
+with a handoff, new warning, lost listener, unexpected voice, different
+controller or missing permission must keep zero. The additional distant
+passerby case should preserve 18 with both permissions, zero with only
+company permission and zero if the new listener approaches closely. Run
+`uv run pytest tests/unit/kernel/test_lantern_conversation_check.py`
+to check preflight and the one retry after a definite turn refusal.
+
 Run `uv run python -m experiments.activity_lab` for the deterministic
 three-way rotation of six players. Check for 18 busy speech opportunities,
 zero busy physical actions, and no retained decisions on warnings or

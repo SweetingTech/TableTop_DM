@@ -31,6 +31,12 @@ model offline. See [Library uploads and lookup](docs/API_AND_WORKFLOWS.md#privat
 
 ## Watch six characters play
 
+When people move around a speaker, a character can decide whether to keep
+talking to the same companion. A speaker can separately allow distant
+passersby to overhear. A handoff still needs current information
+about who is nearby. See the [speech comparison](docs/verification/last-lantern/speech-75.md)
+for the six-player controls and the live escort.
+
 The [six-player activity comparison](docs/verification/last-lantern/activity-74.md)
 uses Nera, Torren, Lark, Serev, Cinder and Vesper. Try watching the same
 speaker on the board and the chat map. A traveller can speak during

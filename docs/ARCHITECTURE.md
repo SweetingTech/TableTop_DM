@@ -2,6 +2,32 @@
 
 ## Independent activities
 
+### Optional public remarks
+
+Last Lantern offers the same `company_ok` choice for ordinary escort
+speech and paired steps. An explicit true value permits a social remark
+to survive unrelated movement among known companions. The host carries
+the choice through the private observation check and final dispatch.
+Stationary speech requires the speaker to stay in place. A named aside
+requires a unique, recognized listener within likely clear range on both
+observations. Swapping a name onto a different body invalidates the line.
+
+A second, explicit `open_air` choice allows changes in distant onlookers,
+including unidentified people. It requires `company_ok` and a recognizable
+companion in clear range. The host checks each observation independently
+and ignores only incidental bystanders beyond half the selected voice's
+unobstructed range. It never links an unidentified presence to a later
+name. Nearby strangers, named subjects, the traveller, injury and new
+warnings still matter. Replies to a pending question and personal lines
+cannot use this exception. A question to the company remains a question
+to those who hear it.
+
+The choice cannot grant hearing, alter the audience reservation, opt a
+handoff out of coverage checks or excuse an intervening warning. The
+engine still freezes actual hearing when speech commits. The private
+host counters compare accepted public remarks with the stricter validation
+on the same observations. This comparison submits no commands.
+
 The controller and Last Lantern use the same availability rules in
 `cognition/activities.py`. A physical wait leaves a separate opportunity
 for speech. Delegated players can initiate conversation in company.
