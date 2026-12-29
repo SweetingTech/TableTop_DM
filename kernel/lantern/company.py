@@ -22,6 +22,7 @@ from kernel.lantern.conversation_check import (
     audience_delta,
     company_only_change,
     independent_listener,
+    public_topic,
     social_continuity,
 )
 from kernel.lantern.conversation_memory import settle_question
@@ -316,21 +317,26 @@ def speech_change(
     ):
         return "speaker"
     partner = addressee(old, words) or reply_to
-    if not same_conversation(old, now) and not (
-        partner
-        and (not reply_to or partner == reply_to)
-        and clear_companion(old, partner, voice)
-        and clear_companion(now, partner, voice)
-        and independent_exchange(old, now, partner, walking=False)
-    ):
-        return "conversation"
+    open_line = personal and company_ok and not reply_to
+    if not same_conversation(old, now):
+        paired = (
+            partner is not None
+            and (not reply_to or partner == reply_to)
+            and clear_companion(old, partner, voice)
+            and clear_companion(now, partner, voice)
+        )
+        public = bool(open_line and not partner)
+        if not (paired or public) or not independent_exchange(
+            old, now, partner, walking=False, public_remark=public
+        ):
+            return "conversation"
     audience = listeners(old, travelling=after_step or personal, voice=voice)
     latest = listeners(now, travelling=after_step or personal, voice=voice)
-    if audience != latest and not (personal and lost_bystanders(old, now, audience, latest, voice)):
+    if audience != latest and not (
+        personal and not open_line and lost_bystanders(old, now, audience, latest, voice)
+    ):
         if (
-            company_ok
-            and after_step
-            and not personal
+            (open_line or (company_ok and after_step and not personal))
             and not reply_to
             and company_only_change(old, now, audience, latest, words, voice)
         ):
@@ -495,6 +501,7 @@ def review_choice(
     personal_to: str | None = None,
     reply_to: str | None = None,
     remark: StepRemark | None = None,
+    company_ok: bool = False,
 ) -> tuple[str | None, str]:
     """Classify the first changed dependency. Never reuse an old turn token."""
     if any(old.get(k) != now.get(k) for k in ("character_ref", "control_ref")):
@@ -509,6 +516,25 @@ def review_choice(
         return (None, reason) if reason else (choice, "walking")
     if old["turn"] == now["turn"]:
         return choice, "current"
+    # Ordinary speech carries the same opt-in as a line spoken with a step.
+    # Never use after_step here. The speaker must still be at the original spot.
+    if choice == "say" and company_ok and not personal_to and not reply_to:
+        if social_continuity(old, now, words, voice) or (
+            public_topic(old, words)
+            and public_topic(now, words)
+            and company_only_change(
+                old,
+                now,
+                listeners(old, travelling=True, voice=voice),
+                listeners(now, travelling=True, voice=voice),
+                words,
+                voice,
+            )
+        ):
+            reason = speech_change(
+                old, now, words=words, voice=voice, personal=True, company_ok=True
+            )
+            return (None, reason) if reason else (choice, "company")
     if (
         choice == "say"
         and personal_line(old, words, voice, personal_to)
@@ -803,6 +829,7 @@ def dispatch(
                 personal_to=s.get("_personal_to"),
                 reply_to=s.get("_reply_to"),
                 remark=s.get("_step_remark"),
+                company_ok=s.get("_company_ok", False),
             )
             if not confirmed:
                 record_stale(oil, kind, reason)
@@ -823,6 +850,15 @@ def dispatch(
                 oil["independent_steps"] = oil.get("independent_steps", 0) + 1
             if accepted and reason == "personal":
                 oil["personal_rebound"] = oil.get("personal_rebound", 0) + 1
+            if accepted and reason == "company":
+                oil["company_rebound"] = 1
+                # Compare against the old ordinary decision for this exact pair
+                # of observations. No extra read, wait, proposal or submission.
+                previous, failure = review_choice(
+                    prior, fresh, action, words, voice, personal_to=s.get("_prior_listener")
+                )
+                if previous is None:
+                    oil["kept_company_" + failure] = 1
             if accepted and action == "say" and fresh["turn"] != prior["turn"]:
                 oil["speech_rebound"] = oil.get("speech_rebound", 0) + 1
                 if reason == "rebound" and listeners(
@@ -907,6 +943,7 @@ def submit_choice(
             personal_to=s.get("_personal_to"),
             reply_to=s.get("_reply_to"),
             remark=s.get("_step_remark"),
+            company_ok=s.get("_company_ok", False),
         )
         if not confirmed:
             oil = s["oil"]
@@ -2278,9 +2315,17 @@ def company_turn(
                     s["_voice"] = intent.voice
                     if ctx.get("personal_to"):
                         s["_personal_to"] = ctx["personal_to"]
-                    elif road and (partner := independent_listener(view, ctx, words, intent.voice)):
-                        s["_personal_to"] = partner
-                        oil["independent_remark"] = 1
+                    elif (
+                        road
+                        and ctx.get("company_ok") is True
+                        and not ctx.get("selected_next")
+                        and not ctx.get("asked_by")
+                        and not ctx.get("question_for_you")
+                    ):
+                        s["_company_ok"] = True
+                        s["_prior_listener"] = independent_listener(view, ctx, words, intent.voice)
+                        if public_topic(view, words):
+                            s["_social_aside"] = True
                 if "possibly_missed" in ctx:
                     seat["working"]["uncertain_call"]["remaining"] -= 1
                     oil["speech_distance_reminders"] = 1

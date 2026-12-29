@@ -6,9 +6,9 @@ import re
 import threading
 import time
 
-from kernel.lantern.exchanges import social_target
+from kernel.lantern.exchanges import casual_remark, social_target
 from kernel.lantern.game import CAST
-from kernel.lantern.hearing import addressee, clear_companion, personal_line
+from kernel.lantern.hearing import addressee, clear_companion, formation_words, personal_line
 from kernel.lantern.transport import Data
 
 
@@ -52,13 +52,6 @@ def independent_listener(view: Data, ctx: Data, words: str, voice: str) -> str |
 
 
 def _social_listener(view: Data, words: str, voice: str) -> str | None:
-    if re.search(
-        r"\b(?:take over|swap|replace|position|place|post|shift|duty|rotation|formation|"
-        r"centre|center|middle|rear|front|point|vanguard|rearguard|perimeter|reserve)\b",
-        words,
-        re.I,
-    ):
-        return None
     scene = view["scene"]
     line = dict(speaker=scene["identity"]["name"], text=words)
     listener = social_target(line, scene.get("escort") or {})
@@ -91,6 +84,20 @@ def social_continuity(old: Data, now: Data, words: str, voice: str) -> bool:
     return bool((source := identity(old)) and source == identity(now))
 
 
+def public_topic(view: Data, words: str) -> bool:
+    """A broadcast to the present company cannot authorize a tactical report or a promise."""
+    job = view["scene"].get("escort") or {}
+    return (
+        bool(job.get("traveller_here"))
+        and job.get("stage") in {"outbound", "crossing", "returning", "safe", "withdrawn"}
+        and not formation_words(words)
+        and not re.search(
+            r"\b(?:will|shall|promise\w*|[Ii]['’]ll|here|there|alone|flank\w*)\b", words, re.I
+        )
+        and casual_remark(words, job)
+    )
+
+
 def company_only_change(
     old: Data, now: Data, before: Data, after: Data, words: str, voice: str
 ) -> bool:
@@ -114,6 +121,7 @@ def company_only_change(
             if row.get("reference") in refs
             and row.get("name") in CAST
             and not row.get("landmark")
+            and (row.get("health") is None or row["health"] > 0)
             and row.get("status") in (None, "ACTIVE")
             and (p := row.get("position"))
             and "x" in p

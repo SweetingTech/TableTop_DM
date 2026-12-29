@@ -75,15 +75,25 @@ def appended(old: Data, now: Data) -> list[Data] | None:
 
 def ambient(line: Data, job: Data) -> bool:
     """A third party's ordinary remark. Holds, questions and changes of plan get attention."""
-    text = line["text"]
-    if not line.get("known") or not line.get("aside") or "?" in text or _SHARED.search(text):
+    return bool(line.get("known") and line.get("aside") and casual_remark(line["text"], job))
+
+
+def casual_remark(text: str, job: Data) -> bool:
+    """An untargeted remark independent of the company, its plans and nearby landmarks."""
+    if not text.strip() or "?" in text or _SHARED.search(text):
         return False
     people = [*CAST, *job.get("route", ()), *str(job.get("traveller", "")).split()]
     return not any(n and re.search(rf"\b{re.escape(n)}\b", text, re.I) for n in people)
 
 
 def independent_exchange(
-    old: Data, now: Data, partner: str | None, *, walking: bool, own_receipt: str | None = None
+    old: Data,
+    now: Data,
+    partner: str | None,
+    *,
+    walking: bool,
+    own_receipt: str | None = None,
+    public_remark: bool = False,
 ) -> bool:
     """Require a provable append. Never excuse a changed revision alone or a lost window."""
     job = old["scene"].get("escort") or {}
@@ -91,7 +101,7 @@ def independent_exchange(
     if (
         actor not in CAST
         or job.get("stage") not in ("outbound", "crossing", "returning", "safe", "withdrawn")
-        or (not walking and partner not in CAST)
+        or (not walking and partner not in CAST and not public_remark)
     ):
         return False
     added = appended(old, now)

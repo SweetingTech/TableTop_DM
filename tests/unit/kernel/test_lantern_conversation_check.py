@@ -225,6 +225,60 @@ def test_a_breath_is_local_and_spent_during_deliberation(monkeypatch):
     assert pace.remaining("Lark", asked(0), WORDS, {}) == 0
 
 
+def test_ordinary_offer_does_not_require_a_movement_option():
+    client = client_reply(action="say", text=WORDS, company_ok=True)
+    ctx = dict(job={"traveller": "Elara"}, likely_clear_at={"Torren": "normal"})
+    assert propose(client, "Lark", ctx, ["say", "WAIT"], 7) == ("say", WORDS)
+    assert ctx["company_ok"] is True
+    required = json.loads(client._chat.call_args.args[0])["response_format"]["json_schema"][
+        "schema"
+    ]["required"]
+    assert "company_ok" in required and "speak_during_step" not in required
+
+
+@pytest.mark.parametrize("change", ["guard", "warning", "personal_handoff", "control", "missing"])
+def test_original_public_intent_rechecked_at_receipt(monkeypatch, change):
+    old = marching(0)
+    scene = old["scene"]
+    scene["escort"]["own"] = ["join"]
+    scene["surroundings"].append(
+        dict(name="Vesper", reference="other", position=dict(area="road", x=5, y=1))
+    )
+    old["speech_references"] = {
+        row["reference"]: row["name"] for row in scene["surroundings"] if row.get("name")
+    }
+    interim = deepcopy(old)
+    interim.update(turn="preflight")
+    interim["scene"]["surroundings"][-1]["position"]["y"] = 3
+    latest = deepcopy(interim)
+    latest.update(turn="retry")
+    if change == "control":
+        latest["control_ref"] = "replacement"
+    if change == "warning":
+        latest.update(speech_revision="new")
+        latest["scene"]["heard_speech"] = [dict(speaker="Vesper", text="Look out!")]
+    text = WORDS if change != "personal_handoff" else "Torren, take over my post."
+    state = dict(phase="Escort", oil={}, _company_ok=change != "missing")
+    if change == "personal_handoff":
+        state["_personal_to"] = "Torren"
+    see = Mock(return_value=interim)
+    monkeypatch.setattr(company, "observe", see)
+    commit = Mock(side_effect=[company.ChangedView(latest), True])
+    monkeypatch.setattr(company, "execute", commit)
+    gate = company.Interactions()
+    with gate.reserve({"actor:Torren"}, 0):
+        pass
+    ok = company.submit_choice(state, Mock(), "Lark", old, "say", text, Event(), gate, 0, None)
+    assert ok == (change == "guard")
+    see.assert_called_once()
+    if ok:
+        assert [c.args[3]["turn"] for c in commit.call_args_list] == ["preflight", "retry"]
+        assert state["oil"]["kept_company_coverage"] == 1
+    else:
+        assert commit.call_count == int(change in {"warning", "control"})
+        assert state["oil"]["speech_stale"] == 1
+
+
 @pytest.mark.parametrize("cancel", [True, False])
 def test_pause_holds_no_floor_and_never_sends_stale_reply(monkeypatch, cancel):
     v = asked(-1)

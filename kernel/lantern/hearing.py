@@ -128,9 +128,26 @@ def clear_companion(view: Data, target: str, voice: str) -> bool:
     return target in CAST and reach(view).get(target) in VOICES[: VOICES.index(voice) + 1]
 
 
+def formation_words(words: str) -> bool:
+    """A suggested handoff still depends on coverage even if marked personal."""
+    return bool(
+        re.search(
+            r"\b(?:take over|swap|replace|position|place|post|shift|duty|rotation|formation|"
+            r"centre|center|middle|rear|front|point|vanguard|rearguard|perimeter|reserve)\b",
+            words,
+            re.I,
+        )
+    )
+
+
 def personal_line(view: Data, words: str, voice: str, target: str | None) -> bool:
     """A social aside may survive changes in formation, never a change of listener."""
-    if not target or addressee(view, words) != target or not clear_companion(view, target, voice):
+    if (
+        not target
+        or addressee(view, words) != target
+        or not clear_companion(view, target, voice)
+        or formation_words(words)
+    ):
         return False
     job = view["scene"].get("escort") or {}
     if not job.get("traveller_here") or job.get("stage") not in {

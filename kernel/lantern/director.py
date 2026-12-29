@@ -83,11 +83,16 @@ def propose(
             f" You are {role}. You addressed yourself in an unsent thought."
             " Check the actual speaker and listener before choosing again."
         )
-    company_option = moving_voice and context.get("dual_action")
+    company_option = (moving_voice and context.get("dual_action")) or (
+        "say" in choices
+        and context.get("job", {}).get("traveller")
+        and "likely_clear_at" in context
+        and not context.get("question_for_you")
+    )
     if company_option:
         guide += (
-            " Use company_ok only for words you would still say if visible companions"
-            " other than your listener changed formation or crossed earshot."
+            " company_ok means you would still say this in public if other visible companions"
+            " moved in or out of earshot. Use false for handoffs or reports about positions."
         )
     if attention:
         guide += (
@@ -565,7 +570,7 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-48"
+        prompt="lantern-49"
         if "likely_clear_at" in context
         else "lantern-45"
         if context.get("dual_action") or context.get("private_thought")
@@ -588,7 +593,7 @@ def choose(
         else "lantern-25"
         if context.get("possible_next_actions")
         else "lantern-26",
-        policy="escort-31"
+        policy="escort-32"
         if "likely_clear_at" in context
         else "escort-14"
         if context.get("discussion") == "walking" or context.get("job", {}).get("traveller")

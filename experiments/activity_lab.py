@@ -136,6 +136,68 @@ def _probe(names: list[str]) -> Counter[str]:
         result[tag + "_reply"] = int(
             review_choice(old, now, "say", "Doing well.", reply_to=partner)[0] is not None
         )
+    # Hold the words and the original listener fixed. Only one component
+    # of the masked observation changes on each pass.
+    old["speech_references"] = {n: "known-" + n for n in names[1:4]}
+    old["scene"]["escort"]["traveller_here"] = dict(x=5, y=1)
+    for tag in (
+        "guard",
+        "no_permission",
+        "handoff",
+        "new_voice",
+        "lost_listener",
+        "changed_body",
+        "changed_control",
+        "called_away",
+        "incoming",
+        "bystander",
+        "stranger",
+        "warning_during_speech",
+        "group",
+        "report",
+    ):
+        first = deepcopy(old)
+        if tag in ("incoming", "stranger"):
+            first["scene"]["surroundings"][2]["position"]["x"] = 14
+        now = deepcopy(first)
+        now["turn"] = "later"
+        rows = now["scene"]["surroundings"]
+        words = f"{partner}, a lovely tune."
+        if tag in ("guard", "no_permission", "handoff", "group", "report"):
+            rows[2]["position"]["x"] = 3
+            if tag == "handoff":
+                words = f"{partner}, take over my post."
+            if tag == "group":
+                words = "That song reminds me of home."
+            if tag == "report":
+                words = "We have enough guards here."
+        elif tag == "bystander":
+            rows[2]["position"]["x"] = 14
+        elif tag in ("incoming", "stranger"):
+            rows[2]["position"]["x"] = 4
+            if tag == "stranger":
+                now["speech_references"][bystander] = "stranger"
+        elif tag == "changed_body":
+            now["speech_references"][partner] = "replacement"
+        elif tag == "lost_listener":
+            rows[1]["position"]["x"] = 10
+        elif tag == "changed_control":
+            now["control_ref"] = "someone-else"
+        elif tag == "called_away":
+            rows[0]["position"]["x"] += 1
+        else:
+            now["speech_revision"] = "new"
+            now["scene"]["heard_speech"].append(
+                dict(
+                    speaker=bystander,
+                    text="Stop!" if tag == "warning_during_speech" else "Who is there?",
+                )
+            )
+            now["hearing_window"].append(dict(occurrence="new", speaker="other", own=False))
+        result["ordinary_" + tag] = int(
+            review_choice(first, now, "say", words, company_ok=tag != "no_permission")[0]
+            is not None
+        )
     speech = "tabletop.dialogue.speak"
     result["ready_speech"] = int(speech in _menu(who, partner, 0))
     busy = _menu(who, partner, 2)
@@ -155,7 +217,7 @@ def run_activity_lab() -> CohortReport:
     )
     definition = ScenarioDefinition(
         scenario_id="walking-conversations",
-        version="1.0.0",
+        version="1.1.0",
         base_snapshot_id=snapshot.snapshot_id,
         cohort_size=len(roster),
         cohort={"names": roster},
