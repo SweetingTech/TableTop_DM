@@ -2,6 +2,24 @@
 
 ## Independent activities
 
+### Concurrent steps and speech
+
+The host checks the original choice against the latest private view.
+If an escort move fails the local scene or escort comparison, a second
+check can account for a recognized companion walking off the two step
+tiles or a visible traveller advancing one tile. The latter requires the
+same leg, the same guards near the traveller and an approach that closes
+the gap to both positions from outside guard range. The check preserves
+changes in control, danger, the actual destination and other job facts.
+It compares temporary copies. Only the latest actual turn can be submitted.
+
+An accepted step can carry a separate proposal to speak or listen.
+The speaker's original view stays attached to the proposal even when
+movement was rechecked. A request to listen can wake that seat during
+physical recovery when the controller is eligible for speech. The player
+can then speak or pass. Delivery still requires a fresh speech receipt.
+The scheduler neither invents a line nor orders another player to move.
+
 ### Optional public remarks
 
 Last Lantern offers the same `company_ok` choice for ordinary escort

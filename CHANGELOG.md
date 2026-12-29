@@ -1,5 +1,10 @@
 # Changelog
 
+- Shortened the controller interval for new Last Lantern model players.
+  Preserved an explicit request to listen during physical recovery and
+  rechecked a chosen step when a companion or the traveller moves.
+  Existing tables retain their settings.
+
 - Preserved a speaker's permission to continue a public remark when
   known companions change position. Rechecked the original listener,
   voice, speaker, control assignment and observed events before dispatch.

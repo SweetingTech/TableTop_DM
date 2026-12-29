@@ -2,6 +2,15 @@
 
 ## Reproduce the activity comparison
 
+For the [movement comparison](verification/last-lantern/steps-76.md),
+run `uv run pytest tests/unit/test_activity_lab.py tests/unit/kernel/test_lantern_step_checks.py`.
+The three rotations cover 18 cases per movement condition. Check 18
+each for ordinary inspection changes, companions walking alongside and
+same-leg progress. The six interruption controls must all stay at zero.
+Test the reservation interval and retry behavior with
+`tests/unit/kernel/test_agent_creation.py` and run
+`tests/integration/test_agent_creation.py` in the integration lane.
+
 For version 1.1, also check [ordinary speech](verification/last-lantern/speech-75.md).
 All 18 pairings should keep an opted-in social remark across a change of
 guard or a familiar bystander entering or leaving earshot. The controls

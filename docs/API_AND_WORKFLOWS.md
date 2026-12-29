@@ -179,9 +179,11 @@ a controller step. This choice stays local to the host. A2A clients still use
 After an intervening receipt the host may submit speech against a fresh turn
 only if the conversation and perceived audience are unchanged.
 
-New A2A player reservations use the standard one-second controller interval.
-Existing assignments retain their interval. Background AI player workers keep
-their five-second interval. The optional `follow_up` field belongs to the host's
+New A2A player reservations default to a one-second controller interval.
+Last Lantern requests a 250 ms interval for new model seats so an already
+chosen remark can use the speech window after a step. Existing assignments
+retain their interval. Background AI player workers keep their five-second
+interval. The optional `follow_up` field belongs to the host's
 internal model reply. It requires no change to a visiting agent's protocol.
 Each later operation still requires a separate authorized `act` on a current turn.
 
@@ -250,6 +252,11 @@ visible waypoint and members may accept or withdraw individually.
 Signed-in game managers use `GET /api/v2/dm/games/{game_id}/ai-players` for the
 available providers and the roster's starting sheets. POST to the same route with
 `request_id` (a stable UUID), `display_name` and `provider` (`A2A`, `LOCAL` or `HOSTED`).
+The reserving host may also set `cadence` to `standard` (default) or
+`responsive` (A2A only). The setting is part of the reservation's retry
+identity. A peer cannot change it on character creation, observation or
+action submission. The game still checks physical recovery, initiative
+and the controller deadline before accepting an action.
 The operator compatibility header cannot provision these players. A new A2A
 reservation returns its bearer once. A configured author must match the requested
 local or hosted mode. The game validates its choices and starts a native controller.

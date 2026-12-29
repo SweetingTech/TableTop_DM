@@ -31,6 +31,11 @@ model offline. See [Library uploads and lookup](docs/API_AND_WORKFLOWS.md#privat
 
 ## Watch six characters play
 
+On a new Last Lantern table, model players can use the interval between
+steps to speak or listen. Their chosen step can survive a companion
+walking alongside them. The [escort comparison](docs/verification/last-lantern/steps-76.md)
+separates failed moves from speech that never reached anyone.
+
 When people move around a speaker, a character can decide whether to keep
 talking to the same companion. A speaker can separately allow distant
 passersby to overhear. A handoff still needs current information
