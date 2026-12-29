@@ -188,7 +188,9 @@ def test_dispatch_keeps_the_same_remark_through_a_known_boundary_crossing():
         assert company.review_choice(same, latest, "say", WORDS, remark=remark)[0] is None
 
 
-@pytest.mark.parametrize("change", ["social", "handoff", "listener", "no_consent", "danger"])
+@pytest.mark.parametrize(
+    "change", ["social", "group", "handoff", "listener", "no_consent", "danger", "report"]
+)
 def test_walking_social_line_preserves_explicit_formation_consent(change):
     old, now = marching(-1), marching(0)
     for v, y in ((old, 1), (now, 3)):
@@ -203,12 +205,52 @@ def test_walking_social_line_preserves_explicit_formation_consent(change):
     if change == "danger":
         now["scene"]["travel_interrupted"] = True
     words = WORDS if change != "handoff" else "Torren, take over my post."
+    if change == "group":
+        words = "Who knows that tune?"
+    if change == "report":
+        words = "Is the rear guard in position?"
     with ThreadPoolExecutor(1) as pool:
         gate = company.WalkingTable(pool)
         proposal = dict(company_ok=change != "no_consent")
         assert gate.remember_step("Lark", old, "MOVE south", words, context=proposal)
         reason = gate.remarks["Lark"].changed(now)
-        assert (reason is None) == (change == "social")
+        assert (reason is None) == (change in ("social", "group"))
+
+
+@pytest.mark.parametrize("change", ["public", "named", "replaced", "reply", "no_consent", "job"])
+def test_movement_news_keeps_job_checks_but_bystanders_can_trade_places(change):
+    old = road(0)
+    old["speech_references"] = {"first": "1", "second": "2"}
+    for ref, name, y in [("first", "Cinder", 6), ("second", "Vesper", 10)]:
+        old["scene"]["surroundings"].append(
+            dict(reference=ref, name=name, position=dict(x=5, y=y, area="road"))
+        )
+    new = deepcopy(old)
+    new.update(turn="second")
+    new["scene"]["surroundings"][-2]["position"]["y"] = 10
+    new["scene"]["surroundings"][-1]["position"]["y"] = 6
+    if change == "replaced":
+        new["speech_references"]["second"] = "3"
+    if change == "job":
+        new["scene"]["escort"]["scouted"] = "New danger"
+    audit = {}
+    company.record_audience_change(audit, old, new, "normal")
+    assert audit == {
+        "walking_audience_mixed": 1,
+        "walking_boundary_identity" if change == "replaced" else "walking_boundary_known": 1,
+    }
+    words = "I plan to go to the quay."
+    if change == "named":
+        words = "Cinder, " + words
+    chosen, _ = company.review_choice(
+        old,
+        new,
+        "say",
+        words,
+        company_ok=change != "no_consent",
+        reply_to="Torren" if change == "reply" else None,
+    )
+    assert (chosen == "say") == (change == "public")
 
 
 def test_a_breath_is_local_and_spent_during_deliberation(monkeypatch):

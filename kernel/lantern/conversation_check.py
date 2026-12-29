@@ -94,7 +94,22 @@ def public_topic(view: Data, words: str) -> bool:
         and not re.search(
             r"\b(?:will|shall|promise\w*|[Ii]['’]ll|here|there|alone|flank\w*)\b", words, re.I
         )
-        and casual_remark(words, job)
+        # A speaker can ask the company a question. That never makes it
+        # background noise for someone who hears it.
+        and casual_remark(words.rstrip().removesuffix("?"), job)
+    )
+
+
+def public_continuity(
+    old: Data, now: Data, before: Data, after: Data, words: str, voice: str
+) -> bool:
+    """Same check for volunteered social speech at rest and during a step."""
+    if social_continuity(old, now, words, voice):
+        return True
+    return (
+        public_topic(old, words)
+        and public_topic(now, words)
+        and company_only_change(old, now, before, after, words, voice)
     )
 
 

@@ -22,8 +22,8 @@ from kernel.lantern.conversation_check import (
     audience_delta,
     company_only_change,
     independent_listener,
+    public_continuity,
     public_topic,
-    social_continuity,
 )
 from kernel.lantern.conversation_memory import settle_question
 from kernel.lantern.coordination import (
@@ -255,6 +255,22 @@ def record_audience_change(oil: Data, old: Data, now: Data, voice: str) -> None:
     before = listeners(old, travelling=True, voice=voice)
     after = listeners(now, travelling=True, voice=voice)
     oil["walking_audience_" + audience_delta(before, after)] = 1
+    # Count why a listener cannot be rebound, never their identity or the words.
+    changed = before.keys() ^ after.keys()
+    if not changed:
+        reason = "state"
+    elif any(not (before.get(k) or after[k])[0] for k in changed):
+        reason = "unidentified"
+    elif any((before.get(k) or after[k])[0] not in CAST for k in changed):
+        reason = "other"
+    elif not changed.issubset(
+        set(old.get("speech_references", {}).values())
+        & set(now.get("speech_references", {}).values())
+    ):
+        reason = "identity"
+    else:
+        reason = "known"
+    oil["walking_boundary_" + reason] = 1
 
 
 def lost_bystanders(old: Data, now: Data, before: Data, after: Data, voice: str) -> bool:
@@ -330,13 +346,14 @@ def speech_change(
             old, now, partner, walking=False, public_remark=public
         ):
             return "conversation"
-    audience = listeners(old, travelling=after_step or personal, voice=voice)
-    latest = listeners(now, travelling=after_step or personal, voice=voice)
+    scoped = after_step or personal or (company_ok and not reply_to)
+    audience = listeners(old, travelling=scoped, voice=voice)
+    latest = listeners(now, travelling=scoped, voice=voice)
     if audience != latest and not (
         personal and not open_line and lost_bystanders(old, now, audience, latest, voice)
     ):
         if (
-            (open_line or (company_ok and after_step and not personal))
+            company_ok
             and not reply_to
             and company_only_change(old, now, audience, latest, words, voice)
         ):
@@ -519,17 +536,13 @@ def review_choice(
     # Ordinary speech carries the same opt-in as a line spoken with a step.
     # Never use after_step here. The speaker must still be at the original spot.
     if choice == "say" and company_ok and not personal_to and not reply_to:
-        if social_continuity(old, now, words, voice) or (
-            public_topic(old, words)
-            and public_topic(now, words)
-            and company_only_change(
-                old,
-                now,
-                listeners(old, travelling=True, voice=voice),
-                listeners(now, travelling=True, voice=voice),
-                words,
-                voice,
-            )
+        if public_continuity(
+            old,
+            now,
+            listeners(old, travelling=True, voice=voice),
+            listeners(now, travelling=True, voice=voice),
+            words,
+            voice,
         ):
             reason = speech_change(
                 old, now, words=words, voice=voice, personal=True, company_ok=True
@@ -561,8 +574,15 @@ def review_choice(
             ):
                 return None, "coverage"
     if choice == "say":
-        if reason := speech_change(old, now, words=words, voice=voice, reply_to=reply_to):
+        # An opted-in call about the journey still needs the exact same
+        # protection and job. Other known listeners may cross its sound radius.
+        public = company_ok and not personal_to and not reply_to
+        if reason := speech_change(
+            old, now, words=words, voice=voice, reply_to=reply_to, company_ok=public
+        ):
             return None, reason
+        if public and listeners(old, voice=voice) != listeners(now, voice=voice):
+            return choice, "company"
         return choice, "rebound"
     a, b = travel_context(old), travel_context(now)
     if (
@@ -1565,15 +1585,24 @@ class StepRemark:
         personal = personal_line(
             self.initial, self.words, self.voice, self.personal_to
         ) and personal_line(view, self.words, self.voice, self.personal_to)
+        public = self.company_ok and not self.personal_to and not self.question
+        social = public and public_continuity(
+            self.initial,
+            view,
+            listeners(self.initial, travelling=True, voice=self.voice),
+            listeners(view, travelling=True, voice=self.voice),
+            self.words,
+            self.voice,
+        )
         reason = speech_change(
             self.initial,
             view,
             after_step=True,
             words=self.words,
             voice=self.voice,
-            personal=personal,
+            personal=personal or social,
             reply_to=self.question[0] if self.question else None,
-            company_ok=self.company_ok and not self.personal_to,
+            company_ok=public,
             audit=oil,
         )
         if reason:
@@ -1613,12 +1642,7 @@ class StepRemark:
             if job.get("stage") not in ("safe", "withdrawn") and company_in_reach(
                 travel_context(self.initial), guest
             ) != company_in_reach(now, view["scene"]["escort"]["traveller_here"]):
-                if (
-                    not self.company_ok
-                    or self.question
-                    or self.personal_to
-                    or not social_continuity(self.initial, view, self.words, self.voice)
-                ):
+                if not social:
                     return "coverage"
                 if oil is not None:
                     oil["social_formation_kept"] = 1
