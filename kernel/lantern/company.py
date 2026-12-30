@@ -90,7 +90,7 @@ from kernel.lantern.records import Scene
 from kernel.lantern.replay import Ledger
 from kernel.lantern.scenes import Interactions, resources
 from kernel.lantern.shipment import CULVERT, OPENING, cues, plan
-from kernel.lantern.speaking import SpeakingTurns
+from kernel.lantern.speaking import FairSpeakingTurns, SpeakingTurns
 from kernel.lantern.step_checks import comparable_step, interrupted_step
 from kernel.lantern.transport import (
     ChangedView,
@@ -528,6 +528,7 @@ def review_choice(
     remark: StepRemark | None = None,
     company_ok: bool = False,
     open_air: bool = False,
+    travelling: bool = False,
 ) -> tuple[str | None, str]:
     """Keep the strict result unless the same authorized step can be proven again."""
     result = _review_choice(
@@ -542,9 +543,13 @@ def review_choice(
         company_ok=company_ok,
         open_air=open_air,
     )
-    if result[1] not in ("local_scene", "escort") or not choice.startswith(("MOVE ", "GO ")):
+    if result[1] not in ("local_scene", "escort", "coverage") or not choice.startswith(
+        ("MOVE ", "GO ")
+    ):
         return result
-    comparison = comparable_step(old, now, choice, reply_to)
+    if result[1] == "coverage" and not travelling:
+        return result
+    comparison = comparable_step(old, now, choice, reply_to, travelling=travelling)
     if comparison:
         prior, cause = comparison
         confirmed, _ = _review_choice(prior, now, choice, reply_to=reply_to)
@@ -912,6 +917,7 @@ def dispatch(
                 remark=s.get("_step_remark"),
                 company_ok=s.get("_company_ok", False),
                 open_air=s.get("_open_air", False),
+                travelling=s.get("_walking_checks", False),
             )
             if not confirmed:
                 interrupted_step(oil, prior, fresh, reason)
@@ -994,6 +1000,8 @@ def submit_choice(
     """Discard known stale choices without blocking their audience or dirtying its turn."""
     voice = s.get("_voice", "normal")
     keys = resources(name, view, action, voice)
+    if isinstance(interactions, WalkingTable) and isinstance(interactions.turns, FairSpeakingTurns):
+        s["_walking_checks"] = True
     refreshed = None
     paused = False
     if s.get("phase") == "Escort" and action == "say" and isinstance(interactions, WalkingTable):
@@ -1002,6 +1010,8 @@ def submit_choice(
             return False
         if interactions.turns and interactions.turns.remaining(keys, s["_speech_observed"]):
             # An older proposal cannot inherit priority by waiting out the live line.
+            if isinstance(interactions.turns, FairSpeakingTurns):
+                interactions.turns.missed(name, keys)
             s["oil"]["speech_yielded"] = 1
             return False
         # Only the speaker yields. No resource or discussion reservation is held.
@@ -1043,6 +1053,7 @@ def submit_choice(
             remark=s.get("_step_remark"),
             company_ok=s.get("_company_ok", False),
             open_air=s.get("_open_air", False),
+            travelling=s.get("_walking_checks", False),
         )
         if not confirmed:
             oil = s["oil"]
@@ -1059,7 +1070,19 @@ def submit_choice(
         if action == "say" and isinstance(interactions, WalkingTable) and interactions.turns:
             # This includes any new listeners found by the preflight. The final
             # kernel check must still fit this set even on a projection retry.
-            turn = reservations.enter_context(interactions.turns.claim(keys, s["_speech_observed"]))
+            turns = interactions.turns
+            if isinstance(turns, FairSpeakingTurns):
+                start = time.monotonic()
+                urgent = (
+                    "combat" in keys
+                    or (view["scene"].get("escort") or {}).get("stage") == "standoff"
+                )
+                turn = reservations.enter_context(
+                    turns.compete(name, keys, s["_speech_observed"], stop, urgent=urgent)
+                )
+                measure(s, "speech_competition", time.monotonic() - start)
+            else:
+                turn = reservations.enter_context(turns.claim(keys, s["_speech_observed"]))
             if turn is None:
                 s["oil"]["speech_yielded"] = 1
                 return False
@@ -2054,6 +2077,8 @@ def company_turn(
     attention = road.attention[name] if road else None
     dialogue = road.dialogues.get(name) if road and s["models"][name] != "rules" else None
     if road and attention and attention.bind(seat):
+        if isinstance(road.turns, FairSpeakingTurns):
+            road.turns.forget(name)
         if dialogue:
             dialogue.close(oil, "control")
         road.pace.forget(name)
@@ -2242,7 +2267,19 @@ def company_turn(
             name,
             view,
             bool(
-                (walking or recovering_trip)
+                (
+                    walking
+                    or recovering_trip
+                    or (
+                        isinstance(road.turns, FairSpeakingTurns)
+                        and active_trip
+                        and not follow
+                        and not paired
+                        and not ctx.get("question_for_you")
+                        and not ctx.get("prior_promise")
+                        and not ctx.get("discussion")
+                    )
+                )
                 and "say" in opts
                 and not closing
                 and not ctx["job"].get("at_gathering")
@@ -2332,6 +2369,15 @@ def company_turn(
                     return Result(s, pause)
                 ctx.pop("discussion", None)
                 opts = [a for a in opts if a != "say"]
+                if (
+                    isinstance(road.turns, FairSpeakingTurns)
+                    and not ctx["danger"]
+                    and ctx["job"].get("stage") != "standoff"
+                    and any(a.startswith(("GO ", "MOVE ")) for a in opts)
+                ):
+                    # A live voice never blocks a move. The player may decide to
+                    # listen and revisit the exchange after the step. No text yet.
+                    ctx["listen_on_move"] = True
         elif not remark:
             # Don't let the fastest model claim every conversational turn.
             # Protect a re-offer from competing in-place drafts in this
@@ -2457,6 +2503,8 @@ def company_turn(
                 ):
                     ctx["moving_companions"] = sorted(companions)
                     ctx["dual_action"] = True
+                    if road and isinstance(road.turns, FairSpeakingTurns):
+                        ctx["independent_voice"] = True
                     step_forecast(view, ctx, opts)
                     oil["step_speech_offered"] = 1
                     if floor == "occupied" and "say" not in opts:
@@ -2499,6 +2547,12 @@ def company_turn(
                     ctx.get("asked_by") or ctx.get("journey_memory", {}).get("stage") == "search"
                 ):
                     ctx["older_memories"] = ledger.memories(name, query, since=welcome[0])
+            if road and isinstance(road.turns, FairSpeakingTurns) and "say" in opts:
+                voice.enter_context(
+                    road.turns.considering(
+                        name, resources(name, view, "say"), s["_speech_observed"]
+                    )
+                )
             intent = decide(private_state(s), name, view, ctx, opts, default, models)
             receive(s, name, intent)
             if ctx.get("discussion") and intent.failures:
@@ -2536,7 +2590,11 @@ def company_turn(
                         oil["question_proposed"] = 1
                 elif action != "PASS" and not ctx.get("listen_after_step"):
                     oil["other_choice"] = 1
-            if road and listening:
+            if (
+                road
+                and listening
+                and not (oil.get("speaker_busy") and isinstance(road.turns, FairSpeakingTurns))
+            ):
                 road.listening.discard(name)
                 if oil.get("after_listening_offered") and action == "say":
                     oil["after_listening_chosen"] = 1
@@ -2580,6 +2638,13 @@ def company_turn(
             # Release the discussion floor before a contested tile. Ordinary
             # speech keeps it through the receipt, except during a breath.
             voice.close()
+        if (
+            ctx.get("listen_on_move")
+            and ctx.get("listen_after_step")
+            and action.startswith(("GO ", "MOVE "))
+        ):
+            oil["listen_requested"] = 1
+            oil["listen_while_busy"] = 1
         if oil.get("step_speech_offered") and action.startswith(("GO ", "MOVE ")):
             oil["step_chosen_with_offer"] = 1
             if ctx.get("listen_after_step"):
@@ -3094,7 +3159,9 @@ def schedule(
         interactions = WalkingTable(
             speech,
             activities=events is not None,
-            turns=SpeakingTurns() if s.get("speech_turns") else None,
+            turns=(FairSpeakingTurns(seed=s["id"]) if s.get("fair_speech") else SpeakingTurns())
+            if s.get("speech_turns")
+            else None,
         )
         cues_worker = CueWorker(pool)
         cues_worker.turns = interactions.turns

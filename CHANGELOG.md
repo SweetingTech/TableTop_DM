@@ -1,6 +1,10 @@
 # Changelog
 
-- New activity escorts choose the first fresh responder for each audience.
+- New activity escorts give simultaneous speakers a bounded window and
+  account for missed opportunities. Walking can continue while a speaker
+  finishes. A voluntary listening choice carries no uncommitted words.
+
+- Added speaking turns for each audience in activity escorts.
   Players can choose an original or newer heard line. Live map bubbles
   reveal committed words progressively. Replay remains immediate.
 

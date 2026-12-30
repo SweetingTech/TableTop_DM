@@ -36,6 +36,14 @@ command. Choosing a newer remark from the same person leaves their
 earlier question pending. Only the selected occurrence is settled by a
 confirmed answer. An explicit pass remains available.
 
+With fair turns enabled, a step toward the same visible traveller can
+survive a known companion vacating a tile or closing in alongside.
+Occupying the mover's origin or landing tile, losing guard coverage,
+changed control, new hazards and changed route instructions still
+interrupt the move. Only the refreshed menu can authorize a step.
+An associated remark must independently pass hearing, freshness and
+audience checks after the step receipt.
+
 The escort compares the old and current masked hearing windows. A new,
 unambiguous exchange between other companions can leave a directed reply
 or a travel choice valid. This uses a conservative English address and

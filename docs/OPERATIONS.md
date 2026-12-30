@@ -10,6 +10,9 @@ or any unrecognized value selects the earlier host for new escorts.
 The selection happens when the operator starts the escort from Ready.
 An existing session resumes its original version even after the environment
 changes. Pre-existing saves without a version use Step 76.
+New activity escorts pin fair speaking at the same boundary. Older
+token sessions keep first-ready admission. A pause never saves a
+reserved turn or a backlog of undelivered words.
 No database migration, extra process or model credential is required.
 
 Activity checkpoints use the existing private table storage. This change

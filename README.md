@@ -38,9 +38,9 @@ Each character can keep a conversation in mind while moving, reconsider
 the wording with a fresh observation, or let the subject go. The setting
 stays with that escort. See [host setup](docs/OPERATIONS.md#last-lantern-host).
 
-On new activity escorts, the first ready speaker gets a
-[speaking turn](docs/verification/last-lantern/speaking-78.md) for the
-people in earshot. When the line ends, everyone has a fresh chance to
+New activity escorts give [competing speakers](docs/verification/last-lantern/fair-79.md)
+in earshot a short window to finish a thought. Recent missed opportunities
+can help a slower responder. When the line ends, everyone has a fresh chance to
 respond. A companion can return to an earlier question, react to a new
 remark or stay quiet. Other groups can talk and move at the same time.
 

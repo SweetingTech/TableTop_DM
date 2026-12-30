@@ -118,6 +118,11 @@ word with their recorded direct listeners. The session feed has the full
 line immediately. Replay, initial load and reduced motion show full text.
 An older session without this flag keeps its previous behavior.
 
+The host also sets `fair_speech` for new activity escorts. This optional
+response flag is read-only. During someone else's turn, a model choosing
+to move may opt to listen after a successful step. It must make a fresh
+decision to speak. Listening neither claims a turn nor sends words.
+
 In the host's Last Lantern feed and replay, a spoken entry can include
 `heardBy`, an ordered list of named direct listeners excluding the speaker.
 An empty list means no confirmed names. An omitted field means the recording

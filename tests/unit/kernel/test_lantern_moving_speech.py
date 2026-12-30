@@ -1,14 +1,20 @@
 """The player's chosen footstep is predictable. An interruption is not."""
 
+import json
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
+from threading import Event
 from unittest.mock import Mock
 
 import pytest
 
 from kernel.lantern import company
+from kernel.lantern.director import propose
 from kernel.lantern.hearing import add_hearing, step_forecast
-from tests.unit.kernel.test_lantern_memory import road, seat, think
+from kernel.lantern.speaking import FairSpeakingTurns
+from tests.unit.kernel.test_lantern_memory import SOUTH, road, seat, think
+from tests.unit.kernel.test_lantern_navigation import client_reply
+from tests.unit.kernel.test_lantern_speaking import exchange, pick
 from tests.unit.kernel.test_lantern_walk_and_talk import WORDS, moving_choice
 
 pytestmark = pytest.mark.unit
@@ -155,3 +161,130 @@ def test_geometric_prediction_never_excuses_another_change(reason):
                 v["scene"]["surroundings"][-1]["name"] = "Nera"
             words = "Nera, how did you meet Torren?"
     assert remark(before, words).changed(after)
+
+
+def approaching():
+    old = road()
+    old["scene"]["escort"].update(stage="crossing", traveller_here={"x": 5, "y": 1})
+    old["scene"]["heard_speech"] = []
+    old["speech_references"] = {"friend": "stable"}
+    friend = old["scene"]["surroundings"][1]
+    friend["position"].update(x=6, y=-1)
+    now = deepcopy(old)
+    now["turn"] = "fresh"
+    now["scene"]["surroundings"][1]["position"]["y"] = 0
+    return old, now
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "alongside",
+        "guard_left",
+        "warning",
+        "new_controller",
+        "replacement",
+        "unavailable",
+        "new_stage",
+        "injury",
+        "blocked",
+        "handoff",
+        "attack",
+        "hold",
+    ],
+)
+def test_only_safe_progress_survives_fresh_guard_arrival(change):
+    old, now = approaching()
+    scene = now["scene"]
+    peer = scene["surroundings"][1]
+    if change == "guard_left":
+        old, now = now, old
+    elif change == "warning":
+        scene["heard_speech"].append(dict(speaker="Torren", text="Stop!"))
+    elif change == "new_controller":
+        now["control_ref"] = "other"
+    elif change == "replacement":
+        now["speech_references"]["friend"] = "substitute"
+    elif change == "unavailable":
+        now["actions"].remove(SOUTH)
+    elif change == "new_stage":
+        scene["escort"]["stage"] = "standoff"
+    elif change == "injury":
+        peer.update(health=1, max_health=7)
+    elif change == "blocked":
+        peer["position"]["x"] = 5
+    elif change == "handoff":
+        peer["guarded"] = True
+    elif change == "attack":
+        now["actions"].append("Take a defensive guard")
+    elif change == "hold":
+        scene["escort"]["waiting"] = True
+    original = deepcopy((old, now))
+    assert (company.review_choice(old, now, "MOVE south", travelling=True)[0] == "MOVE south") == (
+        change == "alongside"
+    )
+    assert old == original[0] and now == original[1]
+    if change == "alongside":
+        assert company.review_choice(old, now, "MOVE south") == (None, "coverage")
+        assert company.review_choice(old, now, "say", "I am alone.", travelling=True)[0] is None
+
+
+def test_shift_rechecks_real_step_and_never_sends_conditional_words(monkeypatch):
+    old, now = approaching()
+    execute = Mock(return_value=True)
+    monkeypatch.setattr(company, "execute", execute)
+    s = {"phase": "Escort", "oil": {"step_line_selected": 1}}
+    with ThreadPoolExecutor(1) as pool:
+        gate = company.WalkingTable(pool, activities=True, turns=FairSpeakingTurns())
+        with gate.reserve({"actor:Lark"}, 0):
+            pass
+        monkeypatch.setattr(company, "observe", Mock(return_value=now))
+        assert company.submit_choice(
+            s, Mock(), "Lark", old, "MOVE south", "", Event(), gate, 0, None
+        )
+    assert execute.call_args.args[3] is now
+    assert execute.call_args.args[4] == ("MOVE south", "")
+    assert s["oil"]["rechecked_paired_companion"] == 1
+
+
+@pytest.mark.parametrize("listen", [True, False])
+def test_busy_listener_makes_an_independent_choice_without_reserving_a_line(monkeypatch, listen):
+    turns = FairSpeakingTurns()
+    player = seat()
+
+    def move(state, name, ctx, opts, default, models):
+        assert "say" not in opts and ctx["listen_on_move"]
+        client = client_reply(action="MOVE south", text="", listen_after_step=listen)
+        result = propose(client, name, ctx, opts, 17)
+        schema = json.loads(client._chat.call_args.args[0])["response_format"]["json_schema"][
+            "schema"
+        ]
+        assert "listen_after_step" in schema["required"]
+        assert "speak_during_step" not in schema["properties"]
+        return result
+
+    with ThreadPoolExecutor(1) as pool, turns.claim({"actor:Torren"}, turns.clock()):
+        gate = company.WalkingTable(pool, activities=True, turns=turns)
+        counts, acts = think(monkeypatch, player, exchange(), move, gate=gate)
+        assert ("Lark" in gate.listening) == listen
+        assert not gate.remarks and not turns.thinking
+        assert counts.get("listen_while_busy", 0) == int(listen)
+        assert len(acts) == 1 and acts[0]["action"] == SOUTH and "text" not in acts[0]
+        assert player["pending_replies"]
+
+
+def test_selected_question_survives_a_real_step_and_settles_only_after_hearing(monkeypatch):
+    player = seat()
+    with ThreadPoolExecutor(1) as pool:
+        gate = company.WalkingTable(pool, activities=True, turns=FairSpeakingTurns())
+        first, acts = think(
+            monkeypatch, player, exchange(), pick("original", "reply", "MOVE south"), gate=gate
+        )
+        assert first["step_speech_queued"] == 1 and "text" not in acts[0]
+        assert player["pending_replies"]
+        later, acts = think(
+            monkeypatch, player, exchange(0), Mock(side_effect=AssertionError), gate=gate
+        )
+        assert later["walking_spoken"] == later["step_speech_committed"] == 1
+        assert acts[0]["text"] == "Torren, I hear you."
+        assert not player.get("pending_replies")

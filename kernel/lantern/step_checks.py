@@ -99,7 +99,7 @@ def _same_body(before: Data, after: Data, origin: Data) -> bool:
 
 
 def comparable_step(
-    old: Data, now: Data, choice: str, reply_to: str | None
+    old: Data, now: Data, choice: str, reply_to: str | None, *, travelling: bool = False
 ) -> tuple[Data, str] | None:
     """Prove a one-tile move by a known bystander or a traveller we are approaching."""
     first, last = old["scene"], now["scene"]
@@ -127,6 +127,25 @@ def comparable_step(
     target = dict(origin, x=origin["x"] + vector[0], y=origin["y"] + vector[1])
     guest, current = job.get("traveller_here"), fresh.get("traveller_here")
     moving = job != fresh
+    # Closing the gap cannot relinquish the mover's own coverage. A companion
+    # already walking with us may vacate our square or step alongside us.
+    # Never discount entry into the reserved origin or landing square.
+    approaching = bool(
+        travelling
+        and not moving
+        and guest
+        and job.get("stage") in ("outbound", "crossing", "returning")
+        and "join" in job.get("own", ())
+        and not job.get("waiting")
+        and not job.get("mustering")
+        and guest.get("z", 0) == origin.get("z", 0)
+        and _distance(target, guest) < _distance(origin, guest)
+    )
+    if travelling and guest and not moving:
+        guards = set(company_in_reach(earlier, guest))
+        present = set(company_in_reach(later, guest))
+        if guards != present and (not approaching or not guards < present):
+            return None
     if moving and (
         not guest
         or not current
@@ -180,13 +199,16 @@ def comparable_step(
             guest_seen = True
         elif (
             name in CAST
-            and choice in STEPS
+            and (choice in STEPS or approaching)
             and all(
                 p["x"] != tile["x"] or p["y"] != tile["y"]
-                for p in (a, b)
+                for p in ((b,) if approaching else (a, b))
                 for tile in (origin, target)
             )
-            and not (_distance(a, origin) > 1 and _distance(b, origin) <= 1)
+            and (
+                (approaching and guest and _distance(b, guest) < _distance(a, guest))
+                or not (_distance(a, origin) > 1 and _distance(b, origin) <= 1)
+            )
             and (sum((a[k] - origin[k]) ** 2 for k in ("x", "y")) <= _HORIZON)
             == (sum((b[k] - origin[k]) ** 2 for k in ("x", "y")) <= _HORIZON)
         ):

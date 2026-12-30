@@ -391,10 +391,30 @@ def propose(
             " else's feelings or past. Skip status echoes."
         )
     if semantic and moving_voice:
+        if not context.get("independent_voice"):
+            guide += (
+                " Walking and speaking are independent. With speak_during_step true, "
+                "choose words now for delivery after the step, or leave text empty "
+                "to listen. A subject without words is just a thought for later."
+            )
+    separate = bool(semantic and moving_voice and context.get("independent_voice"))
+    listen_only = bool(
+        not can_speak
+        and context.get("listen_on_move")
+        and any(c.startswith(("GO ", "MOVE ")) for c in choices)
+    )
+    if separate:
         guide += (
-            " Walking and speaking are independent. With speak_during_step true, "
-            "choose words now for delivery after the step, or leave text empty "
-            "to listen. A subject without words is just a thought for later."
+            " Pick your physical action first. A MOVE or GO can carry your response"
+            " in the same choice. You need not stop to address a companion."
+            " Set speak_during_step only if you choose to do both or listen."
+            " Choose say to stay in place. You can also move silently."
+        )
+    if listen_only:
+        guide += (
+            " Someone is speaking. On a MOVE or GO, listen_after_step lets you"
+            " consider responding once you hear the rest. Leave text empty."
+            " False makes no listening request."
         )
     if responses:
         guide += (
@@ -427,6 +447,12 @@ def propose(
     }
 
     schema = request["response_format"]["json_schema"]["schema"]
+    if separate:
+        # Generate the decision to speak with the action, before composing words.
+        schema["properties"]["speak_during_step"] = {"type": "boolean"}
+    if listen_only:
+        schema["properties"]["listen_after_step"] = {"type": "boolean"}
+        schema["required"].append("listen_after_step")
     if semantic:
         props = schema["properties"]
         for key, options in (
@@ -444,7 +470,7 @@ def propose(
     if len(volumes) > 1:
         schema["properties"]["voice"] = {"type": "string", "enum": volumes}
         schema["required"].append("voice")
-    if moving_voice:
+    if moving_voice and not separate:
         schema["properties"]["speak_during_step"] = {"type": "boolean"}
         schema["required"].append("speak_during_step")
     if company_option:
@@ -519,6 +545,13 @@ def propose(
         # Private draft only. A matching speech receipt must still precede retention.
         context["selected_next"] = route_keys.get(result["follow_up"], result["follow_up"])
     words = result.get("text", "")
+    if (
+        listen_only
+        and choice.startswith(("GO ", "MOVE "))
+        and result.get("listen_after_step") is True
+        and words == ""
+    ):
+        context["listen_after_step"] = True
     if semantic and not words:
         read_plan(context, role, result, False)
     # A bare volume selector isn't a character line. Keep an otherwise

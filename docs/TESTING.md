@@ -18,6 +18,10 @@ Run `npm --prefix frontend run test -- LanternBoard` for the live and
 replay paths. The [speaking turn report](verification/last-lantern/speaking-78.md)
 describes the timing controls and a browser walkthrough.
 
+Run `uv run pytest tests/unit/kernel/test_lantern_fairness.py tests/unit/kernel/test_lantern_moving_speech.py`
+for concurrent speaking and movement checks. The [fairness comparison](verification/last-lantern/fair-79.md)
+separates fixed timings from fresh model output and actual receipts.
+
 For the [movement comparison](verification/last-lantern/steps-76.md),
 run `uv run pytest tests/unit/test_activity_lab.py tests/unit/kernel/test_lantern_step_checks.py`.
 The three rotations cover 18 cases per movement condition. Check 18

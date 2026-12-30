@@ -34,6 +34,17 @@ even if a draft returns late or was carried by a step. The controller
 chooses again with a fresh observation. Independent groups do not share
 the speaking turn. Movement keeps its normal command checks.
 
+For new activity tables, only controllers currently considering speech
+can cause a short wait. Overlapping bids share a deadline up to 700 ms
+from the first bid. Credit for missed opportunities is capped at two
+and expires after 35 seconds. The last successful speaker gets a temporary
+disadvantage. A stable hash of the session ID, audience activity count
+and actor breaks ties. Only an actual eligible proposal can win.
+Passing or choosing movement releases interest. Urgent standoff and
+combat speech bypass this wait. No movement reservation is held.
+The host discards credits and counts on restart. Private observations
+and canonical hearing remain independent of this scheduling hint.
+
 Only the host knows the private occurrence and speaker handles behind
 `original` and `latest`. The language model receives the available
 speaker names, masked words and an indication of whether each question
