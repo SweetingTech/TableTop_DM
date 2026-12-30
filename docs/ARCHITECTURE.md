@@ -21,6 +21,26 @@ resume, defer, withdraw or introduce a new subject. A resumed purpose
 keeps its original subject and listener. The wording must be chosen anew.
 The host assigns no topic, destination or line of dialogue to the player.
 
+### Speaking turns for new activity escorts
+
+The host pins a speaking-turn flag at the start of an activity escort.
+Each speaker starts with a monotonic timestamp taken before observation.
+After a response is ready, the host checks the speaker and potential
+audience together under a short lock. The winner can submit one line.
+No waiting speaker is selected in advance. The lock is released before
+I/O. A failed attempt releases the turn, while a confirmed line reserves
+that audience for a reading interval. Old timestamps remain ineligible
+even if a draft returns late or was carried by a step. The controller
+chooses again with a fresh observation. Independent groups do not share
+the speaking turn. Movement keeps its normal command checks.
+
+Only the host knows the private occurrence and speaker handles behind
+`original` and `latest`. The language model receives the available
+speaker names, masked words and an indication of whether each question
+is directed at the character. It can choose which one to address or
+leave both aside. The choice is independent of the turn admission check.
+No model request is kept in a FIFO speech queue. No turn survives restart.
+
 ### Concurrent steps and speech
 
 The host checks the original choice against the latest private view.

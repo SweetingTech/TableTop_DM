@@ -1,5 +1,9 @@
 # Changelog
 
+- New activity escorts choose the first fresh responder for each audience.
+  Players can choose an original or newer heard line. Live map bubbles
+  reveal committed words progressively. Replay remains immediate.
+
 - Added an opt-in activity scheduler and private conversation purposes for
   new Princess Escort sessions. Step 76 remains the default. A statement
   can prompt a comment without consuming an open question.

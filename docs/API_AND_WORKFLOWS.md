@@ -111,6 +111,13 @@ escort**. Use **Expand map** to watch. The transcript shows committed
 speech and direct hearing. A participant can deliberately withhold a reply.
 The transcript does not expose unfinished private conversations.
 
+New activity escorts set `speech_turns` on the host. The Last Lantern
+response includes this optional boolean for display. It is not a control
+parameter. In **Live → Chat map**, new committed lines appear word by
+word with their recorded direct listeners. The session feed has the full
+line immediately. Replay, initial load and reduced motion show full text.
+An older session without this flag keeps its previous behavior.
+
 In the host's Last Lantern feed and replay, a spoken entry can include
 `heardBy`, an ordered list of named direct listeners excluding the speaker.
 An empty list means no confirmed names. An omitted field means the recording

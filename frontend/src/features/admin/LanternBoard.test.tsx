@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { LanternBoard } from "./LanternBoard";
@@ -12,6 +12,44 @@ const table:LanternState={id:"demo",phase:"Explore",enabled:true,running:true,pe
     notes:[{first:1,last:12,phase:"Explore",counts:"5 steps",highlights:["#4 Nera arrived"]}]}};
 
 describe("Last Lantern board",()=>{
+  it("reveals only new accepted lines once and preserves their own listeners across polls",()=>{
+    vi.useFakeTimers();
+    try {
+      const live={...table,speech_turns:true};
+      const view=render(<LanternBoard table={live} offline=""/>);
+      const bubble=()=>screen.getByLabelText("Map dialogue");
+      expect(bubble().querySelector(".harbor-words")).toBeNull();
+      const one={...line,id:56,heardBy:["Nera"]};
+      const two={...line,id:57,heardBy:["Torren"]};
+      const feed=[one,two,...[58,59,60,61].map(id=>({...line,id,kind:"move"}))];
+      view.rerender(<LanternBoard table={{...live,feed}} offline=""/>);
+      const words=bubble().querySelector(".harbor-words");
+      expect(words?.childElementCount).toBe(3);
+      expect(bubble()).toHaveTextContent("Heard by Nera");
+      act(()=>vi.advanceTimersByTime(700));
+      view.rerender(<LanternBoard table={{...live,feed:feed.map(e=>({...e}))}} offline=""/>);
+      expect(bubble().querySelector(".harbor-words")).toBe(words);
+      act(()=>vi.advanceTimersByTime(501));
+      expect(bubble()).toHaveTextContent("Heard by Torren");
+      expect(bubble().querySelector(".harbor-words")).not.toBe(words);
+      view.rerender(<LanternBoard table={{...live,session:"another",feed:[two]}} offline=""/>);
+      expect(bubble().querySelector(".harbor-words")).toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
+  it("keeps replay instant and drops the live presentation on view change",async()=>{
+    const user=userEvent.setup();
+    const live={...table,speech_turns:true};
+    vi.mocked(replayLantern).mockResolvedValue({id:"demo",total:1,opening,sites:{Inn:[0,0]},
+      events:[{...line,n:1,phase:"Hearth",roster:opening}]});
+    const view=render(<LanternBoard table={live} offline=""/>);
+    view.rerender(<LanternBoard table={{...live,feed:[{...line,id:56}]}} offline=""/>);
+    expect(screen.getByLabelText("Map dialogue").querySelector(".harbor-words")).toBeTruthy();
+    await user.click(screen.getByRole("button",{name:"Replay"}));
+    await user.click(await screen.findByRole("button",{name:"Play replay"}));
+    const bubble=await screen.findByLabelText("Map dialogue");
+    expect(bubble).toHaveTextContent(line.text);
+    expect(bubble.querySelector(".harbor-words")).toBeNull();
+  });
   it("uses just the original direct audience in live and replay chat",async()=>{
     const user=userEvent.setup();
     const spoken={...line,heardBy:["Nera"]};

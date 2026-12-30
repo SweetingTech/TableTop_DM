@@ -75,10 +75,12 @@ def propose(
     )
     can_speak = "say" in choices or moving_voice
     semantic = context.get("conversation_mode") is True and bool(can_speak)
+    responses = context.get("reply_options", {}) if semantic else {}
     plans = PLANS if context.get("pending_intent") else ("new",)
     acts = (
         ACTS
-        if context.get("asked_by") and context.get("question_for_you")
+        if (context.get("asked_by") and context.get("question_for_you"))
+        or any(row["question"] for row in responses.values())
         else tuple(act for act in ACTS if act != "reply")
     )
     if semantic:
@@ -87,7 +89,7 @@ def propose(
             + ", ".join(acts)
             + ", subject (a short topic), intended (one visible listener "
             "or empty for the group), then text. Match any opening address and personal_to. "
-            "Use reply only to answer asked_by. For comments on a statement use social or share. "
+            "Use reply only for a question directed at you. Use social or share for comments. "
             "Leave personal_to empty unless you choose a personal aside. "
             "If silent leave speech_act, subject and intended empty. "
             "Set intent_choice to new unless revisiting pending_intent. You can resume its purpose "
@@ -292,7 +294,7 @@ def propose(
             and context.get("job", {}).get("stage") not in ("safe", "withdrawn")
         ):
             guide += " Share a discovery, propose a meeting point or ask whether a role is covered."
-        if context.get("question_for_you"):
+        if context.get("question_for_you") and not responses:
             guide += (
                 " The current question is question_for_you. It came from asked_by. "
                 "Keep earlier speakers' requests separate. If you reply, respond to "
@@ -394,6 +396,14 @@ def propose(
             "choose words now for delivery after the step, or leave text empty "
             "to listen. A subject without words is just a thought for later."
         )
+    if responses:
+        guide += (
+            " You can return to the original line or react to the latest thing you heard. "
+            "Choose respond_to from reply_options, or leave it empty for a new thought "
+            "or silence. Address that speaker in intended. A reply requires an explicit "
+            "respond_to choice. Use reply only when question "
+            "is true. A comment does not answer another question."
+        )
     prompt = json.dumps(
         {"scene": scene, "actions": choices}, ensure_ascii=False, separators=(",", ":")
     )
@@ -427,6 +437,8 @@ def propose(
         ):
             props[key] = {"type": "string", **({"enum": list(options)} if options else {})}
             schema["required"].append(key)
+        if responses:
+            props["respond_to"] = {"type": "string", "enum": ["", *responses]}
         props["text"] = props.pop("text")
         schema["required"] = list(props)
     if len(volumes) > 1:
@@ -629,7 +641,9 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-77"
+        prompt="lantern-78"
+        if "reply_options" in context
+        else "lantern-77"
         if context.get("conversation_mode")
         else "lantern-49"
         if "likely_clear_at" in context

@@ -38,6 +38,12 @@ Each character can keep a conversation in mind while moving, reconsider
 the wording with a fresh observation, or let the subject go. The setting
 stays with that escort. See [host setup](docs/OPERATIONS.md#last-lantern-host).
 
+On new activity escorts, the first ready speaker gets a
+[speaking turn](docs/verification/last-lantern/speaking-78.md) for the
+people in earshot. When the line ends, everyone has a fresh chance to
+respond. A companion can return to an earlier question, react to a new
+remark or stay quiet. Other groups can talk and move at the same time.
+
 On a new Last Lantern table, model players can use the interval between
 steps to speak or listen. Their chosen step can survive a companion
 walking alongside them. The [escort comparison](docs/verification/last-lantern/steps-76.md)

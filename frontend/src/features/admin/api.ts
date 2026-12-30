@@ -32,6 +32,7 @@ export type LanternState = {
   audit?: Record<string,{model: string; runtime: "HOSTED_LLM" | "LOCAL_LLM"; fallback?: boolean}>;
   pause_at?: string;
   shipment_started?: boolean;
+  speech_turns?: boolean;
   running: boolean;
   pending: string[];
   id?: string;

@@ -27,6 +27,15 @@ speaker did. Hearing requires an event-time perception grant and neither
 receipt proves comprehension or agreement. Controller changes and shutdown
 retire unfinished work. No draft is replayed after restart.
 
+The speaking token is local to the activity host. Its conservative
+audience estimate controls scheduling only. A token grants no hearing,
+world authority or permission to bypass an updated scene. The host
+checks player speech, queued step remarks and escort NPC cues against
+the current turn. A token loss is recorded separately from an invalid
+command. Choosing a newer remark from the same person leaves their
+earlier question pending. Only the selected occurrence is settled by a
+confirmed answer. An explicit pass remains available.
+
 The escort compares the old and current masked hearing windows. A new,
 unambiguous exchange between other companions can leave a directed reply
 or a travel choice valid. This uses a conservative English address and

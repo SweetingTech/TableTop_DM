@@ -12,6 +12,12 @@ question occurrence and a different actor using the same name must
 both fail the source check. See the [live comparison](verification/last-lantern/activities-77.md)
 for separate provider, delivery and hearing outcomes.
 
+Run `uv run pytest tests/unit/kernel/test_lantern_speaking.py` to check
+concurrent speakers, interrupted replies and independent movement.
+Run `npm --prefix frontend run test -- LanternBoard` for the live and
+replay paths. The [speaking turn report](verification/last-lantern/speaking-78.md)
+describes the timing controls and a browser walkthrough.
+
 For the [movement comparison](verification/last-lantern/steps-76.md),
 run `uv run pytest tests/unit/test_activity_lab.py tests/unit/kernel/test_lantern_step_checks.py`.
 The three rotations cover 18 cases per movement condition. Check 18

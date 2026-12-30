@@ -48,7 +48,7 @@ from kernel.lantern.director import (
     turn,
     validate,
 )
-from kernel.lantern.discourse import Conversation, bump
+from kernel.lantern.discourse import Conversation, bump, reply_options
 from kernel.lantern.exchanges import independent_exchange
 from kernel.lantern.game import CAST, FOE, beat_key, identity
 from kernel.lantern.hearing import (
@@ -90,6 +90,7 @@ from kernel.lantern.records import Scene
 from kernel.lantern.replay import Ledger
 from kernel.lantern.scenes import Interactions, resources
 from kernel.lantern.shipment import CULVERT, OPENING, cues, plan
+from kernel.lantern.speaking import SpeakingTurns
 from kernel.lantern.step_checks import comparable_step, interrupted_step
 from kernel.lantern.transport import (
     ChangedView,
@@ -999,6 +1000,10 @@ def submit_choice(
         if addresses_self(name, words):
             interactions.reject_address(s, name)
             return False
+        if interactions.turns and interactions.turns.remaining(keys, s["_speech_observed"]):
+            # An older proposal cannot inherit priority by waiting out the live line.
+            s["oil"]["speech_yielded"] = 1
+            return False
         # Only the speaker yields. No resource or discussion reservation is held.
         delay = interactions.pace.remaining(
             name,
@@ -1049,8 +1054,17 @@ def submit_choice(
                 measure(s, "dispatch", time.monotonic() - decided_at)
             return False
         keys.update(resources(name, refreshed, confirmed, voice))
-    started = time.monotonic()
-    with interactions.reserve(keys, since) as changed:
+    with ExitStack() as reservations:
+        turn = None
+        if action == "say" and isinstance(interactions, WalkingTable) and interactions.turns:
+            # This includes any new listeners found by the preflight. The final
+            # kernel check must still fit this set even on a projection retry.
+            turn = reservations.enter_context(interactions.turns.claim(keys, s["_speech_observed"]))
+            if turn is None:
+                s["oil"]["speech_yielded"] = 1
+                return False
+        started = time.monotonic()
+        changed = reservations.enter_context(interactions.reserve(keys, since))
         measure(s, "interaction_wait", time.monotonic() - started)
         if decided_at is not None:
             measure(s, "dispatch", time.monotonic() - decided_at)
@@ -1059,8 +1073,12 @@ def submit_choice(
         # The peer validates the turn again even if something changed while
         # this seat was waiting. A definite refusal returns its newest view.
         if refreshed is not None:
-            return dispatch(s, api, name, view, action, words, False, stop, refreshed)
-        return dispatch(s, api, name, view, action, words, not changed, stop)
+            accepted = dispatch(s, api, name, view, action, words, False, stop, refreshed)
+        else:
+            accepted = dispatch(s, api, name, view, action, words, not changed, stop)
+        if turn and accepted:
+            turn.spoken = words
+        return accepted
 
 
 def announce(s: Data, api: Table, stop: threading.Event, name: str, beat: str, words: str) -> bool:
@@ -1320,11 +1338,25 @@ def resolve_cue(
     return True
 
 
+def cue_audience(scene: Scene, name: str) -> set[str]:
+    """Scheduling scope only. The kernel decides who actually hears each line."""
+    p = scene.players[name].position
+    radius = unobstructed_range("NORMAL")
+    return {
+        "actor:" + who
+        for who, player in scene.players.items()
+        if (q := player.position).zone == p.zone
+        and (q.x - p.x) ** 2 + (q.y - p.y) ** 2 + (q.z - p.z) ** 2 <= radius**2
+    }
+
+
 class CueWorker:
     """Keep a slow witness reply off the player scheduler."""
 
     def __init__(self, pool: ThreadPoolExecutor):
         self.pool = pool
+        self.turns: SpeakingTurns | None = None
+        self.observed = 0.0
         self.pending: Future[Intent] | None = None
         self.context: Data = {}
         self.job: Job | None = None
@@ -1377,6 +1409,8 @@ class CueWorker:
         models: Models,
         api: Table,
         stop: threading.Event,
+        *,
+        observed: float | None = None,
     ) -> bool:
         """Deliberate off the scheduler. Only commit a still-current NPC beat here."""
         assert scene.convoy
@@ -1386,6 +1420,10 @@ class CueWorker:
         answering = "question_for_you" in ctx
         if self.pending is None:
             if ctx and not stop.is_set() and elapsed >= oil.get("cue_due", 0):
+                if self.turns:
+                    self.observed = self.turns.clock() if observed is None else observed
+                    if self.turns.remaining(cue_audience(scene, ctx["name"]), self.observed):
+                        return False
                 self.context = dict(beat=beat, heard=ctx.get("heard"))
                 options = ["say", "PASS"] if answering else ["say"]
                 self.pending = self.pool.submit(
@@ -1424,13 +1462,24 @@ class CueWorker:
         check_host(api, s)
         if stop.is_set():
             return False
-        api.command(
-            s,
-            "dialogue.speak",
-            beat_key(s, beat),
-            dict(text=result.choice[1], volume="NORMAL", language="common", claims=[]),
-            identity(s, ctx["name"]),
-        )
+        with ExitStack() as reservations:
+            turn = None
+            if self.turns:
+                turn = reservations.enter_context(
+                    self.turns.claim(cue_audience(scene, ctx["name"]), self.observed)
+                )
+                if turn is None:
+                    oil["dm_yielded"] = oil.get("dm_yielded", 0) + 1
+                    return False
+            api.command(
+                s,
+                "dialogue.speak",
+                beat_key(s, beat),
+                dict(text=result.choice[1], volume="NORMAL", language="common", claims=[]),
+                identity(s, ctx["name"]),
+            )
+            if turn:
+                turn.spoken = result.choice[1]
         s["history"].append(beat)
         if answering:
             oil["escort_questions"].pop(0)
@@ -1504,6 +1553,7 @@ def finish_exchange(seat: Data, ctx: Data) -> None:
 
 SPEECH_OUTCOMES = (
     "committed",
+    "yielded",
     "stale",
     "repeat",
     "obsolete",
@@ -1559,6 +1609,7 @@ class WalkingDraft:
     moved: bool = False
     idea: Thought | None = None
     prompt: Data | None = None
+    observed: float = 0.0
 
 
 @dataclass
@@ -1575,6 +1626,8 @@ class StepRemark:
     independent: bool = False
     company_ok: bool = False
     open_air: bool = False
+    observed: float = 0.0
+    reaction: bool = False
 
     def current_exchange(self, ctx: Data) -> bool:
         """A question remains pending until this particular reply gets a receipt."""
@@ -1587,7 +1640,7 @@ class StepRemark:
                 and ctx.get("question_for_you") == question
                 and clear_companion(self.initial, who, self.voice)
             )
-        return not ctx.get("question_for_you")
+        return self.reaction or not ctx.get("question_for_you")
 
     def projected(self, view: Data, reason: str) -> Data | None:
         """Predict only the effect of the accepted step. Never submit this view."""
@@ -1744,9 +1797,20 @@ def maintains_contact(view: Data, ctx: Data, trip: str) -> bool:
 class WalkingTable(Interactions):
     """Only the seat worker may commit. Background calls can only offer a remark."""
 
-    def __init__(self, pool: ThreadPoolExecutor, *, activities: bool = False) -> None:
+    def __init__(
+        self,
+        pool: ThreadPoolExecutor,
+        *,
+        activities: bool = False,
+        turns: SpeakingTurns | None = None,
+    ) -> None:
         super().__init__()
-        self.dialogues = {name: Conversation() for name in CAST} if activities else {}
+        self.turns = turns if activities else None
+        self.dialogues = (
+            {name: Conversation(selectable=turns is not None) for name in CAST}
+            if activities
+            else {}
+        )
         self.pool = pool
         self.slots = threading.BoundedSemaphore(2)
         self.drafts: dict[str, WalkingDraft] = {}
@@ -1772,6 +1836,7 @@ class WalkingTable(Interactions):
         voice: str = "normal",
         *,
         context: Data | None = None,
+        observed: float = 0.0,
     ) -> bool:
         """Queue only after an accepted step. No replay after a pause or restart."""
         step = travel_choices(view).get(action, "")
@@ -1792,11 +1857,13 @@ class WalkingTable(Interactions):
             proposal.get("personal_to"),
             proposal.get("discussion"),
             (proposal["asked_by"], proposal["question_for_you"])
-            if proposal.get("question_for_you")
+            if proposal.get("question_for_you") and not proposal.get("reacting")
             else None,
             independent_aside(view, proposal),
             proposal.get("company_ok") is True,
             proposal.get("open_air") is True,
+            observed,
+            bool(proposal.get("reacting")),
         )
         return True
 
@@ -1840,6 +1907,8 @@ class WalkingTable(Interactions):
         add_hearing(view, seat, context)
         if name in self.dialogues:
             context["conversation_mode"] = True
+            if self.turns:
+                reply_options(view, seat, context, None)
         idea = None
         if self.attention[name].pending:
             private = dict(context, job=ctx.get("job", {}))
@@ -1876,6 +1945,7 @@ class WalkingTable(Interactions):
             {k: target[k] for k in ("name", "x", "y")},
             idea=idea,
             prompt=context if idea or name in self.dialogues else None,
+            observed=s.get("_speech_observed", 0.0),
         )
         self.drafts[name] = draft
         return draft
@@ -1943,6 +2013,8 @@ class WalkingTable(Interactions):
                 self.attention[name].interrupt(old, {}, result.choice[1], oil)
             self.discard_line(s, name, addressee(old, result.choice[1]))
             return None
+        if self.turns:
+            s["_speech_observed"] = draft.observed
         return result
 
     @staticmethod
@@ -1968,6 +2040,8 @@ def company_turn(
     oil = s["oil"]
     seat = s["seats"][name]
     since = interactions.snapshot()
+    if isinstance(interactions, WalkingTable) and interactions.turns:
+        s["_speech_observed"] = interactions.turns.clock()
     view = observe(s, api, name)
     if stop.is_set():
         return Result(s, 0)
@@ -2201,6 +2275,8 @@ def company_turn(
         s["_voice"] = paired.voice if paired else thought.voice if thought else "normal"
         if paired:
             s["_step_remark"] = paired
+            if road and road.turns:
+                s["_speech_observed"] = paired.observed
         s["_social_aside"] = bool(thought or (paired and paired.independent))
         if paired and paired.personal_to:
             s["_personal_to"] = paired.personal_to
@@ -2243,7 +2319,20 @@ def company_turn(
         # audience and validate against a fresh turn. A hint about a possible
         # broadcast cannot establish that this speaker actually heard it.
         floor = "ready"
-        if not remark:
+        if not remark and road and road.turns:
+            # While a voice is live, keep physical choices available. There
+            # is no discussion queue and no speculative claim on the next turn.
+            pause = road.turns.remaining(resources(name, view, "say"), s["_speech_observed"])
+            if pause and ("say" in opts or closing):
+                oil["speaker_busy"] = 1
+                if voice_only:
+                    # This physical recovery can finish before the speaker does.
+                    return Result(s, min(pause, 0.25))
+                if closing or not any(a not in ("say", "PASS", "WAIT") for a in opts):
+                    return Result(s, pause)
+                ctx.pop("discussion", None)
+                opts = [a for a in opts if a != "say"]
+        elif not remark:
             # Don't let the fastest model claim every conversational turn.
             # Protect a re-offer from competing in-place drafts in this
             # audience. Ordinary actions and paired steps keep running.
@@ -2452,7 +2541,11 @@ def company_turn(
                 if oil.get("after_listening_offered") and action == "say":
                     oil["after_listening_chosen"] = 1
             if escort:
-                if ctx.get("asked_by") and (action == "say" or ctx.get("step_line")):
+                if (
+                    ctx.get("asked_by")
+                    and not ctx.get("reacting")
+                    and (action == "say" or ctx.get("step_line"))
+                ):
                     s["_reply_to"] = ctx["asked_by"]
                 if action == "say":
                     s["_voice"] = intent.voice
@@ -2664,7 +2757,11 @@ def company_turn(
                 oil["step_exchange_retained"] = 1
                 if listener:
                     oil["step_listener_retained"] = 1
-            if escort and action == "say" and oil.get("speech_stale"):
+            if (
+                escort
+                and action == "say"
+                and (oil.get("speech_stale") or oil.get("speech_yielded"))
+            ):
                 if attention and not dialogue and not stop.is_set():
                     attention.interrupt(view, ctx, words, oil)
                 seat["revisit_exchange"] = addressee(view, words) or True
@@ -2714,6 +2811,7 @@ def company_turn(
                 ctx["step_line"],
                 ctx.get("selected_voice", "normal"),
                 context=ctx,
+                observed=s.get("_speech_observed", 0.0),
             )
         )
         if paired_step:
@@ -2993,8 +3091,13 @@ def schedule(
         ThreadPoolExecutor(max_workers=width + 1, thread_name_prefix="lantern-seat") as pool,
         ThreadPoolExecutor(max_workers=2, thread_name_prefix="lantern-speech") as speech,
     ):
-        interactions = WalkingTable(speech, activities=events is not None)
+        interactions = WalkingTable(
+            speech,
+            activities=events is not None,
+            turns=SpeakingTurns() if s.get("speech_turns") else None,
+        )
         cues_worker = CueWorker(pool)
+        cues_worker.turns = interactions.turns
         try:
             while not stop.is_set():
                 check_host(api, s)
@@ -3029,7 +3132,7 @@ def schedule(
                         resting.remove(listener)
                         due[listener] = 0
                 if shipment and s.get("phase") == "Escort":
-                    if cues_worker.escort(s, scene, elapsed, models, api, stop):
+                    if cues_worker.escort(s, scene, elapsed, models, api, stop, observed=t):
                         save()
                         continue
                     if escort_direction(s, scene, elapsed, models, api, stop, read):

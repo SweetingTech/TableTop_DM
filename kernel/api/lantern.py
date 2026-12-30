@@ -106,6 +106,7 @@ def public(s: Data) -> Data:
             "status",
             "pause_at",
             "shipment_started",
+            "speech_turns",
             "models",
             "secondary",
             "model_health",
@@ -533,6 +534,7 @@ class Host:
                         activity_runtime="activities"
                         if os.getenv("TTDM_LANTERN_RUNTIME") == "activities"
                         else "step76",
+                        speech_turns=os.getenv("TTDM_LANTERN_RUNTIME") == "activities",
                     )
                     write_private(self.file, s)
                 elif action == "rally" and s.get("phase") == "Explore":

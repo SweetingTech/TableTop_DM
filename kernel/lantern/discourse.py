@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from cognition.dialogue_generation import fiction
+from kernel.lantern.conversation_memory import handles
 from kernel.lantern.hearing import VOICES, addressee, reach
 from kernel.lantern.transport import Data
 
@@ -34,6 +35,19 @@ def read_plan(ctx: Data, actor: str, result: Data, speaking: bool) -> bool:
         if not purpose and not target and not subject and plan in ("withdraw", "defer"):
             ctx["intent_choice"] = plan
         return True
+    response = result.get("respond_to", "")
+    options = ctx.get("reply_options", {})
+    if not isinstance(response, str) or (response and response not in options):
+        return False
+    selected = options.get(response)
+    if purpose == "reply" and options and not selected:
+        # A resumed question may differ from the seat's first pending question,
+        # even when only one label is currently available.
+        return False
+    if selected and (
+        target != selected["speaker"] or (purpose == "reply" and not selected["question"])
+    ):
+        return False
     if (
         plan not in ("new", "resume")
         or purpose not in ACTS
@@ -46,6 +60,7 @@ def read_plan(ctx: Data, actor: str, result: Data, speaking: bool) -> bool:
         or (result.get("personal_to") and result["personal_to"] != target)
         or (
             purpose == "reply"
+            and not selected
             and (not target or target != ctx.get("asked_by") or not ctx.get("question_for_you"))
         )
         or (
@@ -60,6 +75,8 @@ def read_plan(ctx: Data, actor: str, result: Data, speaking: bool) -> bool:
     ):
         return False
     ctx.update(intent_choice=plan, speech_act=purpose, intended=target, subject=subject.strip())
+    if response:
+        ctx["respond_to"] = response
     return True
 
 
@@ -94,6 +111,57 @@ def source(seat: Data, ctx: Data, handle: str | None) -> str | None:
     return None
 
 
+def reply_options(view: Data, seat: Data, ctx: Data, original: str | None) -> dict[str, str]:
+    """Return host-only occurrence IDs and expose just the two masked lines to the model."""
+    visible = recipients(ctx, ctx["name"])
+    pending = {
+        q["occurrence"]: q
+        for q in seat.get("pending_replies", ())
+        if q.get("occurrence")
+        and q.get("source")
+        and q["speaker"] in visible
+        and identity(view, q["speaker"]) == q["source"]
+    }
+    heard = view["scene"].get("heard_speech", [])
+    rows = handles(view, heard)
+    eligible: dict[str, Data] = {}
+    for line, row in zip(heard, rows, strict=False):
+        who = line["speaker"]
+        event = row.get("occurrence")
+        if (
+            event
+            and not row.get("own")
+            and who in visible
+            and row.get("speaker")
+            and row["speaker"] == identity(view, who)
+            and event not in seat.get("settled_occurrences", ())
+        ):
+            eligible[event] = line
+    first = original or seat.get("focused_occurrence")
+    ids: dict[str, str] = {}
+    if first and (first in pending or first in eligible):
+        ids["original"] = first
+    elif len(eligible) > 1:
+        ids["original"] = list(eligible)[-2]
+    if eligible and (latest := next(reversed(eligible))) != ids.get("original"):
+        ids["latest"] = latest
+    options = {}
+    for label, event in ids.items():
+        item = pending[event] if event in pending else eligible[event]
+        options[label] = dict(speaker=item["speaker"], text=item["text"], question=event in pending)
+    ctx["reply_options"] = options
+    return ids
+
+
+def focus_question(seat: Data, ctx: Data, event: str, handle: str | None) -> bool:
+    for q in seat.get("pending_replies", ()):
+        if handle and q.get("occurrence") == event and q.get("source") == handle:
+            ctx.update(asked_by=q["speaker"], question_for_you=q["text"])
+            seat["focused_occurrence"] = event
+            return True
+    return False
+
+
 @dataclass(frozen=True)
 class Purpose:
     kind: str
@@ -102,6 +170,7 @@ class Purpose:
     listener: str | None
     question: str | None
     stage: str | None
+    response: str | None = None
 
     def audible(self, view: Data, voice: str) -> bool:
         if not self.target:
@@ -116,7 +185,8 @@ class Purpose:
 class Conversation:
     """Only the seat worker owns a thread. Eligibility comes from its current observation."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, selectable: bool = False) -> None:
+        self.selectable = selectable
         self.pending: dict[Purpose, int] = {}
         self.offered: Purpose | None = None
         self.active: Purpose | None = None
@@ -149,11 +219,17 @@ class Conversation:
                 or goal.target not in recipients(ctx, ctx["name"])
             ):
                 continue
-            if goal.question != source(seat, ctx, identity(view, ctx.get("asked_by", ""))):
+            if self.selectable and goal.response:
+                ids = reply_options(view, seat, ctx, goal.response)
+                if ids.get("original") != goal.response:
+                    continue
+            elif goal.question != source(seat, ctx, identity(view, ctx.get("asked_by", ""))):
                 continue
             self.offered = goal
             ctx["pending_intent"] = dict(purpose=goal.kind, to=goal.target, subject=goal.subject)
             bump(oil, "offered")
+        if self.selectable:
+            reply_options(view, seat, ctx, self.offered.response if self.offered else None)
 
     def choose(self, view: Data, seat: Data, ctx: Data, words: str, oil: Data) -> bool:
         """Consume a proposal only after the controller made a choice. No provider-failure path."""
@@ -173,7 +249,21 @@ class Conversation:
         recipient = addressee(view, words)
         handle = identity(view, target) if target else None
         act = ctx.get("speech_act")
+        response = None
+        if label := ctx.get("respond_to"):
+            # Resolve against the same observation, never the latest global ledger.
+            ids = reply_options(view, seat, ctx, old.response if old else None)
+            response = ids.get(label)
+            if not response or ctx["reply_options"][label]["speaker"] != target:
+                bump(oil, "unbound")
+                return False
+            if act == "reply" and not focus_question(seat, ctx, response, handle):
+                bump(oil, "unbound")
+                return False
+            ctx["reacting"] = act != "reply"
         question = source(seat, ctx, handle) if act == "reply" else None
+        if self.selectable and question:
+            response = question
         if (
             act not in ACTS
             or (target and not handle)
@@ -186,11 +276,12 @@ class Conversation:
         stage = ctx.get("job", {}).get("stage") if act in ("warn", "coordinate") else None
         self.repair = plan == "resume"
         if self.repair:
-            if not old or (old.kind, old.target, old.listener, old.question) != (
+            if not old or (old.kind, old.target, old.listener, old.question, old.response) != (
                 act,
                 target,
                 handle,
                 question,
+                response,
             ):
                 bump(oil, "unbound")
                 return False
@@ -198,12 +289,27 @@ class Conversation:
             self.active = old
             bump(oil, "resumed")
         else:
-            self.active = Purpose(act, target, ctx["subject"], handle, question, stage)
+            self.active = Purpose(act, target, ctx["subject"], handle, question, stage, response)
             bump(oil, "admitted")
+        if response:
+            bump(oil, "target_" + ctx.get("respond_to", "original"))
         return True
 
     def current(self, view: Data, seat: Data, ctx: Data) -> bool:
         goal = self.active
+        if goal and goal.response and not goal.question:
+            if not any(
+                row.get("occurrence") == goal.response
+                and row.get("speaker") == goal.listener
+                and not row.get("own")
+                for row in view.get("hearing_window", ())
+            ):
+                return False
+        if goal and goal.response and goal.question:
+            if identity(view, goal.target) != goal.listener or not focus_question(
+                seat, ctx, goal.question, goal.listener
+            ):
+                return False
         return bool(
             goal
             and (not goal.target or identity(view, goal.target) == goal.listener)
@@ -232,6 +338,8 @@ class Conversation:
             bump(oil, "repaired")
         if goal.question:
             bump(oil, "linked_reply")
+        elif goal.response:
+            bump(oil, "linked_reaction")
         return bool(goal.question)
 
     def settle_turn(self, oil: Data, queued: bool) -> None:

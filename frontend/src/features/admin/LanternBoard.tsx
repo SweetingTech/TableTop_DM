@@ -8,8 +8,43 @@ type Mode = "Live" | "Context" | "Ledger" | "Replay";
 
 const speech = "tabletop.dialogue.speak";
 
-function Chart({sites, roster, focus, lines, voice}: {
+const speechTime=(line:Receipt)=>Math.min(4000,Math.max(1200,line.text.trim().split(/\s+/).length*220));
+
+// Only presentations of existing receipts can wait here. This never assigns
+// a speaking turn. Session changes, replay and reconnection start at rest.
+function useLiveSpeech(session:string, lines:Receipt[]) {
+  const latest=lines.at(-1)?.id ?? -1;
+  const [shown,setShown]=useState<{session:string;through:number;lines:Receipt[]}>(
+    {session,through:latest,lines:[]});
+  if (session!==shown.session || latest<shown.through) {
+    setShown({session,through:latest,lines:[]});
+  } else if (latest>shown.through) {
+    const added=session ? lines.filter(r=>r.id>shown.through && r.kind===speech) : [];
+    // A large catch-up burst stays available in full in the transcript.
+    setShown({session,through:latest,lines:[...shown.lines,...added].slice(-4)});
+  }
+  const current=shown.lines[0];
+  useEffect(()=>{
+    if (!current) return;
+    const timer=window.setTimeout(()=>setShown(s=>s.lines[0]===current
+      ? {...s,lines:s.lines.slice(1)} : s),speechTime(current));
+    return ()=>window.clearTimeout(timer);
+  },[current]);
+  return current;
+}
+
+function SpokenWords({line}:{line:Receipt}) {
+  const words=line.text.match(/\S+\s*/g) ?? [];
+  const delay=(speechTime(line)-300)/Math.max(1,words.length);
+  return <div className="harbor-words" role="group" aria-label={line.text}>
+    {words.map((word,i)=><span key={i} aria-hidden="true"
+      style={{animationDelay:Math.round(i*delay)+"ms"}}>{word}</span>)}
+  </div>;
+}
+
+function Chart({sites, roster, focus, lines, voice, streaming}: {
   sites: Record<string, number[]>; roster:Traveller[]; focus:string; lines:Receipt[]; voice?:Receipt;
+  streaming:boolean;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const bubble = useRef<HTMLDivElement>(null);
@@ -53,7 +88,7 @@ function Chart({sites, roster, focus, lines, voice}: {
       style={{borderColor:colors[voice.name]}}>
       <header><b style={{color:colors[voice.name]}}>{voice.name}</b>
         <small>#{voice.id} · {new Date(voice.at).toLocaleTimeString()}</small></header>
-      <div>{voice.text}</div>
+      {streaming ? <SpokenWords key={voice.id} line={voice}/> : <div>{voice.text}</div>}
       <small>{!voice.heardBy ? "Listener data unavailable" : voice.heardBy.length
         ? "Heard by " + voice.heardBy.join(", ") : "No confirmed direct listeners"}</small>
     </div>}
@@ -174,7 +209,10 @@ export function LanternBoard({table,offline}:{table:LanternState;offline:string}
   const history=mode==="Replay";
   const roster=history ? frame?.roster ?? (position===0 ? current?.opening : undefined) : table.roster;
   const lines=history ? current?.events.filter(e=>e.n<=position) ?? [] : table.feed ?? [];
-  const voice=chat && (mode==="Live" || history) ? lines.slice(-4).reverse().find(e=>e.kind===speech) : undefined;
+  const live=table.speech_turns && mode==="Live" && chat && !offline && table.running;
+  const speaking=useLiveSpeech(live ? table.session ?? table.id ?? "" : "",lines);
+  const voice=speaking ?? (chat && (mode==="Live" || history)
+    ? lines.slice(-4).reverse().find(e=>e.kind===speech) : undefined);
   const phase=history ? frame?.phase ?? "Opening" : table.phase;
   const archives=table.archives??[];
   const board=<div className="harbor-board">
@@ -196,7 +234,7 @@ export function LanternBoard({table,offline}:{table:LanternState;offline:string}
     <div className="harbor-layout">
       <div className="harbor-left">
         <div className="harbor-chart">
-          {roster?.length ? <Chart sites={current?.sites ?? table.sites!} roster={roster} lines={lines} focus={focus} voice={voice}/> :
+          {roster?.length ? <Chart sites={current?.sites ?? table.sites!} roster={roster} lines={lines} focus={focus} voice={voice} streaming={!!speaking}/> :
             <p role="status">{fault || (history?"Loading replay…":"Waiting for the six travellers…")}</p>}
         </div>
         <div className="harbor-tools">
