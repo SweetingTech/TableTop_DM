@@ -8,6 +8,7 @@ from copy import deepcopy
 from datetime import UTC, datetime
 from uuid import NAMESPACE_URL, UUID, uuid5
 
+from cognition.activities import ActivityWindow
 from cognition.models import Observation
 from domains.tabletop.character_actions import character_action_candidates, peer_actions
 from domains.tabletop.spatial.scene import PerceivedEntity, PerceivedScene, SceneCoordinate
@@ -18,7 +19,9 @@ from experiments.trial_engine import TrialEngine
 from experiments.verifiers import VerifierRegistry
 from kernel.contracts import Actor, ActorKind, BranchKind
 from kernel.lantern.company import review_choice
+from kernel.lantern.discourse import Conversation, read_plan
 from kernel.lantern.game import CAST, concept
+from kernel.lantern.wakeups import ActivityScheduler
 from kernel.state import stable_hash
 
 
@@ -77,6 +80,85 @@ def _menu(who: str, other: str, wait: int) -> set[str]:
     return {a.command_type for a in peer_actions(scene, menu)}
 
 
+def _delivery_windows(names: list[str]) -> Counter[str]:
+    """Inject one grant 1.2 seconds after a receipt, never an action for a character.
+
+    A resting result arrives after eligibility plus deliberation latency. Model
+    the legacy wake predicate (already resting at grant time) separately from
+    the new scheduler. This is a clock control, not a throughput prediction.
+    """
+    who, speaker, other = names[:3]
+    result: Counter[str] = Counter()
+    for interval in (250, 1000):
+        for latency in (500, 1500, 3000):
+            for shared in (True, False):
+                finish = (interval + latency) / 1000
+                at = 1.2
+                tag = f"wake_{interval}_{latency}_" + ("shared" if shared else "disjoint")
+                q = ActivityScheduler(names, {})
+                q.finish(who, 0, interval / 1000, False)
+                q.dispatched(who, interval / 1000)
+                if finish < at:
+                    q.finish(who, finish, 5, True)
+                q.observe(
+                    at,
+                    {1: {speaker, who if shared else other}},
+                    {1: speaker},
+                    {who} if finish > at else set(),
+                )
+                if finish > at:
+                    q.finish(who, finish, 5, True)
+                d = q.plan(
+                    max(at, finish),
+                    {who: ActivityWindow(controlled=True, recovering=False)},
+                    capacity=1,
+                    voice=set(),
+                    projecting=set(),
+                    measure=lambda *_: None,
+                )
+                result[tag + "_step76_predicate"] = int(shared and finish < at)
+                result[tag + "_activities"] = int(who in d.ready)
+    return result
+
+
+def _dialogue_sources(old: dict, who: str, partner: str) -> Counter[str]:
+    """Exercise the retention protocol on a hypothetical response, without sending one."""
+    v = deepcopy(old)
+    v["speech_references"] = {partner: "partner"}
+    ask = v["scene"]["heard_speech"][0]
+    ctx = dict(
+        name=who,
+        asked_by=partner,
+        question_for_you=ask["text"],
+        likely_clear_at={partner: "normal"},
+    )
+    seat = dict(
+        focused_occurrence="first",
+        pending_replies=[dict(ask, source="partner", occurrence="first")],
+    )
+    proposal = dict(speech_act="reply", subject="wellbeing", intended=partner)
+    c = Conversation()
+    counts: dict = {}
+    c.offer(v, seat, ctx, counts)
+    assert read_plan(ctx, who, proposal, True)
+    assert c.choose(v, seat, ctx, "I am well.", counts)
+    result: Counter[str] = Counter()
+    result["source_retained"] = int(c.current(v, seat, ctx))
+    result["source_replaced"] = int(c.current(v, dict(seat, focused_occurrence="second"), ctx))
+    result["source_impostor"] = int(
+        c.current(dict(v, speech_references={partner: "different"}), seat, ctx)
+    )
+    c.interrupt(counts)
+    away = dict(ctx, likely_clear_at={})
+    c.offer(v, seat, away, counts)
+    result["source_away"] = int("pending_intent" in away)
+    c.offer(v, seat, ctx, counts)
+    result["source_returned"] = int("pending_intent" in ctx)
+    c.close(counts, "shutdown")
+    result["source_unaccounted"] = counts["intent_admitted"] - counts.get("intent_shutdown", 0)
+    return result
+
+
 def _probe(names: list[str]) -> Counter[str]:
     who, partner, bystander, recipient = names[:4]
     south = "Try to take one step south"
@@ -112,7 +194,8 @@ def _probe(names: list[str]) -> Counter[str]:
         ),
     )
     old["hearing_window"] = [dict(occurrence="first", speaker="partner", own=False)]
-    result: Counter[str] = Counter()
+    result = _delivery_windows(names)
+    result.update(_dialogue_sources(old, who, partner))
     for tag, line in [
         ("aside", f"{recipient}, a lovely tune."),
         ("ambient", "A lovely tune."),
@@ -280,7 +363,7 @@ def run_activity_lab() -> CohortReport:
     )
     definition = ScenarioDefinition(
         scenario_id="walking-conversations",
-        version="1.1.0",
+        version="1.2.0",
         base_snapshot_id=snapshot.snapshot_id,
         cohort_size=len(roster),
         cohort={"names": roster},

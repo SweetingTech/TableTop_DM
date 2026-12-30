@@ -64,6 +64,7 @@ class Interactions:
         self.changed = threading.Condition()
         self.exchanges: set[str] = set()
         self.considering: Counter[str] = Counter()
+        self.requested: Counter[str] = Counter()
         self.waiting: list[tuple[object, set[str]]] = []
         self.version = 0
         self.last: dict[str, int] = {}
@@ -104,6 +105,7 @@ class Interactions:
         optional: bool = False,
         mixed: bool = False,
         limit: int | None = None,
+        coordinated: bool = False,
     ) -> Iterator[str]:
         """Only a dedicated conversation holds the floor during deliberation.
 
@@ -112,6 +114,10 @@ class Interactions:
         """
 
         def available() -> bool:
+            if coordinated and mixed and any(self.requested[n] for n in audience):
+                return False
+            if coordinated and not mixed and any(self.considering[n] for n in audience):
+                return False
             return self.exchanges.isdisjoint(audience) and (
                 not mixed
                 or limit is None
@@ -130,7 +136,20 @@ class Interactions:
                 # while someone nearby drafts speech. No discussion is consumed.
                 state = "occupied"
             else:
-                released = self.changed.wait_for(lambda: stop.is_set() or available(), timeout=4)
+                # A waiting answer takes priority over new speculative drafts
+                # in this group. Other groups and ordinary movement stay free.
+                priority = coordinated and not mixed
+                if priority:
+                    self.requested.update(audience)
+                try:
+                    released = self.changed.wait_for(
+                        lambda: stop.is_set() or available(), timeout=4
+                    )
+                finally:
+                    if priority:
+                        self.requested.subtract(audience)
+                        self.requested += Counter()
+                        self.changed.notify_all()
                 state = "refresh" if released else "busy"
         try:
             yield state

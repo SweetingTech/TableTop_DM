@@ -10,6 +10,7 @@ from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from contextlib import ExitStack, contextmanager
 from copy import deepcopy
 from dataclasses import asdict, dataclass
+from typing import Any
 
 from cognition.activities import ActivityWindow
 from cognition.expedition import after_rejection, continuing, travel_choices, travel_context
@@ -47,6 +48,7 @@ from kernel.lantern.director import (
     turn,
     validate,
 )
+from kernel.lantern.discourse import Conversation, bump
 from kernel.lantern.exchanges import independent_exchange
 from kernel.lantern.game import CAST, FOE, beat_key, identity
 from kernel.lantern.hearing import (
@@ -99,6 +101,7 @@ from kernel.lantern.transport import (
 )
 from kernel.lantern.travel import cue as escort_cue
 from kernel.lantern.travel import direction as escort_direction
+from kernel.lantern.wakeups import ActivityScheduler
 
 
 def measure(s: Data, kind: str, seconds: float) -> None:
@@ -912,6 +915,13 @@ def dispatch(
             if not confirmed:
                 interrupted_step(oil, prior, fresh, reason)
                 record_stale(oil, kind, reason)
+                return False
+            if (
+                action == "say"
+                and (purpose := s.get("_speech_purpose"))
+                and not purpose.audible(fresh, voice)
+            ):
+                record_stale(oil, kind, "audience")
                 return False
             if not resources(name, fresh, confirmed, voice).issubset(reserved):
                 record_stale(oil, kind, "audience")
@@ -1734,8 +1744,9 @@ def maintains_contact(view: Data, ctx: Data, trip: str) -> bool:
 class WalkingTable(Interactions):
     """Only the seat worker may commit. Background calls can only offer a remark."""
 
-    def __init__(self, pool: ThreadPoolExecutor) -> None:
+    def __init__(self, pool: ThreadPoolExecutor, *, activities: bool = False) -> None:
         super().__init__()
+        self.dialogues = {name: Conversation() for name in CAST} if activities else {}
         self.pool = pool
         self.slots = threading.BoundedSemaphore(2)
         self.drafts: dict[str, WalkingDraft] = {}
@@ -1827,6 +1838,8 @@ class WalkingTable(Interactions):
             if k in ctx
         }
         add_hearing(view, seat, context)
+        if name in self.dialogues:
+            context["conversation_mode"] = True
         idea = None
         if self.attention[name].pending:
             private = dict(context, job=ctx.get("job", {}))
@@ -1862,7 +1875,7 @@ class WalkingTable(Interactions):
             after,
             {k: target[k] for k in ("name", "x", "y")},
             idea=idea,
-            prompt=context if idea else None,
+            prompt=context if idea or name in self.dialogues else None,
         )
         self.drafts[name] = draft
         return draft
@@ -1911,6 +1924,11 @@ class WalkingTable(Interactions):
         if not result.choice or result.choice[0] != "say":
             oil["walking_passed" if result.choice else "walking_unavailable"] = 1
             return None
+        dialogue = self.dialogues.get(name)
+        if dialogue and not dialogue.choose(
+            old, s["seats"][name], draft.prompt or {}, result.choice[1], oil
+        ):
+            return None
         if not completed and changed in (None, "audience"):
             changed = speech_change(
                 old, view, after_step=True, words=result.choice[1], voice=result.voice
@@ -1919,7 +1937,10 @@ class WalkingTable(Interactions):
             oil["walking_stale_" + changed] = 1
             if changed == "audience":
                 record_audience_change(oil, old, view, result.voice)
-            self.attention[name].interrupt(old, {}, result.choice[1], oil)
+            if dialogue:
+                dialogue.interrupt(oil)
+            else:
+                self.attention[name].interrupt(old, {}, result.choice[1], oil)
             self.discard_line(s, name, addressee(old, result.choice[1]))
             return None
         return result
@@ -1957,7 +1978,10 @@ def company_turn(
         else None
     )
     attention = road.attention[name] if road else None
+    dialogue = road.dialogues.get(name) if road and s["models"][name] != "rules" else None
     if road and attention and attention.bind(seat):
+        if dialogue:
+            dialogue.close(oil, "control")
         road.pace.forget(name)
         road.remarks.pop(name, None)
         road.listening.discard(name)
@@ -2119,6 +2143,8 @@ def company_turn(
     paired = road.remarks.pop(name, None) if road else None
     if paired and road:
         reason = paired.changed(view, oil)
+        if dialogue and not dialogue.current(view, seat, ctx):
+            reason = reason or "source"
         if closing or "say" not in opts or not paired.current_exchange(ctx) or follow:
             reason = reason or "pause"
         if reason:
@@ -2130,7 +2156,10 @@ def company_turn(
                 if paired.question
                 else {}
             )
-            road.attention[name].interrupt(paired.initial, interrupted, paired.words, oil)
+            if dialogue:
+                dialogue.interrupt(oil)
+            else:
+                road.attention[name].interrupt(paired.initial, interrupted, paired.words, oil)
             WalkingTable.discard_line(s, name, addressee(paired.initial, paired.words))
             paired = None
     thought = (
@@ -2241,6 +2270,7 @@ def company_turn(
                     optional=optional or listening,
                     mixed=not (ctx.get("discussion") or listening or recovering or gathering),
                     limit=2 if road else None,
+                    coordinated=bool(dialogue),
                 )
             )
         if floor == "occupied" and listening:
@@ -2363,7 +2393,9 @@ def company_turn(
                     conversation_context(ctx, seat)
                     if attention and attention.check_listener:
                         ctx["check_listener"] = True
-                    if attention and not closing:
+                    if dialogue:
+                        dialogue.offer(view, seat, ctx, oil)
+                    elif attention and not closing:
                         idea = attention.offer(ctx, oil)
                     if "conversation" in ctx:
                         oil["social_context"] = 1
@@ -2387,6 +2419,17 @@ def company_turn(
             if not intent.choice or (stop.is_set() and intent.choice[0] != "say"):
                 return Result(s, 1.0)
             action, words = intent.choice
+            if dialogue and ctx.get("conversation_mode"):
+                if ctx.get("invalid_speech_plan"):
+                    bump(oil, "malformed")
+                proposal = words if action == "say" else ctx.get("step_line", "")
+                if not dialogue.choose(view, seat, ctx, proposal, oil):
+                    if action == "say":
+                        return Result(s, 0.25)
+                    ctx.pop("step_line", None)
+                    ctx.pop("listen_after_step", None)
+                elif ctx.get("plan_only"):
+                    bump(oil, "planned_while_busy")
             if attention and ctx.get("check_listener"):
                 attention.check_listener = False
             if idea and attention:
@@ -2438,6 +2481,8 @@ def company_turn(
             if action == "say" and not ctx.get("discussion"):
                 oil["speech_mixed_chosen"] = 1
             decided_at = intent.done
+        if dialogue and dialogue.active:
+            s["_speech_purpose"] = dialogue.active
         if action != "say":
             # Release the discussion floor before a contested tile. Ordinary
             # speech keeps it through the receipt, except during a breath.
@@ -2462,7 +2507,8 @@ def company_turn(
         if action == "PASS":
             remember_intention(seat, ctx)
             oil["speech_passed"] = oil.get("speech_passed", 0) + 1
-            finish_exchange(seat, ctx)
+            if not dialogue or ctx.get("intent_choice") != "defer":
+                finish_exchange(seat, ctx)
             return Result(s, 0.05, reflected=closing)
         keeping_pace = action == "KEEP PACE" and formation is not None
         if keeping_pace and formation:
@@ -2491,7 +2537,7 @@ def company_turn(
             if leaving != previous_exit:
                 seat["departure"] = leaving
                 oil["departure_checks"] = 1
-                if attention:
+                if attention and not dialogue:
                     attention.interrupted_step(view, ctx, oil)
                 return Result(s, 0.05)
             seat.pop("route_check", None)
@@ -2499,19 +2545,19 @@ def company_turn(
             reviewing_rally = "rally_check" in seat
             if escort and reconsider_rally(seat, ctx, action):
                 oil["rally_checks"] = 1
-                if attention:
+                if attention and not dialogue:
                     attention.interrupted_step(view, ctx, oil)
                 return Result(s, 0.05)
             if reviewing_rally:
                 oil["rally_reconsidered"] = 1
             elif escort and reconsider_detour(seat, ctx, action):
                 oil["detours_considered"] = 1
-                if attention:
+                if attention and not dialogue:
                     attention.interrupted_step(view, ctx, oil)
                 return Result(s, 0.05)
             elif reconsider_return(seat, ctx, action):
                 oil["route_checks"] = 1
-                if attention:
+                if attention and not dialogue:
                     attention.interrupted_step(view, ctx, oil)
                 return Result(s, 0.05)
         draft = None
@@ -2607,7 +2653,8 @@ def company_turn(
             if paired:
                 oil["step_speech_refused"] = 1
             if road and ctx.get("step_line") and not stop.is_set():
-                road.attention[name].interrupt(view, ctx, ctx["step_line"], oil)
+                if not dialogue:
+                    road.attention[name].interrupt(view, ctx, ctx["step_line"], oil)
                 # The step never earned a receipt. Its subject stays in
                 # private attention, never a draft to send or a move to replay.
                 # A listen-only choice is conditional on taking the step.
@@ -2618,7 +2665,7 @@ def company_turn(
                 if listener:
                     oil["step_listener_retained"] = 1
             if escort and action == "say" and oil.get("speech_stale"):
-                if attention and not stop.is_set():
+                if attention and not dialogue and not stop.is_set():
                     attention.interrupt(view, ctx, words, oil)
                 seat["revisit_exchange"] = addressee(view, words) or True
             if "reviewing" in seat:
@@ -2693,7 +2740,8 @@ def company_turn(
         if action == "say":
             if road:
                 road.pace.delivered(name, words)
-            if attention:
+            linked = dialogue.receipt(oil) if dialogue else False
+            if attention and not dialogue:
                 attention.spoke(view, ctx, words, oil)
                 if oil.get("thought_spoken"):
                     seat.pop("revisit_exchange", None)
@@ -2703,6 +2751,8 @@ def company_turn(
             unrelated = bool(
                 recipient and ctx.get("question_for_you") and recipient != ctx.get("asked_by")
             )
+            if dialogue and ctx.get("question_for_you") and not linked:
+                unrelated = True
             if escort and ctx.get("question_for_you") and not unrelated:
                 oil["reply_committed"] = 1
             if escort and personal_line(
@@ -2734,6 +2784,8 @@ def company_turn(
             if not unrelated:
                 remember_reply(seat, ctx, words)
                 finish_exchange(seat, ctx)
+                if linked and not ctx.get("discussion"):
+                    settle_question(seat, ctx)
             if not closing:
                 retain_follow_up(seat, view, ctx, words)
                 if "unconfirmed_trip" in seat.get("working", {}):
@@ -2798,7 +2850,13 @@ def work(
                 local["errors"].pop(name, None)
                 return Result(local, 30)
             if local["phase"] in ("Shipment", "Escort"):
-                return company_turn(local, name, api, models, stop, ledger, interactions)
+                try:
+                    return company_turn(local, name, api, models, stop, ledger, interactions)
+                finally:
+                    if isinstance(interactions, WalkingTable) and name in interactions.dialogues:
+                        interactions.dialogues[name].settle_turn(
+                            local["oil"], name in interactions.remarks
+                        )
             acted = turn(local, api, name, models, stop, ledger.memories, interactions)
             local["errors"].pop(name, None)
             return Result(local, 1 if acted else 4, resting=not acted)
@@ -2913,6 +2971,9 @@ def schedule(
 ) -> None:
     """One outstanding job per actor, across observation, reasoning and authorized submission."""
     stats = s.setdefault("oil" if shipment else "exploration", {})
+    events = None
+    if shipment and s.get("phase") == "Escort" and s.get("activity_runtime") == "activities":
+        events = ActivityScheduler(CAST, stats, s.get("through", 0))
     start = time.monotonic() - stats.get("elapsed", 0)
     pending: dict[str, Future[Result]] = {}
     due = dict.fromkeys(CAST, 0.0)
@@ -2932,7 +2993,7 @@ def schedule(
         ThreadPoolExecutor(max_workers=width + 1, thread_name_prefix="lantern-seat") as pool,
         ThreadPoolExecutor(max_workers=2, thread_name_prefix="lantern-speech") as speech,
     ):
-        interactions = WalkingTable(speech)
+        interactions = WalkingTable(speech, activities=events is not None)
         cues_worker = CueWorker(pool)
         try:
             while not stop.is_set():
@@ -2944,15 +3005,25 @@ def schedule(
                 refresh(s, scene, ledger)
                 elapsed = time.monotonic() - start
                 stats["elapsed"] = elapsed
+                if events is not None:
+                    events.observe(
+                        time.monotonic(),
+                        scene.witnesses,
+                        {row["id"]: row["name"] for row in scene.lines},
+                        set(pending),
+                    )
                 for name in list(pending):
                     if not pending[name].done():
                         continue
                     result = pending.pop(name).result()
                     collect(s, name, result)
+                    if events is not None:
+                        events.finish(name, time.monotonic(), result.delay, result.resting)
+                        continue
                     due[name] = time.monotonic() + result.delay
                     if result.resting:
                         resting.add(name)
-                for audience in scene.witnesses.values():
+                for audience in scene.witnesses.values() if events is None else ():
                     heard_since_turn.update(audience)
                     for listener in resting & audience:
                         resting.remove(listener)
@@ -2982,6 +3053,65 @@ def schedule(
                     paid = False
                     cues_worker.explore(s, scene, api, read, models, save, stop)
                     s["status"] = "Exploring the harbor together."
+                if events is not None:
+                    windows: dict[str, ActivityWindow] = {}
+                    voice: set[str] = set()
+                    extra: list[Future[Intent]] = []
+                    if cues_worker.pending is not None and not cues_worker.pending.done():
+                        extra.append(cues_worker.pending)
+                    for name in CAST:
+                        if name in pending or (paid and name in stats.get("reflected", ())):
+                            continue
+                        busy = name in scene.recovering
+                        windows[name] = ActivityWindow(
+                            controlled=(not busy or name in scene.voice_ready)
+                            and (name not in scene.players or scene.players[name].ready),
+                            recovering=busy,
+                        )
+                        if name in interactions.remarks or name in interactions.listening:
+                            voice.add(name)
+                        draft = interactions.drafts.get(name)
+                        if draft is not None:
+                            if draft.future.done():
+                                voice.add(name)
+                            else:
+                                extra.append(draft.future)
+                    dispatch_plan = events.plan(
+                        time.monotonic(),
+                        windows,
+                        capacity=width - len(pending),
+                        voice=voice,
+                        projecting=set(scene.projecting),
+                        measure=lambda kind, seconds: measure(s, kind, seconds),
+                    )
+                    for name in dispatch_plan.ready:
+                        if stop.is_set():
+                            break
+                        delay = events.dispatched(name, time.monotonic())
+                        if delay is not None:
+                            measure(s, "scheduler_wait", delay)
+                        s["turn"] += 1
+                        pending[name] = pool.submit(
+                            work,
+                            seat_copy(s, name, paid),
+                            name,
+                            api,
+                            models,
+                            stop,
+                            ledger,
+                            interactions,
+                        )
+                        stats["parallel"] = max(stats.get("parallel", 0), len(pending))
+                    save()
+                    timeout = max(0.0, dispatch_plan.deadline - time.monotonic())
+                    if pending or extra:
+                        waiting: list[Future[Any]] = [*pending.values(), *extra]
+                        done, _ = wait(waiting, timeout=timeout, return_when=FIRST_COMPLETED)
+                        if any(future in done for future in extra):
+                            events.count("background_wakeups")
+                    else:
+                        stop.wait(timeout)
+                    continue
                 next_wake = None
                 # A seat's due time can pass while its own observations are
                 # being projected. Give a newly blocked seat one early wake.
@@ -3068,6 +3198,8 @@ def schedule(
                 stats["walking_stopped"] = stats.get("walking_stopped", 0) + 1
             if interactions.remarks:
                 stats["step_speech_stopped"] = len(interactions.remarks)
+            for dialogue in interactions.dialogues.values():
+                dialogue.close(stats, "shutdown")
             save()
 
 

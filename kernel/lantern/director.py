@@ -17,6 +17,7 @@ from cognition.expedition import after_rejection, continuing, travel_choices, tr
 from cognition.openai_compatible import OpenAICompatibleChat, ProviderRequestError, _with_deadline
 from cognition.outing import Site
 from kernel.lantern.coordination import INTENTIONS
+from kernel.lantern.discourse import ACTS, PLANS, read_plan, recipients
 from kernel.lantern.game import CAST, EAST, FOE, INN, SITES, beat_key, identity, path
 from kernel.lantern.intent import (
     offer_follow_up,
@@ -73,6 +74,21 @@ def propose(
         and any(a.startswith(("GO ", "MOVE ")) for a in choices)
     )
     can_speak = "say" in choices or moving_voice
+    semantic = context.get("conversation_mode") is True and bool(can_speak)
+    plans = PLANS if context.get("pending_intent") else ("new",)
+    if semantic:
+        guide += (
+            " Decide whether you have something to convey. For speech choose speech_act from "
+            + ", ".join(ACTS)
+            + ", subject (a short topic), intended (one visible listener "
+            "or empty for the group), then text. Match any opening address and personal_to. "
+            "Reply only to the current question from asked_by. If silent leave those fields empty. "
+            "Set intent_choice to new unless revisiting pending_intent. You can resume its purpose "
+            "for that listener in fresh words (copy the subject), defer or withdraw it. "
+            "An unsaid thought "
+            "is private. Separate what you saw someone do from what you heard or guessed. "
+            "If you cannot tell who did something, leave credit open."
+        )
     volumes = context.get("voice_options", []) if can_speak else []
     personal = context.get("personal_listeners", []) if can_speak else []
     social = can_speak and context.get("conversation")
@@ -365,6 +381,12 @@ def propose(
             " something or stay quiet. Keep secrets private. Never assume anyone"
             " else's feelings or past. Skip status echoes."
         )
+    if semantic and context.get("step_only_voice"):
+        guide += (
+            " Others are talking. With speak_during_step true, leave text empty. "
+            "You may choose a speech_act, subject and intended listener to consider "
+            "after stepping, or leave them empty just to listen. No words are queued."
+        )
     prompt = json.dumps(
         {"scene": scene, "actions": choices}, ensure_ascii=False, separators=(",", ":")
     )
@@ -388,6 +410,18 @@ def propose(
     }
 
     schema = request["response_format"]["json_schema"]["schema"]
+    if semantic:
+        props = schema["properties"]
+        for key, options in (
+            ("intent_choice", plans),
+            ("speech_act", ("", *ACTS)),
+            ("subject", ()),
+            ("intended", ("", *recipients(context, role))),
+        ):
+            props[key] = {"type": "string", **({"enum": list(options)} if options else {})}
+            schema["required"].append(key)
+        props["text"] = props.pop("text")
+        schema["required"] = list(props)
     if len(volumes) > 1:
         schema["properties"]["voice"] = {"type": "string", "enum": volumes}
         schema["required"].append("voice")
@@ -466,6 +500,8 @@ def propose(
         # Private draft only. A matching speech receipt must still precede retention.
         context["selected_next"] = route_keys.get(result["follow_up"], result["follow_up"])
     words = result.get("text", "")
+    if semantic and not words:
+        read_plan(context, role, result, False)
     # A bare volume selector isn't a character line. Keep an otherwise
     # legal step, without turning invalid output into a listening request.
     if (
@@ -495,6 +531,11 @@ def propose(
             and not context.get("after_listening")
             and result.get("text") == ""
         ):
+            if semantic and result.get("speech_act"):
+                if not read_plan(context, role, result, True):
+                    context["invalid_speech_plan"] = True
+                    return choice, ""
+                context["plan_only"] = True
             context["listen_after_step"] = True
             return choice, ""
         if (
@@ -505,6 +546,15 @@ def propose(
             and fiction(words) == words
             and not re.search(r"\bSTAND_DOWN\b", words, re.IGNORECASE)
         ):
+            if semantic and not read_plan(context, role, result, True):
+                context["invalid_speech_plan"] = True
+                return choice, ""
+            if semantic and context.get("step_only_voice"):
+                # There was no free conversation. Preserve the chosen purpose
+                # for reconsideration without storing or broadcasting the text.
+                context["plan_only"] = True
+                context["listen_after_step"] = True
+                return choice, ""
             context["step_line"] = words.strip()
             if independent and result.get("also_if_blocked") is True:
                 context["also_if_blocked"] = True
@@ -523,6 +573,8 @@ def propose(
         if announcement:
             return choice, ""
         raise ValueError("invalid spoken line")
+    if semantic and choice == "say" and not read_plan(context, role, result, True):
+        raise ValueError("invalid speech purpose")
     return choice, words.strip()
 
 
@@ -576,7 +628,9 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-49"
+        prompt="lantern-77"
+        if context.get("conversation_mode")
+        else "lantern-49"
         if "likely_clear_at" in context
         else "lantern-45"
         if context.get("dual_action") or context.get("private_thought")

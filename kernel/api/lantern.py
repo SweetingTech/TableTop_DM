@@ -524,7 +524,16 @@ class Host:
                         raise HostError(
                             "Choose a model for the DM and a model or agent for each player."
                         )
-                    s.update(escort_started=True, oil={"elapsed": 0}, timing={})
+                    # Pin only at the start boundary. A resume must never reinterpret
+                    # a checkpoint after an environment change.
+                    s.update(
+                        escort_started=True,
+                        oil={"elapsed": 0},
+                        timing={},
+                        activity_runtime="activities"
+                        if os.getenv("TTDM_LANTERN_RUNTIME") == "activities"
+                        else "step76",
+                    )
                     write_private(self.file, s)
                 elif action == "rally" and s.get("phase") == "Explore":
                     s.update(phase="Outward", status="Meet on the East Causeway.")
