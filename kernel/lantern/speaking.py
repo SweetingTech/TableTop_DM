@@ -9,10 +9,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from threading import Condition, Event, Lock
 
-
-def duration(words: str) -> float:
-    """Bound the reading interval. Keep the live map's word reveal on the same scale."""
-    return min(4.0, max(1.2, len(words.split()) * 0.22))
+from domains.tabletop.spatial.acoustics import duration as duration
 
 
 @dataclass

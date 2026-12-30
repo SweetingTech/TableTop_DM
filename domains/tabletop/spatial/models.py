@@ -24,6 +24,7 @@ class SpatialZone(BaseModel):
     name: str
     ambient_light: float = Field(default=1.0, ge=0, le=1)
     ambient_noise: float = Field(default=0.0, ge=0, le=1)
+    live_voices: bool = Field(default=False, strict=True, exclude_if=lambda v: not v)
 
 
 class SpatialPortal(BaseModel):

@@ -1,5 +1,9 @@
 # Changelog
 
+- Fair activity turns now let independent pairs speak at once, including
+  near moving bystanders. New Last Lantern rooms account for overlapping
+  voices, speech volume and local noise when recording who heard each line.
+
 - In activity escorts a player who explicitly allows nearby passersby
   to hear can keep speaking to the same listener as the crowd changes.
   A new danger, missing listener or invalid handoff still interrupts them.

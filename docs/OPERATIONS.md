@@ -2,6 +2,13 @@
 
 ## Last Lantern host
 
+Fresh tables enable overlapping voice noise when the district is created.
+Older zones keep their saved settings. The host needs no new service or
+migration. Each speaking body in an enabled location contributes one
+replaceable record to the private branch projection. Restart does not
+extend a voice's end time. The activity scheduler controls which players
+can speak together separately from the room's acoustics.
+
 The optional activity scheduler runs inside the host. Launch the Python
 server with `$env:TTDM_LANTERN_RUNTIME = 'activities'` in PowerShell
 or `export TTDM_LANTERN_RUNTIME=activities` in a POSIX shell. In a container,

@@ -201,7 +201,7 @@ def seed(api: Table, s: Data) -> None:
     definition = dict(
         campaign_id=identity(s, "campaign"),
         title=TITLE,
-        locations=[dict(zone_id=zone, name="Last Lantern District")],
+        locations=[dict(zone_id=zone, name="Last Lantern District", live_voices=True)],
         residents=[
             dict(**at(mira, 0, -1), name="Mira", gold=20),
             dict(**at(foe, 6, -1), name=FOE, max_hp=6),

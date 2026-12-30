@@ -15,6 +15,7 @@ from kernel.contracts import CommandResult
 PRIVATE_PROJECTIONS = frozenset(
     {
         "tabletop.quest_contracts",
+        "tabletop.spatial.voices",
         "tabletop.checks",
         "tabletop.harbor_shipment",
         "tabletop.convoys",

@@ -3,6 +3,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 
 from pydantic import BaseModel, ValidationError
@@ -13,6 +14,7 @@ from kernel.contracts import (
     CommandProposal,
     CommandResult,
     EventEnvelopeV2,
+    StateDelta,
 )
 from kernel.errors import (
     ActionRejectedAtRevision,
@@ -44,6 +46,9 @@ class CommandDefinition:
     emission_builder: EmissionBuilder | None = None
     uses_randomness: bool = False
     requires_durable_scope: bool = False
+    timed_effect: (
+        Callable[[CommandProposal, BranchState, CommandResult, datetime], StateDelta | None] | None
+    ) = None
 
 
 @dataclass(frozen=True)
@@ -76,6 +81,7 @@ def resolve_command(
     state: BranchState,
     *,
     run_seed: int | None,
+    accepted_at: datetime | None = None,
 ) -> CommandResult:
     if proposal.decision_authorship == "CHARACTER_POLICY" and proposal.embodied_entity_id:
         from population.routines import uses_offscreen_routine
@@ -98,6 +104,12 @@ def resolve_command(
         if proposal.decision_authorship == "CHARACTER_POLICY":
             raise ActionRejectedAtRevision(state.version) from None
         raise
+    if result.accepted and definition.timed_effect:
+        # Capture trusted time inside the locked command. Replays apply the
+        # recorded delta, never a client timestamp or a fresh clock reading.
+        effect = definition.timed_effect(mechanics, state, result, accepted_at or datetime.now(UTC))
+        if effect:
+            result = result.model_copy(update={"deltas": (*result.deltas, effect)})
     if proof is None:
         return result
     return result.model_copy(

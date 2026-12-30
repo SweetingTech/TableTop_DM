@@ -16,6 +16,7 @@ from kernel.perception_contracts import (
 )
 from kernel.state import BranchState, stable_hash
 
+from .acoustics import VOICES, overlapping
 from .models import SpatialOccluder, SpatialPortal, SpatialPosition, SpatialZone
 
 
@@ -103,6 +104,18 @@ class GridSpatialPerceptionResolver:
         portals = self._portals(anchor_state)
         occluders = self._occluders(anchor_state)
         sensor_profiles = anchor_state.projections.get("tabletop.sensory_profiles", {})
+        voices = []
+        version = self.VERSION
+        if (
+            proposal.command_type == "tabletop.dialogue.speak"
+            and zones.get(str(origin.zone_id), zones["world"]).live_voices
+        ):
+            version = "grid-spatial-perception-1.8.0"
+            source = after.projections.get(VOICES, {}).get(str(origin.entity_id))
+            if source and source != before.projections.get(VOICES, {}).get(str(origin.entity_id)):
+                voices = overlapping(
+                    before, proposal.run_id, source["start"], excluding=origin.entity_id
+                )
         context_hash = stable_hash(
             {
                 "before_hash": before.state_hash,
@@ -116,7 +129,7 @@ class GridSpatialPerceptionResolver:
                 "portals": [item.model_dump(mode="json") for item in portals],
                 "occluders": [item.model_dump(mode="json") for item in occluders],
                 "sensor_profiles": sensor_profiles,
-                "resolver_version": self.VERSION,
+                "resolver_version": version,
             }
         )
         grants: list[PerceptionGrant] = []
@@ -148,8 +161,11 @@ class GridSpatialPerceptionResolver:
             confidences: list[float] = []
             reasons: list[str] = list(emission.reason_codes)
             if SensoryModality.SOUND in emission.modalities and not profile.get("deafened"):
+                masking = 0.0
+                if voices and observer.entity_id != origin.entity_id:
+                    masking = self._voice_noise(voices, observer, zones, portals, occluders)
                 confidence, sound_reasons = self._sound_confidence(
-                    origin, observer, emission, zones, portals, occluders
+                    origin, observer, emission, zones, portals, occluders, masking
                 )
                 if (
                     confidence > 0
@@ -158,6 +174,7 @@ class GridSpatialPerceptionResolver:
                     and origin.zone_id == observer.zone_id
                     and origin.z == observer.z
                     and not zones.get(str(observer.zone_id), zones["world"]).ambient_noise
+                    and not masking
                 ):
                     # A quiet whisper reaches at most one adjacent tile. Preserve
                     # intelligibility there, before applying the listener's acuity.
@@ -302,7 +319,7 @@ class GridSpatialPerceptionResolver:
                     hidden_payload_fields=emission.hidden_payload_fields,
                     payload_overrides=overrides,
                     reason_codes=tuple(sorted(set(reasons))),
-                    resolver_version=self.VERSION,
+                    resolver_version=version,
                     spatial_context_hash=context_hash,
                 )
             )
@@ -376,6 +393,63 @@ class GridSpatialPerceptionResolver:
             return None
         return positions.get(emission.anchor.entity_id)
 
+    def sound_conditions(
+        self, state: BranchState, observer_id: uuid.UUID, run_id: uuid.UUID, at: float
+    ) -> dict[str, float | bool]:
+        """Local range hints. Never return sources, words or delivery information."""
+        observer = self._positions(state).get(observer_id)
+        body = state.projections.get("tabletop.entities", {}).get(str(observer_id), {})
+        profile = state.projections.get("tabletop.sensory_profiles", {}).get(str(observer_id), {})
+        if (
+            not observer
+            or body.get("asleep")
+            or unaware(body)
+            or profile.get("deafened")
+            or not self._adjusted_confidence(1, profile, "hearing_acuity")
+        ):
+            return {}
+        zones = self._zones(state)
+        room = zones.get(str(observer.zone_id), zones["world"])
+        hints: dict[str, float | bool] = {}
+        if room.ambient_noise:
+            hints["ambient_noise"] = room.ambient_noise
+        if room.live_voices and (voices := overlapping(state, run_id, at, excluding=observer_id)):
+            if self._voice_noise(
+                voices, observer, zones, self._portals(state), self._occluders(state)
+            ):
+                hints["overlapping_voices"] = True
+        return hints
+
+    def _voice_noise(
+        self,
+        voices: list[tuple[SpatialPosition, str]],
+        observer: SpatialPosition,
+        zones: dict[str, SpatialZone],
+        portals: tuple[SpatialPortal, ...],
+        occluders: tuple[SpatialOccluder, ...],
+    ) -> float:
+        """Mix only sound that actually propagates to this listener."""
+        from domains.tabletop.dialogue import unobstructed_range
+
+        noise = 0.0
+        for position, volume in voices:
+            signal, _ = self._sound_confidence(
+                position,
+                observer,
+                EventEmission(
+                    anchor={"entity_id": position.entity_id},
+                    modalities=(SensoryModality.SOUND,),
+                    max_range=unobstructed_range(volume),
+                ),
+                zones,
+                portals,
+                occluders,
+            )
+            # Game tuning, not a decibel simulation. A nearby pair should
+            # usually remain intelligible over another ordinary conversation.
+            noise += signal * {"WHISPER": 0.05, "NORMAL": 0.18, "LOUD": 0.32, "SHOUT": 0.5}[volume]
+        return min(0.7, noise)
+
     def _sound_confidence(
         self,
         origin: SpatialPosition,
@@ -384,6 +458,7 @@ class GridSpatialPerceptionResolver:
         zones: dict[str, SpatialZone],
         portals: tuple[SpatialPortal, ...],
         occluders: tuple[SpatialOccluder, ...],
+        masking: float = 0.0,
     ) -> tuple[float, tuple[str, ...]]:
         origin_zone, observer_zone = str(origin.zone_id), str(observer.zone_id)
         transmission = 1.0
@@ -409,6 +484,9 @@ class GridSpatialPerceptionResolver:
                     attenuation *= item.sound_attenuation
         effective_range = emission.max_range * emission.intensity * transmission * attenuation
         effective_range *= max(0.05, 1.0 - noise)
+        if masking:
+            effective_range *= 1 - masking
+            reasons.append("sound.overlap")
         if effective_range <= 0 or distance > effective_range:
             return 0.0, ()
         return max(0.05, 1.0 - distance / max(effective_range, 1.0)), tuple(reasons)

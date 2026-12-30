@@ -27,14 +27,25 @@ speaker did. Hearing requires an event-time perception grant and neither
 receipt proves comprehension or agreement. Controller changes and shutdown
 retire unfinished work. No draft is replayed after restart.
 
-The speaking token is local to the activity host. Its conservative
-audience estimate controls scheduling only. A token grants no hearing,
+The speaking token is local to the activity host. The selected
+participants control scheduling only. A token grants no hearing,
 world authority or permission to bypass an updated scene. The host
 checks player speech, queued step remarks and escort NPC cues against
 the current turn. A token loss is recorded separately from an invalid
 command. Choosing a newer remark from the same person leaves their
 earlier question pending. Only the selected occurrence is settled by a
 confirmed answer. An explicit pass remains available.
+
+In zones with `live_voices`, the kernel captures a trusted UTC instant
+inside speech resolution. Each body has one latest acoustic record,
+with source position, branch, run, volume and a 1.2–4 second interval.
+Replay applies the committed delta. No clock is consulted for replay.
+The public receipt omits this projection. The earlier line retains its
+original grants. A later simultaneous line encounters any sound still
+propagating to each listener, including attenuation by portals and
+obstacles. Masking reduces sound range by at most 70 percent on top of
+the zone's ambient noise. Confidence below 0.75 grants no words, speaker
+identity or testimony. Masking never writes a new grant for an old line.
 
 With fair turns enabled, a step toward the same visible traveller can
 survive a known companion vacating a tile or closing in alongside.

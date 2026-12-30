@@ -27,7 +27,7 @@ def voices(view: Data) -> list[str]:
 
 
 def reach(view: Data, *, at: Data | None = None) -> dict[str, str]:
-    """Quiet, level ground and typical acuity. DIRECT starts at confidence .75."""
+    """Estimate steady noise on level ground. Transient voices can still mask a word."""
     origin = at or travel_context(view)["position"]
     people = [
         row
@@ -49,8 +49,10 @@ def reach(view: Data, *, at: Data | None = None) -> dict[str, str]:
             continue
         pos = row["position"]
         distance = math.hypot(pos["x"] - origin["x"], pos["y"] - origin["y"])
+        scale = max(0.05, 1 - view.get("ambient_noise", 0.0))
         result[row["name"]] = next(
-            (v for v in VOICES if distance <= unobstructed_range(v.upper()) / 4), "uncertain"
+            (v for v in VOICES if distance <= unobstructed_range(v.upper()) * scale / 4),
+            "uncertain",
         )
     return result
 
@@ -96,6 +98,13 @@ def step_forecast(view: Data, ctx: Data, options: list[str]) -> None:
 def add_hearing(view: Data, seat: Data, ctx: Data) -> None:
     estimates = reach(view)
     ctx["likely_clear_at"] = estimates
+    if view.get("ambient_noise") or view.get("overlapping_voices"):
+        ctx["background_noise"] = (
+            "Voices overlap here. A louder voice may carry farther, including to bystanders."
+            if view.get("overlapping_voices")
+            else "Range estimates account for local noise."
+        )
+        ctx["voice_options"] = voices(view)
     companions = {n: v for n, v in estimates.items() if n in CAST}
     if "normal" not in companions.values():
         ctx["group_call"] = (

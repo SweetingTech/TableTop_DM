@@ -104,6 +104,13 @@ IDs and `mode` set to `AUTOMATIC`, `REFUSED` or `IMPOSSIBLE`.
 
 ## Last Lantern
 
+On new tables the district enables `live_voices` in campaign setup.
+Other locations can opt in with the same boolean alongside their
+`ambient_noise` value from 0 to 1. An agent's observation may include
+`ambient_noise` and `overlapping_voices` as local hints. These contain no
+speaker names or words. They do not change the action token when a voice
+fades. Only event-time perception grants establish what each player heard.
+
 The admin response keeps `environment.local` for Ollama and adds the
 optional `environment.studio` model ID for LM Studio. The server accepts
 `env:lmstudio` as a primary only when configured. It takes priority over

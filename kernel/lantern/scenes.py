@@ -14,7 +14,14 @@ from kernel.lantern.shipment import key
 from kernel.lantern.transport import Data
 
 
-def resources(name: str, view: Data, action: str, voice: str = "normal") -> set[str]:
+def resources(
+    name: str,
+    view: Data,
+    action: str,
+    voice: str = "normal",
+    *,
+    participants: set[str] | None = None,
+) -> set[str]:
     """Use the private view to identify the interaction, never a party-wide turn."""
     ctx = travel_context(view)
     pos = ctx["position"]
@@ -32,9 +39,11 @@ def resources(name: str, view: Data, action: str, voice: str = "normal") -> set[
         )
         for x, y in ((pos["x"], pos["y"]), (pos["x"] + dx, pos["y"] + dy)):
             locks.add(f"tile:{pos.get('area')}:{x}:{y}:{pos.get('z', 0)}")
+    elif action == "say" and participants is not None:
+        # Only participants contend. Physical hearing is resolved by the kernel.
+        locks.update("actor:" + who for who in participants)
     elif action == "say":
-        # Every voice is a broadcast. Nobody has invented a private
-        # addressee from the text. Serialize intersecting conversations.
+        # Legacy hosts without an explicit conversation plan.
         radius = unobstructed_range(voice.upper())
         for row in ctx["nearby"]:
             gap = sum((row["position"].get(k, 0) - pos.get(k, 0)) ** 2 for k in ("x", "y", "z"))

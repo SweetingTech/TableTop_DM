@@ -2,6 +2,12 @@
 
 ## Reproduce the activity comparison
 
+Run `uv run pytest tests/unit/kernel/test_lantern_parallel.py tests/unit/tabletop/test_live_acoustics.py`.
+The submission test uses a barrier inside dispatch. Both disjoint pairs
+must enter it while another actor has a movement reservation. Check the
+shared-listener case too. Use the [six-seat report](verification/last-lantern/parallel-82.md)
+to distinguish simultaneous bids, committed lines and clear hearing.
+
 Run `uv run pytest tests/unit/kernel/test_lantern_speech_continuity.py tests/unit/kernel/test_lantern_conversation_check.py`
 to test public speech across a step, preflight and a changed turn. Check
 the [live comparison](verification/last-lantern/continuity-81.md) separately.

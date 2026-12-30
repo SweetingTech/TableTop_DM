@@ -181,6 +181,8 @@ def speech_emission(
 
 
 def command_definitions() -> tuple[CommandDefinition, ...]:
+    from domains.tabletop.spatial.acoustics import voice_effect
+
     branches = frozenset({BranchKind.CANONICAL, BranchKind.TRIAL})
     return (
         CommandDefinition(
@@ -200,5 +202,6 @@ def command_definitions() -> tuple[CommandDefinition, ...]:
             result_model=SpeechResult,
             requires_controlled_entity=True,
             emission_builder=speech_emission,
+            timed_effect=voice_effect,
         ),
     )

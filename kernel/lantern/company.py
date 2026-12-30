@@ -50,7 +50,7 @@ from kernel.lantern.director import (
     validate,
 )
 from kernel.lantern.discourse import Conversation, bump, reply_options
-from kernel.lantern.exchanges import independent_exchange
+from kernel.lantern.exchanges import independent_exchange, social_target
 from kernel.lantern.game import CAST, FOE, beat_key, identity
 from kernel.lantern.hearing import (
     add_hearing,
@@ -195,7 +195,12 @@ def merge_role(s: Data, local: Data, name: str) -> None:
 
 
 def listeners(
-    view: Data, *, travelling: bool = False, voice: str = "normal", local_line: str = ""
+    view: Data,
+    *,
+    travelling: bool = False,
+    voice: str = "normal",
+    local_line: str = "",
+    exchange: tuple[str, str] | None = None,
 ) -> dict[str, tuple]:
     """Preserve presence, identity, status and audibility, not every footstep."""
     origin = travel_context(view)["position"]
@@ -238,6 +243,13 @@ def listeners(
             pos
             and (
                 row.get("name") in CAST
+                or (
+                    exchange is not None
+                    and row.get("name")
+                    and row["name"] != exchange[0]
+                    and row["name"].casefold() not in exchange[1].casefold()
+                    and row["reference"] in view.get("speech_references", {})
+                )
                 or (
                     traveller
                     and row.get("name") == job.get("traveller")
@@ -340,7 +352,7 @@ def speech_change(
         or a["health"] != b["health"]
     ):
         return "speaker"
-    partner = addressee(old, words) or reply_to
+    partner = addressee(old, words) or intended or reply_to
     open_line = personal and company_ok and not reply_to
     if not same_conversation(old, now):
         paired = (
@@ -355,8 +367,10 @@ def speech_change(
         ):
             return "conversation"
     scoped = after_step or personal or (company_ok and not reply_to)
-    audience = listeners(old, travelling=scoped, voice=voice)
-    latest = listeners(now, travelling=scoped, voice=voice)
+    # For an identified bystander compare earshot, not every footstep.
+    exchange = (intended, words) if intended and words else None
+    audience = listeners(old, travelling=scoped, voice=voice, exchange=exchange)
+    latest = listeners(now, travelling=scoped, voice=voice, exchange=exchange)
     if audience != latest and not (
         personal and not open_line and lost_bystanders(old, now, audience, latest, voice)
     ):
@@ -632,7 +646,9 @@ def _review_choice(
         and personal_line(old, words, voice, personal_to)
         and personal_line(now, words, voice, personal_to)
     ):
-        reason = speech_change(old, now, words=words, voice=voice, personal=True, reply_to=reply_to)
+        reason = speech_change(
+            old, now, words=words, voice=voice, personal=True, reply_to=reply_to, intended=intended
+        )
         return (None, reason) if reason else (choice, "personal")
     job = old["scene"].get("escort") or {}
     if (
@@ -897,6 +913,26 @@ def count_attempt(oil: Data, action: str) -> str:
     return kind
 
 
+def interaction_keys(s: Data, name: str, view: Data, action: str, voice: str) -> set[str]:
+    """Bind one proposal to its exchange at every preflight and retry."""
+    if action != "say" or not s.get("_parallel_speech"):
+        return resources(name, view, action, voice)
+    purpose = s.get("_speech_purpose")
+    if purpose is None:
+        return resources(name, view, action, voice)
+    if purpose.target:
+        participants = {purpose.target}
+    else:
+        # An open party call involves the nearby companions, never passersby.
+        levels = ("normal", "loud", "shout")
+        participants = {
+            who
+            for who, level in reach(view).items()
+            if who in CAST and level in levels[: levels.index(voice) + 1]
+        }
+    return resources(name, view, action, voice, participants=participants)
+
+
 def dispatch(
     s: Data,
     api: Table,
@@ -912,9 +948,9 @@ def dispatch(
     oil = s["oil"]
     kind = count_attempt(oil, action)
     voice = s.get("_voice", "normal")
-    reserved = resources(name, prior, action, voice)
+    reserved = interaction_keys(s, name, prior, action, voice)
     if refreshed is not None:
-        reserved.update(resources(name, refreshed, action, voice))
+        reserved.update(interaction_keys(s, name, refreshed, action, voice))
     for attempt in range(2):
         if stop.is_set():
             return False
@@ -957,7 +993,7 @@ def dispatch(
                 oil["speech_audience_listener"] = 1
                 record_stale(oil, kind, "audience")
                 return False
-            if not resources(name, fresh, confirmed, voice).issubset(reserved):
+            if not interaction_keys(s, name, fresh, confirmed, voice).issubset(reserved):
                 if action == "say":
                     oil["speech_audience_reservation"] = 1
                 record_stale(oil, kind, "audience")
@@ -1030,9 +1066,11 @@ def submit_choice(
 ) -> bool:
     """Discard known stale choices without blocking their audience or dirtying its turn."""
     voice = s.get("_voice", "normal")
-    keys = resources(name, view, action, voice)
     if isinstance(interactions, WalkingTable) and isinstance(interactions.turns, FairSpeakingTurns):
         s["_walking_checks"] = True
+        if action == "say":
+            s["_parallel_speech"] = True
+    keys = interaction_keys(s, name, view, action, voice)
     refreshed = None
     paused = False
     if s.get("phase") == "Escort" and action == "say" and isinstance(interactions, WalkingTable):
@@ -1053,7 +1091,7 @@ def submit_choice(
             dict(
                 danger=travel_context(view)["danger"],
                 job=view["scene"].get("escort") or {},
-                asked_by=s.get("_reply_to"),
+                asked_by=getattr(s.get("_speech_purpose"), "target", "") or s.get("_reply_to"),
             ),
         )
         if delay > 0:
@@ -1065,9 +1103,7 @@ def submit_choice(
                 return False
             paused = True
     if s.get("phase") == "Escort" and (paused or interactions.changed_since(keys, since)):
-        # A normal-voice draft can reserve every listener. Do the private
-        # read first, in parallel with other seats. Never enqueue a known
-        # refusal. Only a successful act through the peer can commit.
+        # Recheck a changed participant before reserving the exchange.
         start = time.monotonic()
         refreshed = observe(s, api, name)
         measure(s, "preflight", time.monotonic() - start)
@@ -1098,12 +1134,11 @@ def submit_choice(
             if decided_at is not None:
                 measure(s, "dispatch", time.monotonic() - decided_at)
             return False
-        keys.update(resources(name, refreshed, confirmed, voice))
+        keys.update(interaction_keys(s, name, refreshed, confirmed, voice))
     with ExitStack() as reservations:
         turn = None
         if action == "say" and isinstance(interactions, WalkingTable) and interactions.turns:
-            # This includes any new listeners found by the preflight. The final
-            # kernel check must still fit this set even on a projection retry.
+            # A retry cannot acquire a different partner behind the token holder.
             turns = interactions.turns
             if isinstance(turns, FairSpeakingTurns):
                 start = time.monotonic()
@@ -1135,6 +1170,10 @@ def submit_choice(
             accepted = dispatch(s, api, name, view, action, words, not changed, stop)
         if turn and accepted:
             turn.spoken = words
+            if s.get("_parallel_speech") and s.get("_speech_purpose"):
+                s["_exchange"] = {k[6:] for k in keys if k.startswith("actor:")}
+                if s["_speech_purpose"].target:
+                    s["oil"]["directed_turns"] = 1
         return accepted
 
 
@@ -1395,8 +1434,10 @@ def resolve_cue(
     return True
 
 
-def cue_audience(scene: Scene, name: str) -> set[str]:
+def cue_audience(scene: Scene, name: str, asker: str | None = None) -> set[str]:
     """Scheduling scope only. The kernel decides who actually hears each line."""
+    if asker:
+        return {"actor:" + name, "actor:" + asker}
     p = scene.players[name].position
     radius = unobstructed_range("NORMAL")
     return {
@@ -1475,11 +1516,12 @@ class CueWorker:
         cue = escort_cue(s, scene)
         beat, ctx = cue if cue else ("", {})
         answering = "question_for_you" in ctx
+        asker = oil["escort_questions"][0]["asker"] if answering else None
         if self.pending is None:
             if ctx and not stop.is_set() and elapsed >= oil.get("cue_due", 0):
                 if self.turns:
                     self.observed = self.turns.clock() if observed is None else observed
-                    if self.turns.remaining(cue_audience(scene, ctx["name"]), self.observed):
+                    if self.turns.remaining(cue_audience(scene, ctx["name"], asker), self.observed):
                         return False
                 self.context = dict(beat=beat, heard=ctx.get("heard"))
                 options = ["say", "PASS"] if answering else ["say"]
@@ -1523,7 +1565,7 @@ class CueWorker:
             turn = None
             if self.turns:
                 turn = reservations.enter_context(
-                    self.turns.claim(cue_audience(scene, ctx["name"]), self.observed)
+                    self.turns.claim(cue_audience(scene, ctx["name"], asker), self.observed)
                 )
                 if turn is None:
                     oil["dm_yielded"] = oil.get("dm_yielded", 0) + 1
@@ -2028,6 +2070,7 @@ class WalkingTable(Interactions):
             after_step=True,
             words=chosen[1] if chosen and chosen[0] == "say" else "",
             voice=completed.voice if completed else "normal",
+            intended=(draft.prompt or {}).get("intended") if completed else None,
         )
         if not draft.moved or b["position"] != draft.expected:
             changed = "step"
@@ -2062,7 +2105,12 @@ class WalkingTable(Interactions):
             return None
         if not completed and changed in (None, "audience"):
             changed = speech_change(
-                old, view, after_step=True, words=result.choice[1], voice=result.voice
+                old,
+                view,
+                after_step=True,
+                words=result.choice[1],
+                voice=result.voice,
+                intended=(draft.prompt or {}).get("intended"),
             )
         if changed:
             oil["walking_stale_" + changed] = 1
@@ -2397,7 +2445,22 @@ def company_turn(
         if not remark and road and road.turns:
             # While a voice is live, keep physical choices available. There
             # is no discussion queue and no speculative claim on the next turn.
-            pause = road.turns.remaining(resources(name, view, "say"), s["_speech_observed"])
+            # A pending reply to the only available partner may have to
+            # wait. Never suppress a choice to speak with a different person.
+            floor_keys = (
+                {"actor:" + name}
+                if isinstance(road.turns, FairSpeakingTurns)
+                else resources(name, view, "say")
+            )
+            if ctx.get("question_for_you") and (asker := ctx.get("asked_by")):
+                available = {
+                    who
+                    for who, level in ctx.get("likely_clear_at", {}).items()
+                    if level != "uncertain"
+                }
+                if available == {asker}:
+                    floor_keys.add("actor:" + asker)
+            pause = road.turns.remaining(floor_keys, s["_speech_observed"])
             if pause and ("say" in opts or closing):
                 oil["speaker_busy"] = 1
                 if voice_only:
@@ -2586,11 +2649,7 @@ def company_turn(
                 ):
                     ctx["older_memories"] = ledger.memories(name, query, since=welcome[0])
             if road and isinstance(road.turns, FairSpeakingTurns) and "say" in opts:
-                voice.enter_context(
-                    road.turns.considering(
-                        name, resources(name, view, "say"), s["_speech_observed"]
-                    )
-                )
+                voice.enter_context(road.turns.considering(name, floor_keys, s["_speech_observed"]))
             intent = decide(private_state(s), name, view, ctx, opts, default, models)
             receive(s, name, intent)
             if ctx.get("discussion") and intent.failures:
@@ -2980,7 +3039,7 @@ def company_turn(
                     for who, distance, _ in listeners(view, voice=s["_voice"]).values()
                     if who and distance == "in earshot"
                 )
-            interactions.spoke(audience)
+            interactions.spoke(s.get("_exchange", audience))
             # Speaking to a third person cannot settle the original question.
             if not unrelated:
                 remember_reply(seat, ctx, words)
@@ -3214,9 +3273,19 @@ def schedule(
                 elapsed = time.monotonic() - start
                 stats["elapsed"] = elapsed
                 if events is not None:
+                    # Receiving words is separate from being interrupted by them.
+                    # Never add an observer to the frozen grant set.
+                    attention = dict(scene.witnesses)
+                    for line in scene.lines:
+                        if line["id"] in attention and (
+                            target := social_target(
+                                {"speaker": line["name"], "text": line["text"]}, {}
+                            )
+                        ):
+                            attention[line["id"]] = attention[line["id"]] & {target}
                     events.observe(
                         time.monotonic(),
-                        scene.witnesses,
+                        attention,
                         {row["id"]: row["name"] for row in scene.lines},
                         set(pending),
                     )

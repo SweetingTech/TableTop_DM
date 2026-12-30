@@ -44,11 +44,17 @@ Each character can keep a conversation in mind while moving, reconsider
 the wording with a fresh observation, or let the subject go. The setting
 stays with that escort. See [host setup](docs/OPERATIONS.md#last-lantern-host).
 
-New activity escorts give [competing speakers](docs/verification/last-lantern/fair-79.md)
-in earshot a short window to finish a thought. Recent missed opportunities
+In a new activity escort, two pairs can speak at once even when they
+share a table. Speakers addressing the same companion still
+[take turns](docs/verification/last-lantern/fair-79.md). Recent missed opportunities
 can help a slower responder. When the line ends, everyone has a fresh chance to
 respond. A companion can return to an earlier question, react to a new
 remark or stay quiet. Other groups can talk and move at the same time.
+
+On a fresh Last Lantern board, a nearby conversation can make a quieter
+voice harder to understand. Open **Expand map → Chat map** to see who
+actually heard each line clearly. A passerby can hear a remark without
+taking either person's turn. See the [parallel conversation test](docs/verification/last-lantern/parallel-82.md).
 
 On a new Last Lantern table, model players can use the interval between
 steps to speak or listen. Their chosen step can survive a companion

@@ -41,6 +41,7 @@ from domains.tabletop.portal import TabletopPortalService
 from domains.tabletop.rules import RULES_VERSION
 from domains.tabletop.shipment import ACT as SHIPMENT_ACT
 from domains.tabletop.shipment import menu as shipment_menu
+from domains.tabletop.spatial.perception import GridSpatialPerceptionResolver
 from identity.models import UserAccount
 from kernel.contracts import ActorKind
 from kernel.control import ControllerState, ControlScope
@@ -469,6 +470,11 @@ class AgentPlay:
                 {
                     "turn": turn,
                     **continuity,
+                    # Sound may fade during deliberation. This hint must never
+                    # invalidate an unrelated action or authorize delivery.
+                    **GridSpatialPerceptionResolver().sound_conditions(
+                        branch, scope.entity_id, scope.run_id, datetime.now(UTC).timestamp()
+                    ),
                     "speech_references": speech_references,
                     **speech_revision,
                     "scene": scene,
