@@ -28,7 +28,7 @@ export type Replay = {id:string; sites:Record<string, number[]>; total:number; o
 export type LedgerPage = {items:LedgerLine[]; more:boolean};
 export type LanternState = {
   enabled: boolean;
-  environment?: {router: boolean; dm: string; player: string; local: string};
+  environment?: {router: boolean; dm: string; player: string; local: string; studio?: string};
   audit?: Record<string,{model: string; runtime: "HOSTED_LLM" | "LOCAL_LLM"; fallback?: boolean}>;
   pause_at?: string;
   shipment_started?: boolean;

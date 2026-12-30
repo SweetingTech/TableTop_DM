@@ -31,6 +31,12 @@ model offline. See [Library uploads and lookup](docs/API_AND_WORKFLOWS.md#privat
 
 ## Watch six characters play
 
+Choose **Use six different models** in Last Lantern for a mixed OpenRouter
+party. Cinder uses Gemini 2.5 Flash-Lite, which also backs up Serev.
+For local recovery, [configure LM Studio or Ollama](docs/OPERATIONS.md#openrouter-defaults-and-artwork).
+The [model comparison](docs/verification/last-lantern/models-80.md) records
+the tested routes and their limits.
+
 To try the [activity scheduler and conversations](docs/verification/last-lantern/activities-77.md),
 set `TTDM_LANTERN_RUNTIME=activities` in the server process before
 starting a **new Princess Escort**. The default remains Step 76.

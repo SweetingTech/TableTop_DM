@@ -509,12 +509,12 @@ The closing causeway outing remains a separate host choice.
 **Use defaults** reads the host's [private settings](OPERATIONS.md#openrouter-defaults-and-artwork).
 With an OpenRouter key and valid model IDs in `.env`, the DM uses the DM model and
 all six players use the base model. You only need to configure the key once on each
-host. A role without a configured hosted default starts on the configured Ollama
-model, or Rules if neither is configured.
+host. A role without a configured hosted default starts on LM Studio when
+configured, then Ollama if configured, otherwise Rules.
 
 For six different players, click **Use six different models** before preparing the table.
 This keeps your DM and any independent players. Review the model IDs in each selector.
-You can enter a different OpenRouter model ID such as `openai/gpt-oss-20b` using
+You can enter a different OpenRouter model ID such as `google/gemini-2.5-flash-lite` using
 the same key. To use LM Studio or a separate account, [save and test a profile](GUI_PLAYTEST_GUIDE.md#choose-models-in-the-dashboard)
 in **AI providers**, then go back to Last Lantern and select that profile.
 
@@ -525,21 +525,25 @@ in **AI providers**, then go back to Last Lantern and select that profile.
 | Torren | Gnome cleric looking for a smith | `z-ai/glm-5.3-flash` |
 | Lark | Dwarf fighter and performer | `qwen/qwen3-30b-a3b-instruct-2507` |
 | Serev | Human wizard with a paladin's vow | `tencent/hy4.1-flash` |
-| Cinder | Tiefling rogue, survivor of a burned bridge | `openai/gpt-oss-20b` |
+| Cinder | Tiefling rogue, survivor of a burned bridge | `google/gemini-2.5-flash-lite` |
 | Vesper | Elf ranger mapping the harbor | `meta/muse-ember-1.1` (paid route) |
 
 The mixed preset applies when you select it. To update an existing table,
-pause it and use **Change models** to select the new primary for Serev.
+pause it and use **Change models** to select Gemini for Cinder and
+as Serev's secondary. The preset leaves prepared tables alone.
 Tencent HY4.1 Flash, DeepSeek V4 Flash and existing Nemotron 3.5 Lightning
 routes request no reasoning and a 960-token limit for these short decisions.
 The director keeps saved custom routes intact.
 
 **Secondary models** lets you pick a different hosted model for each hosted
-player and the DM. The mixed preset selects Qwen as backup and GLM for seats
-already using Qwen. Check the IDs before preparing. Both models can cost
+player and the DM. The mixed preset selects Gemini for Serev, GLM for
+seats already using Qwen, and Qwen for the other hosted seats. Check the
+IDs before preparing. Both models can cost
 credits. Choose **None** to go directly from the primary to the configured
-Ollama fallback. Choose Ollama as primary to stay local. Keep Ollama running
-with the model installed. Independent A2A players keep their own controllers.
+local fallback. Select LM Studio or Ollama as primary to stay local.
+Keep the selected server running with the model loaded. With both
+configured, LM Studio is the final route for hosted seats. Independent
+A2A players keep their own controllers.
 On a ready or paused table, use **Change models** and **Save models**.
 Saving leaves the game stopped. Changes never replace the characters.
 

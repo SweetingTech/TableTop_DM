@@ -172,6 +172,19 @@ another OpenRouter model with the same server key. **Rules for everyone** disabl
 model calls for that table. Changing defaults leaves prepared tables on their
 selected references. See the [mixed party guide](LAST_LANTERN.md#play-with-live-models).
 
+To use LM Studio as the final local route for Last Lantern, load the model,
+start its local server on port 1234 and copy the exact loaded ID from
+`lms ps` into `TTDM_LM_STUDIO_FALLBACK_MODEL` in the private `.env`.
+Restart the reference host or recreate the Compose app to apply it.
+If both local settings are present, hosted seats use LM Studio and
+explicit Ollama selections still use Ollama. Clearing the Studio setting
+restores automatic Ollama fallback. The app does not load or unload models.
+
+For LM Studio models whose ID includes `muse-glimmer`, Last Lantern
+uses `/v1/completions` to request the answer channel directly. The loaded
+model must support the Glimmer message format. Other IDs use
+`/v1/chat/completions`. Check the actual choices under **Company**.
+
 Outside Last Lantern, with a fallback model configured, an OpenRouter connection
 error, HTTP 401, 402, 403, 408, 429 or
 server error switches **subsequent** decisions on that profile to the host's Ollama

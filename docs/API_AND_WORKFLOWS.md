@@ -104,6 +104,12 @@ IDs and `mode` set to `AUTOMATIC`, `REFUSED` or `IMPOSSIBLE`.
 
 ## Last Lantern
 
+The admin response keeps `environment.local` for Ollama and adds the
+optional `environment.studio` model ID for LM Studio. The server accepts
+`env:lmstudio` as a primary only when configured. It takes priority over
+Ollama for automatic local fallback. An explicitly selected `env:ollama`
+seat stays on Ollama. A local route cannot be used as a hosted secondary.
+
 The existing escort control pins the host-selected scheduler when it
 starts a new outing. The activity option has no public request parameter.
 Open **Last Lantern**, prepare the six players and choose **Play the princess

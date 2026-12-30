@@ -2,6 +2,12 @@
 
 ## Reproduce the activity comparison
 
+For the [model routing comparison](verification/last-lantern/models-80.md),
+run `uv run pytest tests/unit/kernel/test_lantern_glimmer.py tests/unit/kernel/test_lantern_routing.py`
+and `npm --prefix frontend run test -- LanternRouting`. These tests use
+controlled responses. A hosted comparison requires separate operator
+credentials and a running local model to exercise live recovery.
+
 For version 1.2 run `uv run python -m experiments.activity_lab` and
 `uv run pytest tests/unit/test_activity_lab.py tests/unit/kernel/test_lantern_wakeups.py tests/unit/kernel/test_lantern_discourse.py`.
 The clock probes inject one grant 1.2 seconds after a receipt, varying

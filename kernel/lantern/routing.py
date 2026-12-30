@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import time
 from collections.abc import Callable
 
@@ -9,6 +10,14 @@ from cognition.openai_compatible import OpenAICompatibleChat, ProviderRequestErr
 from kernel.lantern.transport import Data, Pending
 
 LOCAL = "env:ollama"
+STUDIO = "env:lmstudio"
+
+
+def studio_model() -> str:
+    model = os.getenv("TTDM_LM_STUDIO_FALLBACK_MODEL", "").strip()
+    return model if len(model) <= 120 and model.isprintable() else ""
+
+
 # Only explicit route-level failures apply to other seats. Invalid output is
 # contextual. Never penalize another character for a difficult prompt.
 SHARED = {
@@ -61,7 +70,7 @@ def record(s: Data, who: str, ref: str, model: str, exc: Exception | None = None
         len(stats["recent"]) >= 4 and 2 * sum(stats["recent"]) >= len(stats["recent"])
     ):
         delay = max(delay, 120)
-    if ref == LOCAL or who in s.get("local_only", []):
+    if ref in {LOCAL, STUDIO} or who in s.get("local_only", []):
         delay = min(delay, 5 * min(streak, 6))
     now = time.time()
     stats.update(reason=reason, retry_at=now + delay, shared=shared, streak=streak)
@@ -80,8 +89,9 @@ def select(
     primary = s["models"][who]
     if primary in {"peer", "rules"}:
         raise Pending()
-    local = primary == LOCAL or who in s.get("local_only", [])
-    refs = [primary] if local else [primary, backup, LOCAL]
+    local = primary in {LOCAL, STUDIO} or who in s.get("local_only", [])
+    fallback = STUDIO if studio_model() else LOCAL
+    refs = [primary] if local else [primary, backup, fallback]
     now = time.time()
     health = s.get("model_health", {})
     until: list[float] = []
@@ -101,14 +111,14 @@ def select(
             continue
         client = resolve(ref)
         if client is not None and (
-            (ref == LOCAL and client.runtime_kind == "LOCAL_LLM")
+            (ref == fallback and client.runtime_kind == "LOCAL_LLM")
             or (ref == primary and (not local or client.runtime_kind == "LOCAL_LLM"))
             or (ref == backup and client.runtime_kind == "HOSTED_LLM")
         ):
             return ref, client
         label = (
             "Local fallback"
-            if ref == LOCAL
+            if ref in {LOCAL, STUDIO}
             else ref.removeprefix("openrouter:")
             if ref.startswith("openrouter:")
             else "Saved profile"

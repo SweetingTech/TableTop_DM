@@ -184,6 +184,7 @@ class OpenAICompatibleChat:
     runtime_kind: Literal["LOCAL_LLM", "HOSTED_LLM"] = "HOSTED_LLM"
     reasoning_effort: Literal["low", "none"] | None = None
     supports_unique_items: bool = True
+    glimmer_direct: bool = False
     on_unavailable: Callable[[], None] | None = field(default=None, repr=False, compare=False)
 
     def __post_init__(self):
@@ -199,6 +200,7 @@ class OpenAICompatibleChat:
             or len(self.model_version) > 120
             or self.token_parameter not in {"max_tokens", "max_completion_tokens"}
             or self.runtime_kind not in {"LOCAL_LLM", "HOSTED_LLM"}
+            or (self.glimmer_direct and self.runtime_kind != "LOCAL_LLM")
             or not 0 < self.timeout <= 30
             or not 32 <= self.max_tokens <= 1024
         ):
@@ -226,12 +228,39 @@ class OpenAICompatibleChat:
             payload["temperature"] = temperature
         return json.dumps(payload, ensure_ascii=False).encode()
 
+    @staticmethod
+    def _glimmer_payload(payload: bytes) -> bytes:
+        """Prefill the local Glimmer template's answer channel after schema selection."""
+        request = json.loads(payload)
+        messages = request.pop("messages")
+        if [m["role"] for m in messages] != ["system", "user"]:
+            raise ValueError("unexpected Glimmer message roles")
+        # The tokenizer reserves <|...|> boundaries. Never let a character
+        # card, model-produced quotation or scene inject another channel.
+        request["prompt"] = (
+            "".join(
+                "<|start|>"
+                + m["role"]
+                + "<|message|>"
+                + m["content"].replace("<|", "< |")
+                + "<|eot|>"
+                for m in messages
+            )
+            + "<|start|>assistant to=user<|message|>"
+        )
+        request["stop"] = ["<|eot|>", "<|eom|>", "<|start|>"]
+        return json.dumps(request, ensure_ascii=False).encode()
+
     def _chat(self, payload: bytes, timeout: float) -> tuple[str, ModelUsage | None]:
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = "Bearer " + self.api_key
+        endpoint = "/chat/completions"
+        if self.glimmer_direct:
+            payload = self._glimmer_payload(payload)
+            endpoint = "/completions"
         outgoing = Request(
-            self.base_url.rstrip("/") + "/chat/completions",
+            self.base_url.rstrip("/") + endpoint,
             data=payload,
             headers=headers,
             method="POST",
@@ -273,14 +302,20 @@ class OpenAICompatibleChat:
         finish = None
         try:
             choice = response_body["choices"][0]
-            message = choice["message"]
+            message = choice if self.glimmer_direct else choice["message"]
             if choice.get("finish_reason") in ("length", "content_filter"):
                 finish = choice["finish_reason"]
             if choice.get("finish_reason") not in {None, "stop"} or message.get("tool_calls"):
                 raise ValueError("incomplete or unsupported provider response")
-            content = message["content"]
+            content = message["text" if self.glimmer_direct else "content"]
             if not isinstance(content, str):
                 raise ValueError("provider message must be text")
+            if self.glimmer_direct and (
+                choice.get("finish_reason") != "stop"
+                or "<|" in content
+                or "<think" in content.lower()
+            ):
+                raise ValueError("invalid Glimmer answer")
         except (AttributeError, IndexError, KeyError, TypeError, ValueError):
             raise ProviderRequestError(
                 "provider_invalid_response",

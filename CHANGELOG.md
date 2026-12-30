@@ -1,5 +1,9 @@
 # Changelog
 
+- Last Lantern's mixed preset uses Gemini 2.5 Flash-Lite for Cinder and
+  Serev's backup. The optional LM Studio fallback supports direct Glimmer
+  answers and preserves explicit Ollama assignments.
+
 - New activity escorts give simultaneous speakers a bounded window and
   account for missed opportunities. Walking can continue while a speaker
   finishes. A voluntary listening choice carries no uncommitted words.

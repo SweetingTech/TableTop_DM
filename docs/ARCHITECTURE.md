@@ -495,6 +495,14 @@ requesting another decision for the same scene.
 
 ## Model routing
 
+Last Lantern resolves a fresh request against a primary, an optional hosted
+secondary and one configured local fallback. The LM Studio and Ollama
+environment references remain distinct. Local-only seats cannot escalate
+to a hosted route. The LM Studio Glimmer adapter uses the local completions
+endpoint with an answer prefix. It escapes reserved prompt boundaries,
+retains the response schema and rejects incomplete output. Existing
+proposal, hearing and command validation still govern the result.
+
 The provider store holds installation settings outside the campaign. The app replaces
 one private file atomically. The AI DM resolves its provider before planning and the
 character runner reads its dialogue and decision profiles together for each new decision.

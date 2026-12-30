@@ -13,6 +13,7 @@ const base: LanternState = {
 };
 const qwen = "openrouter:qwen/qwen3-30b-a3b-instruct-2507";
 const glm = "openrouter:z-ai/glm-5.3-flash";
+const gemini = "openrouter:google/gemini-2.5-flash-lite";
 
 describe("Last Lantern model routes", () => {
   beforeEach(() => {
@@ -47,7 +48,23 @@ describe("Last Lantern model routes", () => {
     expect(request[2]).toMatchObject({
       Cinder:"peer",Vesper:"env:ollama",Lark:qwen,Serev:"openrouter:tencent/hy4.1-flash"
     });
-    expect(request[6]).toEqual({DM:qwen,Lark:glm,Torren:qwen,Serev:qwen});
+    expect(request[6]).toEqual({DM:qwen,Lark:glm,Torren:qwen,Serev:gemini});
+  });
+
+  it("offers LM Studio first for recovery and keeps explicit Ollama and mixed routes distinct", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getLantern).mockResolvedValue({...base, environment:{...base.environment!,studio:"muse-glimmer"}});
+    render(<Lantern/>);
+    await user.click(await screen.findByText("Use six different models"));
+    expect(screen.getByLabelText("Cinder")).toHaveValue(gemini);
+    expect(screen.getByText(/LM Studio · muse-glimmer is last/)).toBeVisible();
+    await user.selectOptions(screen.getByLabelText("Vesper"),"env:lmstudio");
+    await user.selectOptions(screen.getByLabelText("Torren"),"env:ollama");
+    await user.click(screen.getByText("Prepare six players"));
+    await waitFor(() => expect(controlLantern).toHaveBeenCalled());
+    const request = vi.mocked(controlLantern).mock.calls[0];
+    expect(request[2]).toMatchObject({Cinder:gemini,Torren:"env:ollama",Vesper:"env:lmstudio"});
+    expect(request[6]).toEqual({DM:qwen,Nera:qwen,Lark:glm,Serev:gemini,Cinder:qwen});
   });
 
   it("shows failure counts and edits only a paused table without starting it", async () => {

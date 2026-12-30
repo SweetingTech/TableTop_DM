@@ -16,7 +16,7 @@ const mixed: Record<string,string> = {
   "Torren": "z-ai/glm-5.3-flash",
   "Lark": "qwen/qwen3-30b-a3b-instruct-2507",
   "Serev": "tencent/hy4.1-flash",
-  "Cinder": "openai/gpt-oss-20b",
+  "Cinder": "google/gemini-2.5-flash-lite",
   "Vesper": "meta/muse-ember-1.1"
 };
 
@@ -34,6 +34,7 @@ export function Lantern() {
   const [offline, setOffline] = useState("");
   const [grant, setGrant] = useState<{ name: string; token: string }>();
   const env = table?.environment;
+  const fallback = env?.studio ? "LM Studio · " + env.studio : env?.local ? "Ollama · " + env.local : "";
   const selected = (name: string) => choices[name] ?? (name === "DM" ? env?.dm : env?.player) ?? "rules";
   const models = Object.fromEntries(company.map(name => [
     name, selected(name) === "custom" ? router + (custom[name] ?? "").trim() : selected(name),
@@ -102,7 +103,8 @@ export function Lantern() {
   const routeKey = table?.session || (ready ? table?.id : undefined);
   const changing = !!editing && editing === routeKey && !setup && !table?.running;
   const modelName = (key: string) => key === "rules" ? "Rules" : key === "peer" ?
-    "Independent A2A" : key === "env:ollama" ? "Ollama · " + env?.local :
+    "Independent A2A" : key === "env:ollama" ? "Ollama · " + (env?.local || "unavailable") :
+    key === "env:lmstudio" ? "LM Studio · " + (env?.studio || "unavailable") :
     key.startsWith(router) ? "OpenRouter · " + key.slice(router.length) :
     profiles.data?.items.find(p => p.id === key)?.model || "Saved profile";
   return <section aria-label="The Last Lantern" className="panel lantern">
@@ -185,8 +187,8 @@ export function Lantern() {
             return <div key={name} className="lantern-seat"><div><strong>{name}</strong> {hero && <span>{hero.hp} HP · ({hero.x}, {hero.y})</span>}</div>
               <small>Primary · {modelName(model)}</small>
               {table.secondary?.[name] && <div><small>Secondary · {modelName(table.secondary[name])}</small></div>}
-              {env?.local && !["peer","rules","env:ollama"].includes(model) && !table.local_only?.includes(name) &&
-                <div><small>Local fallback · {env.local}</small></div>}
+              {fallback && !["peer","rules","env:ollama","env:lmstudio"].includes(model) && !table.local_only?.includes(name) &&
+                <div><small>Local fallback · {fallback}</small></div>}
               {last && <div><small>Last decision · {last.runtime === "LOCAL_LLM" ? "Local" : "Hosted"} · {last.model}{last.fallback && " · Backup"}</small></div>}
               {Object.entries(table.model_health?.[name] ?? {}).map(([ref, stats]) =>
                 <div key={ref}><small>{stats.model} · {stats.failures} failed of {stats.attempts}
@@ -205,7 +207,7 @@ export function Lantern() {
         <h3>{changing ? "Change models for this table" : phase ? "Prepare another table" : "Six travellers · one night in the harbor"}</h3>
         <p>Rules use built-in choices and spend no credits. Pick saved AI providers for live decisions, or let visiting agents bring their own models. Remote providers may charge per turn.</p>
         <p>Hosted seats try the primary model, then the selected secondary on a fresh turn.
-          {env?.local ? <> Ollama · {env.local} is last. Choose Ollama directly for local play.</> : " No local fallback is configured."}</p>
+          {fallback ? <> {fallback} is last. Choose a local model directly for local play.</> : " No local fallback is configured."}</p>
         {!changing && <div className="lantern-bar">
           <button className="button" onClick={() => {setChoices({});setBackups({});}}>Use defaults</button>
           {env?.router && <button className="button" onClick={() => {
@@ -215,7 +217,8 @@ export function Lantern() {
             }
             setChoices(updated);
             setBackups(Object.fromEntries(company.map(name => [name,
-              (updated[name] ?? models[name]) === router + mixed.Lark ? router + mixed.Torren : router + mixed.Lark,
+              name === "Serev" ? router + mixed.Cinder :
+                (updated[name] ?? models[name]) === router + mixed.Lark ? router + mixed.Torren : router + mixed.Lark,
             ])));
           }}>Use six different models</button>}
           <button className="button" onClick={() => {setBackups({});setChoices(Object.fromEntries(
@@ -235,6 +238,7 @@ export function Lantern() {
                 <option value="custom">Other OpenRouter model…</option>
               </optgroup>}
               {env?.local && <option value="env:ollama">Ollama · {env.local}</option>}
+              {env?.studio && <option value="env:lmstudio">LM Studio · {env.studio}</option>}
               {profiles.data?.items.map(p => <option key={p.id} value={p.id}>{p.name} · {p.model}</option>)}
             </select></label>
             {selected(name) === "custom" && <label>OpenRouter model for {name}
@@ -247,7 +251,7 @@ export function Lantern() {
           <div className="lantern-picks">
             {hosted.map(name => <div key={name}><label>{name} secondary
               <select aria-label={name + " secondary"} value={backups[name] ?? ""} onChange={e => setBackups({...backups,[name]:e.target.value})}>
-                <option value="">None{env?.local ? " · use local next" : ""}</option>
+                <option value="">None{fallback ? " · use local next" : ""}</option>
                 {env?.router && <optgroup label="OpenRouter · installation key">
                   {routerModels.map(id => <option key={id} value={id} disabled={id === models[name]}>{id.slice(router.length)}</option>)}
                   <option value="custom">Other OpenRouter model…</option>

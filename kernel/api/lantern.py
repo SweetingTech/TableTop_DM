@@ -26,6 +26,7 @@ from kernel.lantern.game import CAST, SITES, begin, fresh, path, provision
 from kernel.lantern.memory import retire
 from kernel.lantern.records import await_projection, read_scene
 from kernel.lantern.replay import Ledger
+from kernel.lantern.routing import STUDIO
 from kernel.lantern.shipment import DEADLINE
 from kernel.lantern.transport import Data, HostError, Table
 from kernel.lantern.travel import prepare as prepare_escort
@@ -157,6 +158,8 @@ class Host:
         allowed = set(profiles)
         if options["local"]:
             allowed.add(LOCAL_REF)
+        if options.get("studio"):
+            allowed.add(STUDIO)
         router = bool(options["router"])
         if not valid_models(op.models, allowed, router=router):
             raise HostError("Choose an available controller for every role.")

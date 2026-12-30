@@ -27,6 +27,7 @@ from cognition.openai_compatible import (
 from cognition.provider_settings import Profile, ProfileInput, ProviderStore, Role
 from identity.models import AuthenticatedUser
 from identity.service import IdentityService
+from kernel.lantern.routing import STUDIO, studio_model
 
 API = "/api/v2/admin/ai-providers"
 ROUTER_REF = "openrouter:"
@@ -105,14 +106,20 @@ class Providers:
         """Only public routing information. No stored credentials or editable endpoints."""
         router = bool(os.getenv("OPENROUTER_API_KEY", "").strip())
         local = os.getenv("TTDM_OLLAMA_FALLBACK_MODEL", "").strip()
+        studio = studio_model()
 
         def default(setting: str) -> str:
             model = os.getenv(f"TTDM_OPENROUTER_{setting}_MODEL", "").strip()
             if router and self.router_ref(ROUTER_REF + model):
                 return ROUTER_REF + model
-            return LOCAL_REF if local else "rules"
+            return STUDIO if studio else LOCAL_REF if local else "rules"
 
-        return dict(router=router, local=local, dm=default("DM"), player=default("BASE"))
+        options: dict[str, str | bool] = dict(
+            router=router, local=local, dm=default("DM"), player=default("BASE")
+        )
+        if studio:
+            options["studio"] = studio
+        return options
 
     @staticmethod
     def router_ref(ref: str) -> bool:
@@ -128,6 +135,19 @@ class Providers:
         """Resolve only the requested route. The table controls the next observation."""
         if ref == LOCAL_REF:
             return self._local(OpenAICompatibleChat, 480)
+        if ref == STUDIO:
+            model = studio_model()
+            if not model:
+                return None
+            return OpenAICompatibleChat(
+                base_url=self.store.presets["LM_STUDIO"],
+                model_version=model,
+                runtime_kind="LOCAL_LLM",
+                token_parameter="max_tokens",
+                max_tokens=480,
+                timeout=30,
+                glimmer_direct="muse-glimmer" in model.lower(),
+            )
         if self.router_ref(ref):
             row = self._router_profile(ref.removeprefix(ROUTER_REF), ())
         else:
@@ -138,6 +158,8 @@ class Providers:
         if not row:
             return None
         client = _client(row, OpenAICompatibleChat, 480)
+        if row.kind == "LM_STUDIO" and "muse-glimmer" in row.model.lower():
+            return replace(client, glimmer_direct=True)
         if row.kind == "OPENROUTER":
             # Keep the turn budget for a structured action and optional speech.
             if row.model in {

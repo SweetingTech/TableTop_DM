@@ -163,6 +163,9 @@ The API and workers build a least-privilege connection from `APP_DATABASE_USER` 
 PostgreSQL or Redis.
 
 On Docker Desktop, the API and workers reach a local model server through `host.docker.internal`.
+The Last Lantern LM Studio fallback uses port 1234 on this host. It needs
+no OpenRouter key on the local request. For Muse Glimmer, also verify the
+server supports `/v1/completions`. Keep the endpoint private.
 Use the Ollama or LM Studio OpenAI-compatible `/v1` base URL and verify `/v1/models` from a
 container before running the campaign. The browser continues talking to the TableTop DM API.
 Keep provider keys in private server configuration. Provider connectivity and remote player
