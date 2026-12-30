@@ -2267,21 +2267,21 @@ def company_turn(
                 interactions.discussion(
                     partners,
                     stop,
-                    optional=optional or listening,
+                    optional=optional or listening or bool(dialogue and closing),
                     mixed=not (ctx.get("discussion") or listening or recovering or gathering),
                     limit=2 if road else None,
                     coordinated=bool(dialogue),
                 )
             )
-        if floor == "occupied" and listening:
-            # An explicit request to listen has already yielded one step.
+        if floor == "occupied" and (listening or (dialogue and closing)):
+            # A voluntary listen or closing reflection can use background time.
             # A competing draft isn't speech. Let this player decide again
             # without blocking that speaker. Actual delivery still takes the
             # normal audience reservation and verifies a current private view.
             if interactions.speech_since(name, since):
                 oil["speech_refreshes"] = 1
                 return Result(s, 0.05)
-            oil["listening_overlap"] = 1
+            oil["listening_overlap" if listening else "reflection_overlap"] = 1
         elif floor == "occupied":
             oil["parallel_actions"] = 1
             ctx.pop("discussion", None)

@@ -183,3 +183,63 @@ def test_overlapping_drafts_do_not_take_an_unrelated_floor():
                 {"Cinder", "Vesper"}, Event(), optional=True, coordinated=True
             ) as other:
                 assert other == "ready"
+
+
+@pytest.mark.parametrize("words", [WORDS, ""])
+def test_busy_floor_does_not_strip_words_or_invent_a_line(monkeypatch, words):
+    from tests.unit.kernel.test_lantern_memory import road
+
+    view = road()
+    view["speech_references"] = {view["scene"]["surroundings"][1]["reference"]: "listener"}
+
+    def choose(state, name, ctx, opts, default, models):
+        assert ctx["step_only_voice"] and "say" not in opts
+        client = client_reply(
+            action="MOVE south",
+            text=words,
+            speak_during_step=True,
+            intent_choice="new",
+            speech_act="social",
+            subject="song",
+            intended="Torren",
+        )
+        result = propose(client, name, ctx, opts, 34)
+        payload = json.loads(client._chat.call_args.args[0])
+        fields = payload["response_format"]["json_schema"]["schema"]["properties"]
+        assert "reply" not in fields["speech_act"]["enum"]
+        return result
+
+    player = seat()
+    with ThreadPoolExecutor(1) as pool:
+        gate = company.WalkingTable(pool, activities=True)
+        with gate.discussion({"Lark", "Torren"}, Event()):
+            counts, ops = think(monkeypatch, player, view, choose, gate=gate)
+        assert len(ops) == 1 and ops[0]["action"] == SOUTH and "text" not in ops[0]
+        assert counts["intent_admitted"] == 1
+        if words:
+            assert counts["step_speech_queued"] == 1 and gate.remarks["Lark"].words == words
+        else:
+            assert counts["listen_after_step"] == 1 and not gate.remarks
+
+
+def test_comment_about_a_statement_does_not_require_a_question():
+    ctx = dict(
+        conversation_mode=True,
+        heard=[dict(speaker="Torren", text="A fine view.")],
+        job={},
+        likely_clear_at={"Torren": "normal"},
+    )
+    client = client_reply(
+        action="say",
+        text="The harbor is lovely.",
+        intent_choice="new",
+        speech_act="social",
+        subject="view",
+        intended="Torren",
+    )
+    assert propose(client, "Lark", ctx, ["say", "WAIT"], 34) == ("say", "The harbor is lovely.")
+    fields = json.loads(client._chat.call_args.args[0])["response_format"]["json_schema"]["schema"][
+        "properties"
+    ]
+    assert "reply" not in fields["speech_act"]["enum"]
+    assert not ctx.get("asked_by")

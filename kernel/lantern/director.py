@@ -76,13 +76,20 @@ def propose(
     can_speak = "say" in choices or moving_voice
     semantic = context.get("conversation_mode") is True and bool(can_speak)
     plans = PLANS if context.get("pending_intent") else ("new",)
+    acts = (
+        ACTS
+        if context.get("asked_by") and context.get("question_for_you")
+        else tuple(act for act in ACTS if act != "reply")
+    )
     if semantic:
         guide += (
             " Decide whether you have something to convey. For speech choose speech_act from "
-            + ", ".join(ACTS)
+            + ", ".join(acts)
             + ", subject (a short topic), intended (one visible listener "
             "or empty for the group), then text. Match any opening address and personal_to. "
-            "Reply only to the current question from asked_by. If silent leave those fields empty. "
+            "Use reply only to answer asked_by. For comments on a statement use social or share. "
+            "Leave personal_to empty unless you choose a personal aside. "
+            "If silent leave speech_act, subject and intended empty. "
             "Set intent_choice to new unless revisiting pending_intent. You can resume its purpose "
             "for that listener in fresh words (copy the subject), defer or withdraw it. "
             "An unsaid thought "
@@ -381,11 +388,11 @@ def propose(
             " something or stay quiet. Keep secrets private. Never assume anyone"
             " else's feelings or past. Skip status echoes."
         )
-    if semantic and context.get("step_only_voice"):
+    if semantic and moving_voice:
         guide += (
-            " Others are talking. With speak_during_step true, leave text empty. "
-            "You may choose a speech_act, subject and intended listener to consider "
-            "after stepping, or leave them empty just to listen. No words are queued."
+            " Walking and speaking are independent. With speak_during_step true, "
+            "choose words now for delivery after the step, or leave text empty "
+            "to listen. A subject without words is just a thought for later."
         )
     prompt = json.dumps(
         {"scene": scene, "actions": choices}, ensure_ascii=False, separators=(",", ":")
@@ -414,7 +421,7 @@ def propose(
         props = schema["properties"]
         for key, options in (
             ("intent_choice", plans),
-            ("speech_act", ("", *ACTS)),
+            ("speech_act", ("", *acts)),
             ("subject", ()),
             ("intended", ("", *recipients(context, role))),
         ):
@@ -548,12 +555,6 @@ def propose(
         ):
             if semantic and not read_plan(context, role, result, True):
                 context["invalid_speech_plan"] = True
-                return choice, ""
-            if semantic and context.get("step_only_voice"):
-                # There was no free conversation. Preserve the chosen purpose
-                # for reconsideration without storing or broadcasting the text.
-                context["plan_only"] = True
-                context["listen_after_step"] = True
                 return choice, ""
             context["step_line"] = words.strip()
             if independent and result.get("also_if_blocked") is True:
