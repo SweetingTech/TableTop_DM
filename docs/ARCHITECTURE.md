@@ -2,6 +2,25 @@
 
 ## Independent activities
 
+### Optional activity scheduler
+
+New escorts can use a host-selected scheduler alongside Step 76. Each
+seat has an independent deadline and at most one controller worker.
+Only direct speech grants wake listeners. Grants coalesce while the worker
+is busy. A resting result consumes that signal on the next dispatch.
+Submission backoff, controller readiness and pending perceptions remain
+binding. A completed background draft or DM decision can wake the scheduler
+before the next poll. A blocked completed draft cannot spin the scheduler.
+
+The controller may supply a communicative purpose, a visible listener
+or group, a short subject and optional wording in one response. While
+another speaker is using the conversation, an actor can step and retain a
+subject for later. Each private conversation belongs to one controller.
+The host keeps at most six interrupted purposes. A fresh decision can
+resume, defer, withdraw or introduce a new subject. A resumed purpose
+keeps its original subject and listener. The wording must be chosen anew.
+The host assigns no topic, destination or line of dialogue to the player.
+
 ### Concurrent steps and speech
 
 The host checks the original choice against the latest private view.

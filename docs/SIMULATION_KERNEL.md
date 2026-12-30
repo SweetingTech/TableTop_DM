@@ -16,6 +16,17 @@ remain in personal memory without authorizing another step.
 
 ## Last Lantern travel and speech
 
+The optional activity scheduler has no write authority. A proposed
+utterance is separate from a step. A new purpose cannot grant audibility,
+advance the clock or authorize speaking after a failed move. Each action
+must still earn its own receipt against a current turn. A direct answer
+is bound to a question occurrence and speaker identity in the recipient's
+private observation. A different listener or another occurrence of the
+same words cannot satisfy that link. A reply receipt records what the
+speaker did. Hearing requires an event-time perception grant and neither
+receipt proves comprehension or agreement. Controller changes and shutdown
+retire unfinished work. No draft is replayed after restart.
+
 The escort compares the old and current masked hearing windows. A new,
 unambiguous exchange between other companions can leave a directed reply
 or a travel choice valid. This uses a conservative English address and

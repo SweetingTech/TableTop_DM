@@ -2,6 +2,16 @@
 
 ## Reproduce the activity comparison
 
+For version 1.2 run `uv run python -m experiments.activity_lab` and
+`uv run pytest tests/unit/test_activity_lab.py tests/unit/kernel/test_lantern_wakeups.py tests/unit/kernel/test_lantern_discourse.py`.
+The clock probes inject one grant 1.2 seconds after a receipt, varying
+eligibility, decision duration and listener overlap. Compare the original
+rest-wake predicate with the new scheduler. Each of six timing combinations
+must wake 18 affected listeners and zero unaffected ones. A replaced
+question occurrence and a different actor using the same name must
+both fail the source check. See the [live comparison](verification/last-lantern/activities-77.md)
+for separate provider, delivery and hearing outcomes.
+
 For the [movement comparison](verification/last-lantern/steps-76.md),
 run `uv run pytest tests/unit/test_activity_lab.py tests/unit/kernel/test_lantern_step_checks.py`.
 The three rotations cover 18 cases per movement condition. Check 18

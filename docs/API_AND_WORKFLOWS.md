@@ -104,6 +104,13 @@ IDs and `mode` set to `AUTOMATIC`, `REFUSED` or `IMPOSSIBLE`.
 
 ## Last Lantern
 
+The existing escort control pins the host-selected scheduler when it
+starts a new outing. The activity option has no public request parameter.
+Open **Last Lantern**, prepare the six players and choose **Play the princess
+escort**. Use **Expand map** to watch. The transcript shows committed
+speech and direct hearing. A participant can deliberately withhold a reply.
+The transcript does not expose unfinished private conversations.
+
 In the host's Last Lantern feed and replay, a spoken entry can include
 `heardBy`, an ordered list of named direct listeners excluding the speaker.
 An empty list means no confirmed names. An omitted field means the recording

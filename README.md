@@ -31,6 +31,13 @@ model offline. See [Library uploads and lookup](docs/API_AND_WORKFLOWS.md#privat
 
 ## Watch six characters play
 
+To try the [activity scheduler and conversations](docs/verification/last-lantern/activities-77.md),
+set `TTDM_LANTERN_RUNTIME=activities` in the server process before
+starting a **new Princess Escort**. The default remains Step 76.
+Each character can keep a conversation in mind while moving, reconsider
+the wording with a fresh observation, or let the subject go. The setting
+stays with that escort. See [host setup](docs/OPERATIONS.md#last-lantern-host).
+
 On a new Last Lantern table, model players can use the interval between
 steps to speak or listen. Their chosen step can survive a companion
 walking alongside them. The [escort comparison](docs/verification/last-lantern/steps-76.md)

@@ -1,5 +1,9 @@
 # Changelog
 
+- Added an opt-in activity scheduler and private conversation purposes for
+  new Princess Escort sessions. Step 76 remains the default. A statement
+  can prompt a comment without consuming an open question.
+
 - Shortened the controller interval for new Last Lantern model players.
   Preserved an explicit request to listen during physical recovery and
   rechecked a chosen step when a companion or the traveller moves.

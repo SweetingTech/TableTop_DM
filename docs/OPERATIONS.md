@@ -2,6 +2,16 @@
 
 ## Last Lantern host
 
+The optional activity scheduler runs inside the host. Launch the Python
+server with `$env:TTDM_LANTERN_RUNTIME = 'activities'` in PowerShell
+or `export TTDM_LANTERN_RUNTIME=activities` in a POSIX shell. In a container,
+pass the variable into the server process. An unset variable, `step76`
+or any unrecognized value selects the earlier host for new escorts.
+The selection happens when the operator starts the escort from Ready.
+An existing session resumes its original version even after the environment
+changes. Pre-existing saves without a version use Step 76.
+No database migration, extra process or model credential is required.
+
 Activity checkpoints use the existing private table storage. This change
 needs no database migration or extra service. Keep the checkpoint with
 its original world, branch and run. Restore the saved table before starting
