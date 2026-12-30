@@ -44,6 +44,17 @@ interrupt the move. Only the refreshed menu can authorize a step.
 An associated remark must independently pass hearing, freshness and
 audience checks after the step receipt.
 
+An activity speaker chooses `unchanged`, `company` or `public` when
+the host offers audience flexibility. Only the public choice allows
+nearby passersby around a stable intended listener. An open group call
+requires at least one continuing companion in clear range. The
+host does not infer continuity between anonymous sightings. A private
+aside, a reply bound to a question or an additional named participant
+cannot use this exception. The original danger, tactical coverage, route
+and job checks still apply. Only the kernel decides event-time hearing.
+An accepted line that used this check increments
+`speech_public_address_committed`. A failed retry never increments it.
+
 The escort compares the old and current masked hearing windows. A new,
 unambiguous exchange between other companions can leave a directed reply
 or a travel choice valid. This uses a conservative English address and

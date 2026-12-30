@@ -2,6 +2,12 @@
 
 ## Reproduce the activity comparison
 
+Run `uv run pytest tests/unit/kernel/test_lantern_speech_continuity.py tests/unit/kernel/test_lantern_conversation_check.py`
+to test public speech across a step, preflight and a changed turn. Check
+the [live comparison](verification/last-lantern/continuity-81.md) separately.
+Count stale choices against all player speech choices. Report lost speaking
+turns, repeats and moves rejected before a line was queued separately.
+
 For the [model routing comparison](verification/last-lantern/models-80.md),
 run `uv run pytest tests/unit/kernel/test_lantern_glimmer.py tests/unit/kernel/test_lantern_routing.py`
 and `npm --prefix frontend run test -- LanternRouting`. These tests use

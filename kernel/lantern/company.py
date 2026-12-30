@@ -25,6 +25,7 @@ from kernel.lantern.conversation_check import (
     independent_listener,
     public_continuity,
     public_topic,
+    same_public_address,
 )
 from kernel.lantern.conversation_memory import settle_question
 from kernel.lantern.coordination import (
@@ -320,6 +321,7 @@ def speech_change(
     reply_to: str | None = None,
     company_ok: bool = False,
     open_air: bool = False,
+    intended: str | None = None,
     audit: Data | None = None,
 ) -> str | None:
     """Classify the first safety check that requires a new decision."""
@@ -367,6 +369,14 @@ def speech_change(
                 audit["audience_company_checked"] = 1
                 if open_air and not company_only_change(old, now, audience, latest, words, voice):
                     audit["distant_audience_checked"] = 1
+        elif (
+            company_ok
+            and open_air
+            and not reply_to
+            and same_public_address(old, now, intended, words, voice)
+        ):
+            if audit is not None:
+                audit["public_address_checked"] = 1
         # Otherwise, still require the same potential broadcast audience.
         elif (
             after_step
@@ -528,6 +538,8 @@ def review_choice(
     remark: StepRemark | None = None,
     company_ok: bool = False,
     open_air: bool = False,
+    intended: str | None = None,
+    audit: Data | None = None,
     travelling: bool = False,
 ) -> tuple[str | None, str]:
     """Keep the strict result unless the same authorized step can be proven again."""
@@ -542,6 +554,8 @@ def review_choice(
         remark=remark,
         company_ok=company_ok,
         open_air=open_air,
+        intended=intended,
+        audit=audit,
     )
     if result[1] not in ("local_scene", "escort", "coverage") or not choice.startswith(
         ("MOVE ", "GO ")
@@ -572,6 +586,8 @@ def _review_choice(
     remark: StepRemark | None = None,
     company_ok: bool = False,
     open_air: bool = False,
+    intended: str | None = None,
+    audit: Data | None = None,
 ) -> tuple[str | None, str]:
     """Classify the first changed dependency. Never reuse an old turn token."""
     if any(old.get(k) != now.get(k) for k in ("character_ref", "control_ref")):
@@ -582,7 +598,7 @@ def _review_choice(
         # Preserve the exact speech contract through the breath, preflight and final retry.
         if words != remark.words or voice != remark.voice:
             return None, "conversation"
-        reason = remark.changed(now)
+        reason = remark.changed(now, audit)
         return (None, reason) if reason else (choice, "walking")
     if old["turn"] == now["turn"]:
         return choice, "current"
@@ -597,6 +613,7 @@ def _review_choice(
             words,
             voice,
             open_air=open_air,
+            intended=intended,
         ):
             reason = speech_change(
                 old,
@@ -606,6 +623,8 @@ def _review_choice(
                 personal=True,
                 company_ok=True,
                 open_air=open_air,
+                intended=intended,
+                audit=audit,
             )
             return (None, reason) if reason else (choice, "company")
     if (
@@ -645,6 +664,8 @@ def _review_choice(
             reply_to=reply_to,
             company_ok=public,
             open_air=open_air,
+            intended=intended,
+            audit=audit,
         ):
             return None, reason
         if public and listeners(old, voice=voice) != listeners(now, voice=voice):
@@ -906,6 +927,7 @@ def dispatch(
                 oil["saved_observations"] = oil.get("saved_observations", 0) + 1
             else:
                 fresh = observe(s, api, name)
+            checks: Data = {}
             confirmed, reason = review_choice(
                 prior,
                 fresh,
@@ -917,10 +939,14 @@ def dispatch(
                 remark=s.get("_step_remark"),
                 company_ok=s.get("_company_ok", False),
                 open_air=s.get("_open_air", False),
+                intended=getattr(s.get("_speech_purpose"), "target", None),
+                audit=checks,
                 travelling=s.get("_walking_checks", False),
             )
             if not confirmed:
                 interrupted_step(oil, prior, fresh, reason)
+                if action == "say" and reason == "audience":
+                    oil["speech_audience_scene"] = 1
                 record_stale(oil, kind, reason)
                 return False
             if (
@@ -928,15 +954,20 @@ def dispatch(
                 and (purpose := s.get("_speech_purpose"))
                 and not purpose.audible(fresh, voice)
             ):
+                oil["speech_audience_listener"] = 1
                 record_stale(oil, kind, "audience")
                 return False
             if not resources(name, fresh, confirmed, voice).issubset(reserved):
+                if action == "say":
+                    oil["speech_audience_reservation"] = 1
                 record_stale(oil, kind, "audience")
                 return False
             accepted = execute(s, api, name, fresh, (confirmed, words), stop)
             if accepted:
                 s["_accepted_view"] = fresh
                 s["_accepted_action"] = confirmed
+                if checks.get("public_address_checked"):
+                    oil["speech_public_address_committed"] = 1
             if accepted and prior["scene"].get("heard_speech") != fresh["scene"].get(
                 "heard_speech"
             ):
@@ -1053,11 +1084,14 @@ def submit_choice(
             remark=s.get("_step_remark"),
             company_ok=s.get("_company_ok", False),
             open_air=s.get("_open_air", False),
+            intended=getattr(s.get("_speech_purpose"), "target", None),
             travelling=s.get("_walking_checks", False),
         )
         if not confirmed:
             oil = s["oil"]
             interrupted_step(oil, view, refreshed, reason)
+            if action == "say" and reason == "audience":
+                oil["speech_audience_scene"] = 1
             oil["preflight_stale"] = oil.get("preflight_stale", 0) + 1
             record_stale(oil, count_attempt(oil, action), reason)
             measure(s, "interaction_wait", 0)
@@ -1651,6 +1685,7 @@ class StepRemark:
     open_air: bool = False
     observed: float = 0.0
     reaction: bool = False
+    intended: str | None = None
 
     def current_exchange(self, ctx: Data) -> bool:
         """A question remains pending until this particular reply gets a receipt."""
@@ -1678,6 +1713,10 @@ class StepRemark:
             # Only trust the geometric rule when it describes the old view too.
             if job["near"] == (sum(abs(here[k] - guest[k]) for k in ("x", "y")) <= 2):
                 job["near"] = sum(abs(self.expected[k] - guest[k]) for k in ("x", "y")) <= 2
+        if reason == "escort":
+            # Only the predicted change in proximity is in dispute. Keep
+            # the original vantage for the listener and conversation checks.
+            return dict(self.initial, scene=dict(scene, escort=job))
         projected = dict(scene, escort=job)
         projected["surroundings"] = [
             dict(row, position=self.expected) if row["reference"] == "self" else row
@@ -1746,32 +1785,30 @@ class StepRemark:
             self.words,
             self.voice,
             open_air=self.open_air,
+            intended=self.intended,
         )
-        reason = speech_change(
-            self.initial,
-            view,
-            after_step=True,
-            words=self.words,
-            voice=self.voice,
-            personal=personal or social,
-            reply_to=self.question[0] if self.question else None,
-            company_ok=public,
-            open_air=self.open_air,
-            audit=oil,
-        )
-        if reason:
-            predicted = self.projected(view, reason)
-            if not predicted:
-                return reason
-            if other := speech_change(
-                predicted,
+
+        def validate_line(prior: Data) -> str | None:
+            return speech_change(
+                prior,
                 view,
                 after_step=True,
                 words=self.words,
                 voice=self.voice,
-                personal=personal,
+                personal=personal or social,
                 reply_to=self.question[0] if self.question else None,
-            ):
+                company_ok=public,
+                open_air=self.open_air,
+                intended=self.intended,
+                audit=oil,
+            )
+
+        reason = validate_line(self.initial)
+        if reason:
+            predicted = self.projected(view, reason)
+            if not predicted:
+                return reason
+            if other := validate_line(predicted):
                 return other
         if self.target:
             matches = [
@@ -1887,6 +1924,7 @@ class WalkingTable(Interactions):
             proposal.get("open_air") is True,
             observed,
             bool(proposal.get("reacting")),
+            proposal.get("intended") if proposal.get("conversation_mode") else None,
         )
         return True
 

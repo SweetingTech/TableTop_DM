@@ -7,9 +7,17 @@ import threading
 import time
 
 from domains.tabletop.dialogue import unobstructed_range
+from kernel.lantern.discourse import identity
 from kernel.lantern.exchanges import casual_remark, social_target
 from kernel.lantern.game import CAST
-from kernel.lantern.hearing import addressee, clear_companion, formation_words, personal_line
+from kernel.lantern.hearing import (
+    VOICES,
+    addressee,
+    clear_companion,
+    formation_words,
+    personal_line,
+    reach,
+)
 from kernel.lantern.transport import Data
 
 
@@ -110,6 +118,7 @@ def public_continuity(
     voice: str,
     *,
     open_air: bool = False,
+    intended: str | None = None,
 ) -> bool:
     """Same check for volunteered social speech at rest and during a step."""
     if social_continuity(old, now, words, voice):
@@ -117,7 +126,10 @@ def public_continuity(
     return (
         public_topic(old, words)
         and public_topic(now, words)
-        and company_only_change(old, now, before, after, words, voice, open_air=open_air)
+        and (
+            company_only_change(old, now, before, after, words, voice, open_air=open_air)
+            or (open_air and same_public_address(old, now, intended, words, voice))
+        )
     )
 
 
@@ -148,6 +160,58 @@ def distant_bystanders(view: Data, words: str, voice: str) -> set[str]:
         ref = row["reference"]
         result.add(refs.get(ref, ref) if name else ref)
     return result
+
+
+def same_public_address(old: Data, now: Data, target: str | None, words: str, voice: str) -> bool:
+    """An explicitly public, directed call can tolerate incidental foot traffic.
+
+    Never match anonymous references across observations, or use a name
+    alone as identity. This check grants neither a floor reservation nor hearing.
+    """
+    if target is None or not words or voice not in VOICES:
+        return False
+    job = old["scene"].get("escort") or {}
+    if not job or (target and target not in (*CAST, job.get("traveller"))):
+        return False
+    # An empty intended field explicitly addresses the group. Require a
+    # continuing participant. Never substitute someone for a named listener.
+    candidates = (target,) if target else CAST
+    clear = VOICES[: VOICES.index(voice) + 1]
+    earlier, latest = reach(old), reach(now)
+    if not any(
+        earlier.get(who) in clear
+        and latest.get(who) in clear
+        and (handle := identity(old, who))
+        and handle == identity(now, who)
+        for who in candidates
+    ):
+        return False
+    names = set(CAST) | {job.get("traveller")}
+    for view in (old, now):
+        if addressee(view, words) not in (None, target):
+            return False
+        rows = view["scene"]["surroundings"]
+        origin = next(row["position"] for row in rows if row["reference"] == "self")
+        for row in rows:
+            if row["reference"] == "self" or row.get("landmark"):
+                continue
+            name = row.get("name")
+            names.add(name)
+            pos = row.get("position") or {}
+            hp = row.get("health")
+            if (
+                "x" not in pos
+                or "y" not in pos
+                or pos.get("area") != origin.get("area")
+                or pos.get("z", 0) != origin.get("z", 0)
+                or row.get("status") not in (None, "ACTIVE")
+                or (hp is not None and (hp <= 0 or hp < (row.get("max_health") or hp)))
+            ):
+                return False
+    return not any(
+        name and name != target and re.search(rf"\b{re.escape(name)}\b", words, re.I)
+        for name in names
+    )
 
 
 def company_only_change(

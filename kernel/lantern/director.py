@@ -114,7 +114,15 @@ def propose(
         and "likely_clear_at" in context
         and not context.get("question_for_you")
     )
-    if company_option:
+    if company_option and semantic:
+        guide += (
+            " Choose audience for this line: public if anyone can overhear even as people"
+            " pass by, company if only familiar companions may come and go, unchanged if"
+            " the same group must stay. These are conditions for speaking, not privacy."
+            " Use intended for a public call to one person. Use personal_to only for an"
+            " aside. Check voice will reach intended after any step."
+        )
+    elif company_option:
         guide += (
             " company_ok means you would still say this in public if other visible companions"
             " moved in or out of earshot. Use false for handoffs or reports about positions."
@@ -473,7 +481,13 @@ def propose(
     if moving_voice and not separate:
         schema["properties"]["speak_during_step"] = {"type": "boolean"}
         schema["required"].append("speak_during_step")
-    if company_option:
+    if semantic and company_option:
+        schema["properties"]["audience"] = {
+            "type": "string",
+            "enum": ["unchanged", "company", "public"],
+        }
+        schema["required"].append("audience")
+    elif company_option:
         schema["properties"]["company_ok"] = {"type": "boolean"}
         schema["required"].append("company_ok")
         schema["properties"]["open_air"] = {"type": "boolean"}
@@ -567,10 +581,18 @@ def propose(
             return choice, ""
     if personal and result.get("personal_to") in personal and not context.get("selected_next"):
         context["personal_to"] = result["personal_to"]
-    if company_option and result.get("company_ok") is True and not context.get("selected_next"):
-        context["company_ok"] = True
-        if result.get("open_air") is True and not context.get("personal_to"):
-            context["open_air"] = True
+    if company_option and not context.get("selected_next"):
+        if semantic:
+            audience = result.get("audience")
+            company = audience in ("company", "public")
+            public = audience == "public"
+        else:
+            company = result.get("company_ok") is True
+            public = result.get("open_air") is True
+        if company:
+            context["company_ok"] = True
+            if public and not context.get("personal_to"):
+                context["open_air"] = True
     if (
         moving_voice
         and choice.startswith(("GO ", "MOVE "))
@@ -674,7 +696,9 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-78"
+        prompt="lantern-81"
+        if context.get("conversation_mode") and context.get("job", {}).get("traveller")
+        else "lantern-78"
         if "reply_options" in context
         else "lantern-77"
         if context.get("conversation_mode")

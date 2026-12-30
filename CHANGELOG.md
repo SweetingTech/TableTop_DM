@@ -1,5 +1,9 @@
 # Changelog
 
+- In activity escorts a player who explicitly allows nearby passersby
+  to hear can keep speaking to the same listener as the crowd changes.
+  A new danger, missing listener or invalid handoff still interrupts them.
+
 - Last Lantern's mixed preset uses Gemini 2.5 Flash-Lite for Cinder and
   Serev's backup. The optional LM Studio fallback supports direct Glimmer
   answers and preserves explicit Ollama assignments.

@@ -21,6 +21,15 @@ resume, defer, withdraw or introduce a new subject. A resumed purpose
 keeps its original subject and listener. The wording must be chosen anew.
 The host assigns no topic, destination or line of dialogue to the player.
 
+An activity player can address a group, a visible companion or the traveller
+and allow passersby to overhear. The host carries the intended name
+alongside the audience choice through a step, preflight and any definite
+turn refusal. It checks the listener's observer-scoped identity, level
+and likely hearing at the selected volume in both observations. The
+player's choice changes which bystanders may interrupt a line. It never
+selects who receives the broadcast. See the
+[escort comparison](verification/last-lantern/continuity-81.md).
+
 ### Speaking turns for new activity escorts
 
 The host pins a speaking-turn flag at the start of an activity escort.
