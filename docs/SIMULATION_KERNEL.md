@@ -36,6 +36,15 @@ command. Choosing a newer remark from the same person leaves their
 earlier question pending. Only the selected occurrence is settled by a
 confirmed answer. An explicit pass remains available.
 
+The fair scheduler can admit multiple interruptions during the reading interval
+of an accepted line. This orders submissions only. An interruption cannot
+cancel an in-flight command, trim committed words, change earlier hearing
+grants or skip validation. A hold has no world effect. A simultaneous
+step still needs its own command and receipt. Any later speech requires
+a fresh choice and its own receipt. The host can pause an unfinished
+turn at a phrase boundary. Only a delivered final answer settles a
+linked question. An interrupted opening phrase does not implicitly answer it.
+
 In zones with `live_voices`, the kernel captures a trusted UTC instant
 inside speech resolution. Each body has one latest acoustic record,
 with source position, branch, run, volume and a 1.2–4 second interval.

@@ -51,6 +51,15 @@ can help a slower responder. When the line ends, everyone has a fresh chance to
 respond. A companion can return to an earlier question, react to a new
 remark or stay quiet. Other groups can talk and move at the same time.
 
+Players in these activity escorts can also interrupt someone they heard
+or hold a thought until a turn opens. A character can keep walking while
+waiting. When the opportunity returns, they decide again whether to speak,
+wait longer or drop the subject. A player who still has more to say can
+hear other voices mid-phrase, decide privately whether to continue, pause
+or abandon the thought, and choose fresh words at the next opening.
+The chat map shows only delivered speech. The [Scenario Lab checks](docs/TESTING.md)
+exercise this with the six Last Lantern characters.
+
 On a fresh Last Lantern board, a nearby conversation can make a quieter
 voice harder to understand. Open **Expand map → Chat map** to see who
 actually heard each line clearly. A passerby can hear a remark without

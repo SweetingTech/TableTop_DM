@@ -66,6 +66,55 @@ is directed at the character. It can choose which one to address or
 leave both aside. The choice is independent of the turn admission check.
 No model request is kept in a FIFO speech queue. No turn survives restart.
 
+### Interruptions and waiting
+
+In fair activity escorts the host can offer a cut-in for a line already
+present in the player's masked reply options. It checks the latest identified
+occurrence for that speaker in the hearing window and matches the speaker
+and text digest against a local reading interval. The model sees only
+the eligible reply labels. The worker retains the interval object and
+checks it again under the bid lock. Only a committed line opens an interval.
+A pending write involving the interrupter, their own active voice or
+replacement of the selected turn blocks the cut-in.
+Where receipt IDs are available they must match. With observer-local
+handles alone a repeated signature is ambiguous, so the controller
+withholds that cut-in. Ordinary conversation remains available.
+
+An interruption claims the interjector's voice. Several people can
+react to the same speaker and can themselves be interrupted. An open
+social remark, story or performance does not reserve its listeners.
+The first speaker gains temporary bid credit after a cut-in. An unused
+opportunity that ends during inference goes through normal competition
+if the same turn is still current. Another speaker's turn cannot inherit
+the old permission. Hearing and the original line remain unchanged.
+
+A new hold retains a private purpose in the same six-item conversation
+store. It schedules no speech. While a participant is busy, walking
+decisions do not consume that purpose's offers. An explicit deferral moves
+it behind other pending topics and resets the three-offer limit. A walking
+worker may reconsider an eligible thought on the same leg even without
+new dialogue. Reconsideration still requires an identifiable listener,
+applicable stage and any selected source. Handoff or shutdown clears it.
+
+An unfinished speech turn has a separate cue linked to the speaker's
+committed phrase. When the speaker hears a new line during that phrase,
+the host offers a silent decision to continue, defer or withdraw. The
+cue only includes words after an unambiguous own occurrence in the same
+masked window. A missing anchor or misaligned window supplies no new
+words. The next phrase is a fresh proposal. A speaker can return to a
+paused public story while reacting to someone else, but only an explicit
+link and successful delivery retire that story. A private reply cannot
+be transferred to another listener. Unfinished phrases share the six
+topic limit but survive the ordinary three-offer expiry. A paused
+statement can continue from the speaker's own phrase even after the
+source leaves recent hearing. Its original listener binding still
+applies. It never creates a new opportunity to interrupt an old line.
+
+Walking controllers can use the existing background worker. Private
+decisions never reserve an audience or generate a speech receipt.
+The performance option models phrases in the existing text channel.
+There is no synthesized audio or word-by-word revocation of a receipt.
+
 ### Concurrent steps and speech
 
 The host checks the original choice against the latest private view.

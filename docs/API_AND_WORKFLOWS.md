@@ -136,6 +136,24 @@ response flag is read-only. During someone else's turn, a model choosing
 to move may opt to listen after a successful step. It must make a fresh
 decision to speak. Listening neither claims a turn nor sends words.
 
+In fair activity escorts the hosted player model can choose `hold` to
+keep a subject private while standing still or taking a step. It can
+later resume in fresh words, defer again or withdraw. When a heard line
+is still on the floor the model may choose `interrupt` and identify that
+line in its reply options. Overlap affects new speech under the room's
+usual hearing rules. The first line stays complete in the feed. These
+options belong to the host's model prompt. No public API field is required.
+
+With `unfinished` the model offers only this breath's words. If another
+voice reaches the speaker during the phrase, a private choice can
+continue, defer or withdraw the thought. A subsequent `resume` keeps
+its original purpose. The optional `return_to_story` flag can link a
+new reaction to a paused public story. `sing` uses the same speech
+command and audibility rules without reserving the room.
+At a new opening, a paused speaker can also select `RESUME` with fresh
+words or `LET GO` silently. These are host-only decisions. Resuming
+retains the original listener and cannot schedule a physical follow-up.
+
 In the host's Last Lantern feed and replay, a spoken entry can include
 `heardBy`, an ordered list of named direct listeners excluding the speaker.
 An empty list means no confirmed names. An omitted field means the recording

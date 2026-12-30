@@ -1,5 +1,12 @@
 # Changelog
 
+- In fair activity escorts a player can cut in on a heard line or hold
+  a private thought while walking. Deliberately waiting preserves the
+  subject and the original question for a fresh decision.
+- Players can hear overlapping speech during an unfinished phrase and
+  decide privately whether to continue, pause or abandon it. Added a
+  six-player Scenario Lab trial with receipt and hearing checks.
+
 - Fair activity turns now let independent pairs speak at once, including
   near moving bystanders. New Last Lantern rooms account for overlapping
   voices, speech volume and local noise when recording who heard each line.

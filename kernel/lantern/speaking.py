@@ -15,6 +15,9 @@ from domains.tabletop.spatial.acoustics import duration as duration
 @dataclass
 class Turn:
     spoken: str = ""
+    speaker: str = ""
+    cut_in: bool = False
+    occurrence: str | None = None
 
 
 class SpeakingTurns:
@@ -38,6 +41,9 @@ class SpeakingTurns:
         with self.lock:
             return self._remaining(audience, observed)
 
+    def _finish(self, audience: set[str], turn: Turn) -> None:
+        self.finished.update(dict.fromkeys(audience, self.clock() + duration(turn.spoken)))
+
     @contextmanager
     def claim(self, audience: set[str], observed: float) -> Iterator[Turn | None]:
         # Check and claim atomically. No lock is held during network or kernel work.
@@ -52,8 +58,19 @@ class SpeakingTurns:
                 with self.lock:
                     self.pending.difference_update(audience)
                     if turn.spoken:
-                        end = self.clock() + duration(turn.spoken)
-                        self.finished.update(dict.fromkeys(audience, end))
+                        self._finish(audience, turn)
+
+
+@dataclass(frozen=True)
+class Reading:
+    """One committed line's local speaking interval. Never a permission to hear it."""
+
+    speaker: str
+    signature: bytes
+    started: float
+    until: float
+    occurrence: str | None = None
+    repeated: bool = False
 
 
 @dataclass(frozen=True)
@@ -74,10 +91,70 @@ class FairSpeakingTurns(SpeakingTurns):
         self.changed = Condition(self.lock)
         self.thinking: dict[str, tuple[set[str], float]] = {}
         self.history: dict[str, History] = {}
+        self.readings: dict[str, Reading] = {}
+        self.signatures: set[tuple[str, bytes]] = set()
+
+    def _finish(self, audience: set[str], turn: Turn) -> None:
+        now = self.clock()
+        end = now + duration(turn.spoken)
+        for key in audience:
+            # A short interruption cannot truncate the first speaker's interval.
+            self.finished[key] = max(end, self.finished.get(key, 0.0))
+        if turn.speaker:
+            key_digest = (turn.speaker, hashlib.sha256(turn.spoken.encode()).digest())
+            # The live host has observer-local occurrence handles. If an
+            # earlier identical phrase could be the source, do not guess.
+            repeated = key_digest in self.signatures or len(self.signatures) >= 4096
+            if not repeated:
+                self.signatures.add(key_digest)
+            reading = Reading(*key_digest, now, end, turn.occurrence, repeated)
+            # Listeners may hear several people at once. Only the owner of a
+            # voice can replace it. No other reader can silence a performer.
+            self.readings["actor:" + turn.speaker] = reading
+
+    def _matches(self, name: str, observed: float, reading: Reading) -> bool:
+        speaker = "actor:" + reading.speaker
+        own = "actor:" + name
+        prior = self.readings.get(own)
+        return (
+            own != speaker
+            and self.readings.get(speaker) is reading
+            and reading.started <= observed < reading.until
+            and own not in self.pending
+            and (not prior or prior.until <= observed)
+        )
+
+    def opening(
+        self, name: str, observed: float, speaker: str, heard: str, occurrence: str | None = None
+    ) -> Reading | None:
+        """Match an already heard line. No floor, clock or other speaker is sent to a model."""
+        with self.lock:
+            reading = self.readings.get("actor:" + speaker)
+            if (
+                reading
+                and reading.speaker == speaker != name
+                and (not reading.occurrence or reading.occurrence == occurrence)
+                and (not occurrence or not reading.repeated or reading.occurrence == occurrence)
+                and reading.signature == hashlib.sha256(heard.encode()).digest()
+                and self._matches(name, observed, reading)
+                and self.clock() < reading.until
+            ):
+                return reading
+        return None
+
+    def voicing(self, name: str, words: str, observed: float) -> bool:
+        with self.lock:
+            current = self.readings.get("actor:" + name)
+            return bool(
+                current
+                and current.started <= observed < current.until
+                and current.signature == hashlib.sha256(words.encode()).digest()
+            )
 
     def forget(self, name: str) -> None:
         with self.changed:
             self.history.pop(name, None)
+            self.readings.pop("actor:" + name, None)
             self.changed.notify_all()
 
     def _credit(self, name: str, audience: set[str]) -> int:
@@ -154,17 +231,47 @@ class FairSpeakingTurns(SpeakingTurns):
 
     @contextmanager
     def compete(
-        self, name: str, audience: set[str], observed: float, stop: Event, *, urgent: bool = False
+        self,
+        name: str,
+        audience: set[str],
+        observed: float,
+        stop: Event,
+        *,
+        urgent: bool = False,
+        interrupt: Reading | None = None,
+        performance: bool = False,
     ) -> Iterator[Turn | None]:
         # No physical or audience reservation is held while collecting bids.
+        participants = audience
         with self.changed:
             turn = None
-            if (
-                not stop.is_set()
-                and not self._remaining(audience, observed)
-                and (urgent or self._admit(name, audience, observed, stop))
+            if not stop.is_set() and (
+                not interrupt
+                or (
+                    "actor:" + interrupt.speaker in audience
+                    and self._matches(name, observed, interrupt)
+                )
             ):
-                turn = Turn()
+                if interrupt:
+                    if self.clock() < interrupt.until:
+                        audience = {"actor:" + name}
+                        turn = Turn(speaker=name, cut_in=True)
+                    else:
+                        # The selected line ended during deliberation. Compete
+                        # normally, preserving every later speaker's boundary.
+                        observed = interrupt.until
+                if performance and not turn:
+                    audience = {"actor:" + name}
+                    prior = self.readings.get("actor:" + name)
+                    if self.pending.isdisjoint(audience) and (not prior or prior.until <= observed):
+                        turn = Turn(speaker=name)
+                if (
+                    not turn
+                    and not self._remaining(audience, observed)
+                    and (urgent or self._admit(name, audience, observed, stop))
+                ):
+                    turn = Turn(speaker=name)
+            if turn:
                 self.pending.update(audience)
             elif not stop.is_set():
                 self._yield(name, audience)
@@ -176,8 +283,9 @@ class FairSpeakingTurns(SpeakingTurns):
                 with self.changed:
                     self.pending.difference_update(audience)
                     if turn.spoken:
-                        end = self.clock() + duration(turn.spoken)
-                        self.finished.update(dict.fromkeys(audience, end))
+                        if turn.cut_in and interrupt:
+                            self._yield(interrupt.speaker, participants)
+                        self._finish(audience, turn)
                         self.history[name] = History(frozenset(audience), self.clock(), -1)
                         for key in audience:
                             self.counts[key] = self.counts.get(key, 0) + 1

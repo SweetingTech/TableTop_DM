@@ -2,6 +2,49 @@
 
 ## Reproduce the activity comparison
 
+Run `uv run pytest tests/unit/kernel/test_lantern_interruptions.py` for
+the fair activity scheduler. Controlled proposals exercise two competing
+interruptions, a delayed reply, pending writes, a new controller, repeated
+questions, deferred replies and continued walking. The controlled clock
+distinguishes admission during a reading interval from an ordinary reply.
+These cases do not measure how often a live model chooses to interrupt.
+
+Run `uv run pytest tests/unit/kernel/test_lantern_duplex.py` for the
+speaker's side, including an unheard remark, intentional silence, handoff,
+a resumed question, simultaneous song and conversation, and the boundary
+between an offered and delivered response.
+
+The [six-player trial](../experiments/conversation_lab.py) runs a separate
+Scenario Lab branch. To make paid requests, provide the configured route
+resolver explicitly. For example, in a reference environment with the
+appropriate OpenRouter and local provider variables already configured,
+run the following with `uv run python`. It uses the six-model preset.
+The limit bounds submitted decisions. Provider calls already in progress
+may finish after the time limit.
+This example uses the original contest rules. The verification report
+describes the later variants passed through the optional `setting` argument.
+
+```python
+from pathlib import Path
+from experiments.conversation_lab import run_conversation_lab
+from kernel.api.provider_settings import Providers
+
+providers = Providers(Path("artifacts"), Path("static"))
+report = run_conversation_lab(
+    providers.lantern,
+    seed=8304,
+    seconds=130,
+    limit=156,
+    emit=lambda row: print(row["name"], row["kind"], row.get("id", "silent")),
+)
+print(report.canonical_world_unchanged, report.metrics)
+```
+
+Keep the observer callback private. Never send it back to player models.
+Compare the measured voice intervals with the original speaker's grants.
+A request to interrupt does not prove a listener heard it. The [lab report](verification/last-lantern/duplex-83.md)
+separates live choices from controlled tests.
+
 Run `uv run pytest tests/unit/kernel/test_lantern_parallel.py tests/unit/tabletop/test_live_acoustics.py`.
 The submission test uses a barrier inside dispatch. Both disjoint pairs
 must enter it while another actor has a movement reservation. Check the

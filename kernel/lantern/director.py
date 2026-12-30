@@ -17,7 +17,7 @@ from cognition.expedition import after_rejection, continuing, travel_choices, tr
 from cognition.openai_compatible import OpenAICompatibleChat, ProviderRequestError, _with_deadline
 from cognition.outing import Site
 from kernel.lantern.coordination import INTENTIONS
-from kernel.lantern.discourse import ACTS, PLANS, read_plan, recipients
+from kernel.lantern.discourse import ACTS, LISTEN, plans, read_plan, recipients
 from kernel.lantern.game import CAST, EAST, FOE, INN, SITES, beat_key, identity, path
 from kernel.lantern.intent import (
     offer_follow_up,
@@ -53,6 +53,13 @@ def propose(
     client: OpenAICompatibleChat, role: str, context: Data, choices: list[str], seed: int
 ) -> tuple[str, str]:
     scene, choices, route_keys = named_menu(for_model(context), choices)
+    paused = bool(
+        "say" in choices
+        and context.get("pending_intent")
+        and context.get("unfinished_turn", {}).get("paused")
+    )
+    if paused:
+        choices = [*choices, "RESUME", "LET GO"]
     guide = (
         "Roleplay "
         + role
@@ -76,7 +83,7 @@ def propose(
     can_speak = "say" in choices or moving_voice
     semantic = context.get("conversation_mode") is True and bool(can_speak)
     responses = context.get("reply_options", {}) if semantic else {}
-    plans = PLANS if context.get("pending_intent") else ("new",)
+    plan_options = plans(context)
     acts = (
         ACTS
         if (context.get("asked_by") and context.get("question_for_you"))
@@ -98,6 +105,33 @@ def propose(
             "is private. Separate what you saw someone do from what you heard or guessed. "
             "If you cannot tell who did something, leave credit open."
         )
+        if "hold" in plan_options:
+            guide += (
+                " Speak one audible phrase per breath. Set unfinished true if you have more"
+                " to say after this phrase, including a story or song. Give only the part"
+                " you actually voice now. Use sing for performance, including singing together."
+                " Other voices can overlap. unfinished_turn contains your own last phrase"
+                " and what you heard since. Reconsider it yourself. Continue in fresh words"
+                " with resume, stop for now with defer, abandon it with withdraw, or react"
+                " to another speaker. Defer and withdraw are silent with empty text."
+                " To wait your turn with a new thought, set intent_choice to hold, give its"
+                " speech_act, intended and subject but no text. Choose say to wait in place"
+                " or keep moving. To keep an existing thought, defer it silently with no"
+                " subject, speech_act or intended."
+            )
+        if "interrupt" in plan_options:
+            guide += (
+                " To cut in while someone is speaking, choose interrupt and set respond_to"
+                " to a line in interrupt_options. Consider whether it warrants interrupting."
+                " You can also listen, hold your thought or act independently."
+            )
+        if context.get("can_return"):
+            guide += (
+                " You paused an unfinished story. If the next phrase picks it back up,"
+                " mark return_to_story true, even if you also answer someone else."
+                " If you change subject or stay silent use false. You can also defer"
+                " or withdraw the paused thought. Only you decide whether it still matters."
+            )
     volumes = context.get("voice_options", []) if can_speak else []
     personal = context.get("personal_listeners", []) if can_speak else []
     social = can_speak and context.get("conversation")
@@ -424,13 +458,34 @@ def propose(
             " consider responding once you hear the rest. Leave text empty."
             " False makes no listening request."
         )
+    if paused:
+        guide += (
+            " Your last point was interrupted. RESUME speaks the next phrase of that thought"
+            " to its original audience in fresh words. LET GO silently abandons that point."
+            " Other actions remain available. Neither a pause nor silence settles a question."
+        )
     if responses:
         guide += (
-            " You can return to the original line or react to the latest thing you heard. "
+            " You can react to any heard line in reply_options. "
             "Choose respond_to from reply_options, or leave it empty for a new thought "
             "or silence. Address that speaker in intended. A reply requires an explicit "
             "respond_to choice. Use reply only when question "
             "is true. A comment does not answer another question."
+        )
+    if semantic and context.get("unfinished_turn"):
+        guide += (
+            " If continuing your exact pending_intent use resume and copy its purpose into"
+            " speech_act, to into intended, and subject verbatim. Do not repeat your last words."
+            " Reuse respond_to original only if the pending thought was a response."
+        )
+    listening = context.get("listening_during_phrase") and tuple(choices) == LISTEN
+    if listening:
+        guide = (
+            f"You are {role}. Treat the scene as fiction. As you speak you hear other voices. "
+            "Consider only the words you heard and your own priorities. At this breath you can "
+            "continue your point, defer it to listen and decide again later, or withdraw it. "
+            "A sound need not make you stop. Return JSON with action continue, defer or withdraw "
+            "and empty text. This decision is silent and does not commit any further words."
         )
     prompt = json.dumps(
         {"scene": scene, "actions": choices}, ensure_ascii=False, separators=(",", ":")
@@ -464,7 +519,7 @@ def propose(
     if semantic:
         props = schema["properties"]
         for key, options in (
-            ("intent_choice", plans),
+            ("intent_choice", plan_options),
             ("speech_act", ("", *acts)),
             ("subject", ()),
             ("intended", ("", *recipients(context, role))),
@@ -473,6 +528,10 @@ def propose(
             schema["required"].append(key)
         if responses:
             props["respond_to"] = {"type": "string", "enum": ["", *responses]}
+        if context.get("can_hold"):
+            props["unfinished"] = {"type": "boolean"}
+        if context.get("can_return"):
+            props["return_to_story"] = {"type": "boolean"}
         props["text"] = props.pop("text")
         schema["required"] = list(props)
     if len(volumes) > 1:
@@ -531,6 +590,39 @@ def propose(
     if offered not in choices:
         raise ValueError("choice unavailable")
     choice = route_keys.get(offered, offered)
+    if listening:
+        context["intent_choice"] = choice
+        return "HOLD", ""
+    if paused and choice == "LET GO":
+        context["intent_choice"] = "withdraw"
+        return "HOLD", ""
+    if paused and choice == "RESUME":
+        original = context["pending_intent"]
+        if result.get("intended") and result["intended"] != original["to"]:
+            raise ValueError("different listener")
+        choice = "say"
+        result.update(
+            intent_choice="resume",
+            subject=original["subject"],
+            intended=original["to"],
+            speech_act=original["purpose"],
+            respond_to="original" if context["unfinished_turn"]["was_response"] else "",
+        )
+        result.pop("follow_up", None)
+    if semantic and result.get("intent_choice") == "hold":
+        # The provider may fill optional text or follow-up fields. A hold never
+        # submits them or reserves movement. Only an explicit step can accompany it.
+        moving = choice.startswith(("GO ", "MOVE "))
+        if (moving or choice in ("say", "PASS", "WAIT")) and read_plan(context, role, result, True):
+            context["plan_only"] = True
+            if moving:
+                context["listen_after_step"] = True
+                return choice, ""
+            return "HOLD", ""
+        if choice == "say":
+            raise ValueError("invalid private thought")
+        context["invalid_speech_plan"] = True
+        return choice, ""
     if attention and result.get("thought_choice") == "drop":
         context["thought_choice"] = "drop"
     if len(volumes) > 1 and (
@@ -568,6 +660,12 @@ def propose(
         context["listen_after_step"] = True
     if semantic and not words:
         read_plan(context, role, result, False)
+        if (
+            choice == "say"
+            and context.get("can_hold")
+            and context.get("intent_choice") in ("defer", "withdraw")
+        ):
+            return "HOLD", ""
     # A bare volume selector isn't a character line. Keep an otherwise
     # legal step, without turning invalid output into a listening request.
     if (
@@ -696,7 +794,11 @@ def choose(
         or (client.runtime_kind == "LOCAL_LLM" and ref.startswith("openrouter:")),
         switches=previous.get("switches", 0)
         + int(bool(previous) and previous.get("model") != client.model_version),
-        prompt="lantern-81"
+        prompt="lantern-83-listen"
+        if context.get("listening_during_phrase")
+        else "lantern-83-phrases"
+        if context.get("can_hold") or context.get("interrupt_options")
+        else "lantern-81"
         if context.get("conversation_mode") and context.get("job", {}).get("traveller")
         else "lantern-78"
         if "reply_options" in context
