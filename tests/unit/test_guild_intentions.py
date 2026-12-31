@@ -85,7 +85,31 @@ def test_watch_ignores_private_data_and_incomplete_tail(tmp_path):
     )
 
 
-def test_model_can_decline_after_light_appraisal_and_initiate_later(table, tmp_path):
+def test_paused_voice_walk_then_second_draft_has_an_opportunity_without_a_loop(table, tmp_path):
+    t = controlled(table, tmp_path)
+    m = t.minds["Red"]
+    decide(t, "Red", action="say", text="First private thought.")
+    t.suspend("Red", "unavailable")
+    decide(t, "Red", action="move", direction="west", steps=5)
+    for _ in range(5):
+        seat_ready(t, "Red")
+        t.body_tick("Red")
+        advance(t, 4)
+    assert not m.route and m.voice.pause_at is not None
+    m.waiting.clear()
+    decide(t, "Red", action="say", text="Second private thought.")
+    assert m.due(t.now) and m.waiting == {"weigh drafts"}
+    assert len(t.observe("Red").context["intentions"]) == 2
+    m.waiting.clear()
+    decide(t, "Red", action="say", text="Third private thought.")
+    assert not m.due(t.now)
+    assert not m.voice.sent and "private thought" not in (tmp_path / "ledger.jsonl").read_text()
+    decide(t, "Red", action="drop", intent="T1")
+    assert not m.voice and m.journal.items["T2"].open
+
+
+@pytest.mark.parametrize("self_wake", [False, True])
+def test_model_can_decline_after_light_appraisal_and_initiate_later(table, tmp_path, self_wake):
     t = controlled(table, tmp_path)
     t.aux_due.clear()
     for m in t.minds.values():
@@ -102,6 +126,7 @@ def test_model_can_decline_after_light_appraisal_and_initiate_later(table, tmp_p
                     urge=0.1,
                     threshold=0.6,
                     action="listen",
+                    seconds=15 if self_wake else None,
                     intent="listen",
                 )
             )
@@ -123,7 +148,12 @@ def test_model_can_decline_after_light_appraisal_and_initiate_later(table, tmp_p
     t.collect()
     assert phases == ["appraisal"] and t.minds["Blue"].silence
     assert t.minds["Blue"].remembered and not t.minds["Absent"].remembered
-    t.stimulus("Blue", "gesture")
+    if self_wake:
+        advance(t, 14)
+        assert not t.minds["Blue"].due(t.now)
+        advance(t, 1)
+    else:
+        t.stimulus("Blue", "gesture")
     with Decisions() as pool:
         t.pulse(pool)
     t.collect()

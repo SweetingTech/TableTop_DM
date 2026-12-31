@@ -40,6 +40,7 @@ class Voice(BaseModel):
     intended_start: int = 0
     read_version: int = 0
     checked: bool = False
+    review_offered: bool = False
 
     def end(self, count: int) -> float:
         return (
@@ -55,6 +56,7 @@ class Voice(BaseModel):
 
     def resume(self, now: int) -> None:
         if self.pause_at is not None:
+            self.review_offered = False
             self.delay += max(0, now - max(self.start, self.pause_at))
             self.pause_at = None
 

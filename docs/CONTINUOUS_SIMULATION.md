@@ -118,6 +118,10 @@ An abandoned idea remains in the actor's recall index. No elapsed time
 automatically promotes, executes or deletes an idea. The owner can inspect a
 past topic, explicitly speak again or remain silent. A speaker who resumes a
 paused voice uses its remaining words. Replacing it starts a new phrase.
+If a second idea for speech arrives behind a paused statement, the owner
+gets one invitation to weigh both. Taking another step does not repeat that
+invitation. Listening can include a time chosen by the listener for another
+look around. The listener can also leave that time open and react to a cue.
 
 Each listener can request a decision at the same time. A worker exists only
 while it has a request. A speech-only cue first asks the assigned model for
