@@ -204,6 +204,7 @@ class Continuous(Trial):
         self.known: dict[str, dict[str, float]] = {n: {} for n in g.seats}
         self.aux = {"DM"} | ({"Zero"} if "Zero" in self.mem else set())
         self.aux_due = self.aux.copy()
+        self.bond_scene: str | None = None
         self.standby: set[str] = set()
 
     @property
@@ -341,6 +342,8 @@ class Continuous(Trial):
             self.delivered[eid] = row
         if activity:
             self.cues[n].add(activity.kind)
+        if "Zero" in self.aux and (activity or "origin" in info):
+            self.aux_due.add("Zero")
         # Do not wake or name a speaker via a mere SOUND grant.
         for grant in self.g.sim.perceptions.values():
             if str(grant.event_id) != eid:
@@ -521,6 +524,8 @@ class Continuous(Trial):
             if j.complete(now) and (n, key, j.start) not in self.complete:
                 self.complete.add((n, key, j.start))
                 self.record("finished", actor=n, activity=j.intent.kind, start=j.start)
+                if "Zero" in self.aux:
+                    self.aux_due.add("Zero")
                 m.notify("finished", now)
         if not self.g.ready(n):
             return
@@ -655,10 +660,32 @@ class Continuous(Trial):
             if n in self.pending or n in self.standby:
                 continue
             if n == "Zero":
-                if not self.g.ready("Rowan"):
+                if self.g.controller("Rowan").mode != "AUTONOMOUS" or not self.g.ready("Rowan"):
                     continue
                 scene = self.g.seats["Rowan"].view()["scene"]
-                payload = dict(surroundings=scene["surroundings"], sent=self.mem[n].bond[-4:])
+                surroundings = scene["surroundings"]
+                # Recheck the scoped view. Only observable changes can wake Zero.
+                # Neither elapsed job counters nor Rowan's thoughts are stimuli.
+                signature = stable_hash(
+                    [
+                        {
+                            **row,
+                            "activities": [
+                                (a["kind"], a["paused"]) for a in row.get("activities", ())
+                            ],
+                        }
+                        for row in surroundings
+                    ]
+                )
+                if signature == self.bond_scene:
+                    self.aux_due.remove(n)
+                    continue
+                self.bond_scene = signature
+                payload = dict(
+                    surroundings=surroundings,
+                    sent=self.mem[n].bond[-4:],
+                    notes=self.mem[n].notes[-4:],
+                )
                 self.pending[n] = pool.submit(
                     self.roles[n].decide,
                     ZERO,
@@ -687,8 +714,11 @@ class Continuous(Trial):
             if not f.done():
                 continue
             if n in self.aux:
+                prior = len(self.mem[n].bond)
                 self.finish(n)
-                if n == "Zero" and self.mem[n].bond:
+                if self.roles[n].index >= 2:
+                    self.standby.add(n)
+                if n == "Zero" and len(self.mem[n].bond) > prior:
                     self.stimulus("Rowan", "bond")
                 continue
             if not self.g.ready(n) and not self.stop.is_set():

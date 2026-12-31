@@ -120,6 +120,10 @@ class Mind(BaseModel):
         return bool(self.waiting) and now >= self.ready_at and not self.closed
 
     def quiet(self, now: int, seconds: int | None, trigger: str) -> None:
+        # Perceptions may have arrived during inference. Filter notifications
+        # consistently without deleting any observation or suppressing danger.
+        if trigger != "any":
+            self.waiting.intersection_update({trigger, "threat"})
         self.silence = True
         self.deadline = now + seconds if seconds else None
         self.trigger = trigger

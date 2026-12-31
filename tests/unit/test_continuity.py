@@ -62,6 +62,16 @@ def test_priority_routine_and_individual_intelligence():
     assert m.routine[0].kind == "sleep"
 
 
+def test_inflight_events_honor_new_wake_condition():
+    m = Mind(waiting={"finished", "speech", "question"}, remembered={"L1": "Wait!"})
+    m.quiet(15, 900, "own time")
+    assert not m.due(914) and m.remembered == {"L1": "Wait!"}
+    assert m.due(915)
+    m.waiting = {"speech", "question"}
+    m.quiet(916, None, "question")
+    assert m.waiting == {"question"} and m.due(916)
+
+
 def test_silence_clock_and_scoped_playback():
     m = Mind(waiting=set())
 

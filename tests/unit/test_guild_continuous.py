@@ -324,6 +324,33 @@ def test_bcd_private_archive_with_injected_roles(kind, count, tmp_path, monkeypa
         assert t.observe("Dane").view["scene"]["story_opportunities"][0]["title"] == "A year or two"
     assert all(m.due(t.now) for m in t.minds.values())
     assert not t.events
+    if kind == "home":
+        t.aux_due.discard("DM")
+        t.mem["Rowan"].thought = "private marker"
+        payloads = []
+
+        def bonded(model, system, data, *args):
+            payloads.append(data)
+            return json.dumps({"message": "Here." if len(payloads) == 2 else ""})
+
+        t.roles["Zero"].send = bonded
+
+        def check():
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                t.background(pool)
+            t.collect()
+
+        check()
+        seat_ready(t, "Rowan")
+        t.commit("Rowan", g.seats["Rowan"].view(), MENU, "job", activity=Intent(kind="watch"))
+        seat_ready(t, "Rowan")
+        check()
+        assert len(payloads) == 2 and t.mem["Rowan"].bond == ["Here."]
+        assert "private marker" not in str(payloads)
+        advance(t, 3)
+        t.aux_due.add("Zero")
+        check()
+        assert len(payloads) == 2
     if kind == "fixed":
         secret = secrets.token_hex(16)
         line = " ".join(["forge"] + ["iron"] * 76 + ["rental", "condition", secret])
