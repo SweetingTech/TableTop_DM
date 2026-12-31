@@ -1,5 +1,52 @@
 # Testing
 
+## Guild Master conversation trials
+
+Run `uv run pytest tests/unit/test_guild_table.py tests/unit/test_guild_trial.py`
+for offline tests. These use synthetic characters and injected faults. A real reference
+table checks the missing-ack retry, observation boundaries, replay and 48 scheduled
+ticks for a capped 40-word line. No model key is needed.
+
+For live trials, use a fresh process for each game. Supply a verified private
+Guild Master scene package, an approved JSON map from each role name to its two
+OpenRouter model IDs in priority order, a JSON array of available model IDs and
+`OPENROUTER_API_KEY` in the process environment. Include the host as `DM` and
+the bonded voice as `Zero`. Probe the routes before starting. Unlisted models
+are skipped. Calls are billed, including failed generations when usage is reported.
+The wall horizon bounds play. In-flight requests may still finish and incur costs.
+
+```powershell
+foreach ($kind in 'fixed','adaptive','house','caravan') {
+    uv run python -m experiments.guild_trial --kind $kind --seconds 150 --scenes "$package/scenes" --routes "$lab/routes.json" --listed "$lab/listed.json" --out "$lab/$kind"
+    if ($LASTEXITCODE -ne 0) { throw "Check the isolated trial before continuing" }
+}
+```
+
+Set `$package` to the verified package root and `$lab` to a new private directory
+under the ignored `test runs` folder. The runner reads JSON from `1-01` (dinner),
+`1-17` (home), `linked` (cast) and `1-31` (road location). The house and escort
+have no required story outcomes. On the road, the DM's supporting driver has an
+independent A2A seat. His position represents the driver only. Cargo delivery
+and promises are not inferred from speech. Zero can speak only to Rowan through
+the private bond. The referee cannot apply world changes.
+
+Each process creates ephemeral accounts, a game and a reference kernel. The
+runner refuses to reuse its output directory. Keep all `private-*.json` and
+`ledger.jsonl` files private. Per-role notes include unspoken intentions and
+are never suitable for the shared transcript. Bond messages have their own
+recipient scope. A trial is verified only when the final `verified` record matches
+the number of unique accepted events and replay matches the final state.
+
+Use `call` to join provider timing and reported cost to decisions and action
+receipts. A single route decision can produce several movement events. A
+`yield` records a lost speaking opportunity without publishing draft words.
+`observed` joins a seat-local label to a source event. A `reply` is the
+speaker's chosen source, and `target` is their intention. Neither implies that
+the addressee received the reply. The kernel records sound grants separately.
+Measure wall time with UTC timestamps, simulation time with `world` and clock
+holds with `until`. The 1.2–4 second floor timer, immediate whole-line hearing
+and 2–12 world-second clock window are independent.
+
 ## Calibrate and verify conversation speed
 
 Run `uv run pytest tests/unit/kernel/test_adaptive_clock.py`. The calibration uses nine

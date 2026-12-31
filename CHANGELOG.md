@@ -1,5 +1,10 @@
 # Changelog
 
+- Added opt-in Guild Master conversation trials with repeated independent decisions,
+  interruptible exchanges, private thoughts, ongoing walks and receipt-verified logs.
+  The fixed and adaptive dinner runs use identical inputs. The lab also supports an
+  ordinary evening and a road escort. No production clock or storage changes.
+
 - Added adaptive pacing to the campaign clock and enabled it for new Last Lantern games.
   Spoken lines temporarily slow shared time to ¼ speed, initiative takes priority at 1×,
   and quiet periods return to the configured speed. The worker remembers partial seconds

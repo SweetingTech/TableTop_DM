@@ -6,6 +6,10 @@ TableTop DM is a local-first tabletop platform with a persistent world that can 
 between sessions. Host a game with friends or play with characters whose autonomous choices draw
 on their card, backstory, and observed play history.
 
+The [Guild Master experiment runner](docs/TESTING.md#guild-master-conversation-trials)
+uses isolated reference games for live, concurrent conversations and movement.
+It needs private scene files and separately billed model access. It leaves hosted saves alone.
+
 The [general check API](docs/API_AND_WORKFLOWS.md#general-ability-and-skill-checks)
 lets a player describe a goal and method, another character offer help, and a
 DM resolve uncertainty with the current character sheets. The API records a
