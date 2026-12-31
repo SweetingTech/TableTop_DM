@@ -1,0 +1,78 @@
+Task 87 | PR #242 | 2026-12-31
+Tested revision dd17fb6d82eba05c1ca6182af46ae110f0585698
+https://github.com/SweetingTech/TableTop_DM/pull/242
+
+Clean detached checkout. Isolated A2A reference games. The scene archive was
+provided locally to enable the three private-cast tests. No live inference.
+The historical Trial 03 ledgers predate these corrections. This check replays
+their recorded evidence through the reviewed reporting and viewer code.
+
+Audit and acceptance plan in docs/CONTINUOUS_SIMULATION.md at this revision.
+Comparison control uses whole lines and a 12-second clock slowdown. The opt-in
+continuous implementation releases due phrases at the chosen rate and keeps
+the remaining words private. A–G cover timing, activity, perception and restart.
+The cast choices in these offline checks are injected fixtures.
+
+python -m pytest tests/unit/test_continuity.py tests/unit/test_guild_continuous.py tests/unit/test_guild_report.py tests/unit/test_guild_table.py tests/unit/test_guild_trial.py tests/unit/kernel/test_adaptive_clock.py tests/unit/kernel/test_agent_play.py tests/unit/tabletop/test_domain_commands.py tests/unit/kernel/test_action_time_api.py -v -rs --tb=short
+ test session starts =============================
+platform win32 -- Python 3.12.14, pytest-9.1.1, pluggy-1.6.0
+rootdir: [isolated checkout]
+configfile: pyproject.toml
+plugins: anyio-4.12.1, base-url-2.1.0, cov-7.1.0, playwright-0.9.0
+collected 91 items
+
+tests\unit\test_continuity.py .........                                  [  9%]
+tests\unit\test_guild_continuous.py ............                         [ 23%]
+tests\unit\test_guild_report.py ..........                               [ 34%]
+tests\unit\test_guild_table.py ...                                       [ 37%]
+tests\unit\test_guild_trial.py ......                                    [ 43%]
+tests\unit\kernel\test_adaptive_clock.py ..........                      [ 54%]
+tests\unit\kernel\test_agent_play.py .........                           [ 64%]
+tests\unit\tabletop\test_domain_commands.py ..............               [ 80%]
+tests\unit\kernel\test_action_time_api.py ..................             [100%]
+
+======================= 91 passed in 122.07s (0:02:02) ========================
+
+Selected test IDs from the same suite with --collect-only -q -o addopts=
+dd17fb6d82eba05c1ca6182af46ae110f0585698
+tests/unit/test_continuity.py::test_duration_is_simulated_not_delivery_latency
+tests/unit/test_continuity.py::test_concurrent_resources_interruption_and_hand_choice
+tests/unit/test_continuity.py::test_priority_routine_and_individual_intelligence
+tests/unit/test_continuity.py::test_inflight_events_honor_new_wake_condition
+tests/unit/test_continuity.py::test_silence_clock_and_scoped_playback
+tests/unit/test_continuity.py::test_ending_a_conversation_does_not_prevent_other_work
+tests/unit/test_continuity.py::test_independent_population_progress_without_model_polling[10]
+tests/unit/test_continuity.py::test_independent_population_progress_without_model_polling[100]
+tests/unit/test_continuity.py::test_independent_population_progress_without_model_polling[1000]
+tests/unit/test_guild_continuous.py::test_suspended_receipts_and_repeating_jobs[2]
+tests/unit/test_guild_continuous.py::test_a_secret_never_leaves_voice_and_listener_can_interrupt
+tests/unit/test_guild_continuous.py::test_open_drink_wakes_owner_once_without_finishing_or_losing_words
+tests/unit/test_guild_continuous.py::test_long_quiet_listener_keeps_early_words_without_model_requests
+tests/unit/test_guild_continuous.py::test_efg_silence_other_room_late_arrival_and_new_process
+tests/unit/test_guild_continuous.py::test_two_steps_at_normal_volume_partial_overlap_hides_only_middle[3]
+tests/unit/test_guild_continuous.py::test_new_arrival_sees_elapsed_work_without_private_associations[3]
+tests/unit/test_guild_continuous.py::test_visible_step_wakes_any_listener_but_respects_other_wakes
+tests/unit/test_guild_continuous.py::test_d_scoped_during_motion_revalidate_unrelated_and_hazard
+tests/unit/test_guild_continuous.py::test_bcd_private_archive_with_injected_roles[fixed-8]
+tests/unit/test_guild_continuous.py::test_bcd_private_archive_with_injected_roles[home-8]
+tests/unit/test_guild_continuous.py::test_bcd_private_archive_with_injected_roles[caravan-9]
+
+python -m ruff check experiments
+python -m ruff format --check experiments
+python -m mypy experiments
+python -X utf8 - (host-only ledger audit and Playwright Chromium checks)
+Recomputed ledger SHA-256 and guild_report.report for each 1200-second run.
+Rendered guild_replay.render with timeline() from each log. Asserted scene
+action counts equal ledger counts, one withheld phrase absent from listener
+search and present for host, masked fragment visible, observer isolation,
+script escaping, playback cursor progress and 390 px layout without overflow.
+All checks passed!
+28 files already formatted
+Success: no issues found in 28 source files
+fixed 5c8ed996c0f5ff1241252a2d83ffaa5dc65cbcaeeed22db3363fa034457c7307 {'world': 1200, 'accepted': 534, 'speeches': 74, 'concurrent_actor_seconds': 2320, 'perception_audit_errors': 0, 'calls': 713, 'cost': 6.2490055616}
+home bbb8c910ef3bb484d9cf122d3f33df8b9888abe9deca809f40b17e6702219d46 {'world': 1200, 'accepted': 472, 'speeches': 110, 'concurrent_actor_seconds': 2312, 'perception_audit_errors': 0, 'calls': 461, 'cost': 2.880875611}
+caravan 3b1e1c257fb42e724fe0176c04af895b04d6155168d3e342af84291dd63eaa45 {'world': 1200, 'accepted': 375, 'speeches': 43, 'concurrent_actor_seconds': 133, 'perception_audit_errors': 0, 'calls': 284, 'cost': 2.494890932}
+fixed 534 20:00 / 20:00 · 534 records · 1×
+home 472 20:00 / 20:00 · 472 records · 1×
+caravan 375 20:00 / 20:00 · 375 records · 1×
+verified host UI and reader boundaries
