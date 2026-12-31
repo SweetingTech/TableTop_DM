@@ -484,6 +484,14 @@ See [controller handoff and runner](docs/API_AND_WORKFLOWS.md#controller-handoff
 See [generated dialogue and tactical choices](docs/API_AND_WORKFLOWS.md#generated-dialogue-and-tactical-choices)
 for activation, exact combat rules and current limits. No provider is silently selected or activated.
 
+**Conversation speed.** In the campaign console open **Clock & activity**, choose
+**Conversation pacing → Adaptive**, then **Run world** or **Apply clock settings**.
+New Last Lantern games start in this mode. Existing clocks keep their current settings.
+An in-world line gives everyone time to respond at ¼ world speed. Four one-second worker
+ticks advance one game second. Overlapping conversations share the same interval. Initiative
+runs at 1×. Set **Simulated seconds per tick** to choose how fast quiet time passes, or select
+**Fixed speed** to use that rate throughout. A slower clock cannot make a character reply.
+
 An opt-in persistent world clock now advances offscreen weeding and rest alongside character
 actions, without a browser or nearby observer. Scheduled rain interrupts work at simulated-time
 boundaries; returning players see inspected activity/progress in the console. A separate

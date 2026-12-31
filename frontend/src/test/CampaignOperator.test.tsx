@@ -76,13 +76,17 @@ describe("campaign console", () => {
     expect(await screen.findByText("Day 1, 00:00:45")).toBeVisible();
     expect(screen.queryByRole("option", { name: "Player world" })).toBeNull();
     expect(screen.getByText("Gardener")).toBeVisible();
+    const pacing = screen.getByLabelText("Conversation pacing");
+    expect(pacing).toHaveValue("fixed");
+    await user.selectOptions(pacing, "adaptive");
+    expect(screen.getByText(/Dialogue slows the whole world/)).toBeVisible();
     await user.selectOptions(screen.getByLabelText("Run until"), "time");
     await user.type(screen.getByLabelText("Stop at simulated second"), "120");
     await user.click(screen.getByRole("button", { name: "Run world" }));
     await screen.findByText("World clock updated.");
     const write = vi.mocked(fetch).mock.calls.find(([input]) => String(input).endsWith("/tabletop.clock.configure"));
     expect(JSON.parse(String(write?.[1]?.body))).toMatchObject({
-      run_id: "live", parameters: { expected_epoch: 3, executor_actor_id: "clock-actor", paused: false, seconds_per_tick: 10, until_seconds: 120 },
+      run_id: "live", parameters: { expected_epoch: 3, executor_actor_id: "clock-actor", paused: false, seconds_per_tick: 10, adaptive: true, until_seconds: 120 },
     });
   });
 

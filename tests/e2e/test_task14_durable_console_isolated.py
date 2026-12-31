@@ -117,6 +117,8 @@ def test_m1_install_edit_spectate_and_advance_resident_work_without_browsers(bro
 
         page.get_by_role("button", name="Clock & activity", exact=True).click()
         page.get_by_label("Simulated seconds per tick").fill("3")
+        page.get_by_label("Conversation pacing").select_option("fixed")
+        expect(page.get_by_label("Conversation pacing")).to_have_value("fixed")
         page.get_by_role("combobox", name="Run until").select_option("time")
         page.get_by_label("Stop at simulated second").fill("6")
         page.get_by_role("button", name="Run world").click()
@@ -127,6 +129,7 @@ def test_m1_install_edit_spectate_and_advance_resident_work_without_browsers(bro
     assert set(browser.contexts) == unrelated_contexts
     clock_before = admin.get(clock_path(scope)).get_json()
     assert clock_before["clock"]["seconds_per_tick"] == 3
+    assert not clock_before["clock"].get("adaptive")
     assert clock_before["clock"]["until_seconds"] == 6
     runner = app.extensions["world_runner"]
     now = datetime.now(UTC)
@@ -142,6 +145,15 @@ def test_m1_install_edit_spectate_and_advance_resident_work_without_browsers(bro
         open_console(page)
         time_view = page.get_by_text("Day 1, 00:00:06")
         expect(time_view).to_be_visible()
+        page.get_by_label("Conversation pacing").select_option("adaptive")
+        page.get_by_role("combobox", name="Run until").select_option("time")
+        page.get_by_label("Stop at simulated second").fill("10")
+        page.get_by_role("button", name="Run world").click()
+        expect(page.get_by_role("button", name="Pause world")).to_be_visible()
+        assert admin.get(clock_path(scope)).get_json()["clock"]["adaptive"]
+        page.get_by_role("button", name="Pause world").click()
+        expect(page.get_by_role("button", name="Run world")).to_be_visible()
+        assert admin.get(clock_path(scope)).get_json()["clock"]["adaptive"]
         print(
             json.dumps(
                 {

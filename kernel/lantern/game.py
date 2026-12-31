@@ -285,7 +285,11 @@ def seed(api: Table, s: Data) -> None:
         "clock.configure",
         "clock",
         dict(
-            expected_epoch=0, executor_actor_id=s["executor"], paused=False, wall_time=s["created"]
+            expected_epoch=0,
+            executor_actor_id=s["executor"],
+            paused=False,
+            wall_time=s["created"],
+            adaptive=True,
         ),
     )
 

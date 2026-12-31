@@ -2338,11 +2338,27 @@ projections, pending work or clock control metadata through that inspection rout
 Clock inspection and replay use fresh durable snapshots and `Cache-Control: no-store`, including
 when another worker advanced the branch after this API process started.
 
-One operational UTC second makes a tick due. `seconds_per_tick` (1–3,600) controls how many
-simulated seconds that tick advances. FREEZE discards missed operational ticks, including downtime;
-it advances once and schedules the next tick after the supplied current UTC. CATCH_UP processes
-missed ticks in order, at most `max_catch_up_ticks` (1–60) per command; subsequent polls continue
-catch-up. Wall-clock UTC is recorded operational input, never substituted for simulated time.
+In **Clock & activity**, choose **Conversation pacing → Adaptive** or send the boolean
+`adaptive: true` with `tabletop.clock.configure`. Send the setting on each configuration,
+including pause and resume. The API defaults to fixed speed when omitted. The console
+offers adaptive pacing on first configuration and reads the saved mode for existing clocks.
+New Last Lantern games enable it when creating the clock.
+
+One operational UTC second makes a tick due. `seconds_per_tick` (1–3,600) controls the
+fixed speed or the adaptive quiet speed. During adaptive dialogue the branch advances one
+second every four due ticks. A committed `tabletop.dialogue.speak` reserves 2–12 game
+seconds of that pace, depending on line length. Only a later end extends the interval.
+Active initiative in this run overrides dialogue at one second per tick. Fast ticks stop at
+scheduled story openings. A newly offered choice gets up to 12 normal seconds and a final
+second before expiry. Neither a choice nor an answer is submitted automatically.
+
+The private clock read can include `conversation_until` (end in world seconds) and
+`conversation_ticks` (1–3 earned ticks). Zero values are omitted. They are server-owned.
+Delayed ticks during dialogue or initiative discard the backlog. Outside these intervals,
+FREEZE discards missed operational ticks, including downtime.
+It advances once and schedules the next tick after the supplied current UTC. CATCH_UP processes
+missed ticks in order, at most `max_catch_up_ticks` (1–60) per command. Later polls continue
+catch-up until a protected boundary. The kernel records wall time separately from simulated time.
 Reconfiguration resets that operational boundary, so paused time is not later caught up.
 
 Pause using a new configure command with the current epoch and `paused: true`. A configured clock

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime, timedelta
+from math import ceil
 from typing import Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
@@ -18,7 +19,8 @@ from domains.tabletop.activities import (
 )
 from domains.tabletop.campaign.divine_interventions import DEITIES, PETITIONS, DivineOutcome
 from domains.tabletop.campaign.faction_plans import FACTIONS, PLANS, STOCKS, FactionOutcome
-from domains.tabletop.campaign.story import DIRECTOR, StoryOutcome
+from domains.tabletop.campaign.story import DIRECTOR, StoryOutcome, loaded_story
+from domains.tabletop.initiative import active
 from kernel.command_bus import CommandDefinition
 from kernel.contracts import BranchKind, CommandProposal, CommandResult, StateDelta
 from kernel.event_factory import stable_event_id
@@ -26,6 +28,9 @@ from kernel.state import BranchState
 
 CLOCK = "tabletop.clock"
 MAX_ARRIVAL_TICK_SECONDS = 60
+CONVERSATION_TICKS_PER_SECOND = 4
+WORDS_PER_MINUTE = 160
+MAX_CONVERSATION_SECONDS = 12
 
 
 class ArrivalPoint(BaseModel):
@@ -62,6 +67,11 @@ class Clock(BaseModel):
     step: int = Field(default=0, ge=0)
     paused: bool = True
     seconds_per_tick: int = Field(default=1, ge=1, le=3600)
+    adaptive: bool = Field(default=False, strict=True, exclude_if=lambda v: not v)
+    conversation_until: int = Field(default=0, ge=0, exclude_if=lambda v: not v)
+    conversation_ticks: int = Field(
+        default=0, ge=0, lt=CONVERSATION_TICKS_PER_SECOND, exclude_if=lambda v: not v
+    )
     offline_policy: Literal["FREEZE", "CATCH_UP"] = "FREEZE"
     max_catch_up_ticks: int = Field(default=10, ge=1, le=60)
     until_seconds: int | None = Field(default=None, ge=0)
@@ -83,6 +93,7 @@ class ConfigureRequest(BaseModel):
     executor_actor_id: uuid.UUID
     paused: bool = True
     seconds_per_tick: int = Field(default=1, ge=1, le=3600)
+    adaptive: bool = Field(default=False, strict=True, exclude_if=lambda v: not v)
     offline_policy: Literal["FREEZE", "CATCH_UP"] = "FREEZE"
     max_catch_up_ticks: int = Field(default=10, ge=1, le=60)
     until_seconds: int | None = Field(default=None, ge=0)
@@ -126,6 +137,49 @@ def read_clock(state: BranchState) -> Clock | None:
     return Clock.model_validate(raw) if raw else None
 
 
+def conversation_window(
+    proposal: CommandProposal, state: BranchState, text: str
+) -> StateDelta | None:
+    """Only a committed line can open a window. Never add parallel lines together."""
+    clock = read_clock(state)
+    if not clock or not clock.adaptive or clock.paused or clock.run_id != proposal.run_id:
+        return None
+    if any(encounter.run_id == clock.run_id for encounter in active(state)):
+        return None
+    # Round the reading time plus a 200 ms handoff upward to a whole world second.
+    words = len(text.split())
+    reading = ceil(words * 60 / WORDS_PER_MINUTE + 0.2)
+    until = clock.seconds + min(MAX_CONVERSATION_SECONDS, max(2, reading))
+    if until <= clock.conversation_until:
+        return None
+    return StateDelta(projection=CLOCK, operation="MERGE", values={"conversation_until": until})
+
+
+def _story_limit(state: BranchState, seconds: int) -> int | None:
+    """A fast idle tick must land on an opening before the actor can miss it."""
+    story = loaded_story(state)
+    limit = None
+    if story:
+        definition, director = story
+        for scene in definition.set_pieces:
+            progress = director.scenes[scene.scene_id]
+            if progress.stage == "OFFERED":
+                # A week-long offer is not a week of continuous interaction.
+                if (
+                    progress.seconds is None
+                    or seconds < progress.seconds + MAX_CONVERSATION_SECONDS
+                ):
+                    return 1
+                distance = max(1, scene.deadline_seconds - seconds - 1)
+            elif progress.stage == "PENDING" and scene.opens_seconds >= seconds:
+                # A scene can be installed at its opening second, including zero.
+                distance = max(1, scene.opens_seconds - seconds)
+            else:
+                continue
+            limit = distance if limit is None else min(limit, distance)
+    return limit
+
+
 def configure(proposal: CommandProposal, state: BranchState) -> CommandResult:
     request = ConfigureRequest.model_validate(proposal.parameters)
     old = read_clock(state)
@@ -166,6 +220,13 @@ def configure(proposal: CommandProposal, state: BranchState) -> CommandResult:
         arrived_at=seconds if already_arrived else None,
         next_due=next_second(request.wall_time),
     )
+    if old and old.run_id == clock.run_id and old.adaptive and clock.adaptive:
+        clock = clock.model_copy(
+            update={
+                "conversation_until": old.conversation_until,
+                "conversation_ticks": old.conversation_ticks,
+            }
+        )
     return CommandResult(
         result={"epoch": clock.epoch, "seconds": clock.seconds},
         deltas=(
@@ -285,12 +346,62 @@ def tick(proposal: CommandProposal, state: BranchState) -> CommandResult:
     )
     if clock.until_arrival is not None:
         count = min(count, MAX_ARRIVAL_TICK_SECONDS // clock.seconds_per_tick)
-    until = clock.seconds + count * clock.seconds_per_tick
-    if clock.until_seconds is not None:
-        until = min(until, clock.until_seconds)
+    jump = count * clock.seconds_per_tick
     next_due = (
         request.wall_time.astimezone(UTC) if clock.offline_policy == "FREEZE" else clock.next_due
     ) + timedelta(seconds=count)
+    if clock.adaptive:
+        # Anchor ordinary worker jitter to the scheduled cadence. If the next
+        # deadline itself has passed, start fresh instead of spending a backlog.
+        paced_due = next_second(clock.next_due)
+        if paced_due <= request.wall_time:
+            paced_due = next_second(request.wall_time)
+        if clock.offline_policy == "FREEZE":
+            next_due = paced_due
+        combat = any(encounter.run_id == clock.run_id for encounter in active(state))
+        if combat or clock.seconds < clock.conversation_until:
+            # Operational deadlines stay live. Never bank a burst of catch-up ticks.
+            next_due = paced_due
+            jump = 1
+            credit = 0 if combat else clock.conversation_ticks + 1
+            if 0 < credit < CONVERSATION_TICKS_PER_SECOND:
+                arrived = clock.until_arrival is not None and clock.until_arrival.reached(state)
+                held = clock.model_copy(
+                    update={
+                        "next_due": next_due,
+                        "step": clock.step + 1,
+                        "conversation_ticks": credit,
+                        "paused": arrived,
+                        "arrived_at": clock.seconds if arrived else None,
+                    }
+                )
+                return CommandResult(
+                    result=ClockResult(
+                        seconds=held.seconds, epoch=held.epoch, step=held.step
+                    ).model_dump(exclude_defaults=True),
+                    deltas=(
+                        StateDelta(
+                            projection=CLOCK, operation="SET", values=held.model_dump(mode="json")
+                        ),
+                    ),
+                    domain_tags=("operator", "world_time"),
+                )
+            clock = clock.model_copy(
+                update={
+                    "conversation_ticks": 0,
+                    "conversation_until": 0
+                    if combat or clock.conversation_until <= clock.seconds + 1
+                    else clock.conversation_until,
+                }
+            )
+        elif jump > 1 or clock.offline_policy == "CATCH_UP":
+            limit = _story_limit(state, clock.seconds)
+            if limit is not None and limit <= jump:
+                jump = limit
+                next_due = paced_due
+    until = clock.seconds + jump
+    if clock.until_seconds is not None:
+        until = min(until, clock.until_seconds)
     return advance_result(
         state,
         clock,
@@ -310,7 +421,14 @@ def advance_to(proposal: CommandProposal, state: BranchState) -> CommandResult:
         raise ValueError("clock changed")
     if not clock.seconds < request.to_seconds <= clock.seconds + 86400:
         raise ValueError("advance must be forward and at most one simulated day")
-    return advance_result(state, clock, request.to_seconds, stable_event_id(proposal))
+    return advance_result(
+        state,
+        clock,
+        request.to_seconds,
+        stable_event_id(proposal),
+        conversation_until=0,
+        conversation_ticks=0,
+    )
 
 
 def command_definitions() -> tuple[CommandDefinition, ...]:
@@ -332,8 +450,8 @@ def command_definitions() -> tuple[CommandDefinition, ...]:
             else frozenset(),
         )
         for name, handler, model, version in (
-            ("tabletop.clock.configure", configure, ConfigureRequest, "1.0.0"),
-            ("tabletop.clock.tick", tick, TickRequest, "1.10.0"),
-            ("tabletop.clock.advance", advance_to, AdvanceRequest, "1.9.0"),
+            ("tabletop.clock.configure", configure, ConfigureRequest, "1.1.0"),
+            ("tabletop.clock.tick", tick, TickRequest, "1.11.0"),
+            ("tabletop.clock.advance", advance_to, AdvanceRequest, "1.10.0"),
         )
     )

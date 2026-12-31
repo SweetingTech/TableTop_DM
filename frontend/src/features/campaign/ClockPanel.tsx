@@ -14,6 +14,7 @@ export function ClockPanel({ snapshot, reload }: { snapshot: CampaignSnapshot; r
   const { current, scope, inspection } = snapshot;
   const clock = current.clock;
   const [speed, setSpeed] = useState(String(clock?.seconds_per_tick ?? 1));
+  const [adaptive, setAdaptive] = useState(clock ? Boolean(clock.adaptive) : true);
   const [policy, setPolicy] = useState<ClockConfiguration["offline_policy"]>(clock?.offline_policy ?? "FREEZE");
   const [stop, setStop] = useState<"none" | "time" | "arrival">(clock?.until_arrival ? "arrival" : clock?.until_seconds != null ? "time" : "none");
   const [untilSeconds, setUntilSeconds] = useState(String(clock?.until_seconds ?? ""));
@@ -55,6 +56,7 @@ export function ClockPanel({ snapshot, reload }: { snapshot: CampaignSnapshot; r
     const previousTarget = clock?.until_arrival;
     void save({
       paused: false,
+      adaptive,
       seconds_per_tick: Number(speed),
       offline_policy: policy,
       max_catch_up_ticks: clock?.max_catch_up_ticks ?? 10,
@@ -76,7 +78,12 @@ export function ClockPanel({ snapshot, reload }: { snapshot: CampaignSnapshot; r
       {!scope.runId ? <EmptyState title="No live run" detail="A live run is required for clock controls." />
         : !canConfigure ? <p>Enable the AI DM for this world or ask an administrator to assign a clock executor.</p>
           : <form className="campaign-form" onSubmit={run}>
+            {adaptive && <p>Dialogue slows the whole world to ¼ speed. Combat runs at normal speed. Quiet time uses the speed below.</p>}
             <div className="campaign-fields">
+              <label>Conversation pacing<select value={adaptive ? "adaptive" : "fixed"} onChange={event => setAdaptive(event.target.value === "adaptive")}>
+                <option value="adaptive">Adaptive</option>
+                <option value="fixed">Fixed speed</option>
+              </select></label>
               <label>Simulated seconds per tick<input type="number" min="1" max={stop === "arrival" ? 60 : 3600} step="1" required value={speed} onChange={event => setSpeed(event.target.value)} /></label>
               <label>When the worker is offline<select value={policy} onChange={event => setPolicy(event.target.value === "CATCH_UP" ? "CATCH_UP" : "FREEZE")}><option value="FREEZE">Freeze time</option><option value="CATCH_UP">Catch up when it returns</option></select></label>
               <label>Run until<select value={stop} onChange={event => setStop(event.target.value === "time" ? "time" : event.target.value === "arrival" ? "arrival" : "none")}><option value="none">Manually paused</option><option value="time">A simulated time</option><option value="arrival">A character arrives</option></select></label>
@@ -92,6 +99,7 @@ export function ClockPanel({ snapshot, reload }: { snapshot: CampaignSnapshot; r
                 restoreFocus.current = document.activeElement === event.currentTarget;
                 void save({
                 paused: true, seconds_per_tick: clock.seconds_per_tick, offline_policy: clock.offline_policy,
+                adaptive: Boolean(clock.adaptive),
                 max_catch_up_ticks: clock.max_catch_up_ticks, until_seconds: clock.until_seconds, until_arrival: clock.until_arrival,
                 });
               }}><Pause size={15} />Pause world</button> : null}

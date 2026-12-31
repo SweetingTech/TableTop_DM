@@ -1005,6 +1005,14 @@ must still have the world DM role, and the player's session projection omits pri
 
 ## State, commands, and events
 
+Adaptive pacing uses one timeline for the branch. A committed in-world utterance extends
+the current run's clock window in the same transaction. There is no text, listener list
+or provider state on the clock. Speakers do not take a global lock while thinking. The
+clock changes the rate of simulated deadlines, movement recovery and background work
+together. Acoustic overlap, operational leases and model timeouts still use elapsed real time.
+A scene that only invites each character once must separately provide another opportunity
+to respond. Changing clock speed cannot produce another invitation.
+
 World time and initial offscreen activities use existing canonical branch projections and the
 same atomic command/event/outbox transaction. Typed clock configuration pins an explicitly granted
 AGENT and an epoch; ticks compare epoch/step while the branch is locked. All workers use one logical

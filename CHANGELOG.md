@@ -1,5 +1,10 @@
 # Changelog
 
+- Added adaptive pacing to the campaign clock and enabled it for new Last Lantern games.
+  Spoken lines temporarily slow shared time to ¼ speed, initiative takes priority at 1×,
+  and quiet periods return to the configured speed. The worker remembers partial seconds
+  across pause and restart. Existing clocks retain their speed.
+
 - In fair activity escorts a player can cut in on a heard line or hold
   a private thought while walking. Deliberately waiting preserves the
   subject and the original question for a fresh decision.

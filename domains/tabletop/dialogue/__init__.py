@@ -125,8 +125,11 @@ def speak(proposal: CommandProposal, state: BranchState) -> CommandResult:
             validate_scene(state, row)
             delivery["delivery"] = cues[row.outcome]
             deltas = change(row.model_copy(update={"voiced": True}), "Delivered.").deltas
+    from domains.tabletop.world_time import conversation_window
+
+    window = conversation_window(proposal, state, text)
     return CommandResult(
-        deltas=deltas,
+        deltas=(*deltas, window) if window else deltas,
         result={
             **delivery,
             **({"aside": True} if request.aside else {}),
@@ -195,6 +198,7 @@ def command_definitions() -> tuple[CommandDefinition, ...]:
         ),
         CommandDefinition(
             command_type="tabletop.dialogue.speak",
+            version="1.1.0",
             required_capabilities=frozenset({"action.propose", "entity.act"}),
             allowed_branch_kinds=branches,
             handler=speak,

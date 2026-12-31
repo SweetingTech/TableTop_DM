@@ -1,5 +1,21 @@
 # Simulation-kernel contract
 
+## Adaptive world ticks
+
+Only validated `tabletop.dialogue.speak` commands can extend the running adaptive clock
+for their run. Compute the line budget as `ceil(words × 60 / 160 + 0.2)` world seconds,
+bounded to 2–12. Take the later of the previous endpoint and current time plus that budget.
+Repeated receipts cannot buy time. Overlap preserves partial progress.
+
+Each due tick still consumes one fenced step. In conversation, ticks one through three
+persist the fraction and check arrival without advancing activities. Tick four advances
+one second. Initiative cancels any fraction and advances one second on each due tick.
+Normal polling jitter keeps the next scheduled deadline. If that deadline already passed,
+protected ticks start a fresh second from the supplied UTC to avoid a burst after downtime.
+Fast quiet time respects story openings, recent offers and timed stops.
+Pause and resume preserve the fraction on the same adaptive run. Switching runs or modes
+and explicitly advancing a paused clock clear it. The clock carries no speech content.
+
 ## Concurrent decisions
 
 Physical recovery can leave voice actions available. It cannot grant a

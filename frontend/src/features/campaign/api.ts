@@ -38,6 +38,7 @@ export function searchReferences(worldId: string, section: LibrarySection, query
 }
 export type ArrivalTarget = { entity_id: string; zone_id: string; point?: { x: number; y: number; z?: number } };
 export type ClockConfiguration = {
+  adaptive?: boolean;
   paused: boolean;
   seconds_per_tick: number;
   offline_policy: "FREEZE" | "CATCH_UP";

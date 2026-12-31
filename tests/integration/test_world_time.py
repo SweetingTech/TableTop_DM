@@ -41,6 +41,50 @@ def clock_path(base):
     return f"/api/v2/worlds/{base['world_id']}/branches/{base['branch_id']}/clock"
 
 
+def test_adaptive_speech_and_fractional_progress_survive_reopening_database(
+    isolated_integration_stack, monkeypatch, tmp_path
+):
+    app, (admin, _, _, _, _, target, base) = prepare(
+        isolated_integration_stack, monkeypatch, tmp_path
+    )
+    path = clock_path(base)
+    initial = admin.get(path).get_json()["clock"]
+    api_command(
+        admin,
+        base,
+        "tabletop.clock.configure",
+        {
+            "expected_epoch": initial["epoch"],
+            "executor_actor_id": initial["executor_actor_id"],
+            "wall_time": NOW.isoformat(),
+            "paused": False,
+            "adaptive": True,
+            "seconds_per_tick": 30,
+        },
+        "adaptive",
+    )
+    speaker = {**base, "embodied_entity_id": target}
+    api_command(admin, speaker, "tabletop.dialogue.speak", {"text": "Why?"}, "line")
+    runner = app.extensions["world_runner"]
+    for t in (1, 2, 3):
+        assert runner.run_once(NOW + timedelta(seconds=t)) == 1
+    before = admin.get(path).get_json()
+    assert before["clock"]["conversation_ticks"] == 3
+    assert before["clock"]["seconds"] == 0
+    reopened = create_app(artifact_root=tmp_path)
+    restored = reopened.test_client()
+    restored.environ_base["HTTP_X_TTDM_OPERATOR_TOKEN"] = os.environ["TTDM_OPERATOR_TOKEN"]
+    assert restored.get(path).get_json() == before
+    runner = reopened.extensions["world_runner"]
+    assert runner.run_once(NOW + timedelta(seconds=4)) == 1
+    assert restored.get(path).get_json()["clock"]["seconds"] == 1
+    api_command(restored, speaker, "tabletop.dialogue.speak", {"text": "Why?"}, "line")
+    assert restored.get(path).get_json()["clock"]["conversation_until"] == 2
+    for t in range(5, 10):
+        assert runner.run_once(NOW + timedelta(seconds=t)) == 1
+    assert restored.get(path).get_json()["clock"]["seconds"] == 32
+
+
 def test_two_stale_workers_one_tick_and_pause_fences_old_work(
     integration_stack, monkeypatch, tmp_path
 ):
@@ -384,10 +428,10 @@ def test_clock_pause_fences_captured_character_action_inside_durable_lock(
 
 
 def test_pause_during_actual_character_runner_preserves_resume_without_handoff(
-    integration_stack, monkeypatch, tmp_path
+    isolated_integration_stack, monkeypatch, tmp_path
 ):
     app, (admin, player, card, path, run, target, base) = prepare(
-        integration_stack, monkeypatch, tmp_path
+        isolated_integration_stack, monkeypatch, tmp_path
     )
-    WorldEventProjector(integration_stack.database_url).run_once(limit=1000)
+    WorldEventProjector(isolated_integration_stack.database_url).run_once(limit=1000)
     pause_during_decision_and_resume(app, admin, player, path, run, base, monkeypatch)

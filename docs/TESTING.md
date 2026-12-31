@@ -1,5 +1,40 @@
 # Testing
 
+## Calibrate and verify conversation speed
+
+Run `uv run pytest tests/unit/kernel/test_adaptive_clock.py`. The calibration uses nine
+same-scene exchanges where the next speaker received the preceding line. Only word counts
+and elapsed seconds between receipts are in the fixture. The interval includes waiting
+and model latency. Whole-line delivery lets planning begin on receipt. Count a fit when
+`elapsed × speed <= words × 60 / 160 + 0.2`, before rounding or applying production bounds.
+
+| World speed | Exchanges within the estimated speaking and handoff time |
+| --- | --- |
+| 1× | 5/9 |
+| ½× | 7/9 |
+| ¼× | 9/9 |
+
+The ¼× result also held at 140 and 180 words per minute. The 160-word estimate rounds
+the [164 words per minute per turn in a telephone corpus](https://languagelog.ldc.upenn.edu/~myl/languagelog/archives/003423.html).
+The 200 ms handoff approximates the [mean response offset for questions across ten languages](https://doi.org/10.1073/pnas.0903616106).
+These are provisional parameters. The sample is small and includes only observed exchanges.
+It cannot establish that a faster clock caused silence. Remeasure if delivery becomes incremental.
+
+For a wall-time check, configure a disposable game with adaptive pacing, five seconds
+per quiet tick and a stop at second 14. Commit a ten-word line before the worker starts.
+Run `uv run python main.py world-runner`, stop the worker after step 3 and restart it.
+Read the private clock and record monotonic times for steps 4 and 16. The elapsed time
+should be about 12 seconds for three simulated seconds. Steps 17 and 18 should reach
+seconds 9 and 14, with the clock paused at 14. Two local Windows runs measured 11.96
+and 12.21 seconds after accounting for ordinary polling jitter. The earlier implementation
+needed 14.71 seconds for the same interval.
+
+With the isolated integration stack enabled, run
+`uv run pytest -m integration tests/integration/test_world_time.py` to check persistence
+across app instances. Run
+`uv run pytest -m e2e tests/e2e/test_task14_durable_console_isolated.py` against the built
+console to verify clock settings, pause and unattended work.
+
 ## Reproduce the activity comparison
 
 Run `uv run pytest tests/unit/kernel/test_lantern_interruptions.py` for

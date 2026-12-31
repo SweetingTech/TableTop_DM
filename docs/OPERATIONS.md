@@ -2,6 +2,12 @@
 
 ## Last Lantern host
 
+New games use adaptive world time. Deploy the app and worker together before enabling
+it on an existing clock. No migration or new service is needed. A worker can be healthy
+while the simulated second stays unchanged for three ticks. Check the clock step and
+next due time to confirm progress. Restart retains the fraction. In **Clock & activity**
+select **Fixed speed** and apply the settings to return to the previous timing behavior.
+
 Fresh tables enable overlapping voice noise when the district is created.
 Older zones keep their saved settings. The host needs no new service or
 migration. Each speaking body in an enabled location contributes one

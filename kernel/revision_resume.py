@@ -222,6 +222,7 @@ class PostgresRevisionResume:
             executor_actor_id=clock.executor_actor_id,
             paused=False,
             seconds_per_tick=clock.seconds_per_tick,
+            adaptive=clock.adaptive,
             offline_policy=clock.offline_policy,
             max_catch_up_ticks=clock.max_catch_up_ticks,
             until_seconds=(
