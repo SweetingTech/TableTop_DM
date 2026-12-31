@@ -344,6 +344,29 @@ class Table:
             for item in resolved.context.observations
         }
 
+    def reconcile_suspended(self, name: str) -> None:
+        """Confirm the last receipt without requesting another turn or borrowing control."""
+        seat = self.seats[name]
+        if seat.pending is None:
+            return
+        _, event = seat.pending
+        eid = uuid.UUID(event)
+        for record in reversed(self.sim.command_history[self.branch]):
+            p = record.proposal
+            if (
+                record.result.accepted
+                and p.branch_id == self.branch
+                and str(p.world_id) == self.scope["world_id"]
+                and str(p.run_id) == self.scope["run_id"]
+                and str(p.embodied_entity_id) == self.ids[name]
+                and stable_event_id(p) == eid
+                and eid in self.sim.events
+            ):
+                seat.confirmed.add(event)
+                seat.pending = None
+                return
+        raise RuntimeError("unconfirmed suspended receipt")
+
     def commit(
         self,
         name: str,
@@ -401,6 +424,8 @@ class Table:
                 "kind",
                 "seconds",
                 "hand",
+                "recurring",
+                "interruptible",
             )
         }
         witnesses = {

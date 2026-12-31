@@ -801,13 +801,18 @@ class Continuous(Trial):
                 self.record("close", elapsed=round(time.monotonic() - start, 3))
                 self.stop.set()
         self.collect()
+        self.verify()
+
+    def verify(self) -> None:
+        g = self.g
         confirmed = set()
         for n, seat in g.seats.items():
-            if n in self.standby and g.controller(n).mode != "AUTONOMOUS":
-                continue
-            while not g.ready(n):
-                time.sleep(0.03)
-            self.observe(n)
+            if g.controller(n).mode != "AUTONOMOUS":
+                g.reconcile_suspended(n)
+            else:
+                while not g.ready(n):
+                    time.sleep(0.03)
+                self.observe(n)
             confirmed.update(seat.confirmed)
             self.save(n)
         g.configure(True, continuous=True)

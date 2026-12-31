@@ -15,7 +15,12 @@ pytestmark = pytest.mark.unit
 
 
 @pytest.fixture
-def table(tmp_path, monkeypatch, request):
+def grant():
+    return 128
+
+
+@pytest.fixture
+def table(tmp_path, monkeypatch, request, grant):
     for key in ("DATABASE_URL", "QDRANT_URL", "REDIS_URL"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("TTDM_OPERATOR_TOKEN", secrets.token_urlsafe(32))
@@ -52,7 +57,7 @@ def table(tmp_path, monkeypatch, request):
     for key, name, data in [("1-17", "world", world), ("linked", "cast", cast)]:
         (tmp_path / key).mkdir()
         (tmp_path / key / (name + ".json")).write_text(json.dumps(data))
-    g = Table(tmp_path, "house", tmp_path)
+    g = Table(tmp_path, "house", tmp_path, max_steps=grant)
     g.configure(False)
     g.runner.run_once(g.clock().next_due)
     return g

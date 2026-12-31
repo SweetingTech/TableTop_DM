@@ -13,8 +13,10 @@ import pytest
 
 from domains.tabletop.continuity import MENU, Intent
 from experiments.guild_continuous import Choice, Continuous, restore
+from experiments.guild_report import parallel_time
 from experiments.guild_table import Table
 from experiments.guild_trial import point
+from tests.unit.test_guild_table import grant as grant
 from tests.unit.test_guild_table import table as table
 
 pytestmark = pytest.mark.unit
@@ -46,6 +48,28 @@ def controlled(g, tmp_path):
 def decide(t, n, **data):
     seat_ready(t, n)
     t.choose(n, t.observe(n), Choice.model_validate(data), secrets.token_hex(6))
+
+
+@pytest.mark.parametrize("grant", [2])
+def test_suspended_receipts_and_repeating_jobs(table, tmp_path):
+    t = controlled(table, tmp_path)
+    seat = table.seats["Red"]
+    job = Intent(kind="watch", seconds=2, recurring=True)
+    first = t.commit("Red", seat.view(), MENU, "a", activity=job)
+    advance(t, 7)
+    seat_ready(t, "Red")
+    pause = Intent(kind="watch", op="pause")
+    last = t.commit("Red", seat.view(), MENU, "b", activity=pause)
+    assert first["fields"]["recurring"] and first["fields"]["interruptible"]
+    assert parallel_time([first, last], [(first["world"], t.now, "Red")], t.now) == 7
+    assert seat.confirmed == {first["event"]} and seat.pending
+    assert table.controller("Red").mode != "AUTONOMOUS"
+    table.seats["Blue"].pending = seat.pending
+    with pytest.raises(RuntimeError, match="suspended receipt"):
+        table.reconcile_suspended("Blue")
+    table.seats["Blue"].pending = None
+    t.verify()
+    assert not seat.pending and seat.confirmed == t.events == {first["event"], last["event"]}
 
 
 def test_a_secret_never_leaves_voice_and_listener_can_interrupt(table, tmp_path):
