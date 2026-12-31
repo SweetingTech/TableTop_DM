@@ -7,6 +7,7 @@ import pytest
 
 from domains.tabletop.continuity import MENU, Intent
 from experiments.guild_budget import Budget
+from experiments.guild_cast import Role
 from experiments.guild_intentions import Journal, Recollection, moment
 from experiments.guild_thinking import Bucket, Decisions
 from experiments.guild_watch import snapshot
@@ -28,6 +29,35 @@ def test_budget_unknowns_and_concurrent_tables(tmp_path):
     assert b.reserve("b", "one", "", {}, 100)
     with pytest.raises(ValueError, match="mismatch"):
         Budget(path, 0.04, prices)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {},
+        {"prompt": 0},
+        {"prompt": -1, "completion": 0},
+        {"prompt": "nan", "completion": 0},
+        {"prompt": 0, "completion": None},
+    ],
+)
+def test_missing_rate_uses_assigned_backup_while_free_routes_are_valid(tmp_path, bad):
+    prices = {"bad": bad, "free": {"prompt": "0", "completion": 0}}
+    guard = Budget(tmp_path / "test.sqlite", 1, prices)
+    log = []
+
+    def send(model, system, data, limit, row):
+        assert guard.reserve(row["call"], model, system, data, limit)
+        assert model == "free"
+        return '{"action":"listen"}'
+
+    role = Role("A", ("bad", "free"), set(prices), log.append, send=send)
+    result = role.decide(
+        "", lambda compact: {}, lambda choice: True, None, lambda: True, lambda: False
+    )
+    assert result[0]["action"] == "listen"
+    assert [r["model"] for r in log if r["kind"] == "call"] == ["bad", "free"]
+    assert log[0]["status"] in {"invalid pricing", "missing pricing"}
 
 
 def test_per_route_rate_is_independent_of_people():

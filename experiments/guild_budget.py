@@ -8,7 +8,7 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
-from experiments.guild_cast import Data
+from experiments.guild_cast import Data, Fault
 
 
 class Budget:
@@ -30,13 +30,20 @@ class Budget:
                 raise ValueError("lab budget mismatch")
 
     def reserve(self, call: str, model: str, system: str, data: Data, limit: int) -> bool:
-        price = self.prices[model]
         # Use UTF-8 bytes rather than a typical tokens/word ratio. Include framing,
         # all possible completion tokens, a margin and any per-request charge.
         size = len(system.encode()) + len(json.dumps(data, ensure_ascii=False).encode()) + 1024
-        rates = [float(price.get(k, 0)) for k in ("prompt", "completion", "request")]
-        if any(v < 0 or not math.isfinite(v) for v in rates) or not rates[0] or not rates[1]:
-            raise ValueError("missing pricing")
+        try:
+            price = self.prices[model]
+            rates = [
+                float(price["prompt"]),
+                float(price["completion"]),
+                float(price.get("request", 0)),
+            ]
+        except (KeyError, ValueError, TypeError, OverflowError):
+            raise Fault("missing pricing") from None
+        if any(v < 0 or not math.isfinite(v) for v in rates):
+            raise Fault("invalid pricing")
         reserve = math.ceil(1_250_000 * (size * rates[0] + limit * rates[1] + rates[2]))
         with closing(sqlite3.connect(self.path)) as db, db:
             db.execute("BEGIN IMMEDIATE")
