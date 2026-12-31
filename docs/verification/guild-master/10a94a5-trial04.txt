@@ -1,0 +1,365 @@
+Task 88 | Trial 04 | 2026-12-31 | supplemental test and browser output
+Tested revision 10a94a57edaf23aba96abd41c1353c24d17d033d
+https://github.com/SweetingTech/TableTop_DM/pull/243
+
+Evidence for the pending claim. Verification only. No credentials, local paths,
+private text, story or original transcripts are included. Repository locations
+replace machine-specific path prefixes. The test environment supplied the three
+private scenes via TTDM_GUILD_SCENES and the suite used injected providers.
+
+1. Control verified before new behavior
+Baseline PR https://github.com/SweetingTech/TableTop_DM/pull/242
+Parent dd17fb6d82eba05c1ca6182af46ae110f0585698
+Existing baseline report https://github.com/SweetingTech/TableTop_DM/blob/c365aa76ed0b4221a5f55cb42e5d30d77bbc41e3/docs/verification/guild-master/dd17fb6-offline.txt
+SHA-256 86bb43a750a12a08d17a978e44658578bc8146f514bea0b117291aecfb1e2bbf
+The corrected parent predates the first Trial 04 feature commit 9e0e604.
+91 tests passed on the isolated baseline. Matching recorded results follow.
+The suspended receipt and repeated-job tests also ran on the tested revision
+below. Orderly acceptance of the parent remains an independent step.
+
+======================= 91 passed in 122.07s (0:02:02) ========================
+tests/unit/test_guild_continuous.py::test_suspended_receipts_and_repeating_jobs[2]
+fixed 5c8ed996c0f5ff1241252a2d83ffaa5dc65cbcaeeed22db3363fa034457c7307 {'world': 1200, 'accepted': 534, 'speeches': 74, 'concurrent_actor_seconds': 2320, 'perception_audit_errors': 0, 'calls': 713, 'cost': 6.2490055616}
+home bbb8c910ef3bb484d9cf122d3f33df8b9888abe9deca809f40b17e6702219d46 {'world': 1200, 'accepted': 472, 'speeches': 110, 'concurrent_actor_seconds': 2312, 'perception_audit_errors': 0, 'calls': 461, 'cost': 2.880875611}
+caravan 3b1e1c257fb42e724fe0176c04af895b04d6155168d3e342af84291dd63eaa45 {'world': 1200, 'accepted': 375, 'speeches': 43, 'concurrent_actor_seconds': 133, 'perception_audit_errors': 0, 'calls': 284, 'cost': 2.494890932}
+fixed 534 20:00 / 20:00 · 534 records · 1×
+home 472 20:00 / 20:00 · 472 records · 1×
+caravan 375 20:00 / 20:00 · 375 records · 1×
+verified host UI and reader boundaries
+
+2 and 3. Intention age, independent listeners, silence, physical progress,
+loss of completion sources, masked speech, interruption and process restart
+uv run pytest tests/unit/test_guild_intentions.py tests/unit/test_continuity.py tests/unit/test_guild_continuous.py tests/unit/test_guild_report.py tests/unit/test_guild_table.py tests/unit/test_guild_trial.py tests/unit/kernel/test_adaptive_clock.py tests/unit/kernel/test_agent_play.py tests/unit/tabletop/test_domain_commands.py tests/unit/kernel/test_action_time_api.py -rs --tb=short -v -o "addopts=" --color=no --disable-warnings
+10a94a57edaf23aba96abd41c1353c24d17d033d
+============================= test session starts =============================
+platform win32 -- Python 3.12.14, pytest-9.1.1, pluggy-1.6.0 -- <checkout>\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: <checkout>
+configfile: pyproject.toml
+plugins: anyio-4.12.1, base-url-2.1.0, cov-7.1.0, playwright-0.9.0
+collecting ... collected 124 items
+
+tests/unit/test_guild_intentions.py::test_budget_unknowns_and_concurrent_tables PASSED [  0%]
+tests/unit/test_guild_intentions.py::test_missing_rate_uses_assigned_backup_while_free_routes_are_valid[bad0] PASSED [  1%]
+tests/unit/test_guild_intentions.py::test_missing_rate_uses_assigned_backup_while_free_routes_are_valid[bad1] PASSED [  2%]
+tests/unit/test_guild_intentions.py::test_missing_rate_uses_assigned_backup_while_free_routes_are_valid[bad2] PASSED [  3%]
+tests/unit/test_guild_intentions.py::test_missing_rate_uses_assigned_backup_while_free_routes_are_valid[bad3] PASSED [  4%]
+tests/unit/test_guild_intentions.py::test_missing_rate_uses_assigned_backup_while_free_routes_are_valid[bad4] PASSED [  4%]
+tests/unit/test_guild_intentions.py::test_per_route_rate_is_independent_of_people PASSED [  5%]
+tests/unit/test_guild_intentions.py::test_watch_ignores_private_data_and_incomplete_tail PASSED [  6%]
+tests/unit/test_guild_intentions.py::test_paused_voice_walk_then_second_draft_has_an_opportunity_without_a_loop PASSED [  7%]
+tests/unit/test_guild_intentions.py::test_model_can_decline_after_light_appraisal_and_initiate_later[False] PASSED [  8%]
+tests/unit/test_guild_intentions.py::test_model_can_decline_after_light_appraisal_and_initiate_later[True] PASSED [  8%]
+tests/unit/test_guild_intentions.py::test_planned_start_rechecks_words_during_wait_and_never_backdates PASSED [  9%]
+tests/unit/test_guild_intentions.py::test_relevance_and_commitment_are_independent_of_age[15] PASSED [ 10%]
+tests/unit/test_guild_intentions.py::test_relevance_and_commitment_are_independent_of_age[900] PASSED [ 11%]
+tests/unit/test_guild_intentions.py::test_relevance_and_commitment_are_independent_of_age[21600] PASSED [ 12%]
+tests/unit/test_guild_intentions.py::test_relevance_and_commitment_are_independent_of_age[172800] PASSED [ 12%]
+tests/unit/test_guild_intentions.py::test_every_listener_starts_before_any_answer_and_fastest_can_answer[table0] PASSED [ 13%]
+tests/unit/test_guild_intentions.py::test_every_listener_starts_before_any_answer_and_fastest_can_answer[table1] PASSED [ 14%]
+tests/unit/test_guild_intentions.py::test_every_listener_starts_before_any_answer_and_fastest_can_answer[table2] PASSED [ 15%]
+tests/unit/test_guild_intentions.py::test_own_time_work_and_voluntary_return PASSED [ 16%]
+tests/unit/test_guild_intentions.py::test_due_voice_cannot_count_on_a_later_release[False] PASSED [ 16%]
+tests/unit/test_guild_intentions.py::test_due_voice_cannot_count_on_a_later_release[True] PASSED [ 17%]
+tests/unit/test_guild_intentions.py::test_lost_completion_source_invites_a_single_new_decision PASSED [ 18%]
+tests/unit/test_guild_intentions.py::test_completion_wake_checks_projected_resources[False-drink] PASSED [ 19%]
+tests/unit/test_guild_intentions.py::test_completion_wake_checks_projected_resources[False-sit] PASSED [ 20%]
+tests/unit/test_guild_intentions.py::test_completion_wake_checks_projected_resources[True-drink] PASSED [ 20%]
+tests/unit/test_guild_intentions.py::test_completion_wake_checks_projected_resources[True-sit] PASSED [ 21%]
+tests/unit/test_guild_intentions.py::test_pausing_last_work_cannot_supply_own_completion_wake[postpone] PASSED [ 22%]
+tests/unit/test_guild_intentions.py::test_pausing_last_work_cannot_supply_own_completion_wake[revise] PASSED [ 23%]
+tests/unit/test_guild_intentions.py::test_invalid_finished_is_not_silence_and_retry_needs_a_change PASSED [ 24%]
+tests/unit/test_continuity.py::test_duration_is_simulated_not_delivery_latency PASSED [ 25%]
+tests/unit/test_continuity.py::test_concurrent_resources_interruption_and_hand_choice PASSED [ 25%]
+tests/unit/test_continuity.py::test_priority_routine_and_individual_intelligence PASSED [ 26%]
+tests/unit/test_continuity.py::test_inflight_events_honor_new_wake_condition PASSED [ 27%]
+tests/unit/test_continuity.py::test_silence_clock_and_scoped_playback PASSED [ 28%]
+tests/unit/test_continuity.py::test_ending_a_conversation_does_not_prevent_other_work PASSED [ 29%]
+tests/unit/test_continuity.py::test_independent_population_progress_without_model_polling[10] PASSED [ 29%]
+tests/unit/test_continuity.py::test_independent_population_progress_without_model_polling[100] PASSED [ 30%]
+tests/unit/test_continuity.py::test_independent_population_progress_without_model_polling[1000] PASSED [ 31%]
+tests/unit/test_guild_continuous.py::test_suspended_receipts_and_repeating_jobs[2] PASSED [ 32%]
+tests/unit/test_guild_continuous.py::test_a_secret_never_leaves_voice_and_listener_can_interrupt PASSED [ 33%]
+tests/unit/test_guild_continuous.py::test_open_drink_wakes_owner_once_without_finishing_or_losing_words PASSED [ 33%]
+tests/unit/test_guild_continuous.py::test_long_quiet_listener_keeps_early_words_without_model_requests PASSED [ 34%]
+tests/unit/test_guild_continuous.py::test_efg_silence_other_room_late_arrival_and_new_process PASSED [ 35%]
+tests/unit/test_guild_continuous.py::test_two_steps_at_normal_volume_partial_overlap_hides_only_middle[3] PASSED [ 36%]
+tests/unit/test_guild_continuous.py::test_new_arrival_sees_elapsed_work_without_private_associations[3] PASSED [ 37%]
+tests/unit/test_guild_continuous.py::test_visible_step_wakes_any_listener_but_respects_other_wakes PASSED [ 37%]
+tests/unit/test_guild_continuous.py::test_d_scoped_during_motion_revalidate_unrelated_and_hazard PASSED [ 38%]
+tests/unit/test_guild_continuous.py::test_bcd_private_archive_with_injected_roles[fixed-8] PASSED [ 39%]
+tests/unit/test_guild_continuous.py::test_bcd_private_archive_with_injected_roles[home-8] PASSED [ 40%]
+tests/unit/test_guild_continuous.py::test_bcd_private_archive_with_injected_roles[caravan-9] PASSED [ 41%]
+tests/unit/test_guild_report.py::test_durations_gaps_and_exact_audience PASSED [ 41%]
+tests/unit/test_guild_report.py::test_planning_is_never_negative_speech_or_overlap[8-1] PASSED [ 42%]
+tests/unit/test_guild_report.py::test_planning_is_never_negative_speech_or_overlap[10-1] PASSED [ 43%]
+tests/unit/test_guild_report.py::test_planning_is_never_negative_speech_or_overlap[11-0] PASSED [ 44%]
+tests/unit/test_guild_report.py::test_exclude_the_wait_when_a_speaker_resumes_their_sentence PASSED [ 45%]
+tests/unit/test_guild_report.py::test_no_replay_for_corrupt_evidence[4-corruption0] PASSED [ 45%]
+tests/unit/test_guild_report.py::test_no_replay_for_corrupt_evidence[4-corruption1] PASSED [ 46%]
+tests/unit/test_guild_report.py::test_no_replay_for_corrupt_evidence[4-corruption2] PASSED [ 47%]
+tests/unit/test_guild_report.py::test_no_replay_for_corrupt_evidence[5-corruption3] PASSED [ 48%]
+tests/unit/test_guild_report.py::test_no_replay_for_corrupt_evidence[3-corruption4] PASSED [ 49%]
+tests/unit/test_guild_report.py::test_no_replay_for_corrupt_evidence[3-corruption5] PASSED [ 50%]
+tests/unit/test_guild_report.py::test_no_replay_for_corrupt_evidence[-1-corruption6] PASSED [ 50%]
+tests/unit/test_guild_report.py::test_no_replay_for_corrupt_evidence[-1-corruption7] PASSED [ 51%]
+tests/unit/test_guild_table.py::test_full_line_lost_ack_hearing_boundary_and_clock_cap PASSED [ 52%]
+tests/unit/test_guild_table.py::test_refuse_durable_service PASSED       [ 53%]
+tests/unit/test_guild_table.py::test_same_actor_can_speak_between_steps_and_keep_the_selected_route PASSED [ 54%]
+tests/unit/test_guild_trial.py::test_new_input_private_holds_and_end_do_not_submit PASSED [ 54%]
+tests/unit/test_guild_trial.py::test_bid_requires_listener_label_and_live_opening PASSED [ 55%]
+tests/unit/test_guild_trial.py::test_only_same_role_memory_survives_switch_and_return[timeout-2] PASSED [ 56%]
+tests/unit/test_guild_trial.py::test_only_same_role_memory_survives_switch_and_return[rate limit-1] PASSED [ 57%]
+tests/unit/test_guild_trial.py::test_changed_timeout_and_unavailable_routes_cannot_consume_an_action PASSED [ 58%]
+tests/unit/test_guild_trial.py::test_other_seat_deliberates_while_one_is_slow PASSED [ 58%]
+tests/unit/kernel/test_adaptive_clock.py::test_calibration_for_whole_line_delivery PASSED [ 59%]
+tests/unit/kernel/test_adaptive_clock.py::test_partial_ticks_overlap_and_exact_replay PASSED [ 60%]
+tests/unit/kernel/test_adaptive_clock.py::test_poll_jitter_does_not_accumulate_or_cause_a_burst[CATCH_UP] PASSED [ 61%]
+tests/unit/kernel/test_adaptive_clock.py::test_poll_jitter_does_not_accumulate_or_cause_a_burst[FREEZE] PASSED [ 62%]
+tests/unit/kernel/test_adaptive_clock.py::test_bounded_speech_pause_resume_no_burst_or_missed_stop PASSED [ 62%]
+tests/unit/kernel/test_adaptive_clock.py::test_fixed_clock_and_explicit_opt_out PASSED [ 63%]
+tests/unit/kernel/test_adaptive_clock.py::test_walking_and_talking_can_hit_an_arrival_during_a_partial_second PASSED [ 64%]
+tests/unit/kernel/test_adaptive_clock.py::test_initiative_has_priority_over_speech_and_catch_up PASSED [ 65%]
+tests/unit/kernel/test_adaptive_clock.py::test_fast_idle_lands_on_events_and_leaves_an_offer_open PASSED [ 66%]
+tests/unit/kernel/test_adaptive_clock.py::test_immediate_story_opening_is_not_skipped_by_fast_idle PASSED [ 66%]
+tests/unit/kernel/test_agent_play.py::test_travelling_party_requires_an_invitation_and_consent PASSED [ 67%]
+tests/unit/kernel/test_agent_play.py::test_party_waypoint_is_an_offer_and_each_member_can_stop PASSED [ 68%]
+tests/unit/kernel/test_agent_play.py::test_travel_requires_visible_destination_and_real_steps PASSED [ 69%]
+tests/unit/kernel/test_agent_play.py::test_peer_can_start_and_continue_a_conversation_with_a_quiet_npc PASSED [ 70%]
+tests/unit/kernel/test_agent_play.py::test_peer_can_speak_during_recovery_without_another_physical_turn PASSED [ 70%]
+tests/unit/kernel/test_agent_play.py::test_disabled_and_pinned_origin PASSED [ 71%]
+tests/unit/kernel/test_agent_play.py::test_peer_control_and_retry PASSED [ 72%]
+tests/unit/kernel/test_agent_play.py::test_same_table_peers_have_separate_knowledge_and_turns PASSED [ 73%]
+tests/unit/kernel/test_agent_play.py::test_revoked_world_cannot_observe PASSED [ 74%]
+tests/unit/tabletop/test_domain_commands.py::test_seeded_attack_is_deterministic_and_committed PASSED [ 75%]
+tests/unit/tabletop/test_domain_commands.py::test_blocked_movement_rolls_back PASSED [ 75%]
+tests/unit/tabletop/test_domain_commands.py::test_opaque_corner_prevents_contact_with_a_diagonal_merchant PASSED [ 76%]
+tests/unit/tabletop/test_domain_commands.py::test_trade_conserves_gold_and_inventory PASSED [ 77%]
+tests/unit/tabletop/test_domain_commands.py::test_every_tabletop_command_exposes_a_typed_contract PASSED [ 78%]
+tests/unit/tabletop/test_domain_commands.py::test_reference_mode_requires_a_durable_scope_for_timeline_corrections PASSED [ 79%]
+tests/unit/tabletop/test_domain_commands.py::test_console_and_successful_movement PASSED [ 79%]
+tests/unit/tabletop/test_domain_commands.py::test_entity_spawn_keeps_private_metadata_out_of_public_receipts PASSED [ 80%]
+tests/unit/tabletop/test_domain_commands.py::test_magic_effects_are_deterministic_and_spend_mana[ARCANE_BOLT-DAMAGE-expected0] PASSED [ 81%]
+tests/unit/tabletop/test_domain_commands.py::test_magic_effects_are_deterministic_and_spend_mana[MEND-HEAL-expected1] PASSED [ 82%]
+tests/unit/tabletop/test_domain_commands.py::test_failed_magic_rolls_back_mana_and_target PASSED [ 83%]
+tests/unit/tabletop/test_domain_commands.py::test_faction_divine_and_quest_updates_are_replayable PASSED [ 83%]
+tests/unit/tabletop/test_domain_commands.py::test_onboarding_records_invalid_help_loop_and_completion PASSED [ 84%]
+tests/unit/tabletop/test_domain_commands.py::test_content_policy_is_deterministic_and_reports_matched_boundaries PASSED [ 85%]
+tests/unit/kernel/test_action_time_api.py::test_camera_modes_do_not_wait_wake_or_spend_physical_time[physical0] PASSED [ 86%]
+tests/unit/kernel/test_action_time_api.py::test_camera_modes_do_not_wait_wake_or_spend_physical_time[physical1] PASSED [ 87%]
+tests/unit/kernel/test_action_time_api.py::test_camera_modes_do_not_wait_wake_or_spend_physical_time[physical2] PASSED [ 87%]
+tests/unit/kernel/test_action_time_api.py::test_camera_modes_do_not_wait_wake_or_spend_physical_time[physical3] PASSED [ 88%]
+tests/unit/kernel/test_action_time_api.py::test_ready_camera_change_leaves_movement_ready_and_control_required PASSED [ 89%]
+tests/unit/kernel/test_action_time_api.py::test_cost_retry_invalid_action_and_guard_expiry_are_atomic PASSED [ 90%]
+tests/unit/kernel/test_action_time_api.py::test_pending_reply_cannot_spend_last_recovery_step[0] PASSED [ 91%]
+tests/unit/kernel/test_action_time_api.py::test_pending_reply_cannot_spend_last_recovery_step[1] PASSED [ 91%]
+tests/unit/kernel/test_action_time_api.py::test_speech_does_not_spend_or_replace_physical_action_time PASSED [ 92%]
+tests/unit/kernel/test_action_time_api.py::test_movement_uses_body_speed_and_cannot_override_duration[30-1] PASSED [ 93%]
+tests/unit/kernel/test_action_time_api.py::test_movement_uses_body_speed_and_cannot_override_duration[15-2] PASSED [ 94%]
+tests/unit/kernel/test_action_time_api.py::test_movement_uses_body_speed_and_cannot_override_duration[5-6] PASSED [ 95%]
+tests/unit/kernel/test_action_time_api.py::test_movement_uses_body_speed_and_cannot_override_duration[0-None] PASSED [ 95%]
+tests/unit/kernel/test_action_time_api.py::test_concurrent_distinct_commands_reserve_one_body_once PASSED [ 96%]
+tests/unit/kernel/test_action_time_api.py::test_wait_is_self_only_and_suppresses_impossible_candidates PASSED [ 97%]
+tests/unit/kernel/test_action_time_api.py::test_runner_wait_preserves_budget_and_resumes_on_clock PASSED [ 98%]
+tests/unit/kernel/test_action_time_api.py::test_new_wait_during_decision_is_expected_suspension PASSED [ 99%]
+tests/unit/kernel/test_action_time_api.py::test_trial_inherits_physical_wait_but_advances_independently PASSED [100%]
+
+======================= 124 passed in 200.66s (0:03:20) =======================
+
+4. Recompute live receipts from preserved private ledgers
+5. Browser replay and publication
+uv run python -X utf8 - (ledger audit via experiments.guild_report.report,
+experiments.guild_replay.timeline/render and playwright.sync_api Chromium)
+
+Each time series is checked against seconds 1..1200 at both speed settings
+equal to 1. The comparison checks original cast, initial time, routes, speech
+rate, phrase length, horizon, distinct game IDs and prior ledger hashes.
+The measured build predates the fixes reviewed on this head. No second
+paid measurement was performed. Lasting silence and one stranded walker
+were observed. No live exact resume or explicit cut-in. The longest live
+intent assessment was 384 seconds. Longer ages are controlled offline tests.
+Trial 03 versus Trial 04 combined: 1381 vs 991 accepted, 291 vs 18 rejected,
+1458 vs 1533 requests, $11.6248 vs $15.4749 reported. All three independent
+Trial 04 snapshots reconstructed and all three receipt sequences replayed.
+The reported costs come from the requests, without provider invoice access.
+
+Trial 04 offline ledger validation (original measured revision 9e0e604ee648f5971e901c657a92747f1aa448d7)
+fixed distinct game, unchanged Trial 03 hash, matching archived scene controls, cast and ordered routes: PASS
+cast size, peak simultaneous embodied requests 8 8
+SHA-256 of private ledger c426005e9e5d8ff911f057d471a932efb5203d4983fb84a81b5e64b2575c3ffa
+wall 1247.796
+world 1200
+throughput 0.9616956617908696
+accepted 215
+replay True
+duplicate_effects 0
+perception_audit_errors 0
+missing_receipts 0
+masked 443
+calls 305
+call_phases Counter({'appraisal': 176, 'decision': 114, 'reappraisal': 15})
+status Counter({'ok': 280, 'length': 10, 'invalid action': 8, 'invalid JSON': 7})
+cost 2.581910352
+steps 0
+own_concurrent_steps 0
+speeches 28
+fragments 160
+pauses 0
+resumes 0
+interruptions 0
+audible_responses 16
+attention_actor_seconds Counter({'chosen quiet': 7505, 'occupied': 996, 'deliberating': 811, 'speaking': 168, 'result ready': 37, 'controller wait': 32, 'blocked': 19, 'no scheduled wake': 17, 'eligible': 15})
+discard_reasons Counter({'Your statement finished during deliberation': 2, 'eat resume refused (activity absent)': 1})
+decisions_about_thoughts Counter({'say': 3, 'listen': 2, 'do': 1, 'think': 1})
+Explicit assessments and maximum age in seconds 7 80
+Confirmed effects and snapshot reconstruction PASS
+home distinct game, unchanged Trial 03 hash, matching archived scene controls, cast and ordered routes: PASS
+cast size, peak simultaneous embodied requests 8 8
+SHA-256 of private ledger 1545e156b632da9bfc730917074ad0e0dac3d8c9f871d1a3924a42baa0977441
+wall 1244.109
+world 1200
+throughput 0.9645457110269278
+accepted 246
+replay True
+duplicate_effects 0
+perception_audit_errors 0
+missing_receipts 0
+masked 451
+calls 535
+call_phases Counter({'decision': 244, 'appraisal': 236, 'reappraisal': 55})
+status Counter({'ok': 488, 'invalid action': 31, 'length': 16})
+cost 2.893551881
+steps 3
+own_concurrent_steps 0
+speeches 56
+fragments 207
+pauses 3
+resumes 0
+interruptions 0
+audible_responses 36
+attention_actor_seconds Counter({'chosen quiet': 7519, 'deliberating': 1763, 'speaking': 128, 'result ready': 60, 'controller wait': 58, 'occupied': 35, 'no scheduled wake': 22, 'eligible': 13, 'blocked': 2})
+discard_reasons Counter({'prepare food resume refused (already running)': 3, 'Your statement finished during deliberation': 1})
+decisions_about_thoughts Counter({'say': 16, 'listen': 2, 'do': 2, 'pause': 2, 'drop': 2, 'replace': 1, 'think': 1})
+Explicit assessments and maximum age in seconds 26 236
+Confirmed effects and snapshot reconstruction PASS
+caravan distinct game, unchanged Trial 03 hash, matching archived scene controls, cast and ordered routes: PASS
+cast size, peak simultaneous embodied requests 9 9
+SHA-256 of private ledger e83e435f63cba0b9ee24c88943c4a91d5a6dbdbefbd249130874de07201a55ba
+wall 1270.282
+world 1200
+throughput 0.9446721279212018
+accepted 530
+replay True
+duplicate_effects 0
+perception_audit_errors 0
+missing_receipts 0
+masked 1422
+calls 693
+call_phases Counter({'decision': 539, 'appraisal': 108, 'reappraisal': 46})
+status Counter({'ok': 650, 'invalid action': 36, 'length': 7})
+cost 9.999409849000001
+steps 130
+own_concurrent_steps 3
+speeches 77
+fragments 344
+pauses 2
+resumes 0
+interruptions 0
+audible_responses 32
+attention_actor_seconds Counter({'chosen quiet': 7404, 'deliberating': 1909, 'no scheduled wake': 826, 'occupied': 185, 'speaking': 157, 'controller wait': 153, 'result ready': 146, 'eligible': 20})
+discard_reasons Counter({'Your statement finished during deliberation': 5, 'watch resume refused (already running)': 2, 'No active work will finish. Choose a real wake condition.': 1, 'Target, offer or origin changed': 1, 'watch start refused (already active)': 1, 'Speech unavailable': 1})
+decisions_about_thoughts Counter({'listen': 30, 'say': 21, 'keep': 12, 'replace': 5, 'move': 3, 'pause': 1, 'think': 1})
+Explicit assessments and maximum age in seconds 73 384
+Confirmed effects and snapshot reconstruction PASS
+Browser verification on archived HTML 1b31613bcd7fe00c7e3a2be5f12bb67d2e0cf953aa3555b912a708438f54ba5a
+fixed 215 20:00 / 20:00 · 215 records · 1×
+home 246 20:00 / 20:00 · 246 records · 1×
+caravan 530 20:00 / 20:00 · 530 records · 1×
+PASS scope and masking: one word sequence was heard, another in the same statement invisible to that listener but searchable by host
+PASS playback advances cursor and fits mobile width
+PASS scoped unanswered question and return to remembered words
+PASS household interaction visible in intended listener view
+verified host UI and reader boundaries
+
+Notion private Trial 04 publication. Readback via notion_fetch, host and
+scene subpages. Compared normalized lines with ledger output. No game text
+is reproduced here. The columns give scene, number of evidence pages,
+receipt and bond lines, provider lines, thought assessments, missing lines.
+fixed 3 215 305 7 0
+home 5 285 535 26 0
+caravan 7 598 693 73 0
+notion host record replay attachment / assessment count / comparator / receipts true true true true
+
+Static checks and frontend
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy kernel persona cognition population experiments domains identity infra main.py
+npm --prefix frontend run lint
+npm --prefix frontend run test
+npm --prefix frontend run build
+10a94a57edaf23aba96abd41c1353c24d17d033d
+All checks passed!
+658 files already formatted
+Success: no issues found in 258 source files
+
+> tabletop-simulation-kernel-ui@2.0.0 lint
+> eslint .
+
+
+> tabletop-simulation-kernel-ui@2.0.0 test
+> vitest run
+
+
+ RUN  v4.1.10 <checkout>/frontend
+
+
+ Test Files  19 passed (19)
+      Tests  108 passed (108)
+   Start at  12:42:44
+   Duration  8.46s (transform 2.33s, setup 6.70s, import 4.98s, tests 26.52s, environment 31.79s)
+
+
+> tabletop-simulation-kernel-ui@2.0.0 build
+> tsc -b && vite build
+
+vite v8.2.1 building client environment for production...
+[2Ktransforming...✓ 1866 modules transformed.
+rendering chunks...
+computing gzip size...
+../static/v2/index.html                                  0.48 kB │ gzip:  0.30 kB
+../static/v2/assets/CampaignOperatorPage-nFY1Pzoy.css    2.60 kB │ gzip:  0.86 kB
+../static/v2/assets/AdminDashboardPage-V7R6Ada7.css      5.73 kB │ gzip:  1.94 kB
+../static/v2/assets/index-R2gyHexk.css                  41.82 kB │ gzip:  9.17 kB
+../static/v2/assets/chevron-right-BiQdgTDY.js            0.11 kB │ gzip:  0.13 kB
+../static/v2/assets/plus-BVQlCcRN.js                     0.14 kB │ gzip:  0.14 kB
+../static/v2/assets/circle-check-C-udv192.js             0.16 kB │ gzip:  0.16 kB
+../static/v2/assets/play-YQElPPzO.js                     0.17 kB │ gzip:  0.17 kB
+../static/v2/assets/pause-DrmfPukl.js                    0.20 kB │ gzip:  0.16 kB
+../static/v2/assets/git-branch-CxpJ238I.js               0.21 kB │ gzip:  0.18 kB
+../static/v2/assets/shield-Bf-WdFad.js                   0.26 kB │ gzip:  0.21 kB
+../static/v2/assets/save-DrxNSZdU.js                     0.31 kB │ gzip:  0.22 kB
+../static/v2/assets/scale-nCqXaTBi.js                    0.32 kB │ gzip:  0.21 kB
+../static/v2/assets/shield-alert-BBllPqtM.js             0.34 kB │ gzip:  0.25 kB
+../static/v2/assets/radio-jCdCSQGA.js                    0.36 kB │ gzip:  0.24 kB
+../static/v2/assets/useAsyncResource-Dr9RkSZI.js         0.46 kB │ gzip:  0.29 kB
+../static/v2/assets/user-plus-DJEpbNlz.js                0.53 kB │ gzip:  0.33 kB
+../static/v2/assets/trash-2-CI0WIIJW.js                  0.61 kB │ gzip:  0.32 kB
+../static/v2/assets/Primitives-CzE6sgYC.js               1.32 kB │ gzip:  0.57 kB
+../static/v2/assets/api-BIQWk535.js                      1.49 kB │ gzip:  0.67 kB
+../static/v2/assets/TableInvitations-DWfFmOyt.js         3.75 kB │ gzip:  1.38 kB
+../static/v2/assets/PopulationStudioPage-CnwFUmwD.js     7.75 kB │ gzip:  2.74 kB
+../static/v2/assets/CalibrationPage-CeBT0dSg.js          8.45 kB │ gzip:  2.85 kB
+../static/v2/assets/SettingsPage-BahCR-Lj.js             8.57 kB │ gzip:  2.87 kB
+../static/v2/assets/PersonaStudioPage-qheGgra3.js        9.62 kB │ gzip:  3.50 kB
+../static/v2/assets/RunInspectorPage-DcA_jgiq.js        10.98 kB │ gzip:  3.68 kB
+../static/v2/assets/api-DxnyDcYM.js                     11.82 kB │ gzip:  4.28 kB
+../static/v2/assets/ScenarioLabPage-BG-jB8S5.js         14.02 kB │ gzip:  4.86 kB
+../static/v2/assets/ControlPlanePage-2irmD2bZ.js        16.26 kB │ gzip:  4.39 kB
+../static/v2/assets/PlayerDashboardPage-pJNTj3PE.js     20.07 kB │ gzip:  6.04 kB
+../static/v2/assets/DungeonMasterPage-BJ5_xSGs.js       24.21 kB │ gzip:  7.09 kB
+../static/v2/assets/GameConsolePage-BJTh8jGx.js         27.66 kB │ gzip:  9.44 kB
+../static/v2/assets/CampaignOperatorPage-DznSWzSN.js    45.07 kB │ gzip: 12.16 kB
+../static/v2/assets/AdminDashboardPage-DZp2GL91.js      55.04 kB │ gzip: 18.20 kB
+../static/v2/assets/index-DETkrKVB.js                  262.93 kB │ gzip: 85.07 kB
+
+✓ built in 347ms
