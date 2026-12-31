@@ -14,6 +14,8 @@ from uuid import uuid4
 
 import httpx
 
+from experiments.guild_thinking import Bucket
+
 Data = dict[str, Any]
 
 
@@ -93,6 +95,7 @@ class Role:
     log: Callable[[Data], None]
     send: Callable[[str, str, Data, int, Data], str] = provider
     index: int = 0
+    limits: dict[str, Bucket] | None = None
 
     def decide(
         self,
@@ -102,6 +105,9 @@ class Role:
         last_event: str | None,
         fresh: Callable[[], bool],
         stop: Callable[[], bool],
+        *,
+        phase: str = "decision",
+        limit: int = 1100,
     ) -> tuple[Data, str] | None:
         correction = ""
         compact = False
@@ -114,10 +120,31 @@ class Role:
                     if stop():
                         return None
                     data = dict(request(compact))
+                    delay = (
+                        self.limits[model].reserve() if self.limits and model in self.limits else 0
+                    )
+                    if delay:
+                        self.log(
+                            dict(
+                                kind="provider_wait",
+                                role=self.name,
+                                model=model,
+                                at=utc(),
+                                seconds=delay,
+                            )
+                        )
+                        until = time.monotonic() + delay
+                        while time.monotonic() < until:
+                            if stop():
+                                return None
+                            time.sleep(max(0, min(0.1, until - time.monotonic())))
+                        if stop():
+                            return None
                     if correction:
                         data["correction"] = correction
                     call: Data = dict(
                         kind="call",
+                        phase=phase,
                         role=self.name,
                         model=model,
                         tier=self.index,
@@ -129,7 +156,9 @@ class Role:
                     start = time.monotonic()
                     try:
                         response = decode(
-                            self.send(model, system, data, 2400 if counts["length"] else 1100, call)
+                            self.send(
+                                model, system, data, 2400 if counts["length"] else limit, call
+                            )
                         )
                         if not valid(response):
                             raise Fault("invalid action")
@@ -139,6 +168,15 @@ class Role:
                         reason = str(exc)
                         counts[reason] += 1
                         call["status"] = reason
+                        if reason == "budget stop":
+                            return None
+                        if (
+                            reason == "rate limit"
+                            and self.limits
+                            and model in self.limits
+                            and counts[reason] == 1
+                        ):
+                            continue
                         if reason == "timeout" and counts[reason] == 1:
                             if not fresh():
                                 return None

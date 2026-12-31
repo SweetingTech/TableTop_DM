@@ -27,6 +27,11 @@ def table(tmp_path, monkeypatch, request, grant):
     monkeypatch.setenv("TTDM_A2A_PUBLIC_URL", "http://127.0.0.1:8093")
     zone = str(uuid.uuid4())
     people = ["Red", "Blue", "Absent"]
+    spacing = getattr(request, "param", 40)
+    positions = [0, 1, spacing]
+    if isinstance(spacing, dict):
+        people = ["Red", "Blue", "Absent"] + [f"Guest{i}" for i in range(spacing["listeners"] - 2)]
+        positions = [0] + [1] * (len(people) - 1)
     world = dict(
         schema_version=1,
         campaign_id=str(uuid.uuid4()),
@@ -34,7 +39,7 @@ def table(tmp_path, monkeypatch, request, grant):
         locations=[dict(zone_id=zone, name="At home", ambient_light=1.0)],
         residents=[
             dict(entity_id=str(uuid.uuid4()), name=name, zone_id=zone, x=x, y=0)
-            for name, x in zip(people, [0, 1, getattr(request, "param", 40)], strict=True)
+            for name, x in zip(people, positions, strict=True)
         ],
         factions=[],
     )

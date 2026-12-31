@@ -1,5 +1,10 @@
 # Changelog
 
+- Guild Master Trial 04 adds private intention histories, listener-specific
+  drafts, demand-driven parallel decisions, model-selected planning time,
+  a read-only host view and optional shared spending reservations. Existing
+  worlds, gameplay APIs and the hosted scheduler are unchanged.
+
 - Added opt-in continuous activity receipts, scoped progress observations and a
   Guild Master runner with progressive speech, independent decisions, private
   checkpoints and offline host replay. The hosted clock still defaults to legacy

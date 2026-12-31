@@ -10,6 +10,12 @@ frozen at emission. An observer can discover a visible job in progress without
 receiving its owner's goals or a history of earlier words. The offline host replay
 contains multiple perspectives and must remain private.
 
+The [private intention journal](CONTINUOUS_SIMULATION.md#continuity-of-thought)
+stores what an actor remembers separately from current willingness to pursue it.
+Only this actor's A2A observations can advance their hearing revision. World
+updates outside hearing range cannot invalidate a draft. Demand-driven workers
+return proposals independently to a single owner of the reference simulation.
+
 ## Independent activities
 
 ### Optional activity scheduler

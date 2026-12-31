@@ -84,8 +84,8 @@ controller opportunity. Adjust `--wpm`, `--span` (default six words), `--speed` 
 select its own rate and pauses. An authorized controller has a configurable action
 grant (`--max-steps`, default 1,000 per seat) and provider output and retry limits.
 Grant loss suspends that seat. These operational constraints are separate from
-the length of an exchange. The host permits six concurrent principal requests
-and two auxiliary workers. It advances each simulated second even when a response
+the length of an exchange. An eligible role can have one outstanding request.
+The world advances each simulated second even when a response
 is pending. Local processing and grant cooldowns can delay delivery. The clock
 does not jump over ticks to compensate. Sleep or quiet travel may run faster only
 when the scheduling checks admit it. The live measurements use equal rates.
@@ -108,6 +108,41 @@ A question mark and an explicit reply link are measurable proxies. Silence,
 unlinked answers and privately settled subjects require interpretation.
 The host replay exposes no pending text. It is unsafe to distribute to players
 because the file includes the combined record for all observers.
+
+## Continuity of thought
+
+An intention contains the original words or idea, simulation time, intended
+listener and a position in the actor's private observations. The character
+can revise its wording, judge relevance, reconsider a commitment or abandon it.
+An abandoned idea remains in the actor's recall index. No elapsed time
+automatically promotes, executes or deletes an idea. The owner can inspect a
+past topic, explicitly speak again or remain silent. A speaker who resumes a
+paused voice uses its remaining words. Replacing it starts a new phrase.
+
+Each listener can request a decision at the same time. A worker exists only
+while it has a request. A speech-only cue first asks the assigned model for
+a compact personal appraisal. The character supplies both interest and its
+own threshold. It can choose to keep listening or explore a response. Calls
+and costs from both phases count. A reply uses the listener's hearing revision.
+Newly heard words can send the draft back for a second look before speech
+starts. No global revision or roster order determines the answer. A reviewed
+response can proceed in a busy room. Further sounds can prompt interruptions.
+
+The character may choose planning seconds. An ordinary linked reply without
+a selected delay budgets its first phrase at the chosen speaking rate.
+The world owner orders ready voices by intended start. A late model cannot
+backdate a command or displace an earlier accepted action. Overlap can
+obscure words. A phrase and a step still require separate authorized receipts
+on the same controller. Provider completion times can change a live run.
+Deterministic replay covers the accepted commands.
+
+The A2A transport retains its 16 observations. The private journal retains
+heard labels across reads. An invitation includes recent changes, selected
+important labels, current work and the character's own summary. A summary is
+a belief. It cannot give another character access to the source. A missing
+authorized receipt is reported separately from deliberate masking. The
+runner samples attention once per simulated second and records pending calls
+at the measurement boundary. An unscheduled character has no inferred motive.
 
 ## Conversation recovery
 

@@ -125,7 +125,7 @@ def report(rows: list[Data]) -> Data:
         if not speech[seq]:
             continue
         end = speech[seq][-1]["world"]
-        on = x["world"]
+        on = x.get("start", x["world"])
         for y in rows:
             if y.get("sequence") != seq or y["world"] > end:
                 continue
@@ -188,6 +188,21 @@ def report(rows: list[Data]) -> Data:
         ended=sum(x["fields"].get("op") == "finish" for x in actions),
         discarded=len(group["discarded"]),
         discard_reasons=Counter(x["reason"] for x in group["discarded"]),
+        repeated_rejections=sum(bool(x.get("repeated")) for x in group["discarded"]),
+        partially_accepted=len(
+            {x["call"] for x in group["discarded"] if "call" in x}
+            & {x["call"] for x in actions if "call" in x}
+        ),
+        reconsiderations=len(group["reconsider"]),
+        decisions_about_thoughts=Counter(x["decision"] for x in group["assessment"]),
+        thought_ages=[x["age"] for x in group["assessment"]],
+        masked=len(group["masked"]),
+        missing_receipts=sum(map(len, check.get("undelivered", {}).values())),
+        peak_requests=close.get("peak_requests"),
+        attention_actor_seconds=Counter(
+            v for r in group["tick"] for v in r.get("attention", {}).values()
+        ),
+        open_requests=close.get("outstanding", []),
         late=len(group["expired"]),
         answered_by_link=len(questions & linked),
         no_explicit_link=len(questions - linked),
@@ -195,6 +210,8 @@ def report(rows: list[Data]) -> Data:
         linked=len(linked),
         bond=len(group["bond"]),
         calls=len(calls),
+        call_phases=Counter(x.get("phase", "decision") for x in calls),
+        provider_wait_seconds=sum(x["seconds"] for x in group["provider_wait"]),
         cost=cost,
         cost_per_simulated_hour=cost * 3600 / elapsed,
         per_role=per,
