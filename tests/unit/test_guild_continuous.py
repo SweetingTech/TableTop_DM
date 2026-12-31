@@ -268,6 +268,24 @@ def test_new_arrival_sees_elapsed_work_without_private_associations(table, tmp_p
     assert t.g.sim.replay(t.g.branch).state_hash == t.g.state().state_hash
 
 
+def test_visible_step_wakes_any_listener_but_respects_other_wakes(table, tmp_path):
+    t = controlled(table, tmp_path)
+    for name in ("Blue", "Absent"):
+        t.minds[name].waiting.clear()
+        decide(t, name, action="listen")
+    decide(t, "Red", action="move", direction="west", steps=2)
+    t.body_tick("Red")
+    blue = t.minds["Blue"]
+    assert blue.waiting == {"movement"} and blue.due(t.now)
+    assert not t.minds["Absent"].due(t.now)
+    blue.waiting.clear()
+    decide(t, "Blue", action="listen", wake="question")
+    advance(t, 4)
+    seat_ready(t, "Red")
+    t.body_tick("Red")
+    assert not t.minds["Red"].route and not blue.due(t.now)
+
+
 def test_d_scoped_during_motion_revalidate_unrelated_and_hazard(table, tmp_path):
     t = controlled(table, tmp_path)
     inv = t.observe("Red")

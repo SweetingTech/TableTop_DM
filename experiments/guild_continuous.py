@@ -381,6 +381,7 @@ class Continuous(Trial):
                     self.stimulus(watcher, "gesture", eid)
             elif "origin" in info and "SIGHT" in grant.modalities:
                 self.record("received", actor=watcher, source=eid, behavior="movement")
+                self.stimulus(watcher, "movement", eid)
         return row
 
     def stimulus(self, n: str, reason: str, event: str = "", *, important: bool = False) -> None:
