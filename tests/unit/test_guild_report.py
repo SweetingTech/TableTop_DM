@@ -61,6 +61,7 @@ def test_durations_gaps_and_exact_audience():
     assert [x[4] for x in game["lines"] if x[-1] == "B"] == ["Coffee?"]
     assert all(x[-1] != "C" for x in game["lines"])
     html = render({"sample": game})
+    assert "TRIAL 04" in html and "TRIAL 03" not in html
     assert html.count("</script>") == 1
     assert "\\u003c/script>" in html
 

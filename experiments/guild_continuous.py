@@ -562,9 +562,15 @@ class Continuous(Trial):
             "paused", actor=n, sequence=voice.sequence, reason=reason, intent=voice.intention
         )
 
+    @staticmethod
+    def pauses_for_quiet(p: Choice, voice: Voice) -> bool:
+        return p.action == "hold" or (
+            p.action in ("postpone", "revise") and p.intent == voice.intention
+        )
+
     def can_finish(self, n: str, p: Choice) -> bool:
         m = self.minds[n]
-        if m.voice and m.voice.pause_at is None and p.action != "hold":
+        if m.voice and m.voice.pause_at is None and not self.pauses_for_quiet(p, m.voice):
             return True
         body = self.body(n)
         if m.route:
@@ -834,9 +840,7 @@ class Continuous(Trial):
         elif a == "choose":
             self.commit(n, fresh.view, p.option, call, choice=options(fresh.view)[p.option])
         elif a in ("listen", "think", "hold", "postpone", "revise"):
-            if a == "hold" and m.voice:
-                self.suspend(n, "chosen")
-            if a in ("postpone", "revise") and key == voice_key:
+            if m.voice and self.pauses_for_quiet(p, m.voice):
                 self.suspend(n, "chosen")
             m.quiet(self.now, p.seconds, p.wake)
             self.record("silence", actor=n, call=call, mode=a, until=m.deadline, wake=p.wake)

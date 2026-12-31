@@ -91,8 +91,8 @@ button{background:#e0bd75;color:#192731;width:5em;cursor:pointer}
 input[type=range]{width:100%;accent-color:#e0bd75;margin:0;padding:0}main{overflow:auto;height:54vh}
 article{padding:.7rem;border-top:1px solid #293d4a;overflow-wrap:anywhere}b{color:#e0bd75}
 .speech,.heard{background:#19323a}.discarded{color:#ffc1ac}.proposal{color:#c9b4ed}
-</style><header><small>GUILD MASTER　/　TRIAL 03　 ·　 PRIVATE HOST COPY</small>
-<h1>Life between decisions</h1>
+</style><header><small>GUILD MASTER　/　TRIAL 04　 ·　 PRIVATE HOST COPY</small>
+<h1>Continuity of thought</h1>
 <small>Includes every perspective. A grant permits perception.
  Observer views only show recorded receipts plus own actions.</small>
 <nav><select id="scene" aria-label="Scene"></select>

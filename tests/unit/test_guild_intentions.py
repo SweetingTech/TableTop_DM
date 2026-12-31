@@ -350,6 +350,29 @@ def test_own_time_work_and_voluntary_return(table, tmp_path):
     assert "Was there any left?" in str(t.observe("Red").context)
 
 
+@pytest.mark.parametrize("action", ["postpone", "revise"])
+def test_pausing_last_work_cannot_supply_own_completion_wake(table, tmp_path, action):
+    t = controlled(table, tmp_path)
+    m = t.minds["Red"]
+    decide(t, "Red", action="say", text="I was still explaining.")
+    decide(t, "Red", action="pause")
+    key = m.voice.intention
+    assert key
+    decide(t, "Red", action="resume", intent=key)
+    params = dict(action=action, intent=key, wake="finished")
+    if action == "revise":
+        params["thought"] = "Let me put this another way."
+    decide(t, "Red", **params)
+    assert m.voice.pause_at is None and not m.silence
+    assert "No active work will finish" in m.blocked
+    decide(t, "Red", **params, activity=Intent(kind="watch", seconds=5))
+    assert m.voice.pause_at is not None and m.silence
+    t.body_tick("Red")
+    advance(t, 5)
+    t.body_tick("Red")
+    assert m.due(t.now) and "finished" in m.waiting
+
+
 def test_invalid_finished_is_not_silence_and_retry_needs_a_change(table, tmp_path):
     t = controlled(table, tmp_path)
     m = t.minds["Blue"]
