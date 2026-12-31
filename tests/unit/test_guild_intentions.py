@@ -350,6 +350,28 @@ def test_own_time_work_and_voluntary_return(table, tmp_path):
     assert "Was there any left?" in str(t.observe("Red").context)
 
 
+@pytest.mark.parametrize("blocker", ["drink", "sit"])
+@pytest.mark.parametrize("queued", [False, True])
+def test_completion_wake_checks_projected_resources(table, tmp_path, blocker, queued):
+    t = controlled(table, tmp_path)
+    m = t.minds["Red"]
+    if blocker == "drink":
+        decide(t, "Red", action="say", text="Later.", planning_seconds=5)
+        assert m.voice.start > t.now
+    else:
+        decide(t, "Red", action="move", direction="west", steps=3)
+        assert m.route
+    job = Intent(kind=blocker)
+    if queued:
+        t.queue_work("Red", job, "prior")
+    decide(t, "Red", action="listen", wake="finished", activity=None if queued else job)
+    assert not m.silence and "No active work will finish" in m.blocked
+    assert ("Red" in t.queued) == queued
+    if not queued:
+        decide(t, "Red", action="listen", wake="finished", activity=Intent(kind="watch"))
+        assert m.silence and m.trigger == "finished"
+
+
 @pytest.mark.parametrize("action", ["postpone", "revise"])
 def test_pausing_last_work_cannot_supply_own_completion_wake(table, tmp_path, action):
     t = controlled(table, tmp_path)

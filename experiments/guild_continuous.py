@@ -570,25 +570,31 @@ class Continuous(Trial):
 
     def can_finish(self, n: str, p: Choice) -> bool:
         m = self.minds[n]
-        if m.voice and m.voice.pause_at is None and not self.pauses_for_quiet(p, m.voice):
-            return True
         body = self.body(n)
-        if m.route:
-            try:
-                body.change(self.now, Intent(kind="walk"))
-                return True
-            except ValueError:
-                pass
-        pending = p.activity or (self.queued[n][0] if n in self.queued else None)
+        # A pending job can occupy the mouth or legs before the next phrase
+        # or step. Only the first queued job can actually be submitted.
+        if n in self.queued and p.activity:
+            return False
+        pending = self.queued[n][0] if n in self.queued else p.activity
         if pending:
             try:
                 body = body.change(self.now, pending)
             except ValueError:
                 return False
-        return any(
+        if any(
             j.intent.seconds and not j.paused and not j.intent.recurring
             for j in body.current(self.now).values()
-        )
+        ):
+            return True
+        can_speak = m.voice and m.voice.pause_at is None and not self.pauses_for_quiet(p, m.voice)
+        for kind, planned in (("speak", can_speak), ("walk", m.route)):
+            if planned:
+                try:
+                    body.change(self.now, Intent(kind=kind))
+                except ValueError:
+                    continue
+                return True
+        return False
 
     def stimulus(self, n: str, reason: str, event: str = "", *, important: bool = False) -> None:
         m = self.minds[n]
