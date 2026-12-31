@@ -34,6 +34,11 @@ def voice_effect(
         return None
     start = accepted_at.timestamp()
     seconds = duration(result.result["text"])
+    clock = state.projections.get("tabletop.clock", {}).get("singleton", {})
+    if clock.get("continuous"):
+        # The fragment just delivered occupies this acoustic sample.
+        start = float(clock["seconds"])
+        seconds = 1.0
     return StateDelta(
         projection=VOICES,
         operation="SET",

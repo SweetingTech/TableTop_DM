@@ -124,11 +124,11 @@ def scenario(src: Path, kind: str) -> tuple[list[Data], Data, Data | None, str]:
             "Your last adventure together is over. At the rented warehouse in Bellwake, "
             "Ashen Company shares a final supper. The lease is running out."
         )
-    elif kind in {"house", "caravan"}:
+    elif kind in {"house", "home", "caravan"}:
         world = load("1-17", "world")
         story = None
         names = [r["name"] for r in world["residents"]]
-        if kind == "caravan":
+        if kind in {"home", "caravan"}:
             names += ["Honey", "Tobin"]
         cast = {c["name"]: c for c in load("linked", "cast")}
         cards = [cast[n] for n in names]
@@ -137,6 +137,22 @@ def scenario(src: Path, kind: str) -> tuple[list[Data], Data, Data | None, str]:
             "You are at home in Bellwake with the other five members of Cornerstone. "
             "It is an ordinary evening after supper. There is no assignment tonight."
         )
+        if kind == "home":
+            brief = (
+                "An ordinary evening at home with Cornerstone, after Honey and Tobin joined. "
+                "The kitchen, study, common room, yard and street outside are available. "
+                "You have no assignment or required plans tonight."
+            )
+            for i, card in enumerate(cards[6:]):
+                world["residents"].append(
+                    dict(
+                        name=card["name"],
+                        x=i,
+                        y=2,
+                        zone_id=world["locations"][0]["zone_id"],
+                        entity_id=str(uuid.uuid5(uuid.NAMESPACE_URL, "guild-home:" + card["name"])),
+                    )
+                )
         if kind == "caravan":
             world["title"] = "West road escort"
             loc = world["locations"][0]
@@ -189,7 +205,9 @@ def scenario(src: Path, kind: str) -> tuple[list[Data], Data, Data | None, str]:
 class Table:
     """Single owner serializes kernel commits. Model calls never own this table."""
 
-    def __init__(self, src: Path, kind: str, tmp: Path):
+    def __init__(
+        self, src: Path, kind: str, tmp: Path, *, max_steps: int = 128, story_scale: int = 1
+    ):
         if any(os.getenv(k) for k in ("DATABASE_URL", "REDIS_URL", "QDRANT_URL")):
             raise ValueError("reference mode only")
         cards, world, story, self.brief = scenario(src, kind)
@@ -235,6 +253,13 @@ class Table:
         ]
         self.command("campaign.setup", {"definition": definition})
         if story:
+            if story_scale < 1:
+                raise ValueError("positive story scale required")
+            # Imported scenarios may use beat numbers. Expand deltas from the first opening.
+            anchor = min(s["opens_seconds"] for s in story["set_pieces"])
+            for piece in story["set_pieces"]:
+                for field in ("opens_seconds", "deadline_seconds"):
+                    piece[field] = anchor + (piece[field] - anchor) * story_scale
             self.command("campaign.configure_story", {"definition": bind(story)})
         self.executor = request(
             self.admin,
@@ -255,7 +280,7 @@ class Table:
                 player,
                 "POST",
                 path,
-                dict(game_id=self.game, run_id=rid, expected_epoch=0, max_steps=128),
+                dict(game_id=self.game, run_id=rid, expected_epoch=0, max_steps=max_steps),
             )["token"]
             peer = Seat(self.app, grant)
             self.seats[n] = peer
@@ -280,7 +305,7 @@ class Table:
     def clock(self) -> Any:
         return read_clock(self.state())
 
-    def configure(self, paused: bool) -> None:
+    def configure(self, paused: bool, *, continuous: bool = False) -> None:
         clock = self.clock()
         self.command(
             "clock.configure",
@@ -289,7 +314,8 @@ class Table:
                 expected_epoch=clock.epoch if clock else 0,
                 wall_time=utc(),
                 paused=paused,
-                adaptive=self.kind != "fixed",
+                adaptive=not continuous and self.kind != "fixed",
+                continuous=continuous,
             ),
         )
 
@@ -319,10 +345,19 @@ class Table:
         }
 
     def commit(
-        self, name: str, view: Data, action: str, text: str = "", *, lose_ack: bool = False
+        self,
+        name: str,
+        view: Data,
+        action: str,
+        text: str = "",
+        *,
+        lose_ack: bool = False,
+        activity: Data | None = None,
     ) -> Data:
         seat = self.seats[name]
         op = dict(op="act", turn=view["turn"], action=action, **({"text": text} if text else {}))
+        if activity is not None:
+            op["activity"] = activity
         history = self.sim.command_history[self.branch]
         start = len(history)
         try:
@@ -354,7 +389,19 @@ class Table:
         fields = {
             k: v
             for k, v in p.parameters.items()
-            if k in ("scene_id", "choice_id", "dx", "dy", "text", "volume")
+            if k
+            in (
+                "scene_id",
+                "choice_id",
+                "dx",
+                "dy",
+                "text",
+                "volume",
+                "op",
+                "kind",
+                "seconds",
+                "hand",
+            )
         }
         witnesses = {
             self.names[str(g.observer_entity_id)]: [str(m) for m in g.modalities]

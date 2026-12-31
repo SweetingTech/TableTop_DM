@@ -30,6 +30,7 @@ from cognition.dialogue_generation import fiction
 from cognition.engine import DecisionAction
 from cognition.journeys import routes
 from cognition.runner import CharacterDecisionService, attempt_context
+from domains.tabletop import continuity as occupation
 from domains.tabletop.action_time import wait_seconds
 from domains.tabletop.agent_creation import Concept, Create, Roll, character_schema
 from domains.tabletop.character_actions import peer_actions
@@ -82,6 +83,7 @@ class Play(BaseModel):
     action: str = Field(default="", min_length=1, max_length=256)
     text: str = Field(default="", min_length=1, max_length=800)
     aside: bool = Field(default=False, strict=True, exclude_if=lambda v: not v)
+    activity: occupation.Intent | None = Field(default=None, exclude_if=lambda v: v is None)
     approach: Approach | None = Field(default=None, exclude_if=lambda v: v is None)
     destination: str | None = Field(
         default=None, pattern=r"^route-[1-9][0-9]{0,6}$", exclude_if=lambda value: value is None
@@ -282,6 +284,12 @@ class AgentPlay:
             if wait:
                 # The player can still observe the job and its witnesses.
                 work, tasks = (), ()
+            clock = branch.projections.get("tabletop.clock", {}).get("singleton", {})
+            continuous = clock.get("continuous") and str(clock["run_id"]) == str(scope.run_id)
+            if continuous and actions:
+                actions += (
+                    DecisionAction(action=occupation.MENU, command_type=occupation.COMMAND),
+                )
             context = context.model_copy(update={"actions": actions + work + tasks})
             resolved = replace(resolved, context=context)
             assert resolved.binding
@@ -295,6 +303,16 @@ class AgentPlay:
             for row, perceived in zip(
                 scene["surroundings"], context.scene.perceived_entities, strict=True
             ):
+                if continuous and (
+                    row["reference"] == "self"
+                    or (
+                        perceived.knowledge_state == "VISIBLE"
+                        and perceived.detail_level == "INSPECTED"
+                    )
+                ):
+                    row["activities"] = occupation.occupations(branch, perceived.entity_id).visible(
+                        clock["seconds"]
+                    )
                 if perceived.apparent_type == "LANDMARK":
                     row["landmark"] = True
                 elif (
@@ -549,6 +567,20 @@ class AgentPlay:
                 raise ValueError
             selected = next((a for a in resolved.context.actions if a.action == body.action), None)
             if selected is None:
+                raise ValueError
+            if selected.command_type == occupation.COMMAND:
+                if (
+                    not body.activity
+                    or body.destination
+                    or body.approach
+                    or body.text
+                    or body.aside
+                ):
+                    raise ValueError
+                selected = selected.model_copy(
+                    update={"parameters": body.activity.model_dump(mode="json")}
+                )
+            elif body.activity:
                 raise ValueError
             if selected.command_type == ATTEMPT:
                 if not body.approach or body.destination or body.text:

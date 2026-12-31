@@ -1,5 +1,18 @@
 # Simulation-kernel contract
 
+## Continuous activity
+
+The opt-in clock requires individual one-second ticks, FREEZE and legacy adaptive
+mode disabled. Its command `tabletop.activity.perform` requires control of the
+embodied entity and the usual scoped capabilities. The `tabletop.occupations`
+projection tracks physical work by run and body. Elapsed work derives from the
+clock, banked progress and the last resumption. A pause releases occupied resources.
+Resume rechecks capacity. A completion does not mint goods or fulfill a promise.
+The existing movement and speech commands check compatibility at dispatch.
+The experiment host retains future words privately and submits each due phrase
+once. Its perception grants use that simulated second and the event-time positions.
+See [the design and test boundaries](CONTINUOUS_SIMULATION.md).
+
 ## Adaptive world ticks
 
 Only validated `tabletop.dialogue.speak` commands can extend the running adaptive clock

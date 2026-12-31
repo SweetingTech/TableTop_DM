@@ -179,6 +179,7 @@ def test_trade_conserves_gold_and_inventory(domain):
 def test_every_tabletop_command_exposes_a_typed_contract(domain):
     contracts = domain["bus"].contracts()
     assert {contract["command_type"] for contract in contracts} == {
+        "tabletop.activity.perform",
         "tabletop.battlefield.issue_squad_order",
         "tabletop.battlefield.set_control_mode",
         "tabletop.onboarding.act",

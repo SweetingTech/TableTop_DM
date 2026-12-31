@@ -1,5 +1,10 @@
 # Changelog
 
+- Added opt-in continuous activity receipts, scoped progress observations and a
+  Guild Master runner with progressive speech, independent decisions, private
+  checkpoints and offline host replay. The hosted clock still defaults to legacy
+  behavior. No migration or replacement of prior games is required.
+
 - Added opt-in Guild Master conversation trials with repeated independent decisions,
   interruptible exchanges, private thoughts, ongoing walks and receipt-verified logs.
   The fixed and adaptive dinner runs use identical inputs. The lab also supports an

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
@@ -14,7 +15,8 @@ from domains.tabletop.spatial.service import build_perceived_scene
 from kernel.contracts import CommandProposal
 from kernel.errors import BodyActionPending
 from tests.unit.kernel.test_character_binding_api import _app
-from tests.unit.kernel.test_tactical_choices import command
+from tests.unit.kernel.test_speech_combat_behavior import provoke
+from tests.unit.kernel.test_tactical_choices import command, resources
 from tests.unit.kernel.test_world_time import NOW, api_command, clock_game
 
 pytestmark = pytest.mark.unit
@@ -132,6 +134,56 @@ def test_cost_retry_invalid_action_and_guard_expiry_are_atomic(monkeypatch, tmp_
     )
     assert state.projections[ACTION_TIME][card["entity_id"]]["ready_seconds"] == 7
     assert admin.get(clock_path(base)).get_json()["clock"]["seconds"] == 6
+
+
+@pytest.mark.parametrize("spare", [0, 1])
+def test_pending_reply_cannot_spend_last_recovery_step(monkeypatch, tmp_path, spare):
+    app = _app(monkeypatch, tmp_path)
+    admin, player, card, path, run, target, base = clock_game(app)
+    url = f"/api/v2/worlds/{base['world_id']}/branches/{base['branch_id']}/clock"
+    actor = admin.get(url).get_json()["clock"]["executor_actor_id"]
+    api_command(
+        admin,
+        base,
+        "tabletop.clock.configure",
+        dict(expected_epoch=1, executor_actor_id=actor, wall_time=NOW.isoformat(), paused=False),
+        "resume-clock",
+    )
+    resources(app, admin, base, card["entity_id"], hp=4, known_spells=("MEND",))
+    resources(app, admin, base, target)
+    provoke(admin, base, target, card, "attack")
+    response = player.post(
+        path + "/control",
+        json=dict(
+            run_id=run,
+            expected_epoch=0,
+            mode="AUTONOMOUS",
+            interval_ms=100,
+            max_steps=2 + spare,
+            idempotency_key="recover",
+        ),
+    )
+    assert response.status_code == 200
+    runner = app.extensions["character_runner"]
+    history = app.extensions["simulation"].command_history[uuid.UUID(base["branch_id"])]
+    assert runner.run_once() == 1
+    assert history[-1].proposal.command_type == "tabletop.spatial.move"
+    api_command(
+        admin,
+        {**base, "embodied_entity_id": target},
+        "tabletop.dialogue.speak",
+        dict(text="Can you hear me?", volume="LOUD"),
+        "question-during-withdrawal",
+    )
+    time.sleep(0.15)
+    assert app.extensions["controllers"].due()[0].step == 1
+    assert runner.run_once() == spare
+    if spare:
+        assert history[-1].proposal.command_type == "tabletop.dialogue.speak"
+        time.sleep(0.15)
+    assert app.extensions["world_runner"].run_once(NOW + timedelta(seconds=1)) == 1
+    assert runner.run_once() == 1
+    assert history[-1].proposal.parameters.get("spell_id") == "MEND"
 
 
 def test_speech_does_not_spend_or_replace_physical_action_time(monkeypatch, tmp_path):

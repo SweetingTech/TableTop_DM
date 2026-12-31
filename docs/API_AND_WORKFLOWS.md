@@ -1,5 +1,18 @@
 # API and user workflows
 
+## Opt-in continuous A2A actions
+
+When a clock is configured with `continuous=true`, `adaptive=false`, individual
+one-second ticks and FREEZE, eligible controllers can receive the additional
+`Perform an activity` action. Submit it on a fresh turn through the existing
+A2A act operation with an `activity` object, for example
+`{"kind":"read","op":"start","seconds":90}`. Use the same kind and optional hand
+for pause, resume, cancel or finish. Omitting seconds starts open-ended work.
+The self view and visibly inspected subjects can expose `activities` with
+elapsed seconds, cycles, occupied hands and pause state. Existing speech and
+movement requests remain separate. An activity never grants an item or credit for
+a completed quest. See [continuous games](CONTINUOUS_SIMULATION.md).
+
 ## General ability and skill checks
 
 Use the standard `POST /api/v2/commands` envelope with world, branch, run

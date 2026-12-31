@@ -9,6 +9,9 @@ on their card, backstory, and observed play history.
 The [Guild Master experiment runner](docs/TESTING.md#guild-master-conversation-trials)
 uses isolated reference games for live, concurrent conversations and movement.
 It needs private scene files and separately billed model access. It leaves hosted saves alone.
+The optional [continuous simulation](docs/CONTINUOUS_SIMULATION.md) lets a character
+think during a meal, pause a sentence, keep walking or stay silent. A private host
+replay separates spoken phrases, listener receipts and proposed actions.
 
 The [general check API](docs/API_AND_WORKFLOWS.md#general-ability-and-skill-checks)
 lets a player describe a goal and method, another character offer help, and a

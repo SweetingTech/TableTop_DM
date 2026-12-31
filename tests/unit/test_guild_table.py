@@ -15,7 +15,7 @@ pytestmark = pytest.mark.unit
 
 
 @pytest.fixture
-def table(tmp_path, monkeypatch):
+def table(tmp_path, monkeypatch, request):
     for key in ("DATABASE_URL", "QDRANT_URL", "REDIS_URL"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("TTDM_OPERATOR_TOKEN", secrets.token_urlsafe(32))
@@ -29,7 +29,7 @@ def table(tmp_path, monkeypatch):
         locations=[dict(zone_id=zone, name="At home", ambient_light=1.0)],
         residents=[
             dict(entity_id=str(uuid.uuid4()), name=name, zone_id=zone, x=x, y=0)
-            for name, x in zip(people, [0, 1, 40], strict=True)
+            for name, x in zip(people, [0, 1, getattr(request, "param", 40)], strict=True)
         ],
         factions=[],
     )
@@ -41,6 +41,13 @@ def table(tmp_path, monkeypatch):
             authored_identity=dict(backstory="private memory of " + n),
         )
         for n in people
+    ]
+    world["relationships"] = [
+        dict(
+            subject_id=world["residents"][0]["entity_id"],
+            target_id=world["residents"][1]["entity_id"],
+            kind="friend",
+        )
     ]
     for key, name, data in [("1-17", "world", world), ("linked", "cast", cast)]:
         (tmp_path / key).mkdir()

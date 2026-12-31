@@ -126,9 +126,12 @@ class CharacterDecisionService:
         controller: ControllerState,
         scope: CharacterProposalScope,
         binding: CharacterBinding,
+        *,
+        through_speech: bool = False,
     ) -> CharacterProposalReceipt | None:
         if controller.step == 0:
             return None
+        expected_step = controller.step - 1
         for record in reversed(source.command_history.get(controller.branch_id, [])):
             command = record.proposal
             if (
@@ -138,7 +141,7 @@ class CharacterDecisionService:
                 and command.embodied_entity_id == controller.entity_id
                 and command.decision_authorship == "CHARACTER_POLICY"
                 and command.control_epoch == controller.epoch
-                and command.control_step == controller.step - 1
+                and command.control_step == expected_step
                 and command.decision_trace_id is not None
                 and record.result.accepted
             ):
@@ -150,6 +153,14 @@ class CharacterDecisionService:
                     and prior.binding_id == binding.binding_id
                     and prior.outcome.proposal.command_id == command.command_id
                 ):
+                    if (
+                        through_speech
+                        and expected_step > 0
+                        and prior.plan is None
+                        and command.command_type == "tabletop.dialogue.speak"
+                    ):
+                        expected_step -= 1
+                        continue
                     return prior
                 break
         return None
@@ -161,7 +172,7 @@ class CharacterDecisionService:
         scope: CharacterProposalScope,
         binding: CharacterBinding,
     ) -> tuple[CharacterPlan, uuid.UUID] | None:
-        prior = self.previous_decision(source, controller, scope, binding)
+        prior = self.previous_decision(source, controller, scope, binding, through_speech=True)
         if prior is None or prior.plan is None:
             return None
         return prior.plan, prior.outcome.proposal.command_id
@@ -307,6 +318,14 @@ class CharacterDecisionService:
                 )
                 if busy and reply is None:
                     raise BodyActionPending("body is still completing its previous action")
+                if busy and controller.max_steps - controller.step == 1:
+                    # Speech is untimed, but still consumes an authorized step. Preserve
+                    # the last one for reassessment once the withdrawal has completed.
+                    prior = self._previous_plan(
+                        source, controller, proposal_scope, resolved.binding
+                    )
+                    if prior and prior[0].status == "ACTIVE" and prior[0].action == "WITHDRAW":
+                        raise BodyActionPending("pending recovery requires a ready body")
                 recovery = progress_constraints(
                     controller,
                     resolved.context,

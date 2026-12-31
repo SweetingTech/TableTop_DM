@@ -1,5 +1,34 @@
 # Testing
 
+## Continuous character checks
+
+Run the offline suite before any paid trial. Set `TTDM_GUILD_SCENES` to the private
+verified package's scenes directory to include all three cast checks.
+
+```powershell
+uv run pytest tests/unit/test_continuity.py tests/unit/test_guild_continuous.py tests/unit/test_guild_report.py tests/unit/test_guild_table.py tests/unit/test_guild_trial.py tests/unit/kernel/test_adaptive_clock.py tests/unit/kernel/test_agent_play.py tests/unit/tabletop/test_domain_commands.py
+```
+
+For [continuous trials](CONTINUOUS_SIMULATION.md), provide the private package,
+route map, availability list and credentials described below. Use a new ignored
+directory for `$lab`. The following runs use separate processes and incur charges.
+
+```powershell
+foreach ($kind in 'fixed','home','caravan') {
+    $meal = if ($kind -eq 'fixed') { 900 } else { 0 }
+    uv run python -m experiments.guild_continuous --kind $kind --seconds 1200 --speed 1 --quiet-speed 1 --meal $meal --scenes "$package/scenes" --routes "$lab/routes.json" --listed "$lab/listed.json" --out "$lab/$kind"
+    if ($LASTEXITCODE) { throw "Check the isolated trial before continuing" }
+    uv run python -m experiments.guild_report "$lab/$kind/ledger.jsonl"
+    if ($LASTEXITCODE) { throw "Do not publish an unverified timeline" }
+}
+uv run python -m experiments.guild_replay "$lab"
+```
+
+The generated `Trial03-Replay.html` is an offline host document with all seats.
+Its perspective selector is for analysis only. Keep the entire directory private.
+For just one listener's recorded receipt stream timed at half speed, use
+`uv run python -m experiments.guild_report "$lab/fixed/ledger.jsonl" --observer Dane --speed 0.5`.
+
 ## Guild Master conversation trials
 
 Run `uv run pytest tests/unit/test_guild_table.py tests/unit/test_guild_trial.py`

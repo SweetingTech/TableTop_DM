@@ -413,6 +413,9 @@ class GridSpatialPerceptionResolver:
         hints: dict[str, float | bool] = {}
         if room.ambient_noise:
             hints["ambient_noise"] = room.ambient_noise
+        clock = state.projections.get("tabletop.clock", {}).get("singleton", {})
+        if clock.get("continuous"):
+            at = float(clock["seconds"])
         if room.live_voices and (voices := overlapping(state, run_id, at, excluding=observer_id)):
             if self._voice_noise(
                 voices, observer, zones, self._portals(state), self._occluders(state)
