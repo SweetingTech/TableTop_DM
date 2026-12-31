@@ -350,6 +350,39 @@ def test_own_time_work_and_voluntary_return(table, tmp_path):
     assert "Was there any left?" in str(t.observe("Red").context)
 
 
+@pytest.mark.parametrize("queued", [False, True])
+def test_due_voice_cannot_count_on_a_later_release(table, tmp_path, queued):
+    t = controlled(table, tmp_path)
+    m = t.minds["Red"]
+    t.commit("Red", table.seats["Red"].view(), MENU, "drink", activity=Intent(kind="drink"))
+    decide(t, "Red", action="say", text="Later.", planning_seconds=5)
+    advance(t, 5)
+    assert m.voice.start <= t.now
+    release = Intent(kind="drink", op="finish")
+    if queued:
+        t.queue_work("Red", release, "prior")
+    decide(t, "Red", action="listen", wake="finished", activity=None if queued else release)
+    assert not m.silence and "No active work will finish" in m.blocked
+    t.body_tick("Red")
+    assert m.voice.pause_at is not None and m.due(t.now)
+
+
+def test_lost_completion_source_invites_a_single_new_decision(table, tmp_path):
+    t = controlled(table, tmp_path)
+    m = t.minds["Red"]
+    m.waiting.clear()
+    decide(t, "Red", action="say", text="Later.", planning_seconds=5)
+    decide(t, "Red", action="listen", wake="finished")
+    t.check_completion_wait("Red")
+    assert m.silence and not m.waiting
+    t.suspend("Red", "unavailable")
+    t.check_completion_wait("Red")
+    t.check_completion_wait("Red")
+    assert m.due(t.now) and m.waiting == {"completion unavailable"}
+    assert m.voice.pause_at is not None and not m.voice.sent
+    assert (tmp_path / "ledger.jsonl").read_text().count('"wake_changed"') == 1
+
+
 @pytest.mark.parametrize("blocker", ["drink", "sit"])
 @pytest.mark.parametrize("queued", [False, True])
 def test_completion_wake_checks_projected_resources(table, tmp_path, blocker, queued):

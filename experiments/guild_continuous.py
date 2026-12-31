@@ -570,7 +570,7 @@ class Continuous(Trial):
 
     def can_finish(self, n: str, p: Choice) -> bool:
         m = self.minds[n]
-        body = self.body(n)
+        current = body = self.body(n)
         # A pending job can occupy the mouth or legs before the next phrase
         # or step. Only the first queued job can actually be submitted.
         if n in self.queued and p.activity:
@@ -590,11 +590,30 @@ class Continuous(Trial):
         for kind, planned in (("speak", can_speak), ("walk", m.route)):
             if planned:
                 try:
+                    # body_tick checks speech before queued releases. A voice
+                    # suspended now will need the owner's decision to resume.
+                    if kind == "speak" and pending and m.voice and m.voice.start <= self.now:
+                        current.change(self.now, Intent(kind="speak"))
                     body.change(self.now, Intent(kind=kind))
                 except ValueError:
                     continue
                 return True
         return False
+
+    def check_completion_wait(self, n: str) -> None:
+        m = self.minds[n]
+        if (
+            m.silence
+            and m.trigger == "finished"
+            and m.deadline is None
+            and not m.waiting
+            and not self.can_finish(n, Choice(action="listen"))
+        ):
+            # A grant or activity can change after admission. Ask the owner
+            # once without fabricating completion or resuming private speech.
+            self.mem[n].feedback = "The activity you were waiting for can no longer finish."
+            m.notify("completion unavailable", self.now, important=True)
+            self.record("wake_changed", actor=n, reason="completion unavailable")
 
     def stimulus(self, n: str, reason: str, event: str = "", *, important: bool = False) -> None:
         m = self.minds[n]
@@ -1254,6 +1273,7 @@ class Continuous(Trial):
                 self.suspend(n, "rejected")
                 m.route = None
                 self.reject_choice(n, "physical", "Step or phrase no longer permitted")
+            self.check_completion_wait(n)
         self.background(pool)
         for n, m in self.minds.items():
             if (
