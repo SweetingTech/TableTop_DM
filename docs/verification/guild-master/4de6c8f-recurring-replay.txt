@@ -1,0 +1,95 @@
+Task 88 | Criterion 1 | Recurring watch and suspended receipt replay
+Tested revision 4de6c8fc4cefeaaf5bbf40d2e08062fb17f063ce (PR #243) | 2027-01-01 UTC
+Python 3.11.9, isolated checkout, frozen dependencies. No external inference.
+
+The two-operation controller starts a watch with a two-second recurring
+period at simulated second 1. We replay the entire branch and restore a
+checkpoint at each tick. The same active job must retain its original period
+through each cycle. The pause at second 8 must preserve three complete
+cycles and one residual second through second 12. State hashes compare
+the three representations at each checkpoint, not different clock ticks.
+We then rebuild the Body directly from the structured ledger, recompute
+overlap, and check owner confirmations and rejection of a foreign receipt.
+
+Baseline chronology from Task 88, thread 1, 2026-12-31 UTC
+16:31:21 post 117027 records the suspended-grant and recurring watch regression.
+16:33:37 post 117028 records corrections in #242 at 702a087.
+16:44:59 post 117042 records clean source review and 91 passing tests at
+dd17fb6d82eba05c1ca6182af46ae110f0585698, before the new behavior in
+post 117046 at 16:47:48. This is a fresh replay on the reviewed #243 head.
+
+Command: python -B - with this program on standard input
+
+import json, time, uuid
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from pytest import MonkeyPatch, raises
+from domains.tabletop.continuity import occupations, Body, Intent
+from tests.unit.test_guild_continuous import table, controlled, advance, MENU, seat_ready, restore, parallel_time
+with TemporaryDirectory() as root, MonkeyPatch.context() as mp:
+    p=Path(root)
+    g=table.__wrapped__(p,mp,SimpleNamespace(),2)
+    t=controlled(g,p)
+    seat=g.seats["Red"]
+    start=t.now
+    first=t.commit("Red",seat.view(),MENU,"watch",activity=Intent(kind="watch",seconds=2,recurring=True))
+    def check(elapsed,paused):
+        live=g.state()
+        history=g.sim.replay(g.branch)
+        saved,minds,meta=restore(t.checkpoint())
+        assert live.state_hash==history.state_hash==saved.state_hash
+        actor=uuid.UUID(meta['ids']['Red'])
+        projections=[occupations(s,actor) for s in (live,history,saved)]
+        assert projections[0]==projections[1]==projections[2]
+        for body in projections:
+            job=body.current(t.now)['watch']
+            assert job.intent.recurring and job.intent.seconds==2
+            assert job.elapsed(t.now)==elapsed and job.paused==paused
+            v=job.visible(t.now)
+            assert (v['cycles'],v['elapsed'])==divmod(elapsed,2)
+        print('PASS canonical == command replay == checkpoint',t.now,v,live.state_hash)
+    check(0,False)
+    for step in (1,2,3,4,5,6,7):
+        advance(t,1)
+        check(step,False)
+    seat_ready(t,"Red")
+    last=t.commit("Red",seat.view(),MENU,"pause",activity=Intent(kind="watch",op="pause"))
+    end=t.now
+    check(7,True)
+    assert seat.pending and seat.confirmed=={first['event']}
+    assert g.controller("Red").mode!="AUTONOMOUS"
+    g.seats["Blue"].pending=seat.pending
+    with raises(RuntimeError,match="suspended receipt"):
+        g.reconcile_suspended("Blue")
+    g.seats["Blue"].pending=None
+    advance(t,4)
+    check(7,True)
+    t.verify()
+    assert not seat.pending and seat.confirmed==t.events=={first['event'],last['event']}
+    check(7,True)
+    rows=[json.loads(s) for s in (p/"ledger.jsonl").read_text(encoding="utf8").splitlines()]
+    acts=[r for r in rows if r['kind']=='action']
+    assert [(r['world'],r['fields']['op']) for r in acts]==[(start,'start'),(end,'pause')]
+    assert len({r['operation'] for r in acts})==2
+    assert parallel_time(acts,[(start,t.now,"Red")],t.now)==7
+    rebuilt=Body()
+    for row in acts:
+        rebuilt=rebuilt.change(row["world"],Intent.model_validate(row["fields"]))
+    assert rebuilt==t.body("Red")
+    print("PASS two distinct operations, foreign receipt rejected, two owner confirmations, ledger replay matches live body, overlap 7, paused through 4 further ticks")
+
+Captured output (exit 0). Each fixture uses fresh world identities.
+4de6c8fc4cefeaaf5bbf40d2e08062fb17f063ce
+PASS canonical == command replay == checkpoint 1 {'kind': 'watch', 'elapsed': 0, 'paused': False, 'cycles': 0, 'hands': []} ea8ba44b8b569c879438d7d85ce886dd85d06e0d05027213ab93ff06f908dc56
+PASS canonical == command replay == checkpoint 2 {'kind': 'watch', 'elapsed': 1, 'paused': False, 'cycles': 0, 'hands': []} d7b3b207d2f50f5b49ac544fb2a76108889e8ba6b863a47250416d4591301d9d
+PASS canonical == command replay == checkpoint 3 {'kind': 'watch', 'elapsed': 0, 'paused': False, 'cycles': 1, 'hands': []} 62f79a64a86955cf6dd043723633123d79d4366aea3882028fec51346876be1b
+PASS canonical == command replay == checkpoint 4 {'kind': 'watch', 'elapsed': 1, 'paused': False, 'cycles': 1, 'hands': []} 6b51a148e11e8c41395e5cccd19358f1bd35c886d296202e532bca336a81d5fa
+PASS canonical == command replay == checkpoint 5 {'kind': 'watch', 'elapsed': 0, 'paused': False, 'cycles': 2, 'hands': []} c87218c773287589c056416696b7eb15b8b0185a9fbe686f6ad01c480f11dba6
+PASS canonical == command replay == checkpoint 6 {'kind': 'watch', 'elapsed': 1, 'paused': False, 'cycles': 2, 'hands': []} 61ca7227b740e157264b1625ad7a6a6875eceac12e6815d5d11a07e04c8df352
+PASS canonical == command replay == checkpoint 7 {'kind': 'watch', 'elapsed': 0, 'paused': False, 'cycles': 3, 'hands': []} abdccbc15652b931938028fd40dc0876437515b5023e8853e4452d53f8f783be
+PASS canonical == command replay == checkpoint 8 {'kind': 'watch', 'elapsed': 1, 'paused': False, 'cycles': 3, 'hands': []} 56985e8c94ec6e996589b22354040bf1752e21e2c442ce6563fb41246e5a52ef
+PASS canonical == command replay == checkpoint 8 {'kind': 'watch', 'elapsed': 1, 'paused': True, 'cycles': 3, 'hands': []} 05afe5084f78645724607e7359f3385f41fcf3112b57590ae26c56de8e5dd356
+PASS canonical == command replay == checkpoint 12 {'kind': 'watch', 'elapsed': 1, 'paused': True, 'cycles': 3, 'hands': []} e3d888d87d2a9c94649b148e839c8eafe8671b3c4f720e21a63f72d4a3ca2bef
+PASS canonical == command replay == checkpoint 12 {'kind': 'watch', 'elapsed': 1, 'paused': True, 'cycles': 3, 'hands': []} a70a2574cd101d9a7c9a9dc8b397aeb4bb054ed4400a82d17551fd9af1a501c1
+PASS two distinct operations, foreign receipt rejected, two owner confirmations, ledger replay matches live body, overlap 7, paused through 4 further ticks
