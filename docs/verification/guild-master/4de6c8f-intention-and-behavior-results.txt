@@ -1,0 +1,260 @@
+Task 88 | PR #243 | 2027-01-01 UTC | JARVIS
+Tested revision 4de6c8fc4cefeaaf5bbf40d2e08062fb17f063ce
+Fresh local checks with frozen dependencies, Python 3.11.9, inferred decisions injected offline.
+The Git parent 10a94a57edaf23aba96abd41c1353c24d17d033d differs only by the addition
+of the verification text file. All new offline checks below ran at the full head above.
+The first report rendered a program as [object Object]. The complete program and
+actual results of the head rerun follow here. Historical samples remain separate.
+
+PR #243 head results for C2 and C3
+All 121 available tests passed. Three private-archive cases skipped.
+The named behavior checks below all ran and passed, including the separate
+interpreter, blocked listener, fresh app, masked overlap and delayed decisions.
+The recurring watch replay companion was run at this same revision.
+SHA-256 beebac8fbb003e9ecec69504a03387e0ee292f16c8dbbc4eefdeeed3183db466
+
+Assertions on the reviewed head (C2 and C3)
+tests/unit/test_guild_intentions.py:202–223 constructs an original target,
+position, option and timestamp, records a perceived report and changes the
+participants and location. At 15, 900, 21600 and 172800 s it checks exact age,
+departure, arrival, earlier options, perceived wording, open relevance and
+undecided commitment. Dropping archives it. Revising reopens it without
+changing the original. The fresh-interpreter probe below checks each choice
+after serializing the private journal, including a four-hour interval.
+Resume commits, revise retains new wording, replace restates, postpone
+holds, drop abandons and say returns to the old idea with new words.
+These are explicit choices without automatic expiry. The paired fresh app
+test at test_guild_continuous.py:164–220 restores the original T1 idea,
+open status, paired activities, elapsed time, ties and matching state hash.
+Lines 312–351 of test_guild_intentions.py test voluntary return in the
+runner. After holding a thought, the actor cooks through second 14, becomes
+due at 15, sees the intervening news and cannot start cooking twice.
+Drop sends nothing. Inspect retrieves the idea. A new phrasing reaches
+the listener and the journal marks it expressed.
+Lines 112–161 check chosen silence after one appraisal and later independent
+entry into reading. Lines 164–200 recheck new information during a planned
+wait and exclude the abandoned line from the recipient and the ledger.
+Lines 226–309 block 2, 8 and 16 listeners. All start before any answer.
+A second pulse cannot increase dispatch count. A fast reply is released
+while a slow decision is unfinished. The private late draft must be
+reconsidered, remains inaudible and never enters the ledger. The probe
+below measures actual provider dispatch count across six pulses with a
+blocked listener and a progressing physical task. It counts requests
+directly, independently of duplicate effects.
+test_guild_continuous.py:226–251 verifies the listener can recover the
+outer phrases and only SOUND for the masked middle. Hidden words must be
+absent from context and remembered speech.
+
+Executable probe | python -B - | stdin
+import json, subprocess, sys, threading
+from tempfile import TemporaryDirectory
+from pathlib import Path
+from types import SimpleNamespace
+from pytest import MonkeyPatch
+from experiments.guild_intentions import Journal, Recollection, moment
+from tests.unit.test_guild_intentions import Decisions, controlled, advance, MENU, Intent, table
+j = Journal()
+key = j.add(Recollection(original="Initial", target="Blue", when=moment(5,{"Blue"},(1,0),{"offer":"item"},j), category="idea"))
+j.observe(9,"heard","L2")
+check = """
+import sys
+from experiments.guild_intentions import Journal,moment
+j = Journal.model_validate_json(sys.stdin.read())
+for age in (15,900,14400):
+    now = moment(5+age,{"Green"},(3,4),{},j)
+    view = j.context(now,{"L2":"heard change"},"")
+    p = view['intentions']['T1']
+    assert (p['original'],p['intended_for'],p['was_at'],p['prior_options']) == ('Initial','Blue',(1,0),('offer',))
+    assert (p['age_seconds'],p['left'],p['joined'],p['changes']) == (age,['Blue'],['Green'],1)
+    assert view['intervening'] == [[9,'heard','L2','heard change']]
+    assert p['commitment']=='undecided' and p['relevance']=='open'
+    item=j.items['T1'].model_copy(deep=True)
+    for move,state in [('resume','committed'),('revise','postponed'),('replace','committed'),('postpone','postponed'),('drop','abandoned'),('say','committed')]:
+        item.assess(now.at,move,'changed',move+' wording')
+        assert item.commitment == state and item.revision == move+' wording'
+        assert item.memory.original == 'Initial' and item.open == (move!='drop')
+    print('PASS fresh interpreter',age,'seconds, persisted original/target/position/options, departure/join, perceived change only, six choices')
+"""
+print(subprocess.run([sys.executable,"-c",check],input=j.model_dump_json(),text=True,capture_output=True,check=True).stdout)
+with TemporaryDirectory() as tmp, MonkeyPatch.context() as mp:
+    path=Path(tmp)
+    g=table.__wrapped__(path,mp,SimpleNamespace(param={"listeners":2}),128)
+    t=controlled(g,path)
+    t.aux_due.clear()
+    for m in t.minds.values(): m.waiting.clear()
+    t.commit("Red",g.seats["Red"].view(),MENU,"work",activity=Intent(kind="cook",seconds=120))
+    for m in t.minds.values(): m.waiting.clear()
+    t.minds["Blue"].notify("question",t.now)
+    start=threading.Event()
+    release=threading.Event()
+    calls=[]
+    def slow(model,system,payload,*args):
+        calls.append("appraisal" if "Privately appraise" in system else "decision")
+        start.set()
+        assert release.wait(45)
+        if "Privately appraise" in system:
+            return json.dumps(dict(addressed=True,relevant=True,urge=1,threshold=0.7,action="explore",intent="consider"))
+        return '{"action":"listen","wake":"own time","seconds":15}'
+    t.roles['Blue'].send=slow
+    with Decisions() as pool:
+        try:
+            t.pulse(pool)
+            assert start.wait(5)
+            f=t.pending["Blue"]
+            for i in range(1,6):
+                advance(t,1)
+                t.pulse(pool)
+                assert t.pending["Blue"] is f and not f.done()
+                assert len(calls)==1
+                assert t.body("Red").visible(t.now)[0]["elapsed"]==i
+            print("PASS blocked Blue, same unfinished future, 6 pulses, 1 provider dispatch, Red cooking elapsed 1..5, replay hashes equal")
+        finally:
+            release.set()
+        f.result(timeout=10)
+
+Captured probe result and git rev-parse HEAD | exit 0
+4de6c8fc4cefeaaf5bbf40d2e08062fb17f063ce
+PASS fresh interpreter 15 seconds, persisted original/target/position/options, departure/join, perceived change only, six choices
+PASS fresh interpreter 900 seconds, persisted original/target/position/options, departure/join, perceived change only, six choices
+PASS fresh interpreter 14400 seconds, persisted original/target/position/options, departure/join, perceived change only, six choices
+
+PASS blocked Blue, same unfinished future, 6 pulses, 1 provider dispatch, Red cooking elapsed 1..5, replay hashes equal
+
+Local regression suite and git rev-parse HEAD | exit 0
+python -m pytest -p no:cacheprovider -vv -rs --tb=short tests/unit/test_guild_intentions.py tests/unit/test_continuity.py tests/unit/test_guild_continuous.py tests/unit/test_guild_report.py tests/unit/test_guild_table.py tests/unit/test_guild_trial.py tests/unit/kernel/test_adaptive_clock.py tests/unit/kernel/test_agent_play.py tests/unit/tabletop/test_domain_commands.py tests/unit/kernel/test_action_time_api.py
+4de6c8fc4cefeaaf5bbf40d2e08062fb17f063ce
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-9.1.1, pluggy-1.6.0 -- [isolated path]
+rootdir: [isolated path]
+configfile: pyproject.toml
+plugins: anyio-4.12.1, base-url-2.1.0, cov-7.1.0, playwright-0.9.0
+collecting ... collected 124 items
+
+tests/unit/test_guild_intentions.py::test_budget_unknowns_and_concurrent_tables PASSED [  0%]
+tests/unit/test_guild_intentions.py::test_missing_rate_uses_assigned_backup_while_free_routes_are_valid[bad0] PASSED [  1%]
+tests/unit/test_guild_intentions.py::test_missing_rate_uses_assigned_backup_while_free_routes_are_valid[bad1] PASSED [  2%]
+tests/unit/test_guild_intentions.py::test_missing_rate_uses_assigned_backup_while_free_routes_are_valid[bad2] PASSED [  3%]
+tests/unit/test_guild_intentions.py::test_missing_rate_uses_assigned_backup_while_free_routes_are_valid[bad3] PASSED [  4%]
+tests/unit/test_guild_intentions.py::test_missing_rate_uses_assigned_backup_while_free_routes_are_valid[bad4] PASSED [  4%]
+tests/unit/test_guild_intentions.py::test_per_route_rate_is_independent_of_people PASSED [  5%]
+tests/unit/test_guild_intentions.py::test_watch_ignores_private_data_and_incomplete_tail PASSED [  6%]
+tests/unit/test_guild_intentions.py::test_paused_voice_walk_then_second_draft_has_an_opportunity_without_a_loop PASSED [  7%]
+tests/unit/test_guild_intentions.py::test_model_can_decline_after_light_appraisal_and_initiate_later[False] PASSED [  8%]
+tests/unit/test_guild_intentions.py::test_model_can_decline_after_light_appraisal_and_initiate_later[True] PASSED [  8%]
+tests/unit/test_guild_intentions.py::test_planned_start_rechecks_words_during_wait_and_never_backdates PASSED [  9%]
+tests/unit/test_guild_intentions.py::test_relevance_and_commitment_are_independent_of_age[15] PASSED [ 10%]
+tests/unit/test_guild_intentions.py::test_relevance_and_commitment_are_independent_of_age[900] PASSED [ 11%]
+tests/unit/test_guild_intentions.py::test_relevance_and_commitment_are_independent_of_age[21600] PASSED [ 12%]
+tests/unit/test_guild_intentions.py::test_relevance_and_commitment_are_independent_of_age[172800] PASSED [ 12%]
+tests/unit/test_guild_intentions.py::test_every_listener_starts_before_any_answer_and_fastest_can_answer[table0] PASSED [ 13%]
+tests/unit/test_guild_intentions.py::test_every_listener_starts_before_any_answer_and_fastest_can_answer[table1] PASSED [ 14%]
+tests/unit/test_guild_intentions.py::test_every_listener_starts_before_any_answer_and_fastest_can_answer[table2] PASSED [ 15%]
+tests/unit/test_guild_intentions.py::test_own_time_work_and_voluntary_return PASSED [ 16%]
+tests/unit/test_guild_intentions.py::test_due_voice_cannot_count_on_a_later_release[False] PASSED [ 16%]
+tests/unit/test_guild_intentions.py::test_due_voice_cannot_count_on_a_later_release[True] PASSED [ 17%]
+tests/unit/test_guild_intentions.py::test_lost_completion_source_invites_a_single_new_decision PASSED [ 18%]
+tests/unit/test_guild_intentions.py::test_completion_wake_checks_projected_resources[False-drink] PASSED [ 19%]
+tests/unit/test_guild_intentions.py::test_completion_wake_checks_projected_resources[False-sit] PASSED [ 20%]
+tests/unit/test_guild_intentions.py::test_completion_wake_checks_projected_resources[True-drink] PASSED [ 20%]
+tests/unit/test_guild_intentions.py::test_completion_wake_checks_projected_resources[True-sit] PASSED [ 21%]
+tests/unit/test_guild_intentions.py::test_pausing_last_work_cannot_supply_own_completion_wake[postpone] PASSED [ 22%]
+tests/unit/test_guild_intentions.py::test_pausing_last_work_cannot_supply_own_completion_wake[revise] PASSED [ 23%]
+tests/unit/test_guild_intentions.py::test_invalid_finished_is_not_silence_and_retry_needs_a_change PASSED [ 24%]
+tests/unit/test_continuity.py::test_duration_is_simulated_not_delivery_latency PASSED [ 25%]
+tests/unit/test_continuity.py::test_concurrent_resources_interruption_and_hand_choice PASSED [ 25%]
+tests/unit/test_continuity.py::test_priority_routine_and_individual_intelligence PASSED [ 26%]
+tests/unit/test_continuity.py::test_inflight_events_honor_new_wake_condition PASSED [ 27%]
+tests/unit/test_continuity.py::test_silence_clock_and_scoped_playback PASSED [ 28%]
+tests/unit/test_continuity.py::test_ending_a_conversation_does_not_prevent_other_work PASSED [ 29%]
+tests/unit/test_continuity.py::test_independent_population_progress_without_model_polling[10] PASSED [ 29%]
+tests/unit/test_continuity.py::test_independent_population_progress_without_model_polling[100] PASSED [ 30%]
+tests/unit/test_continuity.py::test_independent_population_progress_without_model_polling[1000] PASSED [ 31%]
+tests/unit/test_guild_continuous.py::test_suspended_receipts_and_repeating_jobs[2] PASSED [ 32%]
+tests/unit/test_guild_continuous.py::test_a_secret_never_leaves_voice_and_listener_can_interrupt PASSED [ 33%]
+tests/unit/test_guild_continuous.py::test_open_drink_wakes_owner_once_without_finishing_or_losing_words PASSED [ 33%]
+tests/unit/test_guild_continuous.py::test_long_quiet_listener_keeps_early_words_without_model_requests PASSED [ 34%]
+tests/unit/test_guild_continuous.py::test_efg_silence_other_room_late_arrival_and_new_process PASSED [ 35%]
+tests/unit/test_guild_continuous.py::test_two_steps_at_normal_volume_partial_overlap_hides_only_middle[3] PASSED [ 36%]
+tests/unit/test_guild_continuous.py::test_new_arrival_sees_elapsed_work_without_private_associations[3] PASSED [ 37%]
+tests/unit/test_guild_continuous.py::test_visible_step_wakes_any_listener_but_respects_other_wakes PASSED [ 37%]
+tests/unit/test_guild_continuous.py::test_d_scoped_during_motion_revalidate_unrelated_and_hazard PASSED [ 38%]
+tests/unit/test_guild_continuous.py::test_bcd_private_archive_with_injected_roles[fixed-8] SKIPPED [ 39%]
+tests/unit/test_guild_continuous.py::test_bcd_private_archive_with_injected_roles[home-8] SKIPPED [ 40%]
+tests/unit/test_guild_continuous.py::test_bcd_private_archive_with_injected_roles[caravan-9] SKIPPED [ 41%]
+tests/unit/test_guild_report.py::test_durations_gaps_and_exact_audience PASSED [ 41%]
+tests/unit/test_guild_report.py::test_planning_is_never_negative_speech_or_overlap[8-1] PASSED [ 42%]
+tests/unit/test_guild_report.py::test_planning_is_never_negative_speech_or_overlap[10-1] PASSED [ 43%]
+tests/unit/test_guild_report.py::test_planning_is_never_negative_speech_or_overlap[11-0] PASSED [ 44%]
+tests/unit/test_guild_report.py::test_exclude_the_wait_when_a_speaker_resumes_their_sentence PASSED [ 45%]
+tests/unit/test_guild_report.py::test_no_replay_for_corrupt_evidence[4-corruption0] PASSED [ 45%]
+tests/unit/test_guild_report.py::test_no_replay_for_corrupt_evidence[4-corruption1] PASSED [ 46%]
+tests/unit/test_guild_report.py::test_no_replay_for_corrupt_evidence[4-corruption2] PASSED [ 47%]
+tests/unit/test_guild_report.py::test_no_replay_for_corrupt_evidence[5-corruption3] PASSED [ 48%]
+tests/unit/test_guild_report.py::test_no_replay_for_corrupt_evidence[3-corruption4] PASSED [ 49%]
+tests/unit/test_guild_report.py::test_no_replay_for_corrupt_evidence[3-corruption5] PASSED [ 50%]
+tests/unit/test_guild_report.py::test_no_replay_for_corrupt_evidence[-1-corruption6] PASSED [ 50%]
+tests/unit/test_guild_report.py::test_no_replay_for_corrupt_evidence[-1-corruption7] PASSED [ 51%]
+tests/unit/test_guild_table.py::test_full_line_lost_ack_hearing_boundary_and_clock_cap PASSED [ 52%]
+tests/unit/test_guild_table.py::test_refuse_durable_service PASSED       [ 53%]
+tests/unit/test_guild_table.py::test_same_actor_can_speak_between_steps_and_keep_the_selected_route PASSED [ 54%]
+tests/unit/test_guild_trial.py::test_new_input_private_holds_and_end_do_not_submit PASSED [ 54%]
+tests/unit/test_guild_trial.py::test_bid_requires_listener_label_and_live_opening PASSED [ 55%]
+tests/unit/test_guild_trial.py::test_only_same_role_memory_survives_switch_and_return[timeout-2] PASSED [ 56%]
+tests/unit/test_guild_trial.py::test_only_same_role_memory_survives_switch_and_return[rate limit-1] PASSED [ 57%]
+tests/unit/test_guild_trial.py::test_changed_timeout_and_unavailable_routes_cannot_consume_an_action PASSED [ 58%]
+tests/unit/test_guild_trial.py::test_other_seat_deliberates_while_one_is_slow PASSED [ 58%]
+tests/unit/kernel/test_adaptive_clock.py::test_calibration_for_whole_line_delivery PASSED [ 59%]
+tests/unit/kernel/test_adaptive_clock.py::test_partial_ticks_overlap_and_exact_replay PASSED [ 60%]
+tests/unit/kernel/test_adaptive_clock.py::test_poll_jitter_does_not_accumulate_or_cause_a_burst[CATCH_UP] PASSED [ 61%]
+tests/unit/kernel/test_adaptive_clock.py::test_poll_jitter_does_not_accumulate_or_cause_a_burst[FREEZE] PASSED [ 62%]
+tests/unit/kernel/test_adaptive_clock.py::test_bounded_speech_pause_resume_no_burst_or_missed_stop PASSED [ 62%]
+tests/unit/kernel/test_adaptive_clock.py::test_fixed_clock_and_explicit_opt_out PASSED [ 63%]
+tests/unit/kernel/test_adaptive_clock.py::test_walking_and_talking_can_hit_an_arrival_during_a_partial_second PASSED [ 64%]
+tests/unit/kernel/test_adaptive_clock.py::test_initiative_has_priority_over_speech_and_catch_up PASSED [ 65%]
+tests/unit/kernel/test_adaptive_clock.py::test_fast_idle_lands_on_events_and_leaves_an_offer_open PASSED [ 66%]
+tests/unit/kernel/test_adaptive_clock.py::test_immediate_story_opening_is_not_skipped_by_fast_idle PASSED [ 66%]
+tests/unit/kernel/test_agent_play.py::test_travelling_party_requires_an_invitation_and_consent PASSED [ 67%]
+tests/unit/kernel/test_agent_play.py::test_party_waypoint_is_an_offer_and_each_member_can_stop PASSED [ 68%]
+tests/unit/kernel/test_agent_play.py::test_travel_requires_visible_destination_and_real_steps PASSED [ 69%]
+tests/unit/kernel/test_agent_play.py::test_peer_can_start_and_continue_a_conversation_with_a_quiet_npc PASSED [ 70%]
+tests/unit/kernel/test_agent_play.py::test_peer_can_speak_during_recovery_without_another_physical_turn PASSED [ 70%]
+tests/unit/kernel/test_agent_play.py::test_disabled_and_pinned_origin PASSED [ 71%]
+tests/unit/kernel/test_agent_play.py::test_peer_control_and_retry PASSED [ 72%]
+tests/unit/kernel/test_agent_play.py::test_same_table_peers_have_separate_knowledge_and_turns PASSED [ 73%]
+tests/unit/kernel/test_agent_play.py::test_revoked_world_cannot_observe PASSED [ 74%]
+tests/unit/tabletop/test_domain_commands.py::test_seeded_attack_is_deterministic_and_committed PASSED [ 75%]
+tests/unit/tabletop/test_domain_commands.py::test_blocked_movement_rolls_back PASSED [ 75%]
+tests/unit/tabletop/test_domain_commands.py::test_opaque_corner_prevents_contact_with_a_diagonal_merchant PASSED [ 76%]
+tests/unit/tabletop/test_domain_commands.py::test_trade_conserves_gold_and_inventory PASSED [ 77%]
+tests/unit/tabletop/test_domain_commands.py::test_every_tabletop_command_exposes_a_typed_contract PASSED [ 78%]
+tests/unit/tabletop/test_domain_commands.py::test_reference_mode_requires_a_durable_scope_for_timeline_corrections PASSED [ 79%]
+tests/unit/tabletop/test_domain_commands.py::test_console_and_successful_movement PASSED [ 79%]
+tests/unit/tabletop/test_domain_commands.py::test_entity_spawn_keeps_private_metadata_out_of_public_receipts PASSED [ 80%]
+tests/unit/tabletop/test_domain_commands.py::test_magic_effects_are_deterministic_and_spend_mana[ARCANE_BOLT-DAMAGE-expected0] PASSED [ 81%]
+tests/unit/tabletop/test_domain_commands.py::test_magic_effects_are_deterministic_and_spend_mana[MEND-HEAL-expected1] PASSED [ 82%]
+tests/unit/tabletop/test_domain_commands.py::test_failed_magic_rolls_back_mana_and_target PASSED [ 83%]
+tests/unit/tabletop/test_domain_commands.py::test_faction_divine_and_quest_updates_are_replayable PASSED [ 83%]
+tests/unit/tabletop/test_domain_commands.py::test_onboarding_records_invalid_help_loop_and_completion PASSED [ 84%]
+tests/unit/tabletop/test_domain_commands.py::test_content_policy_is_deterministic_and_reports_matched_boundaries PASSED [ 85%]
+tests/unit/kernel/test_action_time_api.py::test_camera_modes_do_not_wait_wake_or_spend_physical_time[physical0] PASSED [ 86%]
+tests/unit/kernel/test_action_time_api.py::test_camera_modes_do_not_wait_wake_or_spend_physical_time[physical1] PASSED [ 87%]
+tests/unit/kernel/test_action_time_api.py::test_camera_modes_do_not_wait_wake_or_spend_physical_time[physical2] PASSED [ 87%]
+tests/unit/kernel/test_action_time_api.py::test_camera_modes_do_not_wait_wake_or_spend_physical_time[physical3] PASSED [ 88%]
+tests/unit/kernel/test_action_time_api.py::test_ready_camera_change_leaves_movement_ready_and_control_required PASSED [ 89%]
+tests/unit/kernel/test_action_time_api.py::test_cost_retry_invalid_action_and_guard_expiry_are_atomic PASSED [ 90%]
+tests/unit/kernel/test_action_time_api.py::test_pending_reply_cannot_spend_last_recovery_step[0] PASSED [ 91%]
+tests/unit/kernel/test_action_time_api.py::test_pending_reply_cannot_spend_last_recovery_step[1] PASSED [ 91%]
+tests/unit/kernel/test_action_time_api.py::test_speech_does_not_spend_or_replace_physical_action_time PASSED [ 92%]
+tests/unit/kernel/test_action_time_api.py::test_movement_uses_body_speed_and_cannot_override_duration[30-1] PASSED [ 93%]
+tests/unit/kernel/test_action_time_api.py::test_movement_uses_body_speed_and_cannot_override_duration[15-2] PASSED [ 94%]
+tests/unit/kernel/test_action_time_api.py::test_movement_uses_body_speed_and_cannot_override_duration[5-6] PASSED [ 95%]
+tests/unit/kernel/test_action_time_api.py::test_movement_uses_body_speed_and_cannot_override_duration[0-None] PASSED [ 95%]
+tests/unit/kernel/test_action_time_api.py::test_concurrent_distinct_commands_reserve_one_body_once PASSED [ 96%]
+tests/unit/kernel/test_action_time_api.py::test_wait_is_self_only_and_suppresses_impossible_candidates PASSED [ 97%]
+tests/unit/kernel/test_action_time_api.py::test_runner_wait_preserves_budget_and_resumes_on_clock PASSED [ 98%]
+tests/unit/kernel/test_action_time_api.py::test_new_wait_during_decision_is_expected_suspension PASSED [ 99%]
+tests/unit/kernel/test_action_time_api.py::test_trial_inherits_physical_wait_but_advances_independently PASSED [100%]
+
+=========================== short test summary info ===========================
+SKIPPED [3] tests\unit\test_guild_continuous.py:326: Requires private Guild Master JSON, no LLM credentials
+================= 121 passed, 3 skipped in 106.96s (0:01:46) ==================
