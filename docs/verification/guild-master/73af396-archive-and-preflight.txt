@@ -1,0 +1,193 @@
+Task 87 | Criterion 4 | PR #242 | 2027-01-01 UTC
+Tested revision 73af396cff5d9a6aea3a4d69c5289e7caba2dbb0
+Archive-enabled historical run + preflight chronology + current revision audit
+
+All 91 of 91 cases passed with private Guild Master scenes loaded on the
+code parent. No skips in that run. The original result output, individual
+private case IDs and test program verifying those Git bytes follow below.
+The PR head changes only one text report. The suite and product code
+are byte-identical. Local JARVIS lacks the private scene input and the
+separate 88-pass JARVIS result therefore skipped these three cases.
+This supplement distinguishes the original preflight, the subsequent
+archive-enabled regression and the current head equivalence check.
+
+Evidence of pre-call order, 2026-12-31 UTC
+I read the original Orderly checkpoints for Task 87, thread 1, and checked
+the private Trial 03 method, validation and route records and call indexes.
+07:08:54.785355  #116943 recorded the A–G plan. See the acceptance plan
+                 at docs/CONTINUOUS_SIMULATION.md lines 30–48.
+07:11:15.232836  #116944 exercised eight actors at home. A scoped activity
+                 command, elapsed work, visibility and replay matched.
+07:15:14.963497  #116945 recorded two separate speech receipts during a
+                 meal in an isolated eight-person controlled run. Actor
+                 checkpoint and replay matched with no paid calls.
+07:21:22.157765  #116946 recorded A through G passed before provider use,
+                 41 tests passed, late arrival checked, hidden late term,
+                 paired activity in another process, and 15,000 samples at
+                 population 1000 in 0.0132 s. Live observations were next.
+07:21:39.921     Earliest timed call in the private home index.
+07:21:39.930     Earliest timed call in the private dinner index.
+07:21:40.495     Earliest timed call in the private caravan index.
+07:28:25.376444  #116949 recorded all three independent live observations.
+The earliest indexed request follows the controlled checkpoint by 17.763 s.
+
+The private method record, How time, speech and perception were tested,
+has a separate B/C/D result. It records the private casts and settings
+loaded into isolated tables without paid calls, injected listeners waiting
+for their own selected wake, followed by live play on the same configurations.
+I checked that record against the scene definitions, three archive IDs and
+the 9, 10 and 11 route entries in the original scene records (including
+the host and separate bond where applicable). The trial was free to avoid
+a fight. The interruption was tested under controlled conditions.
+The original preflight used synthetic seats for A. The real dinner-pair
+interruption check is an additional no-provider regression. The 91-case
+archive regression below is later corroboration of the same configurations.
+The contemporaneous timing record is the 41-test checkpoint above.
+
+What the recorded passes exercise
+A   The final random term of an 80-word line is withheld through a cut,
+    hold and abandonment. No command, private listener note or transcript
+    discloses it. The real dinner regression checks the same condition.
+B   fixed-8 is an eight-member dinner. The bond role is absent. The
+    opening remains available after the chosen wait. The first phrase
+    reaches its listener, who can interrupt. Dropping hides the suffix.
+C   home-8 has eight household seats, including Honey, Tobin and Rowan.
+    Zero is an additional private bonded role. A watch stimulus triggers
+    a private delivery to Rowan. The prompt excludes the private marker
+    and an unchanged wake cannot produce an extra request.
+D   caravan-9 loads the convoy with nine seats. In all three casts each
+    seat independently chooses a 15-second wake through an injected role.
+    All are due after 15 s with no forced story event. In the separate
+    controlled motion test a speaker moves while talking, unrelated work
+    continues, a distant action leaves the route valid and a hazard
+    cancels a pending move, suspends speech and rejects the stale choice.
+E   Meal, watch, reading and craft progress through fifteen silent seconds.
+F   Fresh process restore matches state, commitment, relationship,
+    positions and paired work. 15 of 65 seconds elapsed and 50 remain.
+G   10, 100 and 1000 actors make independent progress over 15 ticks.
+    The late observer can see elapsed activity without private meaning.
+
+See tests/unit/test_guild_continuous.py lines 75–102, 164–220, 289–391
+and tests/unit/test_continuity.py lines 113–124. The private fixture test
+removes live provider access. The clock and choices are controlled. Prior
+saves are untouched and live trials use separate fresh worlds. Trial 03
+validation and the Trial 04 control document unchanged prior ledger hashes.
+The host evidence remains private. No new inference was purchased.
+
+Current revision verification | python -B - | stdin
+import hashlib, subprocess
+def git(*args):
+    return subprocess.check_output(['git',*args])
+head=git('rev-parse','HEAD').decode().strip()
+assert head=='73af396cff5d9a6aea3a4d69c5289e7caba2dbb0'
+parent=git('cat-file','-p',head).decode().splitlines()[1].split()[1]
+assert parent=='dd17fb6d82eba05c1ca6182af46ae110f0585698'
+print('PR head',head,'parent',parent)
+delta=git('diff','--name-status',parent,head).decode().strip()
+assert delta.split()==['A','docs/verification/guild-master/dd17fb6-review-proof.txt']
+print('Sole change',delta)
+for name in ('tests/unit/test_guild_continuous.py','experiments/guild_table.py',
+             'experiments/guild_continuous.py','docs/CONTINUOUS_SIMULATION.md'):
+    raw=git('show',head+':'+name)
+    assert raw==git('show',parent+':'+name)
+    print('IDENTICAL',name,hashlib.sha256(raw).hexdigest())
+src='c365aa76ed0b4221a5f55cb42e5d30d77bbc41e3:docs/verification/guild-master/dd17fb6-offline.txt'
+data=git('show',src)
+sha=hashlib.sha256(data).hexdigest()
+assert sha=='86bb43a750a12a08d17a978e44658578bc8146f514bea0b117291aecfb1e2bbf'
+print('Original archive-enabled report',src,len(data),'bytes SHA-256',sha)
+s=data.decode('utf8')
+assert 'Tested revision '+parent in s and 'collected 91 items' in s
+assert '91 passed in 122.07s' in s and 'skipped' not in s.lower()
+assert 'test_guild_continuous.py ............ ' in s
+ids=[line for line in s.splitlines() if '::test_bcd_private_archive_with_injected_roles[' in line]
+assert [line.split('[')[-1][:-1] for line in ids]==['fixed-8','home-8','caravan-9']
+assert sum('test_guild_continuous.py::test_' in line for line in s.splitlines())==12
+print('PASS all 12 continuous cases in 91/91 archive-enabled parent suite, identical code on PR head')
+print('BEGIN ARCHIVED OUTPUT')
+print(s[s.index('Clean detached'):].rstrip())
+
+Captured verification output and original archived results | exit 0
+PR head 73af396cff5d9a6aea3a4d69c5289e7caba2dbb0 parent dd17fb6d82eba05c1ca6182af46ae110f0585698
+Sole change A	docs/verification/guild-master/dd17fb6-review-proof.txt
+IDENTICAL tests/unit/test_guild_continuous.py d7ac09f89e29eca4aa3f7cb68a47dca18af3b2cdc70815917b34fc8f7511fe71
+IDENTICAL experiments/guild_table.py 603d85e482436f58dfa7ee6d44326a12a21d1cd747e5f261e1252fd8f782049d
+IDENTICAL experiments/guild_continuous.py e48dd977b98c71ff2ff23c0e91713990145a89c1427e4fbc98e3824f1a723d0b
+IDENTICAL docs/CONTINUOUS_SIMULATION.md a81517d3df4ff18be0f806fc4aa3b868770aae80bb472b59b86af7d66ccb8b20
+Original archive-enabled report c365aa76ed0b4221a5f55cb42e5d30d77bbc41e3:docs/verification/guild-master/dd17fb6-offline.txt 5763 bytes SHA-256 86bb43a750a12a08d17a978e44658578bc8146f514bea0b117291aecfb1e2bbf
+PASS all 12 continuous cases in 91/91 archive-enabled parent suite, identical code on PR head
+BEGIN ARCHIVED OUTPUT
+Clean detached checkout. Isolated A2A reference games. The scene archive was
+provided locally to enable the three private-cast tests. No live inference.
+The historical Trial 03 ledgers predate these corrections. This check replays
+their recorded evidence through the reviewed reporting and viewer code.
+
+Audit and acceptance plan in docs/CONTINUOUS_SIMULATION.md at this revision.
+Comparison control uses whole lines and a 12-second clock slowdown. The opt-in
+continuous implementation releases due phrases at the chosen rate and keeps
+the remaining words private. A–G cover timing, activity, perception and restart.
+The cast choices in these offline checks are injected fixtures.
+
+python -m pytest tests/unit/test_continuity.py tests/unit/test_guild_continuous.py tests/unit/test_guild_report.py tests/unit/test_guild_table.py tests/unit/test_guild_trial.py tests/unit/kernel/test_adaptive_clock.py tests/unit/kernel/test_agent_play.py tests/unit/tabletop/test_domain_commands.py tests/unit/kernel/test_action_time_api.py -v -rs --tb=short
+ test session starts =============================
+platform win32 -- Python 3.12.14, pytest-9.1.1, pluggy-1.6.0
+rootdir: [isolated checkout]
+configfile: pyproject.toml
+plugins: anyio-4.12.1, base-url-2.1.0, cov-7.1.0, playwright-0.9.0
+collected 91 items
+
+tests\unit\test_continuity.py .........                                  [  9%]
+tests\unit\test_guild_continuous.py ............                         [ 23%]
+tests\unit\test_guild_report.py ..........                               [ 34%]
+tests\unit\test_guild_table.py ...                                       [ 37%]
+tests\unit\test_guild_trial.py ......                                    [ 43%]
+tests\unit\kernel\test_adaptive_clock.py ..........                      [ 54%]
+tests\unit\kernel\test_agent_play.py .........                           [ 64%]
+tests\unit\tabletop\test_domain_commands.py ..............               [ 80%]
+tests\unit\kernel\test_action_time_api.py ..................             [100%]
+
+======================= 91 passed in 122.07s (0:02:02) ========================
+
+Selected test IDs from the same suite with --collect-only -q -o addopts=
+dd17fb6d82eba05c1ca6182af46ae110f0585698
+tests/unit/test_continuity.py::test_duration_is_simulated_not_delivery_latency
+tests/unit/test_continuity.py::test_concurrent_resources_interruption_and_hand_choice
+tests/unit/test_continuity.py::test_priority_routine_and_individual_intelligence
+tests/unit/test_continuity.py::test_inflight_events_honor_new_wake_condition
+tests/unit/test_continuity.py::test_silence_clock_and_scoped_playback
+tests/unit/test_continuity.py::test_ending_a_conversation_does_not_prevent_other_work
+tests/unit/test_continuity.py::test_independent_population_progress_without_model_polling[10]
+tests/unit/test_continuity.py::test_independent_population_progress_without_model_polling[100]
+tests/unit/test_continuity.py::test_independent_population_progress_without_model_polling[1000]
+tests/unit/test_guild_continuous.py::test_suspended_receipts_and_repeating_jobs[2]
+tests/unit/test_guild_continuous.py::test_a_secret_never_leaves_voice_and_listener_can_interrupt
+tests/unit/test_guild_continuous.py::test_open_drink_wakes_owner_once_without_finishing_or_losing_words
+tests/unit/test_guild_continuous.py::test_long_quiet_listener_keeps_early_words_without_model_requests
+tests/unit/test_guild_continuous.py::test_efg_silence_other_room_late_arrival_and_new_process
+tests/unit/test_guild_continuous.py::test_two_steps_at_normal_volume_partial_overlap_hides_only_middle[3]
+tests/unit/test_guild_continuous.py::test_new_arrival_sees_elapsed_work_without_private_associations[3]
+tests/unit/test_guild_continuous.py::test_visible_step_wakes_any_listener_but_respects_other_wakes
+tests/unit/test_guild_continuous.py::test_d_scoped_during_motion_revalidate_unrelated_and_hazard
+tests/unit/test_guild_continuous.py::test_bcd_private_archive_with_injected_roles[fixed-8]
+tests/unit/test_guild_continuous.py::test_bcd_private_archive_with_injected_roles[home-8]
+tests/unit/test_guild_continuous.py::test_bcd_private_archive_with_injected_roles[caravan-9]
+
+python -m ruff check experiments
+python -m ruff format --check experiments
+python -m mypy experiments
+python -X utf8 - (host-only ledger audit and Playwright Chromium checks)
+Recomputed ledger SHA-256 and guild_report.report for each 1200-second run.
+Rendered guild_replay.render with timeline() from each log. Asserted scene
+action counts equal ledger counts, one withheld phrase absent from listener
+search and present for host, masked fragment visible, observer isolation,
+script escaping, playback cursor progress and 390 px layout without overflow.
+All checks passed!
+28 files already formatted
+Success: no issues found in 28 source files
+fixed 5c8ed996c0f5ff1241252a2d83ffaa5dc65cbcaeeed22db3363fa034457c7307 {'world': 1200, 'accepted': 534, 'speeches': 74, 'concurrent_actor_seconds': 2320, 'perception_audit_errors': 0, 'calls': 713, 'cost': 6.2490055616}
+home bbb8c910ef3bb484d9cf122d3f33df8b9888abe9deca809f40b17e6702219d46 {'world': 1200, 'accepted': 472, 'speeches': 110, 'concurrent_actor_seconds': 2312, 'perception_audit_errors': 0, 'calls': 461, 'cost': 2.880875611}
+caravan 3b1e1c257fb42e724fe0176c04af895b04d6155168d3e342af84291dd63eaa45 {'world': 1200, 'accepted': 375, 'speeches': 43, 'concurrent_actor_seconds': 133, 'perception_audit_errors': 0, 'calls': 284, 'cost': 2.494890932}
+fixed 534 20:00 / 20:00 · 534 records · 1×
+home 472 20:00 / 20:00 · 472 records · 1×
+caravan 375 20:00 / 20:00 · 375 records · 1×
+verified host UI and reader boundaries
