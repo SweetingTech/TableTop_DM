@@ -1,0 +1,155 @@
+Task 87 | PR #242 | Guild Master Trial 03 verification | 2027-01-01 UTC
+Tested revision dd17fb6d82eba05c1ca6182af46ae110f0585698
+Fresh offline verification and separate historical record checks.
+
+Audit, scope and sequence (C1 and C4)
+The baseline was bf0bf40 plus the independent 58b586d Trial 02 runner.
+Orderly Task 87, thread 1, 2026-12-31 UTC provides the chronology.
+07:07:33 post 116938 began the audit of the preceding experiments.
+07:08:54 post 116943 recorded docs/CONTINUOUS_SIMULATION.md and its A–G plan
+before implementing the scheduler, occupancy and behavior commands.
+07:11:15 post 116944 first reported the clock and scoped command working.
+07:15:14 post 116945 reported two receipts during a meal without paid calls.
+07:21:22.157 post 116946 records controlled A–G completed before inference.
+The earliest call rows read back below begin at 07:21:39.921. Post 116949
+then records all three paid observations in progress at 07:28:25.
+The document and implementation were committed together at 5e592ea.
+The evidence for their ordering is the pre-implementation checkpoint.
+
+Audit cross-check against docs/CONTINUOUS_SIMULATION.md lines 1–69
+Task 83 supplied actor-specific perception, interruption and held fragments.
+Task 85 fitted nine gaps with whole-line access. Trial 02 yielded 310/421
+bids. A reply followed an 82-word line in 7.864 s. The 12-second slowdown
+and the 1.2–4 s wall-time acoustic floor could not protect unreleased words.
+The existing routine tracked one job per body. The audit evaluated scheduled
+activities, event wakeups, utility choice and a second general planner.
+The design keeps existing world clocks, grants, command replay, observation
+masks and routine planning. A separate opt-in projection schedules compatible
+jobs. Events and chosen deadlines wake minds. Prior saves retain their old
+semantics. A prepared answer has no audience until a scheduled release.
+Receipt times round up to whole simulated seconds. A finite observation
+window can leave work unfinished. Quiet intervals alone do not speed time.
+The documented A–G cases cover late terms, cast, travel, silence, restoration,
+population size and late arrivals. The checks below exercise those boundaries.
+
+What the passing checks actually assert (C2, C3, C4)
+Paths are under tests/unit at the tested revision.
+A  test_guild_continuous.py:75–102. A random final term in an 80-word
+   utterance is absent before delivery. Only the first phrase reaches the
+   nearby listener after 3 s. The distant actor has no link. The listener
+   interrupts L1, the speaker holds then drops. After 38 s the secret remains
+   absent from the prompt, private listener notes, command history and ledger.
+   Exactly two events exist. Lines 104–133 keep the second draft held during
+   a drink and release only the first on resume. Lines 223–247 show the two
+   outer fragments while the overlapped middle yields SOUND without wording.
+   test_guild_table.py:66–90 loses an acknowledgement and checks exactly one
+   canonical command, a local L1 mapped to the event and no out-of-range link.
+B/C  The prior same-head archive report below records fixed-8, home-8 and
+   caravan-9 with injected roles. test_guild_continuous.py:320–390 asserts
+   eight dinner seats and eight home seats plus Zero as a separate bond role.
+   Home includes Honey, Tobin and Rowan. Zero is absent at dinner. A watch
+   stimulus yields two total bond requests, one private delivery to Rowan,
+   no private marker in the bond prompt and no extra call on an unchanged
+   wake. The seats choose their own timed wake without forced events.
+D  Lines 289–316 assert that an unrelated action allows the selected route
+   to continue with eight words released and three steps left. A hazard
+   stops the route, pauses speech and rejects the obsolete choice. Remote
+   work has advanced four seconds independently.
+E  Lines 164–220 give fifteen silent seconds with no mind due. Eat, watch,
+   read and remote craft advance. A neighbor sees only scoped activity.
+   A threat reawakens the listener. test_continuity.py:29–63 checks left
+   hand occupancy, drink on right hand and mouth, a conflicting speech
+   refusal, pause and resume, explicit cancel freeing the held resource,
+   refused cancellation of uninterruptible listening and recurring cycles.
+   Principals retain agency. Only eligible routines pick available work.
+F  The same restart test starts a fresh Python process and app. State hashes,
+   friend relation, commitment and private memory match. Eating has 15 s
+   elapsed and 50 s remaining. Watch has progressed 15 s concurrently.
+G  Lines 250–268 show a late arrival seeing 15 s of existing activity
+   without private associations. test_continuity.py:113–124 checks every
+   body at each of 15 ticks for sizes 10, 100 and 1000 with one mind due.
+   These are 150, 1500 and 15000 progress checks, independent of model work.
+Timing  test_continuity.py:13–26 and 75–100 check an 80-word line in 30 s,
+   no early fragment at 2 s, eight words at 3 s, explicit suspension and
+   resumption, and 0.25× playback moving the 3 s observation to 12 s.
+   The release calculation uses simulated time, speed and explicit pauses.
+   The additional probe checks wall delay, rate changes and a replacement.
+
+Private playtest audit (C5)
+The Trial 03 record in the private Guild Master playtest lab has three
+separate scene pages and a validation page. The scene pages link six
+searchable transcript/action parts and five call indexes. Each records
+fresh initial worlds, fixed 1× observation and 1200 simulated seconds.
+Each scene lists approved routes in priority order. The validation page
+records their use after offline checks. Post 116955 records pinned routes,
+reconciled results and host/reader checks. These measurements preceded
+later offline fixes. No scripted live interrupt or new paid run is claimed.
+Scene      statements   delivered text   concurrent actor-s   rejections   USD
+dinner        74            763               2320               145       6.2490
+home         110           1297               2312                91       2.8809
+convoy        43            543                133                55       2.4949
+Wall times were 1271.4, 1255.8 and 1248.3 s. All three receipt checks,
+branch replays and checkpoint readbacks passed. The same-head ledger audit
+records zero perception errors. The paired Trial 04 control audit at
+552d9141c9bfc5974b2a2cc1711abff090dddc8a independently records all three
+prior ledger hashes unchanged and distinct new worlds. Total reported
+cost was USD 11.6248. Charges are reported usage, without invoice access.
+The private record documents incomplete utterances and long silence.
+The independent source review passed on this head. Local results follow.
+
+Readback of anonymized receipt indexes
+Matched entries by simulated time, UTC timestamp and action ID across
+every private transcript part. IDs increase by one per scene. Counted
+speech IDs, explicit reply markers and timed call rows. Every reply
+points to an earlier receipt in the same scene. Times on the sample
+links are simulated minutes and seconds. Last column is first call UTC.
+fixed   A0001..A0534   234 phrases   41 replies   713 calls   07:21:39.930 UTC
+  A0024@00:12 -> A0027@00:16, A0034@00:20 -> A0039@00:24
+home   A0001..A0472   384 phrases   34 replies   461 calls   07:21:39.921 UTC
+  A0033@00:14 -> A0039@00:18, A0038@00:16 -> A0046@00:23
+caravan   A0001..A0375   250 phrases   12 replies   284 calls   07:21:40.495 UTC
+  A0027@00:14 -> A0039@00:19, A0039@00:19 -> A0059@00:25
+The assigned role and ordered route lists match across the two trials
+for 9, 10 and 11 routing entries respectively, including the separate
+bonded role in the household. Provider switch log rows were excluded
+from the assignment lists. Private dialogue and identities are omitted.
+
+Prior same-head evidence checked from original Git bytes
+c365aa76ed0b4221a5f55cb42e5d30d77bbc41e3:docs/verification/guild-master/dd17fb6-offline.txt
+SHA-256 86bb43a750a12a08d17a978e44658578bc8146f514bea0b117291aecfb1e2bbf (5763 bytes)
+The earlier run included the private fixtures. The isolated rerun below
+skips those three archive cases and performs no paid calls.
+
+New offline suite | Python 3.11.9 | frozen dependencies
+python -m pytest -p no:cacheprovider -v -rs --tb=short tests/unit/test_continuity.py tests/unit/test_guild_continuous.py tests/unit/test_guild_report.py tests/unit/test_guild_table.py tests/unit/test_guild_trial.py tests/unit/kernel/test_adaptive_clock.py tests/unit/kernel/test_agent_play.py tests/unit/tabletop/test_domain_commands.py tests/unit/kernel/test_action_time_api.py
+dd17fb6d82eba05c1ca6182af46ae110f0585698
+Python 3.11.9
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-9.1.1, pluggy-1.6.0
+rootdir: [isolated checkout]
+configfile: pyproject.toml
+plugins: anyio-4.12.1, base-url-2.1.0, cov-7.1.0, playwright-0.9.0
+collected 91 items
+
+tests\unit\test_continuity.py .........                                  [  9%]
+tests\unit\test_guild_continuous.py .........sss                         [ 23%]
+tests\unit\test_guild_report.py ..........                               [ 34%]
+tests\unit\test_guild_table.py ...                                       [ 37%]
+tests\unit\test_guild_trial.py ......                                    [ 43%]
+tests\unit\kernel\test_adaptive_clock.py ..........                      [ 54%]
+tests\unit\kernel\test_agent_play.py .........                           [ 64%]
+tests\unit\tabletop\test_domain_commands.py ..............               [ 80%]
+tests\unit\kernel\test_action_time_api.py ..................             [100%]
+
+=========================== short test summary info ===========================
+SKIPPED [3] tests\unit\test_guild_continuous.py:323: Requires private Guild Master JSON, no LLM credentials
+================== 88 passed, 3 skipped in 70.95s (0:01:10) ===================
+
+Additional probe | python -B - | stdin
+[object Object]
+
+Observed output (exit 0)
+PASS 80 words 80 wpm 60 simulated seconds unchanged across wall delay
+PASS 80 words 160 wpm 30 simulated seconds unchanged across wall delay
+PASS 80 words 240 wpm 20 simulated seconds unchanged across wall delay
+PASS replace before release, one scoped listener link, zero remote links, no abandoned suffix in recipient/commands/ledger
