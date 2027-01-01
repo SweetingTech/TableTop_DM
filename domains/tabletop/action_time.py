@@ -15,6 +15,7 @@ ROUND_SECONDS = 6
 UNTIMED_COMMANDS = frozenset(
     {
         "tabletop.dialogue.speak",
+        "tabletop.activity.perform",
         "tabletop.console.submit",
         "tabletop.quest.advance",
         "tabletop.rest.start",
@@ -86,6 +87,10 @@ def with_action_time(handler: CommandHandler) -> CommandHandler:
 
         validate_attempt(proposal, state)
         clock = state.projections.get("tabletop.clock", {}).get("singleton")
+        if clock and clock.get("continuous"):
+            from domains.tabletop.continuity import compatible
+
+            compatible(state, proposal, int(clock["seconds"]))
         if clock is None or proposal.command_type in UNTIMED_COMMANDS:
             return handler(proposal, state)
         if str(clock["run_id"]) != str(proposal.run_id):

@@ -1,5 +1,15 @@
 # Architecture and invariants
 
+## Concurrent behavior in opt-in reference games
+
+The [continuous simulation](CONTINUOUS_SIMULATION.md) separates a private schedule
+per identity from a projection of physical activity per controlled entity and run.
+An owner thread applies due actions through typed A2A calls while workers deliberate
+independently. Only released fragments reach spatial perception. Event grants are
+frozen at emission. An observer can discover a visible job in progress without
+receiving its owner's goals or a history of earlier words. The offline host replay
+contains multiple perspectives and must remain private.
+
 ## Independent activities
 
 ### Optional activity scheduler

@@ -68,6 +68,7 @@ class Clock(BaseModel):
     paused: bool = True
     seconds_per_tick: int = Field(default=1, ge=1, le=3600)
     adaptive: bool = Field(default=False, strict=True, exclude_if=lambda v: not v)
+    continuous: bool = Field(default=False, strict=True, exclude_if=lambda v: not v)
     conversation_until: int = Field(default=0, ge=0, exclude_if=lambda v: not v)
     conversation_ticks: int = Field(
         default=0, ge=0, lt=CONVERSATION_TICKS_PER_SECOND, exclude_if=lambda v: not v
@@ -94,6 +95,7 @@ class ConfigureRequest(BaseModel):
     paused: bool = True
     seconds_per_tick: int = Field(default=1, ge=1, le=3600)
     adaptive: bool = Field(default=False, strict=True, exclude_if=lambda v: not v)
+    continuous: bool = Field(default=False, strict=True, exclude_if=lambda v: not v)
     offline_policy: Literal["FREEZE", "CATCH_UP"] = "FREEZE"
     max_catch_up_ticks: int = Field(default=10, ge=1, le=60)
     until_seconds: int | None = Field(default=None, ge=0)
@@ -182,6 +184,10 @@ def _story_limit(state: BranchState, seconds: int) -> int | None:
 
 def configure(proposal: CommandProposal, state: BranchState) -> CommandResult:
     request = ConfigureRequest.model_validate(proposal.parameters)
+    if request.continuous and (
+        request.adaptive or request.seconds_per_tick != 1 or request.offline_policy != "FREEZE"
+    ):
+        raise ValueError("continuous clocks advance by individual simulated seconds")
     old = read_clock(state)
     if request.expected_epoch != (old.epoch if old else 0):
         raise ValueError("clock epoch changed")
