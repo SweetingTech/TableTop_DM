@@ -61,8 +61,25 @@ def test_durations_gaps_and_exact_audience():
     assert [x[4] for x in game["lines"] if x[-1] == "B"] == ["Coffee?"]
     assert all(x[-1] != "C" for x in game["lines"])
     html = render({"sample": game})
+    assert "TRIAL 04" in html and "TRIAL 03" not in html
     assert html.count("</script>") == 1
     assert "\\u003c/script>" in html
+
+
+@pytest.mark.parametrize("resumed,seconds", [(8, 1), (10, 1), (11, 0)])
+def test_planning_is_never_negative_speech_or_overlap(resumed, seconds):
+    rows = sample()
+    rows[7].update(start=10)
+    rows[8].update(world=11)
+    rows[9].update(world=11)
+    rows[8:8] = [
+        dict(kind="paused", sequence="y", actor="B", world=7),
+        dict(kind="resumed", sequence="y", actor="B", world=resumed),
+    ]
+    r = report(rows)
+    assert sorted(r["active_speech_seconds"]) == [seconds, 9]
+    assert r["overlap_seconds"] == 0 and r["response_vs_source_end"] == [0]
+    assert r["response_gaps"] == [7]
 
 
 def test_exclude_the_wait_when_a_speaker_resumes_their_sentence():

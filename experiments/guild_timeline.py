@@ -10,6 +10,7 @@ from uuid import uuid4
 from pydantic import BaseModel, ConfigDict, Field
 
 from domains.tabletop.continuity import Body, Intent
+from experiments.guild_intentions import Journal, Moment
 
 Data = dict[str, Any]
 Mode = Literal["routine", "authored", "generated", "hybrid", "principal"]
@@ -33,6 +34,13 @@ class Voice(BaseModel):
     breaks: dict[int, int] = Field(default_factory=dict)
     cut_in: bool = False
     previous: str | None = None
+    intention: str = ""
+    origin: Moment | None = None
+    reply_label: str = ""
+    intended_start: int = 0
+    read_version: int = 0
+    checked: bool = False
+    review_offered: bool = False
 
     def end(self, count: int) -> float:
         return (
@@ -48,7 +56,8 @@ class Voice(BaseModel):
 
     def resume(self, now: int) -> None:
         if self.pause_at is not None:
-            self.delay += now - self.pause_at
+            self.review_offered = False
+            self.delay += max(0, now - max(self.start, self.pause_at))
             self.pause_at = None
 
     def fragment(self, now: int, span: int) -> tuple[str, int] | None:
@@ -66,6 +75,7 @@ class Voice(BaseModel):
 
 
 class Route(BaseModel):
+    blocked: bool = False
     direction: str
     left: int
     expected: tuple[int, int]
@@ -97,6 +107,11 @@ class Mind(BaseModel):
     trigger: str = "any"
     decisions: int = 0
     unread: int = 0
+    journal: Journal = Field(default_factory=Journal)
+    blocked: str = ""
+    trigger_at: int | None = None
+    summary: str = ""
+    salient: set[str] = Field(default_factory=set)
 
     def notify(self, event: str, now: int, *, important: bool = False) -> None:
         if self.closed and not important:
@@ -109,6 +124,8 @@ class Mind(BaseModel):
             self.closed = False
             self.silence = False
             self.ready_at = now
+        if not self.waiting:
+            self.trigger_at = now
         self.waiting.add(event)
 
     def due(self, now: int) -> bool:

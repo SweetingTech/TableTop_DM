@@ -61,6 +61,9 @@ def timeline(rows: list[Data]) -> Data:
         elif k == "bond":
             body = r["text"]
             meta = "private to " + r["recipient"]
+        elif k in ("assessment", "reconsider", "recall"):
+            body = str(r.get("decision") or r.get("reason") or "recall")
+            meta = r["intent"] + (f" · {r['age']}s" if "age" in r else "")
         elif k in ("proposal", "finished", "discarded", "silence", "preparing"):
             body = str(r.get("action") or r.get("activity") or r.get("mode") or r.get("reason"))
         elif k in ("paused", "resumed", "abandoned", "began", "deferred"):
@@ -75,7 +78,7 @@ PAGE = """<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy"
  content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
-<title>Guild Master · Trial 03</title>
+<title>Guild Master · Conversation replay</title>
 <style>
 *{box-sizing:border-box}body{margin:auto;padding:0 4vw 2rem;max-width:1060px;background:#101820;
 color:#faf1d6;font:16px/1.5 system-ui}
@@ -88,8 +91,8 @@ button{background:#e0bd75;color:#192731;width:5em;cursor:pointer}
 input[type=range]{width:100%;accent-color:#e0bd75;margin:0;padding:0}main{overflow:auto;height:54vh}
 article{padding:.7rem;border-top:1px solid #293d4a;overflow-wrap:anywhere}b{color:#e0bd75}
 .speech,.heard{background:#19323a}.discarded{color:#ffc1ac}.proposal{color:#c9b4ed}
-</style><header><small>GUILD MASTER　/　TRIAL 03　 ·　 PRIVATE HOST COPY</small>
-<h1>Life between decisions</h1>
+</style><header><small>GUILD MASTER　/　TRIAL 04　 ·　 PRIVATE HOST COPY</small>
+<h1>Continuity of thought</h1>
 <small>Includes every perspective. A grant permits perception.
  Observer views only show recorded receipts plus own actions.</small>
 <nav><select id="scene" aria-label="Scene"></select>
@@ -172,7 +175,7 @@ def main() -> None:
     games = {p.parent.name: timeline(load(p)) for p in sorted(args.root.glob("*/ledger.jsonl"))}
     if not games:
         parser.error("No completed scenes")
-    with (args.root / "Trial03-Replay.html").open("x", encoding="utf8") as file:
+    with (args.root / "Trial04-Replay.html").open("x", encoding="utf8") as file:
         file.write(render(games))
 
 

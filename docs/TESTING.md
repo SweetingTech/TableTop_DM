@@ -6,7 +6,7 @@ Run the offline suite before any paid trial. Set `TTDM_GUILD_SCENES` to the priv
 verified package's scenes directory to include all three cast checks.
 
 ```powershell
-uv run pytest tests/unit/test_continuity.py tests/unit/test_guild_continuous.py tests/unit/test_guild_report.py tests/unit/test_guild_table.py tests/unit/test_guild_trial.py tests/unit/kernel/test_adaptive_clock.py tests/unit/kernel/test_agent_play.py tests/unit/tabletop/test_domain_commands.py
+uv run pytest tests/unit/test_guild_intentions.py tests/unit/test_continuity.py tests/unit/test_guild_continuous.py tests/unit/test_guild_report.py tests/unit/test_guild_table.py tests/unit/test_guild_trial.py tests/unit/kernel/test_adaptive_clock.py tests/unit/kernel/test_agent_play.py tests/unit/tabletop/test_domain_commands.py tests/unit/kernel/test_action_time_api.py
 ```
 
 For [continuous trials](CONTINUOUS_SIMULATION.md), provide the private package,
@@ -24,10 +24,22 @@ foreach ($kind in 'fixed','home','caravan') {
 uv run python -m experiments.guild_replay "$lab"
 ```
 
-The generated `Trial03-Replay.html` is an offline host document with all seats.
+Run `uv run python -m experiments.guild_watch "$lab"` in a separate terminal
+to open a loopback-only live host view. The watch command never starts model
+calls. It follows complete ledger rows and excludes private bond messages.
+The generated `Trial04-Replay.html` is an offline host document with all seats.
 Its perspective selector is for analysis only. Keep the entire directory private.
 For just one listener's recorded receipt stream timed at half speed, use
 `uv run python -m experiments.guild_report "$lab/fixed/ledger.jsonl" --observer Dane --speed 0.5`.
+
+Use the same `--budget-usd` amount on each runner in a fresh private parent
+directory to share a spending guard. The local `spend.sqlite` file holds only
+request identifiers and amounts. The guard reserves input bytes plus framing
+and maximum output at advertised prices with a margin. Unknown charges remain
+reserved. This is an estimate and cannot enforce provider billing. Review the
+reported total and any unpriced requests. Optionally pass `--rates` with a
+JSON object keyed by assigned model ID, each value containing positive `rpm`
+and optional `burst` values. Requests share the rate within each process.
 
 ## Guild Master conversation trials
 

@@ -173,6 +173,7 @@ def test_efg_silence_other_room_late_arrival_and_new_process(table, tmp_path):
         "Red", table.seats["Red"].view(), MENU, "mock", activity=Intent(kind="watch", seconds=48)
     )
     t.minds["Red"].commitments.append("come back tomorrow")
+    decide(t, "Red", action="hold", thought="meet after breakfast", seconds=30, wake="own time")
     t.mem["Red"].thought = "private"
     advance(t, 15)
     assert all(not m.due(t.now) for m in t.minds.values())
@@ -202,6 +203,8 @@ assert b.jobs['eat'].elapsed(now)==15
 assert b.jobs['eat'].intent.seconds-b.jobs['eat'].elapsed(now)==50
 assert b.jobs['watch'].elapsed(now)==15
 assert minds['Red'].commitments==['come back tomorrow']
+assert minds["Red"].journal.items["T1"].memory.original=="meet after breakfast"
+assert minds["Red"].journal.items["T1"].open
 assert meta['memories']['Red']['thought']=='private'
 assert meta['ties']['Red']==[['friend','Blue']]
 assert state.state_hash==sys.argv[2]

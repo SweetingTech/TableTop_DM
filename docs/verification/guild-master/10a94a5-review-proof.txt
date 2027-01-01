@@ -1,0 +1,144 @@
+Task 88 | PR #243 | Guild Master Trial 04 verification | 2027-01-01 UTC
+Tested revision 10a94a57edaf23aba96abd41c1353c24d17d033d
+Fresh offline verification and separate historical record checks.
+
+Baseline and sequence (C1)
+Orderly Task 88 thread 1, 2026-12-31 UTC. Posts 117027 and 117028 document
+the two-action grant and repeating watch fixes in parent 702a087. Posts
+117035 and 117042 record the wake corrections and the verified dd17fb6
+baseline at 16:44:59 before 117046 recorded new behavior at 16:47:48.
+The parent report at c365aa76ed0b4221a5f55cb42e5d30d77bbc41e3 covers 91
+baseline cases, including private scenes. Both revisions run
+tests/unit/test_guild_continuous.py:54–72. After seven seconds of a two-second
+recurring watch, the overlap is seven. A pause exhausts the grant. A second
+actor cannot claim the pending receipt. After reconciliation the original
+seat holds exactly the start and pause event IDs with none pending.
+
+Assertions on the reviewed head (C2 and C3)
+tests/unit/test_guild_intentions.py:202–223 constructs an original target,
+position, option and timestamp, records a perceived report and changes the
+participants and location. At 15, 900, 21600 and 172800 s it checks exact age,
+departure, arrival, earlier options, perceived wording, open relevance and
+undecided commitment. Dropping archives it. Revising reopens it without
+changing the original. The fresh-interpreter probe below checks each choice
+after serializing the private journal, including a four-hour interval.
+Resume commits, revise retains new wording, replace restates, postpone
+holds, drop abandons and say returns to the old idea with new words.
+These are explicit choices without automatic expiry. The paired fresh app
+test at test_guild_continuous.py:164–220 restores the original T1 idea,
+open status, paired activities, elapsed time, ties and matching state hash.
+Lines 312–351 of test_guild_intentions.py test voluntary return in the
+runner. After holding a thought, the actor cooks through second 14, becomes
+due at 15, sees the intervening news and cannot start cooking twice.
+Drop sends nothing. Inspect retrieves the idea. A new phrasing reaches
+the listener and the journal marks it expressed.
+Lines 112–161 check chosen silence after one appraisal and later independent
+entry into reading. Lines 164–200 recheck new information during a planned
+wait and exclude the abandoned line from the recipient and the ledger.
+Lines 226–309 block 2, 8 and 16 listeners. All start before any answer.
+A second pulse cannot increase dispatch count. A fast reply is released
+while a slow decision is unfinished. The private late draft must be
+reconsidered, remains inaudible and never enters the ledger. The probe
+below measures actual provider dispatch count across six pulses with a
+blocked listener and a progressing physical task. It counts requests
+directly, independently of duplicate effects.
+test_guild_continuous.py:226–251 verifies the listener can recover the
+outer phrases and only SOUND for the masked middle. Hidden words must be
+absent from context and remembered speech.
+
+Trial approval and measurements (C4)
+The dated authorization record is Task 88 thread 1 post 117059 at
+17:01:22.274 UTC on 2026-12-31. It records a single USD 50 combined approval
+for the three simultaneous 20-minute Trial 04 observations. Post 117061
+records the 105 offline passes before launch. Post 117062 records three
+fresh tables and the shared cap. The earliest call below was 17:03:49.909.
+The private Trial 04 lab record, Costs and next test, independently documents
+the shared USD 50 authorization for these three scenes. This is a record
+of the original run, separate from later technical review approvals.
+The historical measurement used 9e0e604ee648f5971e901c657a92747f1aa448d7.
+The report pinned below verified each isolated ledger against its Trial 03
+control for cast, initial time, route priority, speech rate, phrase length,
+horizon, distinct game identity and unchanged prior ledger hashes. All three
+contained seconds 1 through 1200 at active and quiet 1×. All three replayed
+and restored. No missing receipts, duplicate effects or perception audit
+errors were reported. No paid test was repeated on the later corrected head.
+Scene     seats  wall seconds  masked  text receipts  choice rows  usage USD
+dinner       8     1247.796      443        677             7          2.581910
+home         8     1244.109      451        998            26          2.893552
+convoy       9     1270.282     1422       1130            73          9.999410
+Recorded decisions include speech, listening, replacement, dropping,
+pausing and keeping a thought. The 1533 requests cost USD 15.4749 in
+reported usage. No invoice access. Silence persisted in some cases.
+One walker stalled. No live exact resume or explicit cut-in was observed.
+The longest live thought assessment was 384 seconds. Longer spans use
+deterministic checks.
+
+Publication and comparison (C5)
+Read back a separate Trial 04 page with interactive replay, comparison,
+version record and validation notes. Its three scene indexes link six
+searchable transcript/action pages, three thought pages and six call
+indexes. Previous records remain separate. The same-head historical report
+includes Chromium replay and published record checks. The new readback
+compares all approved route entries and checks receipt links below.
+Compared with Trial 03, accepted actions changed from 1381 to 991,
+rejections from 291 to 18, calls from 1458 to 1533 and reported cost
+from USD 11.6248 to USD 15.4749. These are observations of two runs.
+
+Readback of anonymized receipt indexes
+Matched entries by simulated time, UTC timestamp and action ID across
+every private transcript part. IDs increase by one per scene. Counted
+speech IDs, explicit reply markers and timed call rows. Every reply
+points to an earlier receipt in the same scene. Times on the sample
+links are simulated minutes and seconds. Last column is first call UTC.
+fixed   A0001..A0215   160 phrases   16 replies   305 calls   17:03:50.125 UTC
+  A0028@00:19 -> A0031@00:22, A0032@00:22 -> A0035@00:30
+home   A0001..A0246   207 phrases   36 replies   535 calls   17:03:49.909 UTC
+  A0012@00:08 -> A0023@00:13, A0010@00:08 -> A0031@00:19
+caravan   A0001..A0530   344 phrases   32 replies   693 calls   17:03:50.642 UTC
+  A0034@00:15 -> A0042@00:19, A0017@00:09 -> A0043@00:20
+The assigned role and ordered route lists match across the two trials
+for 9, 10 and 11 routing entries respectively, including the separate
+bonded role in the household. Provider switch log rows were excluded
+from the assignment lists. Private dialogue and identities are omitted.
+
+Prior same-head evidence checked from original Git bytes
+552d9141c9bfc5974b2a2cc1711abff090dddc8a:docs/verification/guild-master/10a94a5-trial04.txt
+SHA-256 492d22d3295b85daa4f3cb37058495663fdd79012e291427553d8a7eeef75ae5 (26873 bytes)
+The earlier run included the private fixtures. The isolated rerun below
+skips those three archive cases and performs no paid calls.
+
+New offline suite | Python 3.11.9 | frozen dependencies
+python -m pytest -p no:cacheprovider -v -rs --tb=short tests/unit/test_guild_intentions.py tests/unit/test_continuity.py tests/unit/test_guild_continuous.py tests/unit/test_guild_report.py tests/unit/test_guild_table.py tests/unit/test_guild_trial.py tests/unit/kernel/test_adaptive_clock.py tests/unit/kernel/test_agent_play.py tests/unit/tabletop/test_domain_commands.py tests/unit/kernel/test_action_time_api.py
+10a94a57edaf23aba96abd41c1353c24d17d033d
+Python 3.11.9
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-9.1.1, pluggy-1.6.0
+rootdir: [isolated checkout]
+configfile: pyproject.toml
+plugins: anyio-4.12.1, base-url-2.1.0, cov-7.1.0, playwright-0.9.0
+collected 124 items
+
+tests\unit\test_guild_intentions.py ..............................       [ 24%]
+tests\unit\test_continuity.py .........                                  [ 31%]
+tests\unit\test_guild_continuous.py .........sss                         [ 41%]
+tests\unit\test_guild_report.py .............                            [ 51%]
+tests\unit\test_guild_table.py ...                                       [ 54%]
+tests\unit\test_guild_trial.py ......                                    [ 58%]
+tests\unit\kernel\test_adaptive_clock.py ..........                      [ 66%]
+tests\unit\kernel\test_agent_play.py .........                           [ 74%]
+tests\unit\tabletop\test_domain_commands.py ..............               [ 85%]
+tests\unit\kernel\test_action_time_api.py ..................             [100%]
+
+=========================== short test summary info ===========================
+SKIPPED [3] tests\unit\test_guild_continuous.py:326: Requires private Guild Master JSON, no LLM credentials
+================= 121 passed, 3 skipped in 109.16s (0:01:49) ==================
+
+Additional probe | python -B - | stdin
+[object Object]
+
+Observed output (exit 0)
+PASS fresh interpreter 15 seconds, persisted original/target/position/options, departure/join, perceived change only, six choices
+PASS fresh interpreter 900 seconds, persisted original/target/position/options, departure/join, perceived change only, six choices
+PASS fresh interpreter 14400 seconds, persisted original/target/position/options, departure/join, perceived change only, six choices
+
+PASS blocked Blue, same unfinished future, 6 pulses, 1 provider dispatch, Red cooking elapsed 1..5, replay hashes equal

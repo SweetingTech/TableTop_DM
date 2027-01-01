@@ -125,24 +125,26 @@ def report(rows: list[Data]) -> Data:
         if not speech[seq]:
             continue
         end = speech[seq][-1]["world"]
-        on = x["world"]
+        scheduled = x.get("start", x["world"])
+        on = scheduled
         for y in rows:
             if y.get("sequence") != seq or y["world"] > end:
                 continue
             if y["kind"] == "paused" and on is not None:
-                intervals.append((on, y["world"], x["actor"]))
-                active_seconds[seq] += y["world"] - on
+                if y["world"] > on:
+                    intervals.append((on, y["world"], x["actor"]))
+                    active_seconds[seq] += y["world"] - on
                 on = None
             if y["kind"] == "resumed" and on is None:
-                on = y["world"]
-        if on is not None:
+                on = max(scheduled, y["world"])
+        if on is not None and end > on:
             intervals.append((on, end, x["actor"]))
             active_seconds[seq] += end - on
     busy = Counter(i for a, b, _ in intervals for i in range(a, b))
     overlap = sum(v > 1 for v in busy.values())
     reply_starts = [x for x in starts.values() if x["reply"] and speech[x["sequence"]]]
     reply_deltas = [
-        x["world"] - completed[events[x["reply"]]["sequence"]]
+        x.get("start", x["world"]) - completed[events[x["reply"]]["sequence"]]
         for x in reply_starts
         if events[x["reply"]]["sequence"] in completed
     ]
@@ -159,7 +161,9 @@ def report(rows: list[Data]) -> Data:
         unreleased=sum(not v for v in speech.values()),
         fragments=len(words),
         completed_speeches=len(completed),
-        speech_seconds=[end - starts[seq]["world"] for seq, end in completed.items()],
+        speech_seconds=[
+            end - starts[seq].get("start", starts[seq]["world"]) for seq, end in completed.items()
+        ],
         active_speech_seconds=[active_seconds[seq] for seq in completed],
         concurrent_actor_seconds=parallel_time(actions, intervals, close["world"]),
         response_vs_source_end=reply_deltas,
@@ -167,7 +171,7 @@ def report(rows: list[Data]) -> Data:
         preparation_to_start=departures,
         audible_responses=len(reply_starts),
         response_gaps=[
-            x["world"] - events[x["reply"]]["world"] for x in starts.values() if x["reply"]
+            x.get("start", x["world"]) - events[x["reply"]]["world"] for x in reply_starts
         ],
         preparation=[x["world"] for x in group["preparing"]],
         overlap_seconds=overlap,
@@ -188,6 +192,21 @@ def report(rows: list[Data]) -> Data:
         ended=sum(x["fields"].get("op") == "finish" for x in actions),
         discarded=len(group["discarded"]),
         discard_reasons=Counter(x["reason"] for x in group["discarded"]),
+        repeated_rejections=sum(bool(x.get("repeated")) for x in group["discarded"]),
+        partially_accepted=len(
+            {x["call"] for x in group["discarded"] if "call" in x}
+            & {x["call"] for x in actions if "call" in x}
+        ),
+        reconsiderations=len(group["reconsider"]),
+        decisions_about_thoughts=Counter(x["decision"] for x in group["assessment"]),
+        thought_ages=[x["age"] for x in group["assessment"]],
+        masked=len(group["masked"]),
+        missing_receipts=sum(map(len, check.get("undelivered", {}).values())),
+        peak_requests=close.get("peak_requests"),
+        attention_actor_seconds=Counter(
+            v for r in group["tick"] for v in r.get("attention", {}).values()
+        ),
+        open_requests=close.get("outstanding", []),
         late=len(group["expired"]),
         answered_by_link=len(questions & linked),
         no_explicit_link=len(questions - linked),
@@ -195,6 +214,8 @@ def report(rows: list[Data]) -> Data:
         linked=len(linked),
         bond=len(group["bond"]),
         calls=len(calls),
+        call_phases=Counter(x.get("phase", "decision") for x in calls),
+        provider_wait_seconds=sum(x["seconds"] for x in group["provider_wait"]),
         cost=cost,
         cost_per_simulated_hour=cost * 3600 / elapsed,
         per_role=per,
