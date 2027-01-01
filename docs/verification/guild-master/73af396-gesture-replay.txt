@@ -1,0 +1,78 @@
+Task 87, criterion 2 | Structured activity and gesture replay | 2027-01-01 UTC
+Tested revision 73af396cff5d9a6aea3a4d69c5289e7caba2dbb0 (PR #242)
+Python 3.11.9, frozen dependencies, clean detached checkout, no live inference.
+Command: python -B - with the following program on standard input.
+
+This check uses the repository's in-memory three-seat fixture, authorized
+activity commands, real seat receipts, replay and journal reader. It records
+a concurrent watch and left-hand signal. The observation at two elapsed
+seconds waits for seat readiness. It then cancels the gesture without
+ending the watch. The canonical branch, replay and checkpoint must agree
+at both boundaries. The viewer must correlate each visible receipt to its
+actual action ID. The remote seat gets no signal. A private interpretation
+survives checkpoint recovery without appearing in the public action log.
+The fixture injects no dialogue and requires no scene archive.
+
+import json, time, uuid
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from pytest import MonkeyPatch
+from tests.unit.test_guild_continuous import table, controlled, MENU, Intent, advance, seat_ready, restore
+from experiments.guild_replay import timeline
+from experiments.guild_report import report
+from domains.tabletop.continuity import occupations
+with TemporaryDirectory() as root, MonkeyPatch.context() as mp:
+    p=Path(root)
+    g=table.__wrapped__(p,mp,SimpleNamespace(),128)
+    t=controlled(g,p)
+    t.record('start',game=g.game,scenario=g.kind,cast=list(g.seats),horizon=6,speed=1,quiet_speed=1,wpm=t.wpm,span=t.span,routes={n:r.pair for n,r in t.roles.items()})
+    start=time.monotonic()
+    def perform(**kw):
+        seat_ready(t,'Red')
+        return t.commit("Red",g.seats["Red"].view(),MENU,"gesture-check",activity=Intent(**kw))
+    a=perform(kind='watch',seconds=20)
+    b=perform(kind='signal',hand='left',seconds=8)
+    advance(t,2)
+    for n in g.seats: seat_ready(t,n)
+    assert "signal" in t.observe("Blue").context["seen_signals"]
+    assert "signal" not in t.observe("Absent").context["seen_signals"]
+    t.minds["Blue"].signals["signal"]="private-association"
+    assert "private-association" not in str(t.observe("Red").context)
+    def check(expected):
+        canonical=g.state()
+        replayed=g.sim.replay(g.branch)
+        loaded,minds,meta=restore(t.checkpoint())
+        assert loaded.state_hash==canonical.state_hash==replayed.state_hash
+        for state in (canonical,replayed,loaded):
+            body=occupations(state,uuid.UUID(meta['ids']['Red']))
+            assert {k:v.elapsed(t.now) for k,v in body.current(t.now).items()}==expected
+        assert minds["Blue"].signals["signal"]=="private-association"
+        assert "signal" not in minds["Absent"].signals
+        print('PASS replay + restore',t.now,expected,canonical.state_hash)
+    check({'watch':2,'signal:left':2})
+    c=perform(kind='signal',op='cancel',hand='left')
+    advance(t,3)
+    check({'watch':5})
+    t.record("close",elapsed=time.monotonic()-start)
+    t.verify()
+    raw=(p/"ledger.jsonl").read_text(encoding="utf8")
+    rows=[json.loads(line) for line in raw.splitlines()]
+    assert "private-association" not in raw
+    assert len({a["event"],b["event"],c["event"]})==len(t.events)==3
+    receipts=[(r['actor'],r['behavior'],r['operation'],r['source']) for r in rows if r['kind']=='received']
+    assert receipts==[('Blue','watch','start',a['event']),('Blue','signal','start',b['event']),('Blue','signal','cancel',c['event'])]
+    view=timeline(rows)
+    log=[(w,k,body,meta.split()[0],who) for w,utc,k,n,body,meta,who in view['lines'] if k in ('seen','action')]
+    print('Typed ledger and viewer',json.dumps(log))
+    assert [s[2:] for s in log if s[1]=='seen']==[('start watch','A0001','Blue'),('start signal','A0002','Blue'),('cancel signal','A0003','Blue')]
+    assert len(log)==6 and timeline(json.loads(json.dumps(rows)))==view
+    assert report(rows)["perception_audit_errors"]==0
+    print("PASS exact source IDs, one observer, remote excluded, private meaning withheld, zero audit errors, stable structured replay")
+
+Captured output (exit 0). State hashes include fresh world identities.
+73af396cff5d9a6aea3a4d69c5289e7caba2dbb0
+PASS replay + restore 3 {'watch': 2, 'signal:left': 2} 1e216d87a7c4f7b718fb3abd1957d039c9d21c314da6d222e0abef9ec1c364aa
+PASS replay + restore 6 {'watch': 5} b56add402d77c48ef634b62f1721cb00708ccc45c3162ddd5a84050b164c044b
+Typed ledger and viewer [[1, "action", "start watch \u00b7 20s", "A0001", ""], [1, "seen", "start watch", "A0001", "Blue"], [1, "action", "start signal \u00b7 8s", "A0002", ""], [1, "seen", "start signal", "A0002", "Blue"], [3, "action", "cancel signal", "A0003", ""], [3, "seen", "cancel signal", "A0003", "Blue"]]
+PASS exact source IDs, one observer, remote excluded, private meaning withheld, zero audit errors, stable structured replay
