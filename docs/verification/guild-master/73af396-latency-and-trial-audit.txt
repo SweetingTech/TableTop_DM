@@ -1,0 +1,396 @@
+Task 87 | PR #242 | 2027-01-01 UTC | JARVIS
+Tested revision 73af396cff5d9a6aea3a4d69c5289e7caba2dbb0
+Fresh local checks with frozen dependencies, Python 3.11.9, inferred decisions injected offline.
+The Git parent dd17fb6d82eba05c1ca6182af46ae110f0585698 differs only by the addition
+of the verification text file. All new offline checks below ran at the full head above.
+The first report rendered a program as [object Object]. The complete program and
+actual results of the head rerun follow here. Historical samples remain separate.
+
+C3 | Simulated speech duration and scoped release
+The actual decision dispatcher sends a request to an injected provider.
+A delayed speaker waits 200 milliseconds before answering. Its listener
+holds an unfinished inference future across all 30 simulated seconds.
+Independently, slow observation adds a 40 millisecond wall delay before
+each of the ten receiver reads. The four cases cover neither, each and
+both delays. The clock advances one simulated second per tick. Every
+release, received event and 1x playback time agrees with the due time.
+The final word is absent until second 30 and the remote actor has no link.
+Explicit pauses and changes of rate remain separately controlled. This
+tests simulated time. Real-time processing may take longer under load.
+
+Captured output and git rev-parse HEAD | exit 0
+73af396cff5d9a6aea3a4d69c5289e7caba2dbb0
+PASS infer_block False observer_sleep False producer_wait_ms 0 due=actual=heard [3, 6, 9, 12, 15, 18, 21, 24, 27, 30] duration 30
+PASS infer_block False observer_sleep True producer_wait_ms 0 due=actual=heard [3, 6, 9, 12, 15, 18, 21, 24, 27, 30] duration 30
+PASS infer_block True observer_sleep False producer_wait_ms 203 due=actual=heard [3, 6, 9, 12, 15, 18, 21, 24, 27, 30] duration 30
+PASS infer_block True observer_sleep True producer_wait_ms 203 due=actual=heard [3, 6, 9, 12, 15, 18, 21, 24, 27, 30] duration 30
+
+C5 | Independent review of the Trial 03 playtest record
+Reviewed and signed off by Codex on JARVIS, 2027-01-01 UTC.
+Scope of sign-off is the evidence reconciliation below. I reviewed the
+pre-existing playtests in a separate verification run after the original
+implementation and trials. I checked the private source pages directly,
+including the validation and control, against the historical report and
+the public, anonymized counts. I did not author or rerun the live trials.
+I found no mismatch in action totals, explicit reply references, call
+counts or recorded costs. The trial documentation supports the reported
+observations subject to the limitations below.
+
+I counted every action row in the six private Trial 03 transcript parts,
+checked the full sequence range for each scene and traced 87 of 87 explicit
+replies to earlier receipts in the same scene. The three ranges contain
+534 + 472 + 375 = 1381 accepted actions. I counted the timed requests
+in the five call indexes, excluding routing notices. The counts sum to
+713 + 461 + 284 = 1458. The private summary agrees. The durations are
+21m11.4s, 20m55.8s and 20m48.3s wall time for three 1200s simulations.
+The scene rows sum to 227 released statements, 868 speech fragments,
+2603 text deliveries and 291 rejected proposals or components. These
+are different units. Multiple recipients can hear the same fragment.
+Reported scene charges sum to USD 6.2490 + 2.8809 + 2.4949 = 11.6248.
+I compared routing order across each matched control scene. The private
+validation records replay and restoration for all three and the later
+control confirms separate fresh games and stable prior ledger hashes.
+I verified the published records, with no billing-system access or
+inference repeat. Long quiet periods and unfinished speech limit the
+sample. The private archive skips in the fresh suite are explicit below.
+
+Independent hosted review of the report-bearing PR head also completed.
+SweetingTech/TableTop_DM PR #242, GitHub Codex review receipt 8271792618,
+summary 8259484077 at 2027-01-01 03:09:18 UTC, PASS, no findings on
+73af396cff5d9a6aea3a4d69c5289e7caba2dbb0.
+The hosted review covers the PR including the anonymized evidence file.
+The private source comparison was performed separately on JARVIS.
+
+Private playtest audit (C5)
+The Trial 03 record in the private Guild Master playtest lab has three
+separate scene pages and a validation page. The scene pages link six
+searchable transcript/action parts and five call indexes. Each records
+fresh initial worlds, fixed 1× observation and 1200 simulated seconds.
+Each scene lists approved routes in priority order. The validation page
+records their use after offline checks. Post 116955 records pinned routes,
+reconciled results and host/reader checks. These measurements preceded
+later offline fixes. No scripted live interrupt or new paid run is claimed.
+Scene      statements   delivered text   concurrent actor-s   rejections   USD
+dinner        74            763               2320               145       6.2490
+home         110           1297               2312                91       2.8809
+convoy        43            543                133                55       2.4949
+Wall times were 1271.4, 1255.8 and 1248.3 s. All three receipt checks,
+branch replays and checkpoint readbacks passed. The same-head ledger audit
+records zero perception errors. The paired Trial 04 control audit at
+552d9141c9bfc5974b2a2cc1711abff090dddc8a independently records all three
+prior ledger hashes unchanged and distinct new worlds. Total reported
+cost was USD 11.6248. Charges are reported usage, without invoice access.
+The private record documents incomplete utterances and long silence.
+
+
+Readback of anonymized receipt indexes
+Matched entries by simulated time, UTC timestamp and action ID across
+every private transcript part. IDs increase by one per scene. Counted
+speech IDs, explicit reply markers and timed call rows. Every reply
+points to an earlier receipt in the same scene. Times on the sample
+links are simulated minutes and seconds. Last column is first call UTC.
+fixed   A0001..A0534   234 phrases   41 replies   713 calls   07:21:39.930 UTC
+  A0024@00:12 -> A0027@00:16, A0034@00:20 -> A0039@00:24
+home   A0001..A0472   384 phrases   34 replies   461 calls   07:21:39.921 UTC
+  A0033@00:14 -> A0039@00:18, A0038@00:16 -> A0046@00:23
+caravan   A0001..A0375   250 phrases   12 replies   284 calls   07:21:40.495 UTC
+  A0027@00:14 -> A0039@00:19, A0039@00:19 -> A0059@00:25
+The assigned role and ordered route lists match across the two trials
+for 9, 10 and 11 routing entries respectively, including the separate
+bonded role in the household. Provider switch log rows were excluded
+from the assignment lists. Private dialogue and identities are omitted.
+
+Audit, scope and sequence (C1 and C4)
+The baseline was bf0bf40 plus the independent 58b586d Trial 02 runner.
+Orderly Task 87, thread 1, 2026-12-31 UTC provides the chronology.
+07:07:33 post 116938 began the audit of the preceding experiments.
+07:08:54 post 116943 recorded docs/CONTINUOUS_SIMULATION.md and its A–G plan
+before implementing the scheduler, occupancy and behavior commands.
+07:11:15 post 116944 first reported the clock and scoped command working.
+07:15:14 post 116945 reported two receipts during a meal without paid calls.
+07:21:22.157 post 116946 records controlled A–G completed before inference.
+The earliest call rows read back below begin at 07:21:39.921. Post 116949
+then records all three paid observations in progress at 07:28:25.
+The document and implementation were committed together at 5e592ea.
+The evidence for their ordering is the pre-implementation checkpoint.
+
+Audit cross-check against docs/CONTINUOUS_SIMULATION.md lines 1–69
+Task 83 supplied actor-specific perception, interruption and held fragments.
+Task 85 fitted nine gaps with whole-line access. Trial 02 yielded 310/421
+bids. A reply followed an 82-word line in 7.864 s. The 12-second slowdown
+and the 1.2–4 s wall-time acoustic floor could not protect unreleased words.
+The existing routine tracked one job per body. The audit evaluated scheduled
+activities, event wakeups, utility choice and a second general planner.
+The design keeps existing world clocks, grants, command replay, observation
+masks and routine planning. A separate opt-in projection schedules compatible
+jobs. Events and chosen deadlines wake minds. Prior saves retain their old
+semantics. A prepared answer has no audience until a scheduled release.
+Receipt times round up to whole simulated seconds. A finite observation
+window can leave work unfinished. Quiet intervals alone do not speed time.
+The documented A–G cases cover late terms, cast, travel, silence, restoration,
+population size and late arrivals. The checks below exercise those boundaries.
+
+What the passing checks actually assert (C2, C3, C4)
+Paths are under tests/unit at the tested revision.
+A  test_guild_continuous.py:75–102. A random final term in an 80-word
+   utterance is absent before delivery. Only the first phrase reaches the
+   nearby listener after 3 s. The distant actor has no link. The listener
+   interrupts L1, the speaker holds then drops. After 38 s the secret remains
+   absent from the prompt, private listener notes, command history and ledger.
+   Exactly two events exist. Lines 104–133 keep the second draft held during
+   a drink and release only the first on resume. Lines 223–247 show the two
+   outer fragments while the overlapped middle yields SOUND without wording.
+   test_guild_table.py:66–90 loses an acknowledgement and checks exactly one
+   canonical command, a local L1 mapped to the event and no out-of-range link.
+B/C  The prior same-head archive report below records fixed-8, home-8 and
+   caravan-9 with injected roles. test_guild_continuous.py:320–390 asserts
+   eight dinner seats and eight home seats plus Zero as a separate bond role.
+   Home includes Honey, Tobin and Rowan. Zero is absent at dinner. A watch
+   stimulus yields two total bond requests, one private delivery to Rowan,
+   no private marker in the bond prompt and no extra call on an unchanged
+   wake. The seats choose their own timed wake without forced events.
+D  Lines 289–316 assert that an unrelated action allows the selected route
+   to continue with eight words released and three steps left. A hazard
+   stops the route, pauses speech and rejects the obsolete choice. Remote
+   work has advanced four seconds independently.
+E  Lines 164–220 give fifteen silent seconds with no mind due. Eat, watch,
+   read and remote craft advance. A neighbor sees only scoped activity.
+   A threat reawakens the listener. test_continuity.py:29–63 checks left
+   hand occupancy, drink on right hand and mouth, a conflicting speech
+   refusal, pause and resume, explicit cancel freeing the held resource,
+   refused cancellation of uninterruptible listening and recurring cycles.
+   Principals retain agency. Only eligible routines pick available work.
+F  The same restart test starts a fresh Python process and app. State hashes,
+   friend relation, commitment and private memory match. Eating has 15 s
+   elapsed and 50 s remaining. Watch has progressed 15 s concurrently.
+G  Lines 250–268 show a late arrival seeing 15 s of existing activity
+   without private associations. test_continuity.py:113–124 checks every
+   body at each of 15 ticks for sizes 10, 100 and 1000 with one mind due.
+   These are 150, 1500 and 15000 progress checks, independent of model work.
+Timing  test_continuity.py:13–26 and 75–100 check an 80-word line in 30 s,
+   no early fragment at 2 s, eight words at 3 s, explicit suspension and
+   resumption, and 0.25× playback moving the 3 s observation to 12 s.
+   The release calculation uses simulated time, speed and explicit pauses.
+   The additional probe checks wall delay, rate changes and a replacement.
+
+The structured replay supplement at this same PR head tested the watch,
+start signal and cancel signal in one run. It checked exact observer IDs,
+exclusion of the distant actor and replay/restore hashes before and after
+cancellation. SHA-256 2594c165f623540e7c2065548f6f6d65b792570db5e53ff375ecdb0dcd5e256a
+
+Latency matrix program | python -B - | stdin
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Event
+from time import monotonic, sleep
+from types import SimpleNamespace
+from pytest import MonkeyPatch
+from tests.unit.test_guild_continuous import table, controlled, seat_ready
+from experiments.guild_timeline import playback
+import json
+
+def run(slow_inference, slow_observer):
+    with TemporaryDirectory() as root, MonkeyPatch.context() as mp, ThreadPoolExecutor(2) as pool:
+        path=Path(root)
+        g=table.__wrapped__(path,mp,SimpleNamespace(),128)
+        t=controlled(g,path)
+        words=['term'+str(i) for i in range(80)]
+        def answer(*args):
+            if slow_inference: sleep(.20)
+            return dict(action='say',text=' '.join(words),wpm=160),'say-one'
+        t.roles['Red'].decide=answer
+        before=monotonic()
+        t.dispatch_mind('Red',pool)
+        t.pending['Red'].result(timeout=5)
+        wait=monotonic()-before
+        assert not slow_inference or wait>=.19
+        seat_ready(t,'Red')
+        t.collect()
+        start=t.now
+        assert t.minds['Red'].voice.end(80)==start+30
+        gate,started=Event(),Event()
+        def pending(*args):
+            started.set()
+            assert gate.wait(90)
+            return dict(action='listen'),'listen-one'
+        if slow_inference:
+            t.roles['Blue'].decide=pending
+            t.dispatch_mind('Blue',pool)
+            assert started.wait(5)
+        try:
+            for dt in range(1,31):
+                g.runner.run_once(g.clock().next_due)
+                assert t.now==start+dt
+                seat_ready(t,'Red')
+                t.body_tick('Red')
+                if slow_inference: assert not t.pending['Blue'].done()
+                assert len(t.delivered)==dt//3
+                if dt%3==0:
+                    if slow_observer: sleep(.04)
+                    seen=t.observe('Blue')
+                    assert len(seen.links)==dt//3
+                    assert (words[-1] in str(seen.context))==(dt==30)
+                    assert not t.observe('Absent').links
+            assert t.minds['Red'].voice is None
+            assert g.sim.replay(g.branch).state_hash==g.state().state_hash
+            rows=[json.loads(s) for s in (path/'ledger.jsonl').read_text().splitlines()]
+            heard=list(playback(rows,1,'Blue'))
+            due=[(r['due']-start,r['world']-start) for r in t.delivered.values()]
+            ticks=list(range(3,31,3))
+            assert due==list(zip(ticks,ticks))
+            assert [r['play_at']-start for r in heard]==ticks
+            assert [r['source'] for r in heard]==list(t.delivered)
+            assert ' '.join(r['text'] for r in heard).split()==words
+            assert [r['planned_duration'] for r in rows if r['kind']=='finished']==[30]
+            print('PASS infer_block',slow_inference,'observer_sleep',slow_observer,'producer_wait_ms',round(wait*1000),'due=actual=heard',ticks,'duration',30)
+        finally:
+            gate.set()
+for a in (False,True):
+    for b in (False,True): run(a,b)
+
+Additional rate and replacement checks
+Executable probe | python -B - | stdin
+from tests.unit.test_guild_continuous import table, controlled, decide, advance
+from experiments.guild_timeline import Voice
+from tempfile import TemporaryDirectory
+from pytest import MonkeyPatch
+from pathlib import Path
+from types import SimpleNamespace
+from time import sleep
+import json
+for wpm,expected in ((80,60),(160,30),(240,20)):
+    v=Voice(words=['w']*80,call='injected',start=10,wpm=wpm)
+    first=v.end(80)
+    sleep(.13)
+    assert first==v.end(80)==10+expected
+    assert v.fragment(10,8) is None
+    print('PASS 80 words',wpm,'wpm',expected,'simulated seconds unchanged across wall delay')
+with TemporaryDirectory() as tmp, MonkeyPatch.context() as mp:
+    path=Path(tmp)
+    g=table.__wrapped__(path,mp,SimpleNamespace(),128)
+    t=controlled(g,path)
+    decide(t,'Red',action='say',text='obsolete suffix never for others')
+    sleep(.22)
+    assert not t.observe('Blue').links
+    decide(t,'Red',action='replace',text='New wording.')
+    advance(t,1)
+    t.body_tick('Red')
+    visible=t.observe('Blue')
+    assert 'New wording.' in str(visible.context)
+    assert len(visible.links)==1 and not t.observe('Absent').links
+    assert 'obsolete suffix' not in str(visible.context)+str(g.sim.command_history)+(path/'ledger.jsonl').read_text()
+    print('PASS replace before release, one scoped listener link, zero remote links, no abandoned suffix in recipient/commands/ledger')
+
+Captured probe result and git rev-parse HEAD | exit 0
+73af396cff5d9a6aea3a4d69c5289e7caba2dbb0
+PASS 80 words 80 wpm 60 simulated seconds unchanged across wall delay
+PASS 80 words 160 wpm 30 simulated seconds unchanged across wall delay
+PASS 80 words 240 wpm 20 simulated seconds unchanged across wall delay
+PASS replace before release, one scoped listener link, zero remote links, no abandoned suffix in recipient/commands/ledger
+
+Local regression suite and git rev-parse HEAD | exit 0
+python -m pytest -p no:cacheprovider -vv -rs --tb=short tests/unit/test_continuity.py tests/unit/test_guild_continuous.py tests/unit/test_guild_report.py tests/unit/test_guild_table.py tests/unit/test_guild_trial.py tests/unit/kernel/test_adaptive_clock.py tests/unit/kernel/test_agent_play.py tests/unit/tabletop/test_domain_commands.py tests/unit/kernel/test_action_time_api.py
+73af396cff5d9a6aea3a4d69c5289e7caba2dbb0
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-9.1.1, pluggy-1.6.0 -- [isolated path]
+rootdir: [isolated path]
+configfile: pyproject.toml
+plugins: anyio-4.12.1, base-url-2.1.0, cov-7.1.0, playwright-0.9.0
+collecting ... collected 91 items
+
+tests/unit/test_continuity.py::test_duration_is_simulated_not_delivery_latency PASSED [  1%]
+tests/unit/test_continuity.py::test_concurrent_resources_interruption_and_hand_choice PASSED [  2%]
+tests/unit/test_continuity.py::test_priority_routine_and_individual_intelligence PASSED [  3%]
+tests/unit/test_continuity.py::test_inflight_events_honor_new_wake_condition PASSED [  4%]
+tests/unit/test_continuity.py::test_silence_clock_and_scoped_playback PASSED [  5%]
+tests/unit/test_continuity.py::test_ending_a_conversation_does_not_prevent_other_work PASSED [  6%]
+tests/unit/test_continuity.py::test_independent_population_progress_without_model_polling[10] PASSED [  7%]
+tests/unit/test_continuity.py::test_independent_population_progress_without_model_polling[100] PASSED [  8%]
+tests/unit/test_continuity.py::test_independent_population_progress_without_model_polling[1000] PASSED [  9%]
+tests/unit/test_guild_continuous.py::test_suspended_receipts_and_repeating_jobs[2] PASSED [ 10%]
+tests/unit/test_guild_continuous.py::test_a_secret_never_leaves_voice_and_listener_can_interrupt PASSED [ 12%]
+tests/unit/test_guild_continuous.py::test_open_drink_wakes_owner_once_without_finishing_or_losing_words PASSED [ 13%]
+tests/unit/test_guild_continuous.py::test_long_quiet_listener_keeps_early_words_without_model_requests PASSED [ 14%]
+tests/unit/test_guild_continuous.py::test_efg_silence_other_room_late_arrival_and_new_process PASSED [ 15%]
+tests/unit/test_guild_continuous.py::test_two_steps_at_normal_volume_partial_overlap_hides_only_middle[3] PASSED [ 16%]
+tests/unit/test_guild_continuous.py::test_new_arrival_sees_elapsed_work_without_private_associations[3] PASSED [ 17%]
+tests/unit/test_guild_continuous.py::test_visible_step_wakes_any_listener_but_respects_other_wakes PASSED [ 18%]
+tests/unit/test_guild_continuous.py::test_d_scoped_during_motion_revalidate_unrelated_and_hazard PASSED [ 19%]
+tests/unit/test_guild_continuous.py::test_bcd_private_archive_with_injected_roles[fixed-8] SKIPPED [ 20%]
+tests/unit/test_guild_continuous.py::test_bcd_private_archive_with_injected_roles[home-8] SKIPPED [ 21%]
+tests/unit/test_guild_continuous.py::test_bcd_private_archive_with_injected_roles[caravan-9] SKIPPED [ 23%]
+tests/unit/test_guild_report.py::test_durations_gaps_and_exact_audience PASSED [ 24%]
+tests/unit/test_guild_report.py::test_exclude_the_wait_when_a_speaker_resumes_their_sentence PASSED [ 25%]
+tests/unit/test_guild_report.py::test_no_replay_for_corrupt_evidence[4-corruption0] PASSED [ 26%]
+tests/unit/test_guild_report.py::test_no_replay_for_corrupt_evidence[4-corruption1] PASSED [ 27%]
+tests/unit/test_guild_report.py::test_no_replay_for_corrupt_evidence[4-corruption2] PASSED [ 28%]
+tests/unit/test_guild_report.py::test_no_replay_for_corrupt_evidence[5-corruption3] PASSED [ 29%]
+tests/unit/test_guild_report.py::test_no_replay_for_corrupt_evidence[3-corruption4] PASSED [ 30%]
+tests/unit/test_guild_report.py::test_no_replay_for_corrupt_evidence[3-corruption5] PASSED [ 31%]
+tests/unit/test_guild_report.py::test_no_replay_for_corrupt_evidence[-1-corruption6] PASSED [ 32%]
+tests/unit/test_guild_report.py::test_no_replay_for_corrupt_evidence[-1-corruption7] PASSED [ 34%]
+tests/unit/test_guild_table.py::test_full_line_lost_ack_hearing_boundary_and_clock_cap PASSED [ 35%]
+tests/unit/test_guild_table.py::test_refuse_durable_service PASSED       [ 36%]
+tests/unit/test_guild_table.py::test_same_actor_can_speak_between_steps_and_keep_the_selected_route PASSED [ 37%]
+tests/unit/test_guild_trial.py::test_new_input_private_holds_and_end_do_not_submit PASSED [ 38%]
+tests/unit/test_guild_trial.py::test_bid_requires_listener_label_and_live_opening PASSED [ 39%]
+tests/unit/test_guild_trial.py::test_only_same_role_memory_survives_switch_and_return[timeout-2] PASSED [ 40%]
+tests/unit/test_guild_trial.py::test_only_same_role_memory_survives_switch_and_return[rate limit-1] PASSED [ 41%]
+tests/unit/test_guild_trial.py::test_changed_timeout_and_unavailable_routes_cannot_consume_an_action PASSED [ 42%]
+tests/unit/test_guild_trial.py::test_other_seat_deliberates_while_one_is_slow PASSED [ 43%]
+tests/unit/kernel/test_adaptive_clock.py::test_calibration_for_whole_line_delivery PASSED [ 45%]
+tests/unit/kernel/test_adaptive_clock.py::test_partial_ticks_overlap_and_exact_replay PASSED [ 46%]
+tests/unit/kernel/test_adaptive_clock.py::test_poll_jitter_does_not_accumulate_or_cause_a_burst[CATCH_UP] PASSED [ 47%]
+tests/unit/kernel/test_adaptive_clock.py::test_poll_jitter_does_not_accumulate_or_cause_a_burst[FREEZE] PASSED [ 48%]
+tests/unit/kernel/test_adaptive_clock.py::test_bounded_speech_pause_resume_no_burst_or_missed_stop PASSED [ 49%]
+tests/unit/kernel/test_adaptive_clock.py::test_fixed_clock_and_explicit_opt_out PASSED [ 50%]
+tests/unit/kernel/test_adaptive_clock.py::test_walking_and_talking_can_hit_an_arrival_during_a_partial_second PASSED [ 51%]
+tests/unit/kernel/test_adaptive_clock.py::test_initiative_has_priority_over_speech_and_catch_up PASSED [ 52%]
+tests/unit/kernel/test_adaptive_clock.py::test_fast_idle_lands_on_events_and_leaves_an_offer_open PASSED [ 53%]
+tests/unit/kernel/test_adaptive_clock.py::test_immediate_story_opening_is_not_skipped_by_fast_idle PASSED [ 54%]
+tests/unit/kernel/test_agent_play.py::test_travelling_party_requires_an_invitation_and_consent PASSED [ 56%]
+tests/unit/kernel/test_agent_play.py::test_party_waypoint_is_an_offer_and_each_member_can_stop PASSED [ 57%]
+tests/unit/kernel/test_agent_play.py::test_travel_requires_visible_destination_and_real_steps PASSED [ 58%]
+tests/unit/kernel/test_agent_play.py::test_peer_can_start_and_continue_a_conversation_with_a_quiet_npc PASSED [ 59%]
+tests/unit/kernel/test_agent_play.py::test_peer_can_speak_during_recovery_without_another_physical_turn PASSED [ 60%]
+tests/unit/kernel/test_agent_play.py::test_disabled_and_pinned_origin PASSED [ 61%]
+tests/unit/kernel/test_agent_play.py::test_peer_control_and_retry PASSED [ 62%]
+tests/unit/kernel/test_agent_play.py::test_same_table_peers_have_separate_knowledge_and_turns PASSED [ 63%]
+tests/unit/kernel/test_agent_play.py::test_revoked_world_cannot_observe PASSED [ 64%]
+tests/unit/tabletop/test_domain_commands.py::test_seeded_attack_is_deterministic_and_committed PASSED [ 65%]
+tests/unit/tabletop/test_domain_commands.py::test_blocked_movement_rolls_back PASSED [ 67%]
+tests/unit/tabletop/test_domain_commands.py::test_opaque_corner_prevents_contact_with_a_diagonal_merchant PASSED [ 68%]
+tests/unit/tabletop/test_domain_commands.py::test_trade_conserves_gold_and_inventory PASSED [ 69%]
+tests/unit/tabletop/test_domain_commands.py::test_every_tabletop_command_exposes_a_typed_contract PASSED [ 70%]
+tests/unit/tabletop/test_domain_commands.py::test_reference_mode_requires_a_durable_scope_for_timeline_corrections PASSED [ 71%]
+tests/unit/tabletop/test_domain_commands.py::test_console_and_successful_movement PASSED [ 72%]
+tests/unit/tabletop/test_domain_commands.py::test_entity_spawn_keeps_private_metadata_out_of_public_receipts PASSED [ 73%]
+tests/unit/tabletop/test_domain_commands.py::test_magic_effects_are_deterministic_and_spend_mana[ARCANE_BOLT-DAMAGE-expected0] PASSED [ 74%]
+tests/unit/tabletop/test_domain_commands.py::test_magic_effects_are_deterministic_and_spend_mana[MEND-HEAL-expected1] PASSED [ 75%]
+tests/unit/tabletop/test_domain_commands.py::test_failed_magic_rolls_back_mana_and_target PASSED [ 76%]
+tests/unit/tabletop/test_domain_commands.py::test_faction_divine_and_quest_updates_are_replayable PASSED [ 78%]
+tests/unit/tabletop/test_domain_commands.py::test_onboarding_records_invalid_help_loop_and_completion PASSED [ 79%]
+tests/unit/tabletop/test_domain_commands.py::test_content_policy_is_deterministic_and_reports_matched_boundaries PASSED [ 80%]
+tests/unit/kernel/test_action_time_api.py::test_camera_modes_do_not_wait_wake_or_spend_physical_time[physical0] PASSED [ 81%]
+tests/unit/kernel/test_action_time_api.py::test_camera_modes_do_not_wait_wake_or_spend_physical_time[physical1] PASSED [ 82%]
+tests/unit/kernel/test_action_time_api.py::test_camera_modes_do_not_wait_wake_or_spend_physical_time[physical2] PASSED [ 83%]
+tests/unit/kernel/test_action_time_api.py::test_camera_modes_do_not_wait_wake_or_spend_physical_time[physical3] PASSED [ 84%]
+tests/unit/kernel/test_action_time_api.py::test_ready_camera_change_leaves_movement_ready_and_control_required PASSED [ 85%]
+tests/unit/kernel/test_action_time_api.py::test_cost_retry_invalid_action_and_guard_expiry_are_atomic PASSED [ 86%]
+tests/unit/kernel/test_action_time_api.py::test_pending_reply_cannot_spend_last_recovery_step[0] PASSED [ 87%]
+tests/unit/kernel/test_action_time_api.py::test_pending_reply_cannot_spend_last_recovery_step[1] PASSED [ 89%]
+tests/unit/kernel/test_action_time_api.py::test_speech_does_not_spend_or_replace_physical_action_time PASSED [ 90%]
+tests/unit/kernel/test_action_time_api.py::test_movement_uses_body_speed_and_cannot_override_duration[30-1] PASSED [ 91%]
+tests/unit/kernel/test_action_time_api.py::test_movement_uses_body_speed_and_cannot_override_duration[15-2] PASSED [ 92%]
+tests/unit/kernel/test_action_time_api.py::test_movement_uses_body_speed_and_cannot_override_duration[5-6] PASSED [ 93%]
+tests/unit/kernel/test_action_time_api.py::test_movement_uses_body_speed_and_cannot_override_duration[0-None] PASSED [ 94%]
+tests/unit/kernel/test_action_time_api.py::test_concurrent_distinct_commands_reserve_one_body_once PASSED [ 95%]
+tests/unit/kernel/test_action_time_api.py::test_wait_is_self_only_and_suppresses_impossible_candidates PASSED [ 96%]
+tests/unit/kernel/test_action_time_api.py::test_runner_wait_preserves_budget_and_resumes_on_clock PASSED [ 97%]
+tests/unit/kernel/test_action_time_api.py::test_new_wait_during_decision_is_expected_suspension PASSED [ 98%]
+tests/unit/kernel/test_action_time_api.py::test_trial_inherits_physical_wait_but_advances_independently PASSED [100%]
+
+=========================== short test summary info ===========================
+SKIPPED [3] tests\unit\test_guild_continuous.py:323: Requires private Guild Master JSON, no LLM credentials
+================== 88 passed, 3 skipped in 66.94s (0:01:06) ===================
